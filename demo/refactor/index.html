@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Muser Demo - 重构版测试</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f5;
+    }
+    
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+    }
+    
+    .canvas-wrapper {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    
+    canvas {
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      display: block;
+    }
+    
+    .controls {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    button {
+      background: #0066ff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-right: 10px;
+      font-size: 14px;
+    }
+    
+    button:hover {
+      background: #0052cc;
+    }
+    
+    .info {
+      margin-top: 15px;
+      padding: 10px;
+      background: #f0f7ff;
+      border-radius: 4px;
+      font-size: 14px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎨 Muser 重构版 Demo</h1>
+    
+    <div class="canvas-wrapper">
+      <canvas id="main" width="400" height="400"></canvas>
+    </div>
+    
+    <div class="controls">
+      <h3>控制面板</h3>
+      <button id="btn-change-color">改变颜色</button>
+      <button id="btn-move">移动方块</button>
+      <button id="btn-animate">平滑动画</button>
+      <button id="btn-reset">重置</button>
+      
+      <div class="info">
+        <strong>说明：</strong><br>
+        - 改变颜色：随机改变方块颜色<br>
+        - 移动方块：瞬间移动到随机位置<br>
+        - 平滑动画：平滑移动到随机位置<br>
+        - 重置：回到初始状态
+      </div>
+    </div>
+  </div>
+  
+  <script src="./demo-bundle.js"></script>
+</body>
+</html>
