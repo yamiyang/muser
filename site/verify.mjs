@@ -101,7 +101,17 @@ test('all published TypeScript snippets typecheck against the actual package dec
       const markdown = readFileSync(path.resolve(root, file), 'utf8');
       const examples = [...markdown.matchAll(/```ts\n([\s\S]*?)```/g)];
       assert.ok(examples.length, repo + '/' + file + ' must have a TypeScript example');
-      examples.forEach(([, code], i) => files.set(path.join(dir, repo + '-' + file + '-' + i + '.ts'), code));
+      if (repo === 'muser') {
+        const tutorial = examples.map(([, code]) => code.trim()).join('\n\n');
+        assert.equal(
+          tutorial,
+          readFileSync(path.join(root, 'examples/blocks/main.ts'), 'utf8').trim(),
+          file + ' should match the runnable block example'
+        );
+        files.set(path.join(dir, repo + '-' + file + '.ts'), tutorial);
+      } else {
+        examples.forEach(([, code], i) => files.set(path.join(dir, repo + '-' + file + '-' + i + '.ts'), code));
+      }
       for (const [, href] of markdown.matchAll(/\]\(([^)]+)\)/g)) {
         if (!/^(?:https?:|#)/.test(href)) {
           assert.ok(existsSync(path.resolve(root, href.split('#')[0])), repo + '/' + file + ' -> ' + href);
@@ -127,6 +137,51 @@ test('all published TypeScript snippets typecheck against the actual package dec
     .map((d) => d.file?.fileName + ' ' + ts.flattenDiagnosticMessageText(d.messageText, ' '));
   assert.deepEqual(problems, []);
 });
+test('The README board moves a cached block and repaints it on a color change', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 740 }, deviceScaleFactor: 2 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  page.setDefaultTimeout(3500);
+  const lesson = process.env.MUSER_SITE_URL
+    ? new URL('blocks/', url)
+    : new URL('../examples/blocks/index.html', import.meta.url);
+  lesson.searchParams.set('lang', 'zh');
+  await page.goto(lesson.href);
+  const canvas = page.locator('canvas');
+  const sample = () =>
+    page.evaluate(() => {
+      const c = document.querySelector('canvas');
+      const ctx = c.getContext('2d');
+      const at = (x, y) => Array.from(ctx.getImageData(x * 2, y * 2, 1, 1).data).slice(0, 3);
+      return [
+        Number(document.getElementById('container').textContent),
+        Number(document.getElementById('block').textContent),
+        at(20, 20),
+        at(180, 100),
+      ];
+    });
+  const orange = [239, 88, 30],
+    blue = [50, 104, 220],
+    white = [255, 255, 255];
+  const clickBlock = async () => {
+    await canvas.click({ position: { x: 180, y: 100 } });
+    await settle(page);
+  };
+  assert.deepEqual(await sample(), [1, 1, orange, white]);
+  await clickBlock();
+  assert.deepEqual(await sample(), [2, 1, white, orange]);
+  await clickBlock();
+  assert.deepEqual(await sample(), [3, 2, white, blue]);
+  await page.locator('#language').click();
+  await page.waitForURL(/lang=en/);
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  assert.deepEqual(await sample(), [1, 1, orange, white]);
+});
+
 test('a canvas-only homepage, theme, live sculpture controls and routing', async (t) => {
   const p = await open(t);
   assert.deepEqual(
@@ -302,6 +357,8 @@ test('English URLs, language switch, code samples and localized popups', async (
   }
   await route(p, 'docs/start');
   await painted(p, 'Your first canvas');
+  await painted(p, 'Try the blocks');
+  await painted(p, 'Codex Skill');
   await p.mouse.click(1079, 39);
   await p.waitForURL(/lang=zh#\/docs\/start/);
   await painted(p, '安装与首次绘制');

@@ -58,7 +58,8 @@ jobs:
       - name: Package only the tested site and its revisions
         if: inputs.publish
         run: |
-          mkdir public
+          mkdir -p public/blocks
+          cp muser/examples/blocks/index.html public/blocks/
           cp muser/site/index.html public/
           for repo in muser muser-ui muser-table; do
             echo "$repo $(git -C "$repo" rev-parse HEAD)"

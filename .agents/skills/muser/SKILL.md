@@ -1,0 +1,37 @@
+---
+name: muser
+description: Build, explain, or debug TypeScript Canvas 2D components with Muser, muser-ui, and muser-table. Use for Muser setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 适用于 Muser 组件开发、性能排查与画布回归测试。
+---
+
+# Muser
+
+Use this skill for the Muser framework. Keep an existing app’s tooling, language and runtime version unless migration is part of the task.
+
+## Find the right package
+
+- Check the installed package version and its public exports before using examples. The workflow below targets the 2.x source preview. The older 1.x examples use different drawing and mounting conventions.
+- In the core checkout, start with `src/index.ts` and `examples/blocks/main.ts`. The website lives in `site/`, the inventory demo in `lab/`. Controls and virtual tables live in sibling repositories `muser-ui` and `muser-table`.
+- For a new project, clone [the core](https://github.com/yamiyang/muser) and run `npm ci` and `npm run example` there with Node 22 and npm 10. Open `examples/blocks/index.html` to verify a standalone build. A sibling TypeScript app can then run `npm install ../muser`.
+- If all three packages are needed, clone [UI](https://github.com/yamiyang/muser-ui) and [Table](https://github.com/yamiyang/muser-table) alongside the core. Run `npm run setup` from the core on first setup. In the consuming app, install the local packages together. Multiple runtime copies can break the active render context used by `useElement`. Check resolution from each package if that call fails inside a painter.
+
+## Compose the view
+
+Start with the component that owns each changing value. A parent usually owns placement and passes appearance or data to the child. Pass values to controlled UI components and render the new value on `onChange`.
+
+- Extend `Element<Props>`. Return a painter or an ordered array of painters from `render()`. Read `this.props` and `this.state` **inside each painter**. Reading a primitive only in the outer setup function can leave the painter with stale data.
+- Call `useElement(Child, { key, width, height })` in the parent render context. Use a stable key per independent instance. `child(props).paste({ x, y })` records the placement for drawing and hit testing. Pasting the same child twice shares state. Set `alpha: true` for transparent corners.
+- Use logical coordinates with `Brush`. For raw `brush.ctx` work, account for the pixel ratio once and restore the context afterward. Redraw all contents of a dirty layer. A cached child can still be composited again when its parent moves it.
+- Mount a root with a real canvas, dimensions and `new Muser([root]).render()`, or initialize a single control with `control.init(props)`. Keep the instance for updates and teardown. `init` merges top-level props. Use `setState` for local state and replace changed object references.
+- Listen once in `created()` or at mount. Event coordinates are local to the receiving component. A parent can distinguish a child hit by `type === 'bubble'`. Remove external listeners and timers in `destroyed()`. Call `app.destroy()` when unmounting.
+- When animating controls, keep value changes and hit targets immediate. Test rapid reversal and reduced motion. For UI overlays, check keyboard focus, dismissal and touch. Use the library’s existing input bridge for IME and selection.
+- For a large table, pass viewport dimensions and scroll offsets, keep durable row state by record ID outside recycled cells, and synchronize horizontal scrolling with the header. See the table package’s `src/model.ts` and `src/table.ts`.
+
+## Verify the behavior
+
+Choose checks that exercise the change. Run commands from the core unless specified otherwise.
+
+- Rebuild touched packages in dependency order. For example, run `npm run build`, then `npm run build --prefix ../muser-ui` after changing UI code. The website imports package builds.
+- For update bugs, count **painter executions** separately from setup calls. Await `setState` before sampling pixels. In the block example, initial paint, move and recolor should yield parent/child counts of 1/1, 2/1 and 3/2.
+- For drawing changes, inspect `test/visual/scenes/`. Add a deterministic scene with fixed dimensions and DPR. Run `npm run test:visual:setup` once, then `npm run test:visual -- moved-child` or substitute the relevant scene. Inspect `test/visual/results/<scene>/` on failure. Review the actual image before intentionally updating that scene with `npm run test:visual:update -- <scene>`.
+- For controls and popups, use real browser input and assert values, focus and geometry. See `site/verify.mjs` for clock-controlled transitions. Run `npm test --prefix site` for the catalog, `npm test --prefix lab` for the inventory demo or `npm run verify` for the full workspace.
+- For edits to the block tutorial, keep the three TypeScript fences in both core READMEs in sync with `examples/blocks/main.ts`. Check the local example in a browser as well as the code samples.

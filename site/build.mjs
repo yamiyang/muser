@@ -1,3 +1,4 @@
+import '../examples/blocks/build.mjs';
 import { build } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 const app = await build({

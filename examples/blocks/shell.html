@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Muser · Component caching</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #fcfbf8;
+        color: #1b1b19;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      main {
+        width: min(100%, 400px);
+        margin: clamp(24px, 8vh, 88px) auto;
+        padding: 0 min(5vw, 20px);
+      }
+      header,
+      footer,
+      dl {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      header a:first-child {
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+      }
+      header a:first-child::before {
+        content: '';
+        display: inline-block;
+        width: 6px;
+        height: 17px;
+        background: #ef581e;
+        box-shadow: 8px 0 #ef581e, 16px 0 #ef581e;
+        transform: skew(-17deg);
+        margin: 0 25px 0 3px;
+      }
+      header a:last-child,
+      footer {
+        font-size: 14px;
+        color: #565650;
+      }
+      h1 {
+        font-size: clamp(26px, 7vw, 32px);
+        line-height: 1.2;
+        letter-spacing: -0.035em;
+        margin: 34px 0 10px;
+      }
+      p {
+        color: #565650;
+        margin: 0 0 22px;
+      }
+      section {
+        padding: clamp(0px, calc(50% - 162px), 19px);
+        background: white;
+        border: 1px solid #e2e0da;
+        border-radius: 16px;
+      }
+      canvas {
+        display: block;
+        margin: auto;
+        max-width: 100%;
+        height: auto !important;
+        cursor: pointer;
+        border-radius: 10px;
+        touch-action: manipulation;
+      }
+      dl {
+        margin: 18px 0 0;
+        padding: 0 4px;
+      }
+      dl div {
+        width: 48%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-right: 12px;
+      }
+      dl div + div {
+        padding: 0 0 0 20px;
+        border-left: 1px solid #e2e0da;
+      }
+      dt {
+        color: #565650;
+        font: 14px ui-monospace, monospace;
+      }
+      dd {
+        margin: 0;
+        font-size: 26px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+      }
+      small {
+        display: block;
+        color: #565650;
+        padding: 12px 3px;
+      }
+      footer {
+        margin-top: 16px;
+      }
+      [lang='zh'] .en,
+      [lang='en'] .zh {
+        display: none;
+      }
+      @media (max-width: 370px) {
+        section {
+          padding: 10px;
+        }
+        dt {
+          font-size: 12px;
+        }
+        dd {
+          font-size: 21px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a id="home" href="https://yamiyang.github.io/muser/">Muser</a
+        ><a id="language" href="?lang=zh">简体中文</a>
+      </header>
+      <h1 class="en">What gets redrawn?</h1>
+      <h1 class="zh">移动积木，谁会重画？</h1>
+      <p class="en">Click an empty cell to move the block. Click the block to change its color.</p>
+      <p class="zh">点空白格移动积木，点积木本身换色。看看下方的绘制次数有什么变化。</p>
+      <section>
+        <canvas width="320" height="240" aria-label="Move or recolor the block"></canvas>
+        <dl aria-live="polite">
+          <div>
+            <dt>Container</dt>
+            <dd id="container">0</dd>
+          </div>
+          <div>
+            <dt>Block</dt>
+            <dd id="block">0</dd>
+          </div>
+        </dl>
+      </section>
+      <small class="en">Each counter records calls to that component’s painter.</small>
+      <small class="zh">数字表示绘制函数的累计执行次数。</small>
+      <footer>
+        <a id="guide" href="https://github.com/yamiyang/muser#your-first-component"
+          ><span class="en">Read the tutorial</span><span class="zh">阅读教程</span> ↗</a
+        ><a href="https://github.com/yamiyang/muser/blob/master/examples/blocks/main.ts">main.ts ↗</a>
+      </footer>
+    </main>
+    <script>
+      const lang = new URL(location.href).searchParams.get('lang') || navigator.language;
+      const zh = lang.startsWith('zh');
+      document.documentElement.lang = zh ? 'zh' : 'en';
+      document.getElementById('home').href += zh ? '?lang=zh' : '?lang=en';
+      if (zh) {
+        document.title = 'Muser · 组件缓存';
+        const link = document.getElementById('language');
+        link.href = '?lang=en';
+        link.textContent = 'English';
+        document.getElementById('guide').href =
+          'https://github.com/yamiyang/muser/blob/master/README_CN.md#第一个组件';
+        document.querySelector('canvas').setAttribute('aria-label', '移动积木或改变积木颜色');
+      }
+    </script>
+    <script>
+      /*bundle*/
+    </script>
+  </body>
+</html>

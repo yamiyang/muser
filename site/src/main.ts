@@ -637,8 +637,8 @@ const guides = [
     t('安装与首次绘制', 'Your first canvas'),
     t('准备一个 Canvas，将组件挂载到画布。', 'Mount a component on a canvas element.'),
     t(
-      '使用 Node.js 22，按 GitHub 首页说明克隆三个仓库，在 muser 目录运行 npm run setup。在相邻的应用目录运行 npm install ../muser，并在页面加入 <canvas></canvas>。',
-      'With Node.js 22, clone the three repositories as shown on GitHub. Run npm run setup inside muser. In a sibling app, run npm install ../muser and add <canvas></canvas> to the page.'
+      '使用 Node.js 22，克隆核心仓库后依次运行 npm ci 和 npm run example。打开 examples/blocks/index.html 体验组件缓存。在同级应用里运行 npm install ../muser，给页面加上 <canvas></canvas>，即可使用下方代码。',
+      'Clone the core repository. With Node.js 22, run npm ci and npm run example. Open examples/blocks/index.html to try the cache demo. To run the code below in a sibling app, install with npm install ../muser and add <canvas></canvas> to the page.'
     ),
     `import { Element, Muser, type Brush } from 'muser';
 
@@ -800,6 +800,32 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     line += ch;
   }
   g.text(line, x, cy, 15, p.body);
+  if (i === 0) {
+    const example = new URL(
+      location.protocol === 'file:' ? '../examples/blocks/index.html' : 'blocks/',
+      location.href
+    );
+    example.searchParams.set('lang', en ? 'en' : 'zh');
+    const links = [
+      [t('运行积木示例', 'Try the blocks'), example.href],
+      [t('分步教程', 'Tutorial'), repo + '/blob/master/' + t('README_CN.md', 'README.md')],
+      ['Codex Skill', repo + '/tree/master/.agents/skills/muser'],
+    ];
+    let dx = x;
+    cy += 40;
+    for (const [label, href] of links) {
+      const size = g.width(label, 14, 550) + 20;
+      if (dx + size > x + w) {
+        dx = x;
+        cy += 34;
+      }
+      const hot = g.action(dx, cy - 16, size, 32, label, () => external(href));
+      const color = hot ? p.ink : p.accent;
+      g.text(label, dx, cy, 14, color, 550);
+      g.arrow(dx + size - 8, cy, -Math.PI / 4, color, 5);
+      dx += size + 19;
+    }
+  }
   const end = code(g, x, cy + 40, w, section[5], i === 4 ? 'Shell' : 'TypeScript');
   const next = guides[i + 1];
   g.button(
