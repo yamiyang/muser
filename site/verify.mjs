@@ -385,3 +385,109 @@ test('Canvas Lab supports deep links, mobile taps, English controls and exit', a
   await p.touchscreen.tap(340, 31);
   await painted(p, 'GitHub ↗');
 });
+
+// Advance the animation clock without sleeping. Chromium still schedules real
+// paints so these assertions exercise the published canvas, including its pixels.
+async function firstVisit(t, width = 1360, height = 900) {
+  const page = await browser.newPage({
+    viewport: { width, height },
+    locale: 'zh-CN',
+    isMobile: width < 600,
+    hasTouch: width < 600,
+    reducedMotion: 'no-preference',
+  });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  await page.addInitScript(() => {
+    window.elapsed = 0;
+    Object.defineProperty(performance, 'now', { value: () => 100 + window.elapsed });
+  });
+  await page.goto(url);
+  await settle(page);
+  return page;
+}
+async function advance(p, ms) {
+  await p.evaluate((value) => {
+    window.elapsed = value;
+  }, ms);
+  await settle(p);
+}
+async function ink(p, x, y, w, h) {
+  return p.evaluate(
+    ([x, y, w, h]) => {
+      const ctx = document.querySelector('canvas').getContext('2d');
+      const px = ctx.getImageData(x, y, w, h).data;
+      let dark = 0,
+        orange = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i] < 90 && px[i + 1] < 90) dark++;
+        if (px[i] - px[i + 1] > 60) orange++;
+      }
+      return { dark, orange };
+    },
+    [x, y, w, h]
+  );
+}
+test('First paint streams into a readable title and live stack, then pointer ink returns to rest', async (t) => {
+  const p = await firstVisit(t);
+  const title = () => ink(p, 88, 205, 560, 190);
+  const header = await ink(p, 88, 14, 124, 45);
+  const wave = await ink(p, 0, 80, 1360, 790);
+  assert.ok(header.dark > 40 && wave.orange > 5000 && wave.dark < 30);
+  await advance(p, 920);
+  assert.ok((await title()).dark > 1400);
+  await advance(p, 1800);
+  const final = await title();
+  assert.ok(final.dark > 2000 && final.orange > 100);
+  assert.ok((await ink(p, 700, 120, 560, 440)).orange > 28000);
+  const hit = await p.evaluate(() => {
+    const pixels = document.querySelector('canvas').getContext('2d').getImageData(160, 225, 330, 64).data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] - pixels[i + 1] > 120) return [160 + ((i / 4) % 330), 225 + Math.floor(i / 4 / 330)];
+    }
+  });
+  assert.ok(hit);
+  await p.mouse.move(...hit);
+  await settle(p);
+  assert.notDeepEqual(await title(), final);
+  await advance(p, 2500);
+  assert.deepEqual(await title(), final);
+  // Pause the turntable. Any subsequent displacement now comes from pointer tilt.
+  await click(p, 1158, 580);
+  const stack = await ink(p, 702, 130, 270, 402);
+  await p.mouse.move(1200, 297);
+  await p.waitForFunction((before) => {
+    const bytes = document.querySelector('canvas').getContext('2d').getImageData(702, 130, 270, 402).data;
+    let n = 0;
+    for (let i = 0; i < bytes.length; i += 4) if (bytes[i] - bytes[i + 1] > 60) n++;
+    return Math.abs(n - before) > 100;
+  }, stack.orange);
+});
+test('Portrait entrance can be interrupted with the first tap or keystroke', async (t) => {
+  const p = await firstVisit(t, 375, 812);
+  assert.ok((await ink(p, 0, 66, 375, 735)).orange > 1500);
+  await p.touchscreen.tap(339, 32);
+  await settle(p);
+  await p.touchscreen.tap(50, 188);
+  await p.waitForURL(/#\/components$/);
+  await p.goto(url + '?lang=zh');
+  await settle(p);
+  assert.ok((await ink(p, 0, 66, 375, 735)).dark < 30);
+  await p.keyboard.press('Escape');
+  await settle(p);
+  assert.ok((await ink(p, 15, 133, 345, 119)).dark > 600);
+});
+
+test('Reduced motion keeps the first frame and heading static', async (t) => {
+  const p = await open(t, 'home');
+  const read = () => ink(p, 88, 205, 560, 190);
+  const title = await read();
+  assert.ok(title.dark > 2000 && title.orange > 100);
+  await p.mouse.move(220, 260);
+  await settle(p);
+  assert.deepEqual(await read(), title);
+});

@@ -8,11 +8,13 @@ export class Sculpture extends Element<{
   dark: boolean;
   hue: number;
   density: number;
+  landing: number;
+  fan: number;
 }> {
   render() {
     return ({ ctx: c }: Brush) => {
       const { width: w, height: h } = this.config;
-      const { angle, form, dark, hue, density } = this.props;
+      const { angle, form, dark, hue, density, landing, fan } = this.props;
       const scale = Math.min(w / 550, h / 432);
       c.scale(this.PR, this.PR);
       c.translate(w / 2, h / 2);
@@ -68,6 +70,12 @@ export class Sculpture extends Element<{
           a = t * 3 + 0.4 + angle * 0.4;
           y = -v * 191;
         }
+        // Transfer the final crest of the page reveal through the actual stack.
+        const arrival = Math.min(1, Math.max(0, (landing - t * 0.38) / 0.62));
+        const crest = Math.sin(Math.PI * arrival) ** 2;
+        x += crest * 24 + fan * v * 64;
+        y -= crest * 9;
+        a += crest * 0.28 + fan * v * 0.74;
         const depth = 5.3 * (40 / n);
         const gloss = Math.cos(a * 3 - 0.4);
         for (let j = 1; j >= 0; j--) {

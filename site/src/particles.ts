@@ -60,6 +60,10 @@ export class ParticleField {
     this.radius = Math.min(205, Math.max(92, width * 0.16));
   }
 
+  forEachInk(visit: (color: string, size: number, points: readonly Point[]) => void) {
+    for (const ink of this.inks) visit(ink.color, ink.size, ink.points);
+  }
+
   paint(
     c: CanvasRenderingContext2D,
     time: number,

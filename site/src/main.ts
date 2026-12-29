@@ -1,3 +1,5 @@
+import { InkBrush } from './ink';
+import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
 import { Element as Node, Brush, Muser, useElement, ElementConfig } from 'muser';
@@ -47,6 +49,18 @@ let dragging = false,
 const values = new Map(demos.map((d) => [d.key, d.initial]));
 let version = 0,
   frame = 0;
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const inkBrush = new InkBrush();
+let entrance: Entrance | undefined;
+let fan = 0;
+let fanTarget = 0;
+let opening = false;
+function finishOpening() {
+  if (!opening) return;
+  opening = false;
+  entrance = undefined;
+  request();
+}
 const request = () => {
   if (!frame)
     frame = requestAnimationFrame(() => {
@@ -56,6 +70,8 @@ const request = () => {
 };
 const lab = new CanvasLab(canvas, request, () => {
   UI.blurUI(canvas);
+  inkBrush.clear();
+  fanTarget = fan = 0;
   focus = -1;
   mobileMenu = false;
   dragging = false;
@@ -66,6 +82,9 @@ const go = (path: string) => {
   else location.hash = '/' + path;
 };
 function readRoute() {
+  finishOpening();
+  inkBrush.clear();
+  fanTarget = fan = 0;
   if (lab.mode) lab.close(true);
   const [key, sub] = location.hash.replace(/^#\/?/, '').split('/');
   route = routes.includes(key) ? key : 'home';
@@ -203,7 +222,8 @@ let artBounds = { x: 0, y: 0, w: 0, h: 0 };
 function scene(g: Pen, x: number, y: number, w: number, h: number) {
   artBounds = { x, y, w, h: h - 43 };
   if (y + h < 0 || y > innerHeight) return;
-  draw(Sculpture, 'sculpture', { angle, form, dark: !!mode, density, hue }, x, y, w, h - 43);
+  const landing = entrance?.landing(performance.now()) ?? 0;
+  draw(Sculpture, 'sculpture', { angle, form, dark: !!mode, density, hue, fan, landing }, x, y, w, h - 43);
   const { p } = g;
   const by = y + h - 22;
   const start = x + w * 0.1;
@@ -272,6 +292,13 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   g.text(t('构建', 'UIs'), pos, a, font, p.ink, 720);
   const end = x + g.text(t('交互式界面', 'in TypeScript'), x, b, font, p.ink, 720);
   g.circle(end + font * 0.2, b + font * 0.33, font * 0.089, p.accent);
+  if (
+    !opening &&
+    !lab.mode &&
+    !motionPreference.matches &&
+    inkBrush.paint(c, site.PR, p.bg, x, a - font * 0.6, mobile ? w : w * 0.5, b - a + font * 1.2)
+  )
+    request();
   const cy = b + font * 0.58 + 29,
     fs = mobile ? 14 : Math.min(18, w / 62);
   g.text(
@@ -1066,6 +1093,11 @@ class Website extends Node<{ version: number }> {
         g.box((w - ww) / 2, h - 79, ww, 46, 12, p.ink);
         g.text(notice, w / 2, h - 56, 14, p.bg, 520, 'center', sans, ww - 20);
       }
+      if (opening) {
+        entrance ??= new Entrance(canvas, w, h, bar);
+        if (entrance.paint(c, p.bg, performance.now())) request();
+        else finishOpening();
+      }
       if (lab.mode) lab.paint(g, w, h, this.PR, !!mode, bar);
       actions = g.actions;
       const a = actions[focus];
@@ -1120,11 +1152,19 @@ canvas.addEventListener('mousemove', (e) => {
   const prev = hit(mouse.x, mouse.y);
   mouse = { x: e.clientX, y: e.clientY };
   const a = hit(mouse.x, mouse.y);
+  if (route === 'home' && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
+    if (!a && !insideArt(mouse.x, mouse.y)) {
+      inkBrush.move(mouse.x, mouse.y);
+      request();
+    }
+    fanTarget = insideArt(mouse.x, mouse.y) ? ((mouse.x - artBounds.x) / artBounds.w) * 2 - 1 : 0;
+  }
   if (a || insideArt(mouse.x, mouse.y) || prev)
     canvas.style.cursor = a ? 'pointer' : insideArt(mouse.x, mouse.y) ? 'grab' : 'default';
   if (a !== prev) request();
 });
 canvas.addEventListener('mouseleave', () => {
+  fanTarget = 0;
   mouse = { x: -1, y: -1 };
   canvas.style.cursor = 'default';
   request();
@@ -1222,12 +1262,31 @@ try {
 } catch {}
 history.scrollRestoration = 'manual';
 readRoute();
+opening = route === 'home' && !motionPreference.matches && !new URL(location.href).searchParams.has('lab');
+for (const event of ['pointerdown', 'keydown', 'resize', 'wheel', 'scroll', 'hashchange']) {
+  window.addEventListener(event, finishOpening, { capture: true, passive: true });
+}
+motionPreference.addEventListener('change', () => {
+  finishOpening();
+  if (motionPreference.matches) {
+    playing = false;
+    fanTarget = fan = 0;
+    inkBrush.clear();
+    request();
+  }
+});
 app.render({ version: 0 });
 lab.fromURL();
 let last = 0;
 function loop(now: number) {
   if (now - last >= 40) {
+    if (fan !== fanTarget) {
+      fan += 0.21 * (fanTarget - fan);
+      if (Math.abs(fan - fanTarget) < 0.002) fan = fanTarget;
+      request();
+    }
     if (
+      !opening &&
       lab.mode !== 'particles' &&
       playing &&
       !dragging &&
