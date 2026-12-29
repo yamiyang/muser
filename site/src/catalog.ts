@@ -1,0 +1,380 @@
+import * as ui from 'muser-ui';
+import { ElementConfig, Element } from 'muser';
+
+export const categories = ['全部', '表单', '基础', '导航', '展示', '反馈'];
+export const colors = ['#f35b21', '#f0a424', '#1c976d', '#3682ed', '#7950db', '#de5181'];
+export const choices = ['产品设计', '前端开发', '数据分析', '内容运营', '其他'];
+export type Example = {
+  key: keyof typeof ui;
+  label: string;
+  group: number;
+  w: number;
+  h: number;
+  initial: any;
+  props: Record<string, unknown>;
+  event?: string;
+  description: string;
+};
+export const demos: Example[] = [
+  {
+    key: 'Input',
+    label: '输入框',
+    group: 1,
+    w: 284,
+    h: 44,
+    initial: '',
+    props: { placeholder: '请输入你的名字' },
+    description: '单行编辑，支持光标定位、选区、剪贴板和中文输入。',
+  },
+  {
+    key: 'Select',
+    label: '选择器',
+    group: 1,
+    w: 284,
+    h: 44,
+    initial: '',
+    props: { options: choices, placeholder: '选择你的工作方向' },
+    description: '点击打开菜单，使用方向键选择，回车确认。',
+  },
+  {
+    key: 'Slider',
+    label: '滑块',
+    group: 1,
+    w: 266,
+    h: 36,
+    initial: 64,
+    props: { min: 0, max: 100, step: 1 },
+    description: '拖动圆点调整数值，支持方向键和 Home、End。',
+  },
+  {
+    key: 'Button',
+    label: '按钮',
+    group: 2,
+    w: 128,
+    h: 42,
+    initial: 0,
+    props: { text: '点击试用' },
+    event: 'action',
+    description: '使用 action 响应点击，可设置 outline 外观。',
+  },
+  {
+    key: 'Switch',
+    label: '开关',
+    group: 1,
+    w: 50,
+    h: 28,
+    initial: true,
+    props: {},
+    description: '在开启和关闭之间切换。',
+  },
+  {
+    key: 'Checkbox',
+    label: '复选框',
+    group: 1,
+    w: 24,
+    h: 24,
+    initial: true,
+    props: {},
+    description: '选中和取消选中，状态由调用方控制。',
+  },
+  {
+    key: 'Textarea',
+    label: '多行文本',
+    group: 1,
+    w: 284,
+    h: 82,
+    initial: '',
+    props: { placeholder: '写下你的想法…', maxLength: 200 },
+    description: '输入多行文字，按回车换行，文本按可用宽度折行。',
+  },
+  {
+    key: 'MultiSelect',
+    label: '多选框',
+    group: 1,
+    w: 284,
+    h: 44,
+    initial: ['产品设计'],
+    props: { options: choices },
+    description: '点击多个选项，按 Esc 或点击菜单外关闭。',
+  },
+  {
+    key: 'InputNumber',
+    label: '数字步进器',
+    group: 1,
+    w: 186,
+    h: 42,
+    initial: 3,
+    props: { min: 0, max: 20 },
+    description: '使用加减按钮或方向键在指定范围内步进。',
+  },
+  {
+    key: 'DatePicker',
+    label: '日期选择器',
+    group: 1,
+    w: 256,
+    h: 44,
+    initial: '',
+    props: {},
+    description: '使用月历选择日期，返回 YYYY-MM-DD 格式的字符串。',
+  },
+  {
+    key: 'RadioGroup',
+    label: '单选组',
+    group: 1,
+    w: 268,
+    h: 38,
+    initial: '居中',
+    props: { options: ['居左', '居中', '居右'] },
+    description: '从一组互斥选项里选择一个值。',
+  },
+  {
+    key: 'ColorPicker',
+    label: '颜色选择器',
+    group: 1,
+    w: 264,
+    h: 36,
+    initial: colors[0],
+    props: { colors },
+    description: '从预设调色板中选择颜色。',
+  },
+  {
+    key: 'Rate',
+    label: '评分',
+    group: 1,
+    w: 183,
+    h: 37,
+    initial: 4,
+    props: { max: 5 },
+    description: '通过点击星形或使用方向键选择评分。',
+  },
+  {
+    key: 'Segmented',
+    label: '分段控制器',
+    group: 3,
+    w: 258,
+    h: 42,
+    initial: '月',
+    props: { options: ['日', '周', '月'] },
+    description: '在一组视图模式间切换。',
+  },
+  {
+    key: 'Tabs',
+    label: '标签页',
+    group: 3,
+    w: 270,
+    h: 44,
+    initial: '概览',
+    props: { options: ['概览', '活动', '设置'] },
+    description: '用 value 绑定当前标签对应的内容。',
+  },
+  {
+    key: 'Steps',
+    label: '步骤条',
+    group: 3,
+    w: 274,
+    h: 58,
+    initial: 1,
+    props: { items: ['创建', '配置', '完成'] },
+    description: '选中某一步，展示当前进度。序号从 0 开始。',
+  },
+  {
+    key: 'Pagination',
+    label: '分页',
+    group: 3,
+    w: 274,
+    h: 37,
+    initial: 2,
+    props: { total: 12 },
+    description: '上一页、下一页及相邻页码。total 是页数。',
+  },
+  {
+    key: 'Breadcrumb',
+    label: '面包屑',
+    group: 3,
+    w: 278,
+    h: 38,
+    initial: 2,
+    props: { items: ['首页', '文档', '指南'] },
+    description: '点击任意层级，返回相应索引。',
+  },
+  {
+    key: 'Link',
+    label: '链接',
+    group: 2,
+    w: 142,
+    h: 34,
+    initial: null,
+    props: { text: '访问 Muser 仓库 ↗', href: 'https://github.com/yamiyang/muser/tree/canvas-site' },
+    description: '打开指定地址，支持 HTTP、HTTPS 和邮件。',
+  },
+  {
+    key: 'Divider',
+    label: '分割线',
+    group: 2,
+    w: 276,
+    h: 32,
+    initial: null,
+    props: { text: '更多内容' },
+    description: '在分割线上绘制居中的短标签。',
+  },
+  {
+    key: 'Badge',
+    label: '徽标',
+    group: 4,
+    w: 80,
+    h: 29,
+    initial: null,
+    props: { text: '运行中' },
+    description: '用文字和颜色标记状态。',
+  },
+  {
+    key: 'Avatar',
+    label: '头像',
+    group: 4,
+    w: 58,
+    h: 58,
+    initial: null,
+    props: { text: 'MY' },
+    description: '显示一至两个字母或汉字。',
+  },
+  {
+    key: 'Progress',
+    label: '进度条',
+    group: 4,
+    w: 254,
+    h: 12,
+    initial: 72,
+    props: { max: 100 },
+    description: '以 value 和 max 计算进度比例。',
+  },
+  {
+    key: 'Collapse',
+    label: '折叠面板',
+    group: 4,
+    w: 278,
+    h: 70,
+    initial: false,
+    props: { title: '什么是 Muser？', text: '用于构建交互界面的 Canvas 组件框架。' },
+    description: '点击标题收起或展开内容。',
+  },
+  {
+    key: 'Alert',
+    label: '提示信息',
+    group: 5,
+    w: 268,
+    h: 48,
+    initial: null,
+    props: { text: '设置已保存', type: 'success' },
+    description: '支持信息、成功、警告和错误四种提示。',
+  },
+  {
+    key: 'Skeleton',
+    label: '骨架屏',
+    group: 5,
+    w: 240,
+    h: 68,
+    initial: null,
+    props: { rows: 3 },
+    description: '在数据加载时显示多行占位。',
+  },
+  {
+    key: 'Dialog',
+    label: '对话框',
+    group: 5,
+    w: 148,
+    h: 42,
+    initial: null,
+    props: { trigger: '打开对话框', title: '保存更改', text: '将当前设置保存为默认配置？' },
+    event: 'onConfirm',
+    description: '点击触发器打开对话框，回车确认或 Esc 取消。',
+  },
+  {
+    key: 'TimePicker',
+    label: '时间选择器',
+    group: 1,
+    w: 246,
+    h: 44,
+    initial: '09:30',
+    props: { minuteStep: 15 },
+    description: '按分钟间隔选择时刻，滚动菜单查看一天中的选项。',
+  },
+  {
+    key: 'Tag',
+    label: '可选标签',
+    group: 4,
+    w: 124,
+    h: 34,
+    initial: true,
+    props: { text: 'Canvas 2D' },
+    description: '点击切换标签的选中状态。',
+  },
+  {
+    key: 'Tooltip',
+    label: '文字提示',
+    group: 5,
+    w: 254,
+    h: 76,
+    initial: null,
+    props: { text: '查看提示', tip: '可以使用 Tab 切换焦点' },
+    description: '鼠标悬停或获取焦点时显示补充信息。',
+  },
+  {
+    key: 'Spinner',
+    label: '加载指示器',
+    group: 5,
+    w: 44,
+    h: 44,
+    initial: null,
+    props: {},
+    description: '循环绘制等待状态。遵循系统减少动态效果偏好。',
+  },
+  {
+    key: 'Tree',
+    label: '树形列表',
+    group: 4,
+    w: 209,
+    h: 81,
+    initial: 'input',
+    props: {
+      items: [
+        {
+          id: 'form',
+          label: '表单组件',
+          children: [
+            { id: 'input', label: '输入框' },
+            { id: 'select', label: '选择器' },
+          ],
+        },
+      ],
+    },
+    description: '点击父节点展开或收起，选择叶节点返回对应 ID。',
+  },
+];
+export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => Element<any>;
+export function snippet(d: Example) {
+  const { key, w, h, initial, props, event } = d;
+  const config = Object.entries(props).map(([k, v]) => '  ' + k + ': ' + JSON.stringify(v) + ',');
+  const controlled = initial !== null && !event && key !== 'Progress';
+  if (event) config.push('  ' + event + ': () => console.log("ok"),');
+  if (initial !== null && !event)
+    config.unshift(
+      '  ' +
+        (key === 'Collapse' ? 'open' : 'value') +
+        ': ' +
+        (controlled ? 'value' : JSON.stringify(initial)) +
+        ','
+    );
+  if (controlled) config.push('  onChange: update,');
+  return [
+    'import { ' + key + " } from 'muser-ui';",
+    '',
+    "const canvas = document.querySelector('canvas')!;",
+    'const field = new ' + key + '({ canvas, width: ' + w + ', height: ' + h + ' });',
+    '',
+    ...(controlled
+      ? ['function update(value: ' + (Array.isArray(initial) ? 'string[]' : typeof initial) + ') {']
+      : []),
+    ...['field.init({', ...config, '});'].map((line) => (controlled ? '  ' : '') + line),
+    ...(controlled ? ['}', 'update(' + JSON.stringify(initial) + ');'] : []),
+  ].join('\n');
+}

@@ -1,0 +1,17 @@
+{
+  "name": "muser-lab",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "test": "npm run build && node verify.mjs",
+    "setup": "npm --prefix .. run setup"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.60.0",
+    "typescript": "4.9.5",
+    "muser": "file:..",
+    "muser-ui": "file:../../muser-ui",
+    "muser-table": "file:../../muser-table"
+  }
+}

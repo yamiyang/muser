@@ -1,27 +1,65 @@
-name: Canvas regression
+name: Canvas CI
 on:
+  push:
+    branches: [master]
   pull_request:
+    branches: [master]
   workflow_dispatch:
-
+  schedule:
+    - cron: '19 * * * *'
 permissions:
   contents: read
 
 jobs:
-  visual:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      test: ${{ steps.compare.outputs.test }}
+    steps:
+      - id: compare
+        name: Skip scheduled builds when all deployed revisions are current
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            for repo in muser muser-ui muser-table; do
+              sha=$(git ls-remote --exit-code "https://github.com/yamiyang/$repo.git" refs/heads/master | cut -f1)
+              echo "$repo $sha"
+            done > latest.txt
+            if curl -fsS --max-time 20 https://yamiyang.github.io/muser/revisions.txt -o live.txt && cmp -s latest.txt live.txt; then
+              echo 'test=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo 'test=true' >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
+    uses: ./.github/workflows/suite.yml
+    with:
+      publish: ${{ github.repository == 'yamiyang/muser' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
+
+  deploy:
+    needs: tests
+    if: github.repository == 'yamiyang/muser' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22.x"
-      - run: npm ci
-      - run: npm ci --prefix test/visual
-      - run: npm run browser --prefix test/visual -- --with-deps
-      - run: npm run check
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: canvas-diffs
-          path: test/visual/results/
-          if-no-files-found: ignore
+      - id: head
+        name: Skip superseded commits
+        run: |
+          latest=$(git ls-remote --exit-code https://github.com/yamiyang/muser.git refs/heads/master | cut -f1)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then echo 'current=true' >> "$GITHUB_OUTPUT"; fi
+      - id: pages
+        if: steps.head.outputs.current == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

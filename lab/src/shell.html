@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Muser Lab · 库存明细</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #192e29;
+      background: #f6f8f7;
+      font: 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    header {
+      border-bottom: 1px solid #dfe7e2;
+      background: white;
+    }
+    nav,
+    main {
+      width: min(1240px, 94%);
+      margin: auto;
+    }
+    nav,
+    .flex,
+    .actions,
+    .brand,
+    .tabs,
+    .stats,
+    .tools,
+    .summary,
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    nav {
+      height: 68px;
+      gap: 44px;
+    }
+    .brand {
+      font: 700 20px Arial;
+      letter-spacing: -0.7px;
+      gap: 9px;
+    }
+    .tabs {
+      gap: 26px;
+      height: 100%;
+    }
+    .tabs button {
+      height: 100%;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      background: none;
+      padding: 3px 3px 0;
+      color: #637571;
+    }
+    .tabs button[aria-selected='true'] {
+      border-color: #147259;
+      color: #11634e;
+      font-weight: 600;
+    }
+    .legend {
+      margin-left: auto;
+      font: 12px ui-monospace, monospace;
+      color: #546963;
+    }
+    .legend i {
+      height: 7px;
+      width: 7px;
+      background: #2ba771;
+      border-radius: 50%;
+      box-shadow: 0 0 0 4px #e4f6ec;
+    }
+    main {
+      padding: 34px 0 24px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      letter-spacing: -0.6px;
+      font-size: 28px;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    p {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #627470;
+    }
+    .stats,
+    .summary {
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .card {
+      border-radius: 14px;
+      overflow: hidden;
+      background: white;
+      border: 1px solid #dfe6e2;
+      box-shadow: 0 3px 10px #1e483605;
+      margin-top: 24px;
+    }
+    .tools {
+      padding: 16px 20px;
+      flex-wrap: wrap;
+    }
+    input,
+    select,
+    .small {
+      height: 36px;
+      border: 1px solid #dbe4df;
+      background: white;
+      border-radius: 8px;
+      font-size: 13px;
+      padding: 0 12px;
+    }
+    input {
+      padding-left: 34px;
+      width: 240px;
+    }
+    input::placeholder {
+      color: #86958f;
+    }
+    .search {
+      position: relative;
+    }
+    .search svg {
+      position: absolute;
+      top: 10px;
+      left: 11px;
+      color: #71857c;
+    }
+    .right {
+      margin-left: auto;
+    }
+    canvas {
+      display: block;
+    }
+    button.wrap {
+      padding: 0;
+      border: none;
+      background: none;
+      border-radius: 7px;
+    }
+    button:focus-visible,
+    input:focus,
+    select:focus,
+    .viewport:focus-visible {
+      outline: 2px solid #2ba483;
+      outline-offset: -2px;
+    }
+    .summary {
+      padding: 12px 18px;
+      color: #637670;
+      font-size: 13px;
+      border-top: 1px solid #e4ebe7;
+    }
+    .small {
+      height: 30px;
+      border-radius: 6px;
+    }
+    .small:hover {
+      background: #f0f6f2;
+    }
+    .scroller {
+      overflow-x: auto;
+    }
+    .grid {
+      min-width: 1020px;
+      position: relative;
+    }
+    .viewport {
+      overflow-y: scroll;
+      height: clamp(320px, calc(100vh - 420px), 740px);
+      position: relative;
+      overscroll-behavior: contain;
+    }
+    #spacer {
+      position: relative;
+    }
+    #rows {
+      position: sticky;
+      top: 0;
+    }
+    #empty {
+      padding: 80px;
+      text-align: center;
+      color: #687a75;
+    }
+    #footnote {
+      font-size: 12px;
+      text-align: right;
+      margin: 12px 4px 0;
+      color: #72857e;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(305px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .gallery article {
+      margin: 0;
+      padding: 22px;
+    }
+    .sample {
+      height: 116px;
+      background: #f7f9f8;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      margin-top: 16px;
+    }
+    .gallery code {
+      color: #13634f;
+      font-weight: 500;
+    }
+    @media (max-width: 720px) {
+      .gallery {
+        grid-template-columns: 1fr;
+      }
+      .legend {
+        display: none;
+      }
+      nav {
+        gap: 18px;
+      }
+      .tabs {
+        gap: 12px;
+      }
+      main {
+        padding-top: 20px;
+      }
+      .tools {
+        padding: 12px;
+      }
+      .right {
+        margin-left: 0;
+      }
+      input {
+        width: 180px;
+      }
+      .summary {
+        gap: 8px;
+      }
+      .brand {
+        font-size: 17px;
+      }
+      .stats h1 {
+        font-size: 23px;
+      }
+    }
+  </style>
+  <header>
+    <nav>
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="9" fill="#135e4a" />
+          <path d="M6 22V10l10 9 10-9v12" stroke="#d4ff9d" stroke-width="3.4" stroke-linejoin="round" />
+          <path d="m11 8 5 4.5L21 8" stroke="white" stroke-width="2.3" /></svg
+        >Muser Lab
+      </div>
+      <div class="tabs">
+        <button id="tableTab" aria-selected="true">虚拟表格</button
+        ><button id="galleryTab" aria-selected="false">组件库</button>
+      </div>
+      <div class="legend"><i></i>Canvas 2D</div>
+    </nav>
+  </header>
+  <main>
+    <section id="tablePage">
+      <div class="stats">
+        <div>
+          <h1>库存明细</h1>
+          <p>模拟商品数据 · 点击表头排序，勾选商品后可导出清单。</p>
+        </div>
+        <div class="actions">
+          <select id="count" aria-label="数据规模">
+            <option value="1000">1,000 行</option>
+            <option value="10000">10,000 行</option>
+            <option value="100000" selected>100,000 行</option>
+          </select>
+          <button class="wrap" id="export" aria-label="导出 CSV"><canvas id="save"></canvas></button>
+        </div>
+      </div>
+      <section class="card">
+        <div class="tools">
+          <label class="search"
+            ><svg viewBox="0 0 20 20" width="16" height="16" stroke="currentColor" stroke-width="1.8" fill="none">
+              <circle cx="8" cy="8" r="6" />
+              <path d="m13 13 5 5" /></svg
+            ><input id="query" type="search" placeholder="搜索商品名称或 SKU" aria-label="搜索商品名称或 SKU"
+          /></label>
+          <select id="store" aria-label="仓库">
+            <option value="">全部仓库</option>
+            <option>上海仓</option>
+            <option>杭州仓</option>
+            <option>北京仓</option>
+            <option>深圳仓</option>
+          </select>
+          <div class="flex right">
+            <button id="lowToggle" class="wrap" role="switch" aria-checked="false" aria-label="只看低库存">
+              <canvas id="low"></canvas></button
+            >只看低库存
+          </div>
+        </div>
+        <div class="scroller">
+          <div class="grid">
+            <canvas id="head" aria-label="商品列标题，可点击商品、库存及单价排序"></canvas>
+            <div class="viewport" tabindex="0" aria-label="库存数据，可使用方向键或翻页键滚动">
+              <div id="spacer"><canvas id="rows" aria-label="模拟商品库存表"></canvas></div>
+            </div>
+            <div id="empty" hidden>没有匹配的商品</div>
+          </div>
+        </div>
+        <div class="summary">
+          <div id="range" aria-live="polite"></div>
+          <div class="flex">
+            <span id="selection"></span><button class="small" id="clear">清空选择</button
+            ><button class="small" id="start">回到顶部 ↑</button>
+          </div>
+        </div>
+      </section>
+      <div id="footnote"></div>
+    </section>
+    <section id="gallery" hidden>
+      <h1>组件库</h1>
+      <p>六个来自 muser-ui 的 Canvas 组件。在下方试用点击、切换与悬停。</p>
+      <div id="cards" class="gallery"></div>
+    </section>
+  </main>
+  <script>
+    /*bundle*/
+  </script>
+</html>
