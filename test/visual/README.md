@@ -8,7 +8,7 @@ npm run test:visual
 npm run test:visual -- moved-child
 ```
 
-每个场景单独打开一个 Chromium 页面。测试固定 DPR 为 1，使用 sRGB，读取 Canvas 原始 PNG。先检查宽高，再逐像素比较解码后的 RGBA，任何一个通道不同都会失败。测试不会比较页面边距，也不会因为 PNG 压缩方式改变而失败。
+每个场景单独打开一个 Chromium 页面。浏览器默认 DPR 为 1，场景可单独指定像素比，使用 sRGB，读取 Canvas 原始 PNG。先检查宽高，再逐像素比较解码后的 RGBA，任何一个通道不同都会失败。测试不会比较页面边距，也不会因为 PNG 压缩方式改变而失败。
 
 ## 看懂失败
 
@@ -57,5 +57,7 @@ export default function draw(canvas: HTMLCanvasElement) {
 | props-layers | 同一子组件多次复用、参数变化与遮挡顺序 |
 | child-update | 同一组件贴到两个位置，更新后两处同步变化 |
 | moved-child | 同一任务内连续移动和变色，旧位置不应再出现 |
+| direct-slot | 显式 DPR 2 下，首次出现的插槽和不触发父级重画的直接更新 |
+| layer-order | 底层更新后，缓存的前景仍按声明顺序覆盖在上方 |
 
-逻辑测试保留在 `test/render.test.ts` 和 `test/rect.test.ts`。安装根目录开发依赖后运行 `npm test -- --runInBand`，检查绘制顺序、条件依赖、异常恢复、帧调度与鼠标事件。像素比较验证最终画面，逻辑断言验证中间执行过程。
+逻辑测试保留在 `test/runtime.test.ts`、`test/render.test.ts` 和 `test/rect.test.ts`。安装根目录开发依赖后运行 `npm test -- --runInBand`，检查绘制顺序、条件依赖、异常恢复、帧调度与鼠标事件。像素比较验证最终画面，逻辑断言验证中间执行过程。

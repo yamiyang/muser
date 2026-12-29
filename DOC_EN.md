@@ -1,3 +1,5 @@
+> 旧版设计记录。新版接口与行为见[迁移说明](README_CN.md)。
+
 # Muser <a href="https://www.npmjs.com/package/muser">   <img src="https://img.shields.io/npm/v/muser"/> </a>  [English](https://github.com/ymssx/muse/blob/master/README.md)
 
 Muser is a canvas-based component framework for building complex UIs. 

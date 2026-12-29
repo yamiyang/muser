@@ -7,6 +7,7 @@ export default function Home() {
   const el = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (!el.current) return;
     const muse = new Muser([
       new Wrapper({
         canvas: el.current,
@@ -14,8 +15,9 @@ export default function Home() {
         height: 1000,
       }),
     ]);
-  
+
     muse.render();
+    return () => muse.destroy();
   }, []);
 
   return (

@@ -1,19 +1,14 @@
-import Element from '../element';
+import type { Element } from '../element';
 
-export const currentRenderElementStack: Element[] = [];
-
-export const setCurrentRenderElement = (element: Element) => {
-  currentRenderElementStack.push(element);
-};
-
-export const getCurrentRenderElement = () => {
-  const len = currentRenderElementStack.length;
-  if (!len) {
-    return null;
+// Synchronous scope. A nested paint always restores its caller, including on failure.
+let owner: Element | null = null;
+export const getCurrentRenderElement = () => owner;
+export function withOwner<T>(next: Element, task: () => T): T {
+  const previous = owner;
+  owner = next;
+  try {
+    return task();
+  } finally {
+    owner = previous;
   }
-  return currentRenderElementStack[len - 1];
-};
-
-export const exitCurrentRenderElement = () => {
-  currentRenderElementStack.pop();
-};
+}

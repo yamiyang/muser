@@ -1,0 +1,33 @@
+import { Canvas, isDOM } from './types';
+
+export function allocate(): Canvas {
+  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(1, 1);
+  if (typeof document !== 'undefined') return document.createElement('canvas');
+  throw new Error('Rendering requires a canvas or OffscreenCanvas');
+}
+
+export function resize(canvas: Canvas, width: number, height: number, scale: number) {
+  if (![width, height, scale].every(Number.isFinite) || width < 0 || height < 0 || scale <= 0)
+    throw new RangeError('Invalid canvas dimensions or pixel ratio');
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  if (isDOM(canvas)) {
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+  }
+}
+
+export function context(canvas: Canvas, alpha: boolean) {
+  const ctx = canvas.getContext('2d', { alpha });
+  if (!ctx) throw new Error('Canvas 2D context is unavailable');
+  return ctx as CanvasRenderingContext2D;
+}
+
+export function saved<T>(ctx: CanvasRenderingContext2D, fn: () => T): T {
+  ctx.save();
+  try {
+    return fn();
+  } finally {
+    ctx.restore();
+  }
+}

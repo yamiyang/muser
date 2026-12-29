@@ -1,4 +1,4 @@
-import Element from '../element';
+import type { Element } from '../element';
 
 export interface Position {
   x: number;
@@ -6,45 +6,26 @@ export interface Position {
   w: number;
   h: number;
 }
-export const haveOverlay = (a: Position, b: Position) => {
-  const atRightOrTop = (a: Position, b: Position) => {
-    return a.x - b.x >= b.w || a.y - b.y >= b.h;
-  };
-  return !(atRightOrTop(a, b) || atRightOrTop(b, a));
-};
+export function haveOverlay(a: Position, b: Position) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
 
-export const getPosition = (element: Element): Position => {
-  return {
-    x: 0,
-    y: 0,
-    w: element.config.width,
-    h: element.config.height,
-  };
-};
+export interface Placement {
+  child: Element;
+  x: number;
+  y: number;
+  radians: number;
+  plain: boolean;
+  nested: readonly Placement[];
+}
 
-/**
- * we will obtain a render-tree while traversing the element-tree,
- * which records the coverage relationship between elements.
- */
-
-// preorder traversal
-export const DLR = (tree: Element, handler: (element: Element) => boolean) => {
-  const hit = handler(tree);
-  if (hit) {
-    tree.$.childList?.forEach((child) => {
-      DLR(child, handler);
-    });
-  }
-};
-
-export const checkOverlay = (element: Element) => {
-  if (!element.$.father) return;
-  for (const brother of element.$.father.$.childList) {
-    if (brother === element) break;
-    DLR(brother, (child) => {
-      const checkRes = haveOverlay(getPosition(element), getPosition(child));
-      if (checkRes) child.$.updater.addCoverElement(element);
-      return checkRes;
-    });
-  }
-};
+export function localPoint(p: Placement, x: number, y: number) {
+  const dx = x - p.x,
+    dy = y - p.y;
+  const c = Math.cos(p.radians),
+    s = Math.sin(p.radians);
+  const u = dx * c + dy * s,
+    v = dy * c - dx * s;
+  const { width, height } = p.child.config;
+  return u >= 0 && u < width && v >= 0 && v < height ? { x: u, y: v } : null;
+}

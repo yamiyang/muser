@@ -1,216 +1,42 @@
-# Muser
+# Muser · Canvas 组件引擎
 
-<a href="https://www.npmjs.com/package/muser">
-  <img src="https://img.shields.io/npm/v/muser"/>
-</a>
+这是本地开发版本。使用 Node.js 22，在本目录执行 `npm ci`、`npm run test:visual:setup` 和 `npm run check`。构建结果在 `dist/`。本目录的测试可独立运行。
 
-[English](https://github.com/ymssx/muse/blob/master/README.md)
-
-构建复杂UI的Canvas组件化框架.
-
-- 组件化
-- 高性能
-- 易于使用
-
-## 渲染测试
-
-首次运行 `npm run test:visual:setup`，之后执行 `npm run test:visual`。参见[画布测试、差异图和基准更新说明](test/visual/README.md)。
-
-## 安装
-
-```shell
-npm install muser
-```
-
-或者
-
-```shell
-yarn add muser
-```
-
-## 使用
-
-我们将制作一个简单的俄罗斯方块游戏，来简单地演示如何使用Muse构建你的应用。
-
-### 创建第一个组件
-
-首先我们创建一个容器组件。这个组件将在`render`方法中绘制一个实体矩形，作为我们应用的背景。
-
-```js
-import { Element } from 'muser';
-
-class Container extends Element {
-  // 自定义组件的内容
-  render() {
-    return (context) => {
-      context.fillStyle = '#DDDDDD';
-      context.fillRect(0, 0, 300, 1000);
-    }
-  }
-}
-```
-
-`render`方法需要返回一个绘制函数，参数为Canvas上下文`context`，你可以使用它进行自定义的Canvas画布绘制。
-
-### 给组件传递参数
-
-我们来创建第二个组件吧。这次我们要给组件`Container`内部添加一个积木元素。以“田”字积木为例：
-
-```js
-class Block extends Element {
-  render({ props }) {
-    return (context) => {
-      // 约定需要外部传递的参数
-      const { boxColor } = props;
-
-      context.fillStyle = boxColor || 'blue';
-      context.fillRect(0, 0, 49, 49);
-      context.fillRect(51, 0, 100, 49);
-      context.fillRect(0, 51, 49, 100);
-      context.fillRect(51, 51, 100, 100);
-    };
-  }
-}
-```
-
-我们得到了一个默认蓝色的“田字”积木组件`Block`。在引用这个组件时，我们可以传递`boxColor`参数，在`render`方法里我们从`props`中可以读取到这个参数，这样就可以根据外部需要来动态上色了。
-
-实际上，在实例化组件`Block`时，我们会在内部维护一个`Offscreen Canvas`来缓存组件的内部状态，这样在没有必要时（比如`boxColor`没有更新时），我们无需重复执行render方法进行视图绘制。
-
-### 组件的引用
-
-Muse是一个组件化的框架，这意味着我们可以轻松的引用其它的组件来构建复杂应用。
-
-我们在最开始的`Container`组件中引用组件`Block`吧！
-
-我们需要对组件进行修改：
-
-```js
-import { Element } from 'muser';
-
-class Container extends Element {
-  // 在这里引用其它组件，并指定尺寸
-  block = new Block({ width: 100, height: 100 });
-
-  render({ childs }) {
-    // 从childs中访问上面指定的组件
-    const { block } = childs;
-
-    return (context) => {
-      context.fillStyle = '#DDDDDD';
-      context.fillRect(0, 0, 300, 1000);
-
-      block({
-        boxColor: 'green', // 传递的参数
-      })
-        .process(({ context }) => {
-          // 后处理，可以对block组件的视图进行二次绘制
-        })
-        .paste({
-          x: 0, // 在父组件中粘贴的x坐标
-          y: 0, // 在父组件中粘贴的y坐标
-        });
-    };
-  }
-}
-```
-
-按照上面的方式引用后，我们可以对引用组件进行二次加工，最后使用`paste`方法进行视图粘贴。
-
-### 让视图动起来
-
-Muse是一个数据驱动的框架，当数据更新时，我们会自动驱使对应的组件进行视图更新。但是当组件没有必要更新时，我们会直接使用`Offscreen Canvas`中缓存的视图，以防止没有必要的重复绘制。另外，我们会尽可能地进行组件的局部渲染，来最大化框架的更新效率。
-
-每个组件都有自己的内部状态，这个状态使用`State`对象来进行维护。要想让视图动起来，那么首先要让数据“动”起来。
-
-按照我们的目标，我们需要让“田”字积木缓缓落下。在组件`Container`中，我们在子组件实例的`paste`方法中指定了粘贴的位置`(0, 0)`，现在我们做以下改造：
-
-```js
-import { Element } from 'muser';
-
-class Container extends Element {
-  block = new Block({ width: 100, height: 100 });
-
-  // 内部状态，初始值
-  state = {
-    y: 0,
-  };
-
-  // 生命周期，实例被初始化
-  created() {
-    setTimeout(() => {
-      // 将内部状态y的值增加50
-      this.setState({
-        y: 50,
-      });
-    }, 1000);
-  }
-
-  render({ childs, state }) {
-    const { block } = childs;
-
-    return (context) => {
-      // 读取内部状态state
-      const { y } = state;
-
-      context.fillStyle = '#DDDDDD';
-      context.fillRect(0, 0, 300, 1000);
-
-      block({
-        boxColor: 'green',
-      })
-        .paste({
-          x: 100,
-          y,  // 动态调整坐标，随着state下降
-        });
-    };
-  }
-}
-```
-
-我们维护了一个内部状态`y`，当`y`改变的时候，`block`的粘贴位置也跟着改变。
-
-这个过程中，因为内部状态改变，组件`container`会被自动重绘，而子组件`block`由于参数`boxColor`没有发生更改，因此子组件不需要重绘。这样我们高效的完成了组件树的一次更新。
-
-### 挂载到页面中
-
-最外层的容器`Container`需要挂载到一个真实的`Canvas`元素上才能生效。依照下面的代码，你需要手动给它指定一个`HTMLCanvasElement`节点，同时设置它的绘制范围。
+## 第一个组件
 
 ```ts
-import { Muse } from 'muser';
-import Container from 'src/components/container';
+import { Element, Muser, type Brush } from 'muser';
 
-const app = new Muse([
-  new Container({
-    canvas: document.querySelector('#main'),
-    width: 300,
-    height: 300,
-  }),
-]);
+class Meter extends Element<{color: string}> {
+  state = { value: 0.3 };
+  render() {
+    return ({ rect }: Brush) => {
+      rect([0, 0, '100%', '100%'], {fillStyle:'#e5ede8'});
+      rect([0, 0, this.state.value * this.config.width, '100%'], {fillStyle:this.props.color});
+    };
+  }
+}
 
-app.render();
+const meter = new Meter({canvas: document.querySelector('canvas')!, width: 240, height: 12});
+const app = new Muser([meter]);
+app.render({color:'#146953'});
+await meter.setState({value: 0.7});
+// 页面卸载时调用 app.destroy()
 ```
 
-可以看到，我们的`Muse`构造函数接收一个组件数组，这意味着你可以指定多个根级组件来实现多图层渲染。
+## 组件和重绘
 
-最后，对我们的`Muse`实例`app`使用`render`方法，整个应用就开始运转起来了！
+- `render()` 返回绘制函数或数组。请在返回的函数内读取 `props`、`state` 或 `data`。框架追踪顶层键，更新嵌套对象时请传新引用。传入的属性按键合并，显式传入 `undefined` 可清除旧值。
+- `useElement(Component, {key, width, height})` 获取工厂，调用 `factory(props).paste({x, y})` 绘制。支持连续贴图、`slot`、`process` 和 `rotate({angle})`，旋转以弧度计，原点为贴图左上角。动态集合需要稳定键。
+- 每个绘制函数负责自己的完整画面。多个函数使用透明离屏图层，只重新执行依赖发生变化的函数，再按声明顺序合成。多层绘制应通过传入的 Brush 获取当前上下文。大面积图层会增加显存占用。
+- `cache: false` 每次贴图都执行绘制。`direct: true` 表示调用者保证上方没有额外笔刷内容遮挡。本版只对根画布中单次出现、最后贴入、不透明、无旋转和后处理的子组件尝试直接更新，其余情况沿父链重绘。逻辑尺寸按 `pixelRatio` 映射到物理像素。字体可写 `14pr sans-serif`。
+- `setState` 返回 Promise，同一根组件的多次更新合并到一帧。没有订阅该字段时只写入值。动画 `smoothState(target, ms)` 和 `infiniteState(steps)` 都返回停止函数。无限动画按帧递增数值字段。
+- `addEventListener` 返回取消监听函数。用 `in`、`out` 处理悬停，点击事件的 `x` 和 `y` 是局部坐标。可调用 `event.stopPropagation()`。
+- `app.use(app => cleanup)` 注册插件。同一插件只初始化一次，销毁时反序清理。Worker 通过 `new WorkerBridge(url, {tile:canvas})` 转移画布，在线程内创建 `new Muser([new Tile({canvas:'tile',width:240,height:12})])`，主线程调用 `bridge.render(props)`。DOM 事件不会跨线程自动转发。
+- `created` 在首次绘制前执行，此时子类字段已初始化。随后调用 `beforeRender` 和 `rendered`，重绘后调用 `updated`。销毁时执行 `destroyed`。组件自行创建的定时器需要自行清理。
 
-### 使用WebWorker离屏渲染
+## 迁移与测试
 
-相比于DOM渲染，`Canvas`应用的一大优势是，我们可以使用`WebWorker`来进行离屏渲染，渲染程序不会堵塞主程序。
+保留 `Element`、`Muse`、`Muser`、`Brush`、`useElement` 和 `ElementConfig` 入口。原先的内部 `$` 字段、深层源码路径与跨帧累积绘制不再兼容。多次 `init` 的绘制函数应能独立还原当前画面。新的依赖锁使用 npm。旧的实验代码和设计记录可在 Git 历史中查阅。
 
-在Muse中，我们可以轻松支持这一模式，仅仅需要新增一个文件：
-
-```js
-import { WorkerBridge } from 'muser';
-
-const canvas = document.querySelector('#main');
-const bridge = new WorkerBridge(
-  'src/canvas-app.js',
-  { wrapper: canvas },
-);
-
-bridge.render();
-```
-
-我们可能需要使用`Webpack`等打包工具来将应用合并为一个单文件，然后在WorkerBridge中引用，然后为它绑定一个真实的`Canvas`节点，我们会自动在worker线程中进行`Offscreen Canvas`的渲染，并在合适的时机同步到真实的`Canvas`中。
+[查看基准图、差异图和新增测试的方法](test/visual/README.md)

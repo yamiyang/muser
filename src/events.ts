@@ -1,0 +1,77 @@
+import type { Element } from './element';
+import { isDOM } from './types';
+import { localPoint, Placement } from './render/renderTree';
+
+export interface ElementEvent {
+  name: string;
+  event: Event;
+  x: number;
+  y: number;
+  type: 'trigger' | 'bubble';
+}
+export type Listener = (event: ElementEvent) => void;
+type Point = { x: number; y: number };
+type Hits = Map<Element, Point>;
+
+export class Events {
+  private listeners = new Map<string, Set<Listener>>();
+  on(name: string, listener: Listener) {
+    const group = this.listeners.get(name) ?? new Set<Listener>();
+    this.listeners.set(name, group);
+    group.add(listener);
+    return () => {
+      group.delete(listener);
+    };
+  }
+  emit(event: ElementEvent) {
+    this.listeners.get(event.name)?.forEach((listener) => listener(event));
+  }
+  clear() {
+    this.listeners.clear();
+  }
+}
+
+function visit(node: Element, children: readonly Placement[], point: Point, event: Event, hits: Hits) {
+  let bubble = false;
+  for (let i = children.length - 1; i >= 0; i--) {
+    const p = children[i];
+    const local = localPoint(p, point.x, point.y);
+    if (!local || p.child.disposed) continue;
+    hits.set(p.child, local);
+    visit(p.child, p.nested, local, event, hits);
+    bubble = true;
+    if (event.cancelBubble) return;
+  }
+  node.events.emit({ ...point, event, name: event.type, type: bubble ? 'bubble' : 'trigger' });
+}
+
+export function connect(root: Element) {
+  const canvas = root.canvas;
+  if (!isDOM(canvas)) return () => {};
+  let overRoot = false;
+  let previous: Hits = new Map();
+  const handle = (event: MouseEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    const hits: Hits = new Map();
+    const point = {
+      x: (event.clientX - rect.left) * (rect.width ? root.config.width / rect.width : 1),
+      y: (event.clientY - rect.top) * (rect.height ? root.config.height / rect.height : 1),
+    };
+    if (event.type !== 'mouseleave') visit(root, root.view.placements, point, event, hits);
+    if (event.type === 'mouseleave') root.events.emit({ ...point, event, name: 'mouseleave', type: 'trigger' });
+    for (const [node, pos] of previous)
+      if (!hits.has(node)) node.events.emit({ ...pos, event, name: 'out', type: 'trigger' });
+    for (const [node, pos] of hits)
+      if (!previous.has(node)) node.events.emit({ ...pos, event, name: 'in', type: 'trigger' });
+    const inside = event.type !== 'mouseleave';
+    if (inside !== overRoot) root.events.emit({ ...point, event, name: inside ? 'in' : 'out', type: 'trigger' });
+    overRoot = inside;
+    previous = hits;
+  };
+  const names = ['click', 'dblclick', 'mousedown', 'mouseup', 'mousemove', 'mouseleave', 'wheel'] as const;
+  for (const name of names) canvas.addEventListener(name, handle, { passive: false });
+  return () => {
+    for (const name of names) canvas.removeEventListener(name, handle);
+    previous.clear();
+  };
+}

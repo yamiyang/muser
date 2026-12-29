@@ -1,14 +1,39 @@
-import Element from './element';
-import env, { ENV } from './utils/env';
-import { addEventListener } from './worker/message';
-import { Data } from './const/common';
+import type { Element } from './element';
+import type { Dispose, Values } from './types';
+import { receive } from './worker/bridge';
 
-export default class Muse {
-  constructor(public childs: Element[]) {
-    if (env === ENV.worker) addEventListener(this);
-  }
+export type Plugin = (app: Muse) => void | Dispose;
 
-  render(props: Data = {}) {
-    this.childs.forEach((element) => element.init(props));
+export class Muse {
+  private extensions = new Map<Plugin, Dispose>();
+  private disconnect?: Dispose;
+  private closed = false;
+  constructor(readonly childs: Element[]) {
+    if (childs.some((node) => typeof node.config.canvas === 'string')) this.disconnect = receive(this);
   }
+  render(props: Values = {}) {
+    if (this.closed) throw new Error('Application has been destroyed');
+    for (const node of this.childs) node.init(props);
+  }
+  use(plugin: Plugin) {
+    if (this.closed) throw new Error('Application has been destroyed');
+    if (!this.extensions.has(plugin)) {
+      const cleanup = plugin(this);
+      this.extensions.set(plugin, () => {
+        if (cleanup) cleanup();
+      });
+    }
+    return this;
+  }
+  destroy() {
+    if (this.closed) return;
+    this.closed = true;
+    this.disconnect?.();
+    for (const dispose of Array.from(this.extensions.values()).reverse()) dispose();
+    this.extensions.clear();
+    this.childs.forEach((node) => node.destroy());
+  }
+}
+export function usePlugin(app: Muse, plugin: Plugin) {
+  return app.use(plugin);
 }

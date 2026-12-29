@@ -1,118 +1,120 @@
-import { Data, CanvasElement, RenderFunction } from './const/common';
-import { ElementConfig, ElementConfigExtend } from './const/element';
-import { Default } from './const/default';
-import { renderSlot, updateElementTree } from './render/render';
-import { getPropsProxy, setChildProxy, setCanvasProxy } from './utils/proxy';
-import { setState, smoothState, infiniteState, reactiveState } from './render/state';
-import { ElementPrivateProps, initElementPrivateProps } from './utils/element-private-props';
-import ChildProxy from './render/child';
-import { addEventListener, EventCallBack, listenEvent } from './event/index';
-import getBrush, { Brush } from './canvas-api/index';
-import { updateProps } from './render/updateCheck';
-import { bindCanvas } from './utils/canvas';
+import { createBrush, Brush } from './brush';
+import { Factory, factory } from './children';
+import { connect, Events, Listener } from './events';
+import { View } from './render/view';
+import { Motion } from './render/frames';
+import { allocate } from './surface';
+import { Canvas, ElementConfig, isDOM, Painter, Values } from './types';
 
-export default abstract class Element<T extends Object = Object> {
-  /**
-   * private status of component
-   * do not use '$' to name your component methods
-   */
-  $: ElementPrivateProps<T> = initElementPrivateProps<T>(this);
+export abstract class Element<P extends object = object> {
+  readonly view: View = new View(this);
+  readonly events = new Events();
+  readonly props = this.view.props.proxy as P;
+  state: Values = {};
+  get data() {
+    return this.state;
+  }
+  readonly childMap: Record<string, Element> = Object.create(null);
+  readonly childs = new Proxy<Record<string, Factory<Values>>>(Object.create(null), {
+    get: (_, key: string) => {
+      const child = this.childMap[key] ?? Reflect.get(this, key);
+      if (!(child instanceof Element)) throw new Error('Unknown child: ' + key);
+      this.childMap[key] = child;
+      return factory(this, child);
+    },
+  });
+  readonly config: ElementConfig & {
+    width: number;
+    height: number;
+    alpha: boolean;
+    cache: boolean;
+    direct: boolean;
+    pixelRatio: number;
+  };
+  readonly brush: Brush;
+  disposed = false;
+  private disconnect?: () => void;
+  private motion = new Motion(
+    () => this.state,
+    (patch) => this.setState(patch)
+  );
 
-  public props: T;
-  public state: Data = {};
-  public data: Data = {};
-  public canvas: CanvasElement;
-  public childs: { [name: string]: (props: Data, config?: ElementConfigExtend) => ChildProxy<Object> } = {};
-  public childMap: { [name: string]: Element } = {};
-  public brush: Brush;
-  public config: ElementConfig;
-
-  // canvas render method
-  abstract render(element: ThisType<T>): RenderFunction | RenderFunction[];
-  public slot(name = 'default') {
-    renderSlot(this, name);
+  constructor(config: ElementConfig = {}) {
+    const { canvas } = config;
+    const scale = config.pixelRatio ?? globalThis.devicePixelRatio ?? 1;
+    const provided = typeof canvas === 'object' ? canvas : undefined;
+    this.config = {
+      ...config,
+      width: config.width ?? (provided?.width ?? 0) / scale,
+      height: config.height ?? (provided?.height ?? 0) / scale,
+      alpha: config.alpha ?? false,
+      cache: config.cache ?? true,
+      direct: config.direct ?? false,
+      pixelRatio: scale,
+    };
+    this.brush = createBrush(this);
+    if (typeof canvas !== 'string') this.attach(provided ?? allocate());
   }
 
-  // lifecycle methods
+  abstract render(element: this): Painter | Painter[];
   created?(): void;
   beforeRender?(): void;
   rendered?(): void;
   updated?(): void;
   destroyed?(): void;
 
-  public setState(newState: Data) {
-    return setState(newState, this);
+  get canvas() {
+    return this.view.canvas;
   }
-
-  /**
-   * smoothly change the state in during time
-   */
-  public smoothState(newState: Data, during: number) {
-    return smoothState(newState, during, this);
-  }
-
-  /**
-   * infinity increase the state with steps
-   */
-  public infiniteState(newState: Data) {
-    return infiniteState(newState, this);
-  }
-
-  public addEventListener(eventName: string, callback: EventCallBack) {
-    return addEventListener(this, eventName, callback);
-  }
-
-  public changeCursor(cursor: string) {
-    if (this.$.root && this.$.root.canvas instanceof HTMLCanvasElement) {
-      this.$.root.canvas.style.cursor = cursor;
-    }
-  }
-
   get context() {
-    const { alpha } = this.config;
-    return this.canvas.getContext('2d', { alpha }) as CanvasRenderingContext2D;
+    return this.view.ctx;
   }
-
   get PR() {
-    return window.devicePixelRatio;
+    return this.config.pixelRatio;
   }
-
-  init(props: T) {
-    updateProps(this, props || {});
-    updateElementTree(this);
+  attach(canvas: Canvas) {
+    this.disconnect?.();
+    this.view.attach(canvas);
+    this.disconnect = connect(this);
   }
-
+  init(props: P) {
+    if (this.disposed) throw new Error('Cannot render a destroyed element');
+    this.view.render(props ?? {});
+  }
+  setState(patch: Values) {
+    return this.view.update(patch);
+  }
+  smoothState(target: Values, duration: number) {
+    return this.motion.start(target, duration);
+  }
+  infiniteState(steps: Values) {
+    return this.motion.start(steps);
+  }
+  slot(name = 'default') {
+    this.view.slot(name);
+  }
+  addEventListener(name: string, listener: Listener) {
+    return this.events.on(name, listener);
+  }
+  changeCursor(cursor: string) {
+    let root: Element = this;
+    while (root.view.parent) root = root.view.parent;
+    if (isDOM(root.canvas)) root.canvas.style.cursor = cursor;
+  }
   resize(width: number, height: number) {
-    if (this.config.canvas instanceof HTMLCanvasElement) {
-      this.config.width = width;
-      this.config.height = height;
-      bindCanvas(this.config.canvas, width, height);
-    }
+    if (this.config.width === width && this.config.height === height) return;
+    Object.assign(this.config, { width, height });
+    this.view.resize();
+    this.view.refresh();
   }
-
-  constructor(config: ElementConfigExtend) {
-    Object.defineProperty(this, '$', { writable: false }); // lock private property '$'
-    this.config = {
-      ...Default.Element.config,
-      ...config,
-    };
-
-    /**
-     * setChildProxy:
-     *   - bind a Proxy to visit component's childs
-     * setCanvasProxy:
-     *   - bind a Proxy to return whether itself Canvas or father's Canvas
-     *   - which depends on the value of 'config.cache'
-     */
-    this.childs = setChildProxy(this);
-    this.canvas = setCanvasProxy(this);
-    if (this.config.canvas) listenEvent(this);
-    this.brush = getBrush(this);
-
-    // set a Proxy to record the reading action of 'Props'
-    this.props = getPropsProxy(this);
-    reactiveState(this); // listen for state changes
-
-    this.$.lifecycle.start();
+  destroy() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.motion.stop();
+    this.disconnect?.();
+    this.events.clear();
+    this.view.dispose();
+    for (const child of Object.values(this.childMap)) child.destroy();
+    this.destroyed?.();
   }
 }
