@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 
-export function compare(name, actualBytes, update) {
-  const baseline = new URL(`baselines/${name}.png`, import.meta.url);
-  const results = new URL(`results/${name}/`, import.meta.url);
+export function compare(name, actualBytes, update, root = import.meta.url) {
+  const baseline = new URL(`baselines/${name}.png`, root);
+  const results = new URL(`results/${name}/`, root);
   const save = (file, data) => {
     mkdirSync(results, { recursive: true });
     writeFileSync(new URL(file, results), data);
@@ -12,13 +13,13 @@ export function compare(name, actualBytes, update) {
 
   const actual = PNG.sync.read(actualBytes);
   if (update) {
-    mkdirSync(new URL('baselines/', import.meta.url), { recursive: true });
+    mkdirSync(new URL('baselines/', root), { recursive: true });
     writeFileSync(baseline, actualBytes);
     return;
   }
   if (!existsSync(baseline)) {
     save('actual.png', actualBytes);
-    assert.fail(`Missing baseline for ${name}. Review test/visual/results/${name}/actual.png first.`);
+    assert.fail(`Missing baseline for ${name}. Review ${fileURLToPath(results)}actual.png first.`);
   }
 
   const expectedBytes = readFileSync(baseline);
@@ -29,7 +30,7 @@ export function compare(name, actualBytes, update) {
 
   save('actual.png', actualBytes);
   save('expected.png', expectedBytes);
-  const location = `See test/visual/results/${name}/`;
+  const location = `See ${fileURLToPath(results)}`;
   if (sizeChanged) {
     assert.fail(`Expected ${expected.width}×${expected.height}, got ${width}×${height}. ${location}`);
   }
