@@ -414,8 +414,6 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
   g.arrow(x + w - 30, y + 31, -Math.PI / 4, hot ? p.accent : p.muted, 6);
   renderExample(g, d, x, y + (expanded ? 119 : 106), w);
   if (expanded && d.hint) g.text(d.hint, x + w / 2, y + 200, 13, p.muted, 450, 'center', sans, w - 30);
-  if (!expanded && d.hint && d.group !== 6 && !motionPreference.matches)
-    g.text(d.hint, x + w / 2, y + 149, 12, p.muted, 450, 'center', sans, w - 122);
   if (d.key === 'Slider')
     g.text(String(values.get('Slider')) + '%', x + w - 28, y + 149, 12, p.muted, 500, 'right', mono);
 }

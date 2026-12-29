@@ -593,64 +593,94 @@ test('Canvas Motion preview plays once without overwriting edits', async (t) => 
   await painted(p, '51');
 });
 
-test('Input tracks the caret and Select follows the highlighted row without moving the hit boxes', async (t) => {
+test('Editing keeps the border still and highlights only the selected text', async (t) => {
   const p = await open(t, 'components', 1360, 900, false, true);
   const advance = await holdClock(p);
   await click(p, 210, 392);
-  await settle(p);
-  await advance(800);
-  const start = await ink(p, 147, 405, 11, 6);
-  assert.ok(start.orange > 5);
+  const caret = async () => (await ink(p, 151, 384, 4, 15)).orange;
+  assert.ok((await caret()) > 8);
   await p.keyboard.insertText('Canvas');
   await settle(p);
-  await advance(800);
-  assert.equal((await ink(p, 147, 405, 11, 6)).orange, 0);
-  assert.ok((await ink(p, 185, 405, 40, 6)).orange > 5);
-  for (let i = 0; i < 6; i++) await p.keyboard.press('ArrowLeft');
+  assert.equal(await caret(), 0);
+  assert.ok((await ink(p, 183, 384, 50, 15)).orange > 8);
+  for (let i = 0; i < 6; i++) await p.keyboard.press('Shift+ArrowLeft');
   await settle(p);
-  await advance(800);
-  assert.ok((await ink(p, 147, 405, 11, 6)).orange > 5);
-  await click(p, 645, 391);
-  await settle(p);
-  await advance(800);
-  const popup = p.locator('canvas').nth(1);
-  const bead = () =>
-    popup.evaluate((c) => {
-      const pixels = c.getContext('2d').getImageData(9, 0, 1, c.height).data;
-      const ys = [];
-      for (let y = 0; y < c.height; y++) if (pixels[4 * y] - pixels[4 * y + 1] > 80) ys.push(y);
-      return (ys[0] + ys[ys.length - 1]) / 2;
-    });
-  assert.ok(Math.abs((await bead()) - 24) < 2);
-  await popup.hover({ position: { x: 115, y: 132 } });
-  await settle(p);
-  await advance(50);
-  const middle = await bead();
-  assert.ok(middle > 32 && middle < 120, String(middle));
-  await popup.click({ position: { x: 115, y: 132 } });
-  await painted(p, '内容运营');
-  assert.equal(await popup.count(), 0);
-  await click(p, 185, 392);
-  assert.equal(await p.locator('textarea').inputValue(), 'Canvas');
+  assert.deepEqual(await p.locator('textarea').evaluate((el) => [el.selectionStart, el.selectionEnd]), [0, 6]);
+  assert.ok(
+    await p.evaluate(() => {
+      const ctx = document.querySelector('canvas').getContext('2d');
+      return ctx.getImageData(165, 392, 1, 1).data[1] < 245 && ctx.getImageData(230, 392, 1, 1).data[1] === 255;
+    })
+  );
+  await advance(80);
+  assert.equal((await ink(p, 144, 405, 256, 6)).orange, 0);
 });
-test('The standard slider bends under a pointer, tracks a drag and settles to a straight line', async (t) => {
+
+test('Select identifies the exact target immediately and keeps keyboard selection in sync', async (t) => {
+  const p = await open(t, 'components', 1360, 900, false, true);
+  await holdClock(p);
+  await click(p, 645, 391);
+  const popup = p.locator('canvas').nth(1);
+  const highlighted = () =>
+    popup.evaluate((c) => {
+      const ctx = c.getContext('2d');
+      return [0, 1, 2, 3, 4].filter((i) => ctx.getImageData(24, 24 + 36 * i, 1, 1).data[1] < 250);
+    });
+  assert.deepEqual(await highlighted(), [0]);
+  await popup.hover({ position: { x: 115, y: 132 } });
+  assert.deepEqual(await highlighted(), [3]);
+  await p.keyboard.press('ArrowUp');
+  assert.deepEqual(await highlighted(), [2]);
+  await p.evaluate(() => (window.painted = []));
+  await p.keyboard.press('Enter');
+  await settle(p);
+  await painted(p, '数据分析');
+  assert.equal(await popup.count(), 0);
+  await click(p, 645, 391);
+  assert.deepEqual(await highlighted(), [2]);
+});
+
+test('Slider stays straight and shows pointer and keyboard changes without lag', async (t) => {
   const p = await open(t, 'components', 1360, 900, false, true);
   const advance = await holdClock(p);
-  assert.equal((await ink(p, 990, 379, 40, 9)).orange, 0);
   await p.mouse.move(1010, 392);
   await settle(p);
-  await settle(p);
   await advance(800);
-  assert.ok((await ink(p, 990, 379, 40, 9)).orange > 70);
+  assert.equal((await ink(p, 990, 379, 40, 9)).orange, 0);
   await p.mouse.down();
-  await p.mouse.move(1182, 392);
+  await p.mouse.move(1182, 389);
   await settle(p);
   await painted(p, '92%');
+  assert.equal((await ink(p, 990, 379, 160, 9)).orange, 0);
+  assert.ok((await ink(p, 1174, 384, 17, 17)).orange > 35);
   await p.mouse.up();
-  await p.mouse.move(924, 368);
-  await settle(p);
-  await advance(1000);
-  assert.equal((await ink(p, 990, 379, 40, 9)).orange, 0);
   await p.keyboard.press('Home');
+  await settle(p);
   await painted(p, '0%');
+  assert.ok((await ink(p, 949, 384, 17, 17)).orange > 30);
+  assert.equal((await ink(p, 990, 379, 210, 26)).orange, 0);
+});
+test('Button fill is uniform, darkens while held and recovers on release', async (t) => {
+  const p = await open(t, 'components', 1360, 900, false, true);
+  const advance = await holdClock(p);
+  const fill = () =>
+    p.evaluate(() => {
+      const colors = document.querySelector('canvas').getContext('2d').getImageData(230, 576, 100, 20).data;
+      return [...new Set(colors.filter((_, i) => i % 4 === 1))];
+    });
+  await p.mouse.move(240, 587);
+  await settle(p);
+  await advance(600);
+  const hover = await fill();
+  assert.equal(hover.length, 1);
+  await p.mouse.down();
+  await settle(p);
+  const held = await fill();
+  assert.equal(held.length, 1);
+  assert.ok(held[0] < hover[0]);
+  await p.mouse.up();
+  await settle(p);
+  await advance(85);
+  assert.deepEqual(await fill(), hover);
+  await painted(p, '已点击 1 次');
 });

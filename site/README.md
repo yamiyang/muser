@@ -12,9 +12,9 @@ Move over the heading to stir the [ink](src/ink.ts) or across the stack to tilt 
 
 ## [Motion in everyday controls](https://yamiyang.github.io/muser/?lang=en#/components)
 
-Type in a field, move the caret and select a phrase. A ridge follows the caret and a brush marks the selection. Open a dropdown and glide across the rows. The moving highlight stretches toward the next row while the hit areas stay fixed.
+Editing resets the caret blink and the tint marks the exact selection. Dropdowns highlight the row under the pointer or keyboard focus without shifting the labels. The slider thumb stays aligned with the current value.
 
-Pluck a slider track or reverse a drag. The thumb follows the pointer as the line settles behind it. Buttons displace a grid of dots, switches stretch and checkboxes draw a pen stroke. These effects ship in the standard controls and use their existing events. Set `motion: false` or enable reduced motion to skip transitions.
+Buttons change shade while pressed. A switch moves a single round thumb between positions. A segmented control slides its highlight to the selected option. Pass `motion: false` or enable reduced motion to skip transitions.
 
 ## [Canvas Motion](https://yamiyang.github.io/muser/?lang=en#/components/canvas)
 

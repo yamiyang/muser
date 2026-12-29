@@ -34,7 +34,6 @@ export type Example = {
 export const demos: Example[] = [
   {
     key: 'Input',
-    hint: t('输入文字，移动光标', 'Type and move the caret'),
     label: t('输入框', 'Text field'),
     group: 1,
     w: 284,
@@ -48,7 +47,6 @@ export const demos: Example[] = [
   },
   {
     key: 'Select',
-    hint: t('展开菜单，划过选项', 'Open and glide over the list'),
     label: t('选择器', 'Select'),
     group: 1,
     w: 284,
@@ -62,7 +60,6 @@ export const demos: Example[] = [
   },
   {
     key: 'Slider',
-    hint: t('拨动轨道，拖动圆点', 'Pluck the track and drag'),
     label: t('滑块', 'Slider'),
     group: 1,
     w: 266,
@@ -76,7 +73,6 @@ export const demos: Example[] = [
   },
   {
     key: 'Button',
-    hint: t('移动指针，按下按钮', 'Hover, then press'),
     label: t('按钮', 'Button'),
     group: 2,
     w: 128,
@@ -91,7 +87,6 @@ export const demos: Example[] = [
   },
   {
     key: 'Switch',
-    hint: t('快速来回切换', 'Toggle back and forth'),
     label: t('开关', 'Switch'),
     group: 1,
     w: 50,
@@ -102,7 +97,6 @@ export const demos: Example[] = [
   },
   {
     key: 'Checkbox',
-    hint: t('点按，看笔尖打勾', 'Tap to draw the check'),
     label: t('复选框', 'Checkbox'),
     group: 1,
     w: 24,

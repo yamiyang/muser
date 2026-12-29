@@ -222,17 +222,21 @@ test('Switch paints a moving thumb at DPR 2, snaps on opt-out and cancels a pend
     time = 62;
     await frame();
     const middle = sample();
+    // At the halfway point the thumb should still be a 20px circle at 2x DPR.
+    const scan = canvas.getContext('2d').getImageData(0, 26, 120, 1).data;
+    const diameter = scan.filter((v, i) => i % 4 === 0 && v > 144).length;
     control.init({ ...props, value: true, motion: false });
     const final = sample();
     control.init({ ...props, value: false, motion: true });
     const count = paints;
     control.destroy();
     await frame();
-    return { initial, middle, final, stopped: count === paints };
+    return { initial, middle, diameter, final, stopped: count === paints };
   });
   assert.deepEqual(result, {
     initial: [255, 34, 34],
     middle: [34, 255, 34],
+    diameter: 40,
     final: [34, 34, 255],
     stopped: true,
   });
