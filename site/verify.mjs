@@ -97,26 +97,18 @@ test('all published TypeScript snippets typecheck against the actual package dec
     for (const d of demos) files.set(path.join(dir, lang + '-' + d.key + '.ts'), snippet(d));
   }
   assert.equal(files.size, demos.length * 2);
-  for (const repo of ['muser', 'muser-ui', 'muser-table']) {
-    const root = repo === 'muser' ? path.resolve(dir, '..') : path.resolve(dir, '../..', repo);
+  const root = path.resolve(dir, '..');
+  for (const name of ['blocks', 'table']) {
+    const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
+    files.set(path.join(dir, name + '.ts'), source);
+  }
+  for (const repo of ['.', 'packages/muser-ui', 'packages/muser-table']) {
+    const base = path.join(root, repo);
     for (const file of ['README.md', 'README_CN.md']) {
-      const markdown = readFileSync(path.resolve(root, file), 'utf8');
-      const examples = [...markdown.matchAll(/```ts\n([\s\S]*?)```/g)];
-      assert.ok(examples.length, repo + '/' + file + ' must have a TypeScript example');
-      if (repo === 'muser') {
-        const tutorial = examples.map(([, code]) => code.trim()).join('\n\n');
-        assert.equal(
-          tutorial,
-          readFileSync(path.join(root, 'examples/blocks/main.ts'), 'utf8').trim(),
-          file + ' should match the runnable block example'
-        );
-        files.set(path.join(dir, repo + '-' + file + '.ts'), tutorial);
-      } else {
-        examples.forEach(([, code], i) => files.set(path.join(dir, repo + '-' + file + '-' + i + '.ts'), code));
-      }
+      const markdown = readFileSync(path.join(base, file), 'utf8');
       for (const [, href] of markdown.matchAll(/\]\(([^)]+)\)/g)) {
         if (!/^(?:https?:|#)/.test(href)) {
-          assert.ok(existsSync(path.resolve(root, href.split('#')[0])), repo + '/' + file + ' -> ' + href);
+          assert.ok(existsSync(path.resolve(base, href.split('#')[0])), repo + '/' + file + ' -> ' + href);
         }
       }
     }
@@ -139,7 +131,7 @@ test('all published TypeScript snippets typecheck against the actual package dec
     .map((d) => d.file?.fileName + ' ' + ts.flattenDiagnosticMessageText(d.messageText, ' '));
   assert.deepEqual(problems, []);
 });
-test('The README board moves a cached block and repaints it on a color change', async (t) => {
+test('The standalone board moves a cached block and repaints it on a color change', async (t) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 740 }, deviceScaleFactor: 2 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -274,6 +266,20 @@ test('The block tutorial also works by touch and resets when leaving the guide',
   await route(p, 'docs');
   await painted(p, '首次绘制');
   await painted(p, '1 / 3');
+});
+
+test('The ecosystem guide connects submodule setup, controls and the sortable grid', async (t) => {
+  const p = await open(t, 'docs/ecosystem');
+  await painted(p, 'git clone --recurse-submodules https://github.com/yamiyang/muser.git');
+  await painted(p, 'npm install ../muser ../muser/packages/muser-ui ../muser/packages/muser-table');
+  await route(p, 'docs/form');
+  await painted(p, '焦点与输入');
+  await route(p, 'docs/table');
+  await painted(p, '只画可见行');
+  await painted(p, "    data: sortRows(rows, sort, 'zh-CN'),");
+  await p.goto(url + '?lang=en#/docs/table');
+  await painted(p, 'Paint the viewport');
+  await painted(p, "    data: sortRows(rows, sort, 'en'),");
 });
 
 test('a canvas-only homepage, theme, live sculpture controls and routing', async (t) => {

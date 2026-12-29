@@ -1,0 +1,8 @@
+{
+  "name": "muser-ecosystem",
+  "private": true,
+  "devDependencies": {
+    "muser": "file:..",
+    "typescript": "4.9.5"
+  }
+}

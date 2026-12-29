@@ -2,20 +2,29 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 
-const npm = (path, ...args) =>
+const root = fileURLToPath(new URL('../', import.meta.url));
+const npm = (dir, ...args) =>
   execFileSync(process.execPath, [process.env.npm_execpath, ...args], {
-    cwd: fileURLToPath(new URL(path + '/', import.meta.url)),
+    cwd: root + dir,
     stdio: 'inherit',
   });
 
-const dirs = ['..', '../../muser-ui', '../../muser-table', '../site', '../lab'];
-for (const dir of dirs) {
-  if (!existsSync(new URL(dir + '/package.json', import.meta.url))) {
-    throw new Error('Clone muser, muser-ui and muser-table as siblings before running npm run setup.');
-  }
+const modules = ['packages/muser-ui', 'packages/muser-table'];
+const missing = modules.filter((dir) => !existsSync(root + dir + '/package.json'));
+if (missing.length) {
+  // Leave initialized modules alone, including local branches under development.
+  execFileSync('git', ['submodule', 'update', '--init', '--recursive', '--', ...missing], {
+    cwd: root,
+    stdio: 'inherit',
+  });
 }
-for (const dir of dirs) {
+npm('.', 'ci');
+npm('.', 'run', 'build');
+// Both packages share this checkout of Muser and the same TypeScript compiler.
+npm('packages', 'ci');
+for (const dir of modules) npm(dir, 'run', 'build');
+for (const dir of ['site', 'lab']) {
   npm(dir, 'ci');
   npm(dir, 'run', 'build');
 }
-npm('..', 'run', 'test:visual:setup');
+npm('.', 'run', 'test:visual:setup');

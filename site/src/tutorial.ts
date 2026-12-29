@@ -36,7 +36,7 @@ class Board extends Element<{ radius?: number }> {
   }
 }
 
-function paragraph(g: Pen, text: string, x: number, y: number, w: number, color = g.p.body) {
+export function guideText(g: Pen, text: string, x: number, y: number, w: number, color = g.p.body) {
   let line = '';
   for (const word of text.match(/[a-zA-Z0-9./_'@-]+|./gu) ?? []) {
     if (line && g.width(line + word, 15) > w) {
@@ -284,7 +284,7 @@ export class Tutorial {
       g.text(line, u, cy, inner < 300 ? 12 : 14, active === i ? accent : '#f5f4ed', 480, 'left', mono, inner);
     });
     if (!stacked) g.line(u, y + 246, x + w - pad, y + 246, '#41423e');
-    paragraph(g, text, u, y + (stacked ? 82 : 274), inner, '#e2e1d9');
+    guideText(g, text, u, y + (stacked ? 82 : 274), inner, '#e2e1d9');
     return y + height;
   }
 
@@ -404,7 +404,7 @@ export class Tutorial {
     });
     let cy = dy + 68;
     const prose = (zh: string, english: string) => {
-      cy = paragraph(g, t(zh, english), x, cy, w) + 30;
+      cy = guideText(g, t(zh, english), x, cy, w) + 30;
     };
     const sample = (source: string, language = 'TypeScript') => {
       cy = code(g, x, cy, w, source.trim(), language) + 32;

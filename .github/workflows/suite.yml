@@ -18,25 +18,29 @@ jobs:
           repository: yamiyang/muser
           ref: ${{ github.repository == 'yamiyang/muser' && github.sha || 'master' }}
           path: muser
+          submodules: true
           persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: yamiyang/muser-ui
-          ref: ${{ github.repository == 'yamiyang/muser-ui' && github.sha || 'master' }}
-          path: muser-ui
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: yamiyang/muser-table
-          ref: ${{ github.repository == 'yamiyang/muser-table' && github.sha || 'master' }}
-          path: muser-table
-          persist-credentials: false
+      # Core pushes and PRs test the pinned gitlinks. Integration runs also exercise upstream changes.
+      - name: Test the caller or refresh the scheduled Pages build
+        if: github.repository != 'yamiyang/muser' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        working-directory: muser
+        env:
+          CALLER: ${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          for name in muser-ui muser-table; do
+            ref=master
+            if [[ "$CALLER" == "yamiyang/$name" ]]; then ref="$REVISION"; fi
+            git -C "packages/$name" fetch --depth 1 origin "$ref"
+            git -C "packages/$name" checkout --detach FETCH_HEAD
+          done
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: |
-            */package-lock.json
+            muser/package-lock.json
+            muser/packages/package-lock.json
             muser/site/package-lock.json
             muser/lab/package-lock.json
             muser/test/visual/package-lock.json
@@ -61,8 +65,8 @@ jobs:
           mkdir -p public/blocks
           cp muser/examples/blocks/index.html public/blocks/
           cp muser/site/index.html public/
-          for repo in muser muser-ui muser-table; do
-            echo "$repo $(git -C "$repo" rev-parse HEAD)"
+          for repo in muser muser/packages/muser-ui muser/packages/muser-table; do
+            echo "${repo##*/} $(git -C "$repo" rev-parse HEAD)"
           done > public/revisions.txt
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         if: inputs.publish

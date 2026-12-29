@@ -10,9 +10,9 @@ Use this skill for the Muser framework. Keep an existing app’s tooling, langua
 ## Find the right package
 
 - Check the installed package version and its public exports before using examples. The workflow below targets the 2.x source preview. The older 1.x examples use different drawing and mounting conventions.
-- In the core checkout, start with `src/index.ts` and `examples/blocks/main.ts`. The website lives in `site/`, the inventory demo in `lab/`. Controls and virtual tables live in sibling repositories `muser-ui` and `muser-table`.
+- In the core checkout, start with `src/index.ts` and `examples/blocks/main.ts`. The website lives in `site/`, the inventory demo in `lab/`. Controls and virtual tables live in Git submodules `packages/muser-ui` and `packages/muser-table`.
 - For a new project, clone [the core](https://github.com/yamiyang/muser) and run `npm ci` and `npm run example` there with Node 22 and npm 10. Open `examples/blocks/index.html` to verify a standalone build. A sibling TypeScript app can then run `npm install ../muser`.
-- If all three packages are needed, clone [UI](https://github.com/yamiyang/muser-ui) and [Table](https://github.com/yamiyang/muser-table) alongside the core. Run `npm run setup` from the core on first setup. In the consuming app, install the local packages together. Multiple runtime copies can break the active render context used by `useElement`. Check resolution from each package if that call fails inside a painter.
+- For the full ecosystem, clone the core with `--recurse-submodules` and run `npm run setup` from the root. Setup initializes missing submodules and installs a shared compiler and runtime for both. From a sibling application run `npm install ../muser ../muser/packages/muser-ui ../muser/packages/muser-table`. Multiple runtime copies can break the active render context used by `useElement`. Check resolution from each package if that call fails inside a painter.
 
 ## Compose the view
 
@@ -30,8 +30,8 @@ Start with the component that owns each changing value. A parent usually owns pl
 
 Choose checks that exercise the change. Run commands from the core unless specified otherwise.
 
-- Rebuild touched packages in dependency order. For example, run `npm run build`, then `npm run build --prefix ../muser-ui` after changing UI code. The website imports package builds.
+- Rebuild touched packages in dependency order. For example, run `npm run build`, then `npm run build --prefix packages/muser-ui` after changing UI code. The website imports package builds.
 - For update bugs, count **painter executions** separately from setup calls. Await `setState` before sampling pixels. In the block example, initial paint, move and recolor should yield parent/child counts of 1/1, 2/1 and 3/2.
 - For drawing changes, inspect `test/visual/scenes/`. Add a deterministic scene with fixed dimensions and DPR. Run `npm run test:visual:setup` once, then `npm run test:visual -- moved-child` or substitute the relevant scene. Inspect `test/visual/results/<scene>/` on failure. Review the actual image before intentionally updating that scene with `npm run test:visual:update -- <scene>`.
 - For controls and popups, use real browser input and assert values, focus and geometry. See `site/verify.mjs` for clock-controlled transitions. Run `npm test --prefix site` for the catalog, `npm test --prefix lab` for the inventory demo or `npm run verify` for the full workspace.
-- For edits to the block tutorial, keep the three TypeScript fences in both core READMEs in sync with `examples/blocks/main.ts`. Check the local example in a browser as well as the code samples.
+- Keep the READMEs focused on the brand and ecosystem. The bilingual walkthrough lives in `site/src/tutorial.ts` and embeds `examples/blocks/main.ts`. Check the exported code and painter counts in a browser.

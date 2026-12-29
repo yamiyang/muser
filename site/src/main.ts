@@ -1,4 +1,4 @@
-import { Tutorial } from './tutorial';
+import { Tutorial, guideText } from './tutorial';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
@@ -634,6 +634,7 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
   );
   return y + h;
 }
+declare const TABLE_SOURCE: string;
 const guides = [
   [t('互动教程', 'Tutorial'), 'start'],
   [
@@ -687,15 +688,41 @@ cancel();
 node.destroy();`,
   ],
   [
+    t('安装生态包', 'Install packages'),
+    'ecosystem',
+    t('安装 Muser 生态包', 'Set up the ecosystem'),
+    t('一次克隆，使用同一份 Muser 运行时。', 'One checkout, one shared Muser runtime.'),
+    t(
+      '使用 Git、Node.js 22 和 npm 10。2.0 是源码预览版，npm 默认版本仍是 1.x。递归克隆会取回 packages 下的 muser-ui 和 muser-table。已有核心仓库可从 npm run setup 开始，它会初始化缺少的子模块、构建各包并安装 Chromium。',
+      'Use Git, Node.js 22 and npm 10. The 2.0 source preview uses two submodules under packages. The default npm release is still 1.x. Already cloned the core? Start at npm run setup to fetch missing submodules, build the packages and install Chromium.'
+    ),
+    `git clone --recurse-submodules https://github.com/yamiyang/muser.git
+cd muser
+npm run setup
+npm run verify`,
+    'Shell',
+  ],
+  [
     t('表单交互', 'Forms'),
     'form',
     t('受控输入框', 'Controlled input'),
     t('用 onChange 将编辑结果写回 value。', 'Write edits back to value in onChange.'),
     t(
-      '先构建 muser-ui 再在应用中安装本地包。浏览器的文字输入服务负责输入法和粘贴；光标、选择区域和文本由画布绘制。',
-      'Build muser-ui and install the local package in your app. A temporary transparent textarea provides composition, paste and mobile keyboard input. Muser paints text, selection and the caret.'
+      '按「安装生态包」接入 muser-ui，在页面加入 <canvas></canvas>。透明文本框接入输入法和粘贴服务，光标、选区和文本由画布绘制。',
+      'Follow Install packages for muser-ui and add <canvas></canvas> to your page. A temporary transparent textarea provides composition, paste and mobile keyboard input. Muser paints text, selection and the caret.'
     ),
     snippet(demos[0]),
+  ],
+  [
+    t('虚拟表格', 'Virtual grid'),
+    'table',
+    t('点击表头排序', 'Sort from the header'),
+    t('把表头和数据区分别挂到两个画布上。', 'Mount the header and body on separate canvases.'),
+    t(
+      '安装生态包后，在页面加入 <canvas id="head"></canvas> 和 <canvas id="rows"></canvas>，把两者设为 display: block。连续点击三次库存列，依次查看升序、降序和原始顺序。sortRows 对副本排序，缺失值排在最后。',
+      'After installing the packages, add <canvas id="head"></canvas> and <canvas id="rows"></canvas> with display: block. Click Stock three times for ascending, descending and original order. sortRows sorts a copy and keeps missing values last.'
+    ),
+    en ? TABLE_SOURCE.trim() : TABLE_SOURCE.trim().replace("'Stock'", "'库存'").replace("'en'", "'zh-CN'"),
   ],
   [
     t('测试', 'Testing'),
@@ -712,6 +739,7 @@ npm run check
 
 # Run a single scene
 npm run test:visual -- layer-order`,
+    'Shell',
   ],
   [
     t('版本说明', 'Release notes'),
@@ -794,18 +822,68 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   } else {
     g.text(section[2], x, top + 8, mobile ? 28 : 36, p.ink, 680, 'left', sans, w);
     g.text(section[3], x, top + 60, 16, p.body, 450, 'left', sans, w);
-    let line = '',
-      cy = top + 109;
-    for (const ch of section[4].match(/[a-zA-Z0-9.\/-]+|./gu) ?? []) {
-      if (g.width(line + ch, 15) > w) {
-        g.text(line, x, cy, 15, p.body);
-        cy += 27;
-        line = '';
-      }
-      line += ch;
+    end = guideText(g, section[4], x, top + 109, w);
+    end = code(g, x, end + 36, w, section[5], section[6]);
+    const note = (heading: string, text: string) => {
+      g.text(heading, x, end + 45, 19, p.ink, 640, 'left', sans, w);
+      end = guideText(g, text, x, end + 82, w);
+    };
+    if (section[1] === 'ecosystem') {
+      note(
+        t('接入应用', 'In your app'),
+        t(
+          '在互动教程创建的 my-app 目录运行下面的命令。只用一个扩展包时可省略另一个。三个包共享核心，避免同一页面加载两份运行时。',
+          'Run this in my-app from the tutorial. Omit either extension if unused. Keep all packages on the same local runtime.'
+        )
+      );
+      end = code(
+        g,
+        x,
+        end + 28,
+        w,
+        'npm install ../muser ../muser/packages/muser-ui ../muser/packages/muser-table',
+        'Shell'
+      );
+      note(
+        t('联调与验证', 'Verify changes'),
+        t(
+          '打开 site/index.html 浏览官网，或用 lab/index.html 试用库存表格。修改组件后运行 npm run build --prefix packages/muser-ui，表格则替换为 packages/muser-table。再运行 npm run verify 检查交互与像素。',
+          'Open site/index.html for the site or lab/index.html for inventory. Rebuild an edited package with npm run build --prefix packages/muser-ui or substitute packages/muser-table. Run npm run verify to check interactions and pixels.'
+        )
+      );
+    } else if (section[1] === 'form') {
+      note(
+        t('焦点与输入', 'Focus and input'),
+        t(
+          'Tab 切换画布内的控件，方向键选择，回车确认，Esc 关闭浮层。切换页面前调用 blurUI(canvas)，卸载时调用 destroy()。宿主页面负责无障碍语义，密码遮罩只影响显示。',
+          'Tab moves focus, arrows select, Enter confirms and Escape closes overlays. Use blurUI(canvas) before navigation and destroy() on disposal. Provide accessibility semantics in the host. Password masking only changes the display.'
+        )
+      );
+      note(
+        t('值与语言', 'Values and locale'),
+        t(
+          'MultiSelect 返回字符串数组。日期格式为 YYYY-MM-DD，时间为 HH:mm。Steps 和 Breadcrumb 从 0 开始，Pagination 页码从 1 开始，total 是总页数。locale 可选 zh-CN 或 en，业务文案由应用提供。',
+          'MultiSelect returns a string array. Dates use YYYY-MM-DD and times use HH:mm. Steps and Breadcrumb start at 0. Pagination starts at 1 and total counts pages. Set locale to zh-CN or en and supply your own application labels.'
+        )
+      );
+    } else if (section[1] === 'table') {
+      note(
+        t('只画可见行', 'Paint the viewport'),
+        t(
+          '行高 50 像素、视口高 400 像素时，对齐显示 8 行，滚动到两行之间最多绘制 9 行。让宿主滚动区表示总行数乘行高，把 scrollTop 和 scrollLeft 传给表体，同步表头的 scrollLeft。body.range 给出可见范围，包含 start，不含 end。排序仍会处理完整数据集。',
+          'A 400 px viewport paints eight 50 px rows, or nine when partially scrolled. Size the scroll area to row count times row height. Pass scrollTop and scrollLeft to the body and mirror scrollLeft on the header. body.range includes start and excludes end. Sorting still processes all rows.'
+        )
+      );
+      note(
+        t('固定列和自定义单元格', 'Pinned columns and custom cells'),
+        t(
+          '列宽为正数，行高固定。fixed 可取 true、left 或 right。格式化函数可以返回值或 { element, config, props }。单元格离开视口后会被销毁，请按记录 ID 在数据模型中保存选择和编辑状态。',
+          'Use positive column widths and a fixed row height. Set fixed to true, left or right. A formatter returns a value or { element, config, props }. Cells are destroyed outside the viewport, so keep edits and selections by record ID in your data model.'
+        )
+      );
+      g.button(x, end + 32, 184, t('试用库存表格', 'Try the grid'), () => go('examples/table'));
+      end += 82;
     }
-    g.text(line, x, cy, 15, p.body);
-    end = code(g, x, cy + 40, w, section[5], i === 4 ? 'Shell' : 'TypeScript');
   }
   const next = guides[i + 1];
   g.button(

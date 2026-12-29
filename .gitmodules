@@ -1,0 +1,8 @@
+[submodule "packages/muser-ui"]
+	path = packages/muser-ui
+	url = https://github.com/yamiyang/muser-ui.git
+	branch = master
+[submodule "packages/muser-table"]
+	path = packages/muser-table
+	url = https://github.com/yamiyang/muser-table.git
+	branch = master
