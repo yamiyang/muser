@@ -19,8 +19,9 @@ Muser 是用 TypeScript 编写的 Canvas 2D 组件框架。每个组件负责自
 
 | 想做什么 | 从哪里看 | 可以验证什么 |
 | --- | --- | --- |
+| 动态控件 | [Canvas 动效](https://yamiyang.github.io/muser/?lang=zh#/components/canvas) | 拖动引力场，同时调整两个值。试试在磁吸选项移动时反向切换。 |
 | 自定义视图 | [运行时指南](doc/INTERNAL.MD) | 修改一个状态字段，观察读取它的图层重绘。 |
-| 交互表单 | [Muser UI](https://github.com/yamiyang/muser-ui/blob/master/README_CN.md) | 试用 32 个控件，检查选区、焦点和中文输入。 |
+| 交互表单 | [Muser UI](https://github.com/yamiyang/muser-ui/blob/master/README_CN.md) | 试用 38 个控件，检查选区、焦点和中文输入。 |
 | 数据表格 | [Muser Table](https://github.com/yamiyang/muser-table/blob/master/README_CN.md) | 在固定高度的视口上浏览 10 万条模拟记录。 |
 | 绘制回归 | [PNG 像素比对](test/visual/README_CN.md) | 对照基准图、实际图和标红的差异图。 |
 

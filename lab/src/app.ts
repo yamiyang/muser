@@ -63,7 +63,11 @@ function columns(width: number): Columns {
       formatter: (row) => ({
         element: Checkbox,
         config: { width: 18, height: 18 },
-        props: { value: selected.has(String(row.sku)), onChange: (value: boolean) => select(row, value) },
+        props: {
+          motion: false,
+          value: selected.has(String(row.sku)),
+          onChange: (value: boolean) => select(row, value),
+        },
       }),
     },
     sku: { label: 'SKU', width: 135, sortable: true },
@@ -76,7 +80,7 @@ function columns(width: number): Columns {
       formatter: (r) => ({
         element: Progress,
         config: { width: 110, height: 6 },
-        props: { value: r.qty, max: 500, color: palette(Number(r.qty))[2] },
+        props: { motion: false, value: r.qty, max: 500, color: palette(Number(r.qty))[2] },
       }),
     },
     status: {

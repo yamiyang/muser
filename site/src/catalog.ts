@@ -9,6 +9,7 @@ export const categories = [
   t('导航', 'Navigation'),
   t('展示', 'Display'),
   t('反馈', 'Feedback'),
+  t('Canvas 动效', 'Canvas Motion'),
 ];
 export const colors = ['#f35b21', '#f0a424', '#1c976d', '#3682ed', '#7950db', '#de5181'];
 export const choices = [
@@ -28,10 +29,12 @@ export type Example = {
   props: Record<string, unknown>;
   event?: string;
   description: string;
+  hint?: string;
 };
 export const demos: Example[] = [
   {
     key: 'Input',
+    hint: t('输入文字，移动光标', 'Type and move the caret'),
     label: t('输入框', 'Text field'),
     group: 1,
     w: 284,
@@ -45,6 +48,7 @@ export const demos: Example[] = [
   },
   {
     key: 'Select',
+    hint: t('展开菜单，划过选项', 'Open and glide over the list'),
     label: t('选择器', 'Select'),
     group: 1,
     w: 284,
@@ -58,6 +62,7 @@ export const demos: Example[] = [
   },
   {
     key: 'Slider',
+    hint: t('拨动轨道，拖动圆点', 'Pluck the track and drag'),
     label: t('滑块', 'Slider'),
     group: 1,
     w: 266,
@@ -71,6 +76,7 @@ export const demos: Example[] = [
   },
   {
     key: 'Button',
+    hint: t('移动指针，按下按钮', 'Hover, then press'),
     label: t('按钮', 'Button'),
     group: 2,
     w: 128,
@@ -85,6 +91,7 @@ export const demos: Example[] = [
   },
   {
     key: 'Switch',
+    hint: t('快速来回切换', 'Toggle back and forth'),
     label: t('开关', 'Switch'),
     group: 1,
     w: 50,
@@ -95,6 +102,7 @@ export const demos: Example[] = [
   },
   {
     key: 'Checkbox',
+    hint: t('点按，看笔尖打勾', 'Tap to draw the check'),
     label: t('复选框', 'Checkbox'),
     group: 1,
     w: 24,
@@ -102,6 +110,90 @@ export const demos: Example[] = [
     initial: true,
     props: {},
     description: t('选中和取消选中，状态由调用方控制。', 'Store the checked value in your application.'),
+  },
+  {
+    key: 'WaveSlider',
+    label: t('波形滑杆', 'Wave slider'),
+    group: 6,
+    w: 295,
+    h: 96,
+    initial: 62,
+    props: {},
+    hint: t('左右拖动，定位波形', 'Drag to scrub'),
+    description: t(
+      '横向拖动定位进度。传入 samples 可显示自己的振幅数据。',
+      'Scrub the waveform. Supply normalized amplitudes in samples to draw your own data.'
+    ),
+  },
+  {
+    key: 'OrbitDial',
+    label: t('轨道旋钮', 'Orbit dial'),
+    group: 6,
+    w: 152,
+    h: 120,
+    initial: 72,
+    props: { min: 0, max: 100 },
+    hint: t('沿圆弧旋转', 'Drag around the dial'),
+    description: t(
+      '沿刻度旋转，或用方向键逐级微调数值。',
+      'Drag around the arc or use arrow keys for fine adjustments.'
+    ),
+  },
+  {
+    key: 'FieldPad',
+    label: t('引力场', 'Field pad'),
+    group: 6,
+    w: 290,
+    h: 114,
+    initial: { x: 0.39, y: 0.46 },
+    props: {},
+    hint: t('拖动网格，同时调节两个值', 'Drag in two dimensions'),
+    description: t(
+      '横纵坐标从 0 到 1，左上角为原点。按住 Shift 配合方向键快速移动。',
+      'Move in two dimensions from 0 to 1. Hold Shift with an arrow key for larger steps.'
+    ),
+  },
+  {
+    key: 'SpectrumPicker',
+    label: t('色相光谱', 'Spectrum picker'),
+    group: 6,
+    w: 290,
+    h: 92,
+    initial: 221,
+    props: {},
+    hint: t('滑动选择色相', 'Slide to choose a hue'),
+    description: t(
+      '横向拖动选择 0 到 360 度的色相。',
+      'Drag horizontally to choose a hue from 0 to 360 degrees.'
+    ),
+  },
+  {
+    key: 'LiquidGauge',
+    label: t('液位球', 'Liquid gauge'),
+    group: 6,
+    w: 142,
+    h: 120,
+    initial: 68,
+    props: {},
+    hint: t('上下拖动，改变液位', 'Drag up or down'),
+    description: t(
+      '竖向拖动调节液位，波浪会随动作平息。',
+      'Drag vertically to set the level and watch the waves settle.'
+    ),
+  },
+  {
+    key: 'MagneticTabs',
+    label: t('磁吸选项', 'Magnetic tabs'),
+    group: 6,
+    w: 288,
+    h: 48,
+    initial: t('柔和', 'Soft'),
+    props: { options: [t('柔和', 'Soft'), t('平衡', 'Even'), t('强烈', 'Bold')] },
+    hint: t('点击选项，试试快速来回切换', 'Switch between options'),
+    description: t(
+      '点击或按方向键切换选项。选中背景会跟随手势拉伸。',
+      'Click or use arrow keys. The highlight stretches as it moves between options.'
+    ),
   },
   {
     key: 'Textarea',
@@ -434,7 +526,15 @@ export function snippet(d: Example) {
     'const field = new ' + key + '({ canvas, width: ' + w + ', height: ' + h + ' });',
     '',
     ...(controlled
-      ? ['function update(value: ' + (Array.isArray(initial) ? 'string[]' : typeof initial) + ') {']
+      ? [
+          'function update(value: ' +
+            (key === 'FieldPad'
+              ? '{ x: number; y: number }'
+              : Array.isArray(initial)
+              ? 'string[]'
+              : typeof initial) +
+            ') {',
+        ]
       : []),
     ...['field.init({', ...config, '});'].map((line) => (controlled ? '  ' : '') + line),
     ...(controlled ? ['}', 'update(' + JSON.stringify(initial) + ');'] : []),

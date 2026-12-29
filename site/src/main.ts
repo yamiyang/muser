@@ -50,6 +50,32 @@ const values = new Map(demos.map((d) => [d.key, d.initial]));
 let version = 0,
   frame = 0;
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+// The gallery animates props only. User edits always live in values.
+let preview: Map<Example['key'], unknown> | undefined;
+let previewTimer = 0;
+function stopPreview() {
+  clearTimeout(previewTimer);
+  if (preview) {
+    preview = undefined;
+    request();
+  }
+}
+function playPreview() {
+  stopPreview();
+  if (motionPreference.matches || lab.mode) return;
+  previewTimer = window.setTimeout(() => {
+    preview = new Map<Example['key'], unknown>([
+      ['WaveSlider', 18],
+      ['OrbitDial', 24],
+      ['FieldPad', { x: 0.81, y: 0.69 }],
+      ['SpectrumPicker', 55],
+      ['LiquidGauge', 85],
+      ['MagneticTabs', t('强烈', 'Bold')],
+    ]);
+    request();
+    previewTimer = window.setTimeout(stopPreview, 680);
+  }, 220);
+}
 const inkBrush = new InkBrush();
 let entrance: Entrance | undefined;
 let fan = 0;
@@ -69,6 +95,7 @@ const request = () => {
     });
 };
 const lab = new CanvasLab(canvas, request, () => {
+  stopPreview();
   UI.blurUI(canvas);
   inkBrush.clear();
   fanTarget = fan = 0;
@@ -82,6 +109,7 @@ const go = (path: string) => {
   else location.hash = '/' + path;
 };
 function readRoute() {
+  stopPreview();
   finishOpening();
   inkBrush.clear();
   fanTarget = fan = 0;
@@ -89,6 +117,11 @@ function readRoute() {
   const [key, sub] = location.hash.replace(/^#\/?/, '').split('/');
   route = routes.includes(key) ? key : 'home';
   detail = sub ?? '';
+  if (route === 'components' && (!detail || detail === 'canvas')) {
+    group = detail === 'canvas' ? 6 : 0;
+    if (group === 6 && !new URL(location.href).searchParams.has('lab')) playPreview();
+    query = '';
+  }
   if (route === 'examples') sample = Math.max(0, samples.indexOf(detail));
   UI.blurUI(canvas);
   mobileMenu = false;
@@ -352,7 +385,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
 function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   const { p } = g;
   const id = d.key,
-    val = values.get(id);
+    val = preview?.get(id) ?? values.get(id);
   const change = (v: unknown) => {
     values.set(id, v);
     request();
@@ -369,9 +402,9 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   const dx = x + (w - width) / 2;
   draw(ctor(d), 'demo-' + id, props, dx, y - d.h / 2, width, d.h);
 }
-function item(g: Pen, d: Example, x: number, y: number, w: number) {
+function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = false) {
   const { p } = g;
-  const h = 177;
+  const h = expanded ? 226 : 177;
   if (y + h < 0 || y > innerHeight + 40) return;
   g.box(x, y, w, h, 15, p.surface, p.line);
   const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () => go('components/' + d.key));
@@ -379,7 +412,10 @@ function item(g: Pen, d: Example, x: number, y: number, w: number) {
   const l = g.text(d.label, x + 23, y + 31, 16, ink, 610);
   if (!en) g.text(d.key, x + l + 33, y + 32, 12, p.muted, 450, 'left', mono);
   g.arrow(x + w - 30, y + 31, -Math.PI / 4, hot ? p.accent : p.muted, 6);
-  renderExample(g, d, x, y + 106, w);
+  renderExample(g, d, x, y + (expanded ? 119 : 106), w);
+  if (expanded && d.hint) g.text(d.hint, x + w / 2, y + 200, 13, p.muted, 450, 'center', sans, w - 30);
+  if (!expanded && d.hint && d.group !== 6 && !motionPreference.matches)
+    g.text(d.hint, x + w / 2, y + 149, 12, p.muted, 450, 'center', sans, w - 122);
   if (d.key === 'Slider')
     g.text(String(values.get('Slider')) + '%', x + w - 28, y + 149, 12, p.muted, 500, 'right', mono);
 }
@@ -388,7 +424,20 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   g.line(x, y, x + w, y);
   const { p } = g;
   const ty = y + (mobile ? 46 : 56);
-  g.text(t('组件预览', 'Playground'), x, ty, mobile ? (en ? 21 : 24) : 29, p.ink, 660);
+  const motionLabel = t('组件交互', 'Try the controls');
+  const motionHot = g.action(x, ty - 20, mobile ? 145 : 260, 42, motionLabel, () => go('components'));
+  const labelWidth = g.text(
+    motionLabel,
+    x,
+    ty,
+    mobile ? 18 : 29,
+    motionHot ? p.accent : p.ink,
+    660,
+    'left',
+    sans,
+    mobile ? w - 173 : 230
+  );
+  g.arrow(x + labelWidth + 14, ty, 0, p.accent, 6);
   const link = en ? 'All ' + demos.length + ' controls' : '全部 ' + demos.length + ' 个组件';
   const hot = g.action(x + w - 145, ty - 19, 145, 38, link, () => go('components'));
   g.text(link, x + w - 26, ty, 14, hot ? p.accent : p.body, 520, 'right', sans, Math.min(140, w - 158));
@@ -398,9 +447,9 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     cols = mobile ? 1 : 3,
     width = (w - gap * (cols - 1)) / cols;
   demos
-    .slice(0, 3)
+    .slice(0, 6)
     .forEach((d, i) => item(g, d, x + (i % cols) * (width + gap), top + Math.floor(i / cols) * 195, width));
-  const next = top + 195 * (mobile ? 3 : 1) + 30;
+  const next = top + 195 * (mobile ? 6 : 2) + 30;
   g.box(x, next, w, mobile ? 190 : 148, 16, p.soft);
   g.icon('layers', x + 36, next + 40, p.accent, 24);
   g.text(
@@ -464,7 +513,9 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
   if (example) {
     const back = y + 44;
-    const hot = g.action(x, back - 17, 130, 34, t('返回组件库', 'All controls'), () => go('components'));
+    const hot = g.action(x, back - 17, 130, 34, t('返回组件库', 'All controls'), () =>
+      go(example.group === 6 ? 'components/canvas' : 'components')
+    );
     g.arrow(x + 8, back, Math.PI, hot ? p.accent : p.body);
     g.text(t('返回组件库', 'All controls'), x + 27, back, 14, hot ? p.accent : p.body);
     const len = g.text(en ? example.key : example.label, x, back + 70, mobile ? 29 : 38, p.ink, 650);
@@ -480,8 +531,13 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     x,
     y,
     w,
-    t('组件库', 'Components'),
-    en
+    group === 6 ? t('Canvas 动效', 'Canvas Motion') : t('组件库', 'Components'),
+    group === 6
+      ? t(
+          '在画布上直接拖动、旋转或点按。点击名称查看源码示例。',
+          'Drag, turn or tap a control. Open its title for code.'
+        )
+      : en
       ? 'Try all ' + demos.length + ' controls. Open a title for code.'
       : '在画布中直接操作 ' + demos.length + ' 个组件。点击名称查看用法和代码。',
     mobile
@@ -506,9 +562,19 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     43
   );
   const start = chips(g, x, mobile ? sy + 60 : yy - 10, w, categories, group, (i) => {
+    if (i === 6) return go('components/canvas');
+    if (detail === 'canvas') {
+      detail = '';
+      history.replaceState(null, '', '#/components');
+    }
     group = i;
     request();
   });
+  if (group === 6 && !motionPreference.matches && !mobile) {
+    const replay = t('重播动效', 'Replay motion');
+    const hot = g.action(x + w - 155, start - 56, 155, 35, replay, playPreview);
+    g.text('↻  ' + replay, x + w - 4, start - 38, 14, hot ? p.accent : p.body, 550, 'right');
+  }
   const list = demos.filter(
     (d) => (!group || d.group === group) && (d.key + d.label).toLowerCase().includes(query.toLowerCase().trim())
   );
@@ -523,16 +589,17 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       140,
       t('重置筛选', 'Reset filters'),
       () => {
-        group = 0;
-        query = '';
-        request();
+        go('components');
       },
       false
     );
     return start + 258;
   }
-  list.forEach((d, i) => item(g, d, x + (i % cols) * (width + gap), start + Math.floor(i / cols) * 195, width));
-  return start + Math.ceil(list.length / cols) * 195 + 35;
+  const stride = group === 6 ? 244 : 195;
+  list.forEach((d, i) =>
+    item(g, d, x + (i % cols) * (width + gap), start + Math.floor(i / cols) * stride, width, group === 6)
+  );
+  return start + Math.ceil(list.length / cols) * stride + 35;
 }
 function code(g: Pen, x: number, y: number, w: number, source: string, language = 'TypeScript') {
   const lines = source.split('\n'),
@@ -1109,6 +1176,10 @@ canvas.addEventListener(
   'touchstart',
   (e) => {
     const t = e.touches[0];
+    if (header(t.clientY) || hit(t.clientX, t.clientY)) {
+      e.stopImmediatePropagation();
+      return;
+    }
     if (insideArt(t.clientX, t.clientY)) {
       dragging = true;
       dragStart = t.clientX;
@@ -1266,7 +1337,10 @@ opening = route === 'home' && !motionPreference.matches && !new URL(location.hre
 for (const event of ['pointerdown', 'keydown', 'resize', 'wheel', 'scroll', 'hashchange']) {
   window.addEventListener(event, finishOpening, { capture: true, passive: true });
 }
+for (const event of ['pointerdown', 'keydown'])
+  window.addEventListener(event, stopPreview, { capture: true, passive: true });
 motionPreference.addEventListener('change', () => {
+  stopPreview();
   finishOpening();
   if (motionPreference.matches) {
     playing = false;

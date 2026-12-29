@@ -195,3 +195,45 @@ test('sortRows respects the requested collation and preserves the source', () =>
   );
   assert.equal(rows[0].name, 'ä');
 });
+
+test('Switch paints a moving thumb at DPR 2, snaps on opt-out and cancels a pending frame', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  t.after(() => page.close());
+  const bundle = await build({
+    stdin: { resolveDir: process.cwd(), contents: "import {Switch} from 'muser-ui';window.Toggle=Switch;" },
+    bundle: true,
+    write: false,
+  });
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const result = await page.evaluate(async () => {
+    let time = 0,
+      paints = 0;
+    performance.now = () => time;
+    const canvas = document.createElement('canvas');
+    const control = new window.Toggle({ canvas, width: 60, height: 26, pixelRatio: 2 });
+    control.updated = () => paints++;
+    const props = { onChange: () => {}, theme: { surface: '#ffffff', border: '#222222', accent: '#222222' } };
+    const sample = () => [13, 30, 47].map((x) => canvas.getContext('2d').getImageData(2 * x, 26, 1, 1).data[0]);
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    control.init({ ...props, value: false });
+    const initial = sample();
+    control.init({ ...props, value: true });
+    await Promise.resolve();
+    time = 62;
+    await frame();
+    const middle = sample();
+    control.init({ ...props, value: true, motion: false });
+    const final = sample();
+    control.init({ ...props, value: false, motion: true });
+    const count = paints;
+    control.destroy();
+    await frame();
+    return { initial, middle, final, stopped: count === paints };
+  });
+  assert.deepEqual(result, {
+    initial: [255, 34, 34],
+    middle: [34, 255, 34],
+    final: [34, 34, 255],
+    stopped: true,
+  });
+});

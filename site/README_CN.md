@@ -10,6 +10,16 @@
 
 开场结束后，划过标题可以拨动[墨点](src/ink.ts)，移动到叠层上可以改变倾斜角度。系统开启减少动态效果时，首页跳过这些动效。直接打开工具链接也会跳过开场。
 
+## [基础组件的交互反馈](https://yamiyang.github.io/muser/?lang=zh#/components)
+
+在输入框里打字，按方向键移动光标，再选中一段文字。底边的墨迹会跟随光标，选区两端由画笔标记。展开下拉框，划过几个选项，观察高亮边缘怎样拉伸。移动中的高亮不会改变选项的点击范围。
+
+试试拨动滑块轨道，或快速反向拖动。圆点直接跟手，弦线在身后回落。按钮用点阵响应指针，开关的滑块在移动时拉长，复选框沿笔画打勾。以上效果由基础组件直接绘制，复用现有的 `value` 和事件接口。设置 `motion: false` 或开启系统减少动态效果即可关闭动效。
+
+## [Canvas 动效](https://yamiyang.github.io/muser/?lang=zh#/components/canvas)
+
+进入动效页时，六个控件会联动演示一次。按键或点按可以打断演示。演示值和用户输入分开存放，系统开启减少动态效果时会跳过演示。[浏览器测试](verify.mjs)固定时钟，在第 85 毫秒对比磁吸选项的图像，再反向切换并检查重绘是否停止。
+
 ## Canvas Lab
 
 在任意页面点击标志旁的点阵按钮，按 1、2、3 或使用画布底部工具栏切换。按 Esc 或点击 × 退出。工具开启期间，鼠标和触屏由实验台接管，避免误触页面。
@@ -30,10 +40,10 @@
 | --- | --- |
 | [main.ts](src/main.ts) | 导航、组件组合、指南、表单和虚拟表格 |
 | [locale.ts](src/locale.ts) | 依次读取 ?lang=zh 或 ?lang=en、已保存设置、浏览器语言 |
-| [catalog.ts](src/catalog.ts) | 32 个组件的演示参数和 TypeScript 代码 |
+| [catalog.ts](src/catalog.ts) | 38 个组件的演示参数和 TypeScript 代码 |
 | [design.ts](src/design.ts) 与 [art.ts](src/art.ts) | 字体、主题和首页交互动效，支持减少动态效果 |
 | [verify.mjs](verify.mjs) | 示例类型检查、路由、交互与 PNG 对比 |
 
 [个人资料](https://yamiyang.github.io/muser/?lang=zh#/examples/profile) 只在点击保存后写入本机存储。[表格](https://yamiyang.github.io/muser/?lang=zh#/examples/table) 在内存中生成 10 万行模拟数据。[图形工坊](https://yamiyang.github.io/muser/?lang=zh#/examples/studio) 支持实时调节绘制参数。
 
-像素比对失败时检查 `site/visual/results`。重新构建并确认三张图形基准都符合预期后，才在 site 目录执行 `node verify.mjs --update-images`。另见[部署说明](../CONTRIBUTING_CN.md)。
+像素比对失败时检查 `site/visual/results`。重新构建并确认四张图形基准都符合预期后，才在 site 目录执行 `node verify.mjs --update-images`。另见[部署说明](../CONTRIBUTING_CN.md)。

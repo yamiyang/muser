@@ -94,7 +94,7 @@ test('all published TypeScript snippets typecheck against the actual package dec
     const { demos, snippet } = catalog(lang);
     for (const d of demos) files.set(path.join(dir, lang + '-' + d.key + '.ts'), snippet(d));
   }
-  assert.equal(files.size, 64);
+  assert.equal(files.size, demos.length * 2);
   for (const repo of ['muser', 'muser-ui', 'muser-table']) {
     const root = repo === 'muser' ? path.resolve(dir, '..') : path.resolve(dir, '../..', repo);
     for (const file of ['README.md', 'README_CN.md']) {
@@ -133,7 +133,7 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
     await p.evaluate(() => [...document.body.children].filter((e) => e.offsetWidth).map((e) => e.tagName)),
     ['CANVAS']
   );
-  await painted(p, '全部 32 个组件');
+  await painted(p, '全部 ' + demos.length + ' 个组件');
   const pixel = () =>
     p.evaluate(() => document.querySelector('canvas').getContext('2d').getImageData(0, 0, 1, 1).data[0]);
   const color = await pixel();
@@ -151,7 +151,7 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await painted(p, '返回组件库');
   assert.ok(p.url().endsWith('/components/Input'));
 });
-test('each of the 32 live component pages renders its preview and code', async (t) => {
+test('each live component page renders its preview and code', async (t) => {
   const p = await open(t);
   for (const d of demos) {
     await route(p, 'components/' + d.key);
@@ -490,4 +490,167 @@ test('Reduced motion keeps the first frame and heading static', async (t) => {
   await p.mouse.move(220, 260);
   await settle(p);
   assert.deepEqual(await read(), title);
+});
+
+const motionRoute = 'components/canvas';
+async function holdClock(p) {
+  await p.evaluate(() => {
+    window.time = 1000;
+    performance.now = () => window.time;
+  });
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await settle(p);
+  return async (ms) => {
+    await p.evaluate((delta) => (window.time += delta), ms);
+    await settle(p);
+  };
+}
+async function tabRange(p) {
+  return p.evaluate(() => {
+    const pixels = document.querySelector('canvas').getContext('2d').getImageData(935, 637, 288, 1).data;
+    const xs = [];
+    for (let i = 0; i < 288; i++) if (pixels[4 * i] > 220 && pixels[4 * i + 1] < 120) xs.push(i);
+    return [xs[0], xs[xs.length - 1]];
+  });
+}
+test('MagneticTabs stretches mid-flight, reverses continuously and stops painting', async (t) => {
+  const p = await open(t, motionRoute, 1360, 900, false, true);
+  const advance = await holdClock(p);
+  const start = await tabRange(p);
+  assert.ok(start[0] < 12 && start[1] < 96);
+  await click(p, 1172, 652);
+  await advance(85);
+  const mid = await tabRange(p);
+  assert.ok(mid[0] > start[0] && mid[1] - mid[0] > 128, JSON.stringify(mid));
+  const actual = await p.screenshot({ clip: { x: 925, y: 618, width: 308, height: 62 } });
+  rmSync(new URL('results/magnetic-midpoint/', visualRoot), { recursive: true, force: true });
+  compare('magnetic-midpoint', actual, process.argv.includes('--update-images'), visualRoot);
+  await click(p, 980, 650);
+  assert.deepEqual(await tabRange(p), mid);
+  await advance(900);
+  assert.deepEqual(await tabRange(p), start);
+  await p.evaluate(() => (window.painted = []));
+  await advance(100);
+  assert.equal(await p.evaluate(() => window.painted.length), 0);
+});
+test('Reduced motion snaps immediately and each canvas control responds to the keyboard', async (t) => {
+  const p = await open(t, motionRoute);
+  await painted(p, '引力场');
+  await click(p, 1174, 650);
+  assert.ok((await tabRange(p))[0] > 190);
+  await p.keyboard.press('ArrowLeft');
+  await settle(p);
+  assert.ok(Math.abs((await tabRange(p))[0] - 102) < 6);
+  for (const [x, y, key, text] of [
+    [282, 401, 'End', '100%'],
+    [680, 365, 'ArrowRight', '51'],
+    [1090, 397, 'Home', '0.00  0.00'],
+    [225, 646, 'End', '360°'],
+    [680, 649, 'Home', '0%'],
+  ]) {
+    await click(p, x, y);
+    await p.evaluate(() => (window.painted = []));
+    await p.keyboard.press(key);
+    await painted(p, text);
+  }
+  await click(p, 1127, 38);
+  await click(p, 940, 321);
+  await painted(p, '返回组件库');
+  assert.ok(p.url().endsWith('/components/FieldPad'));
+  await click(p, 144, 125);
+  await painted(p, '引力场');
+  assert.ok(p.url().endsWith(motionRoute));
+});
+test('Touch captures a waveform drag beyond its bounds and releases page scrolling', async (t) => {
+  const p = await open(t, motionRoute, 375, 760, true);
+  const cdp = await p.context().newCDPSession(p);
+  const touch = (type, x) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y: 477, id: 1 }] });
+  await touch('touchStart', 80);
+  await touch('touchMove', 355);
+  await touch('touchEnd');
+  await painted(p, '100%');
+  assert.equal(await p.evaluate(() => scrollY), 0);
+  await touch('touchStart', 12);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 12, y: 207, id: 1 }] });
+  await touch('touchEnd');
+  await p.waitForFunction(() => scrollY > 0);
+});
+test('Canvas Motion preview plays once without overwriting edits', async (t) => {
+  const p = await open(t, motionRoute);
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await click(p, 680, 366);
+  await painted(p, '50');
+  await p.evaluate(() => (window.painted = []));
+  await click(p, 1213, 248);
+  await painted(p, '24');
+  await p.evaluate(() => (window.painted = []));
+  await painted(p, '50');
+  await click(p, 1213, 248);
+  await painted(p, '24');
+  await click(p, 680, 366);
+  await p.keyboard.press('ArrowRight');
+  await painted(p, '51');
+});
+
+test('Input tracks the caret and Select follows the highlighted row without moving the hit boxes', async (t) => {
+  const p = await open(t, 'components', 1360, 900, false, true);
+  const advance = await holdClock(p);
+  await click(p, 210, 392);
+  await settle(p);
+  await advance(800);
+  const start = await ink(p, 147, 405, 11, 6);
+  assert.ok(start.orange > 5);
+  await p.keyboard.insertText('Canvas');
+  await settle(p);
+  await advance(800);
+  assert.equal((await ink(p, 147, 405, 11, 6)).orange, 0);
+  assert.ok((await ink(p, 185, 405, 40, 6)).orange > 5);
+  for (let i = 0; i < 6; i++) await p.keyboard.press('ArrowLeft');
+  await settle(p);
+  await advance(800);
+  assert.ok((await ink(p, 147, 405, 11, 6)).orange > 5);
+  await click(p, 645, 391);
+  await settle(p);
+  await advance(800);
+  const popup = p.locator('canvas').nth(1);
+  const bead = () =>
+    popup.evaluate((c) => {
+      const pixels = c.getContext('2d').getImageData(9, 0, 1, c.height).data;
+      const ys = [];
+      for (let y = 0; y < c.height; y++) if (pixels[4 * y] - pixels[4 * y + 1] > 80) ys.push(y);
+      return (ys[0] + ys[ys.length - 1]) / 2;
+    });
+  assert.ok(Math.abs((await bead()) - 24) < 2);
+  await popup.hover({ position: { x: 115, y: 132 } });
+  await settle(p);
+  await advance(50);
+  const middle = await bead();
+  assert.ok(middle > 32 && middle < 120, String(middle));
+  await popup.click({ position: { x: 115, y: 132 } });
+  await painted(p, '内容运营');
+  assert.equal(await popup.count(), 0);
+  await click(p, 185, 392);
+  assert.equal(await p.locator('textarea').inputValue(), 'Canvas');
+});
+test('The standard slider bends under a pointer, tracks a drag and settles to a straight line', async (t) => {
+  const p = await open(t, 'components', 1360, 900, false, true);
+  const advance = await holdClock(p);
+  assert.equal((await ink(p, 990, 379, 40, 9)).orange, 0);
+  await p.mouse.move(1010, 392);
+  await settle(p);
+  await settle(p);
+  await advance(800);
+  assert.ok((await ink(p, 990, 379, 40, 9)).orange > 70);
+  await p.mouse.down();
+  await p.mouse.move(1182, 392);
+  await settle(p);
+  await painted(p, '92%');
+  await p.mouse.up();
+  await p.mouse.move(924, 368);
+  await settle(p);
+  await advance(1000);
+  assert.equal((await ink(p, 990, 379, 40, 9)).orange, 0);
+  await p.keyboard.press('Home');
+  await painted(p, '0%');
 });

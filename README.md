@@ -19,8 +19,9 @@ Hold **Space** on the [live site](https://yamiyang.github.io/muser/?lang=en) to 
 
 | Build | Explore | What to look for |
 | --- | --- | --- |
+| Animated controls | [Canvas Motion](https://yamiyang.github.io/muser/?lang=en#/components/canvas) | Bend a grid to edit two values, or reverse the moving tab highlight mid-flight. |
 | A custom view | [Runtime guide](DOC_EN.md) | Change one state field and redraw the layers that read it. |
-| A form | [Muser UI](https://github.com/yamiyang/muser-ui) | Try 32 controls with selection, keyboard navigation and input method support. |
+| A form | [Muser UI](https://github.com/yamiyang/muser-ui) | Try 38 controls with selection, keyboard navigation and input method support. |
 | A data grid | [Muser Table](https://github.com/yamiyang/muser-table) | Scroll a fixed-height viewport over 100,000 sample rows. |
 | A regression test | [PNG comparisons](test/visual/README.md) | Review the expected frame, the actual frame and a marked diff. |
 

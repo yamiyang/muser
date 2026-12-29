@@ -36,4 +36,4 @@ export default function draw(canvas: HTMLCanvasElement) {
 
 Run `npm run test:visual -- square`. Check the generated image. If the frame is correct, run `npm run test:visual:update -- square` and rerun the whole suite. Commit the scene and its PNG together. Baseline writes are disabled in CI.
 
-The seven core scenes cover transparency, dimensions, layer order, repeated and moving children, slots and direct updates. The [website suite](../../site/verify.mjs) adds input, dropdown and slider geometry. Its three image tests omit system glyphs. The interaction tests keep text rendering enabled.
+The seven core scenes cover transparency, dimensions, layer order, repeated and moving children, slots and direct updates. The [website suite](../../site/verify.mjs) adds input, dropdown and slider geometry, plus a frame of MagneticTabs at 85 ms. Its four image tests omit system glyphs. The interaction tests keep text rendering enabled.
