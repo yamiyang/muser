@@ -111,6 +111,84 @@ test('A keyed, stateful card moves without repainting its cached contents or los
   assert.equal(await page.locator('canvas').count(), 0);
 });
 
+test('Isolated tile updates and fallback composition match an uncached canvas pixel for pixel', async (t) => {
+  const page = await mount(
+    t,
+    `
+    import { createRoot, View, Text } from 'muser-react';
+    let draws = 0;
+    for (const ctx of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
+      const draw = ctx.prototype.drawImage;
+      ctx.prototype.drawImage = function (...args) {
+        draws++;
+        return draw.apply(this, args);
+      };
+    }
+    function Board({ label, other = 'B', background, overlap, auto, reverse, width = 52 }) {
+      const cells = [
+        <Text key="a" width={auto ? undefined : width} height={32} backgroundColor="#f808"
+          textAlign="center">{label}</Text>,
+        <Text key="b" width={52} height={32} backgroundColor="#aaccee">{other}</Text>
+      ];
+      return <>
+        <View width={200} height={16} backgroundColor="#233456"/>
+        <View width={200} height={40} flexDirection="row" padding={4} gap={4} backgroundColor={background}>
+          {reverse ? cells.reverse() : cells}
+          {overlap && <View position="absolute" left={20} top={8} width={50} height={18}
+            backgroundColor="#3355ccaa"/>}
+        </View>
+      </>;
+    }
+    const boards = [true, false].map(cache => {
+      const canvas = document.createElement('canvas');
+      document.querySelector('main').append(canvas);
+      const root = createRoot(canvas, {
+        width: 200, height: 56, cache,
+        onFrame(frame) {
+          historyOfFrames.push({ cache, draws, paints: frame.paints });
+          draws = 0;
+        }
+      });
+      return root;
+    });
+    window.update = state => boards.forEach(root => root.render(<Board {...state}/>));
+    update({ label: 'Start' });
+  `
+  );
+  let frames = 0;
+  async function check(state) {
+    if (state) await page.evaluate((props) => window.update(props), state);
+    frames += 2;
+    await page.waitForFunction((count) => historyOfFrames.length === count, frames);
+    const { mismatch, cached } = await page.evaluate(() => {
+      const [a, b] = Array.from(
+        document.querySelectorAll('main canvas'),
+        (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+      );
+      return {
+        mismatch: a.findIndex((v, i) => v !== b[i]),
+        cached: historyOfFrames.slice(-2).find((frame) => frame.cache),
+      };
+    });
+    assert.equal(mismatch, -1, 'First differing RGBA byte for ' + JSON.stringify(state));
+    return cached;
+  }
+  await check();
+  // One tile into its row, and just those pixels from the row into the root.
+  assert.deepEqual(await check({ label: 'A' }), { cache: true, draws: 2, paints: 2 });
+  await check({ label: 'A', other: 'Z' });
+  await check({ label: 'New', other: 'Q' });
+  await check({ label: 'X', width: 76 });
+  await check({ label: 'X', auto: true });
+  await check({ label: 'Long label', auto: true });
+  await check({ label: 'New', reverse: true });
+  await check({ label: 'O', overlap: true });
+  await check({ label: 'P', overlap: true });
+  await check({ label: 'S', background: '#779955' });
+  await check({ label: 'T', background: '#779955' });
+  await check({ label: 'End' });
+});
+
 const controls = `
   import { useLayoutEffect, useState } from 'react';
   import { createRoot, View, Input, Select, Slider, Switch, Table } from 'muser-react';
@@ -187,5 +265,54 @@ test('Unmount releases the native editor and canvas listeners even with active i
   await assert.rejects(
     page.evaluate(() => root.render(null)),
     /unmounted Muser root/
+  );
+});
+
+test('Fast labels match the Muser Text paragraph path on integral and fractional surfaces', async (t) => {
+  const page = await mount(
+    t,
+    `
+    import { Element } from 'muser';
+    import { createRoot, Text } from 'muser-react';
+    import { brushLabel, brushMeasure, layoutText } from 'muser-text';
+    const width=112, font='400 14pr monospace', backgroundColor='#4bbc7f99';
+    class Reference extends Element {
+      render() {
+        return b => {
+          const {height}=this.config;
+          b.circleRect([0,0,width,height,0],{fillStyle:backgroundColor});
+          const box=layoutText(this.props.text,{width,lineHeight:18,measure:brushMeasure(b,this.PR,font)});
+          const y=Math.max(0,(height-box.height)/2)+9;
+          for (const line of box.lines) {
+            if(line.y>=height) break;
+            brushLabel(b,this.PR,line.text,[width/2,y+line.y,width],{
+              font,fillStyle:'#182622',textAlign:'center',textBaseline:'middle'
+            });
+          }
+        };
+      }
+    }
+    for(const [pixelRatio,height,text] of [[1,40,'42'],[2,40,'Muser 中文'],[3,40.2,'Label'],[2,40,'two\\nlines'],[2,40,'wide label to wrap']]) {
+      const canvas=document.createElement('canvas');
+      const expected=document.createElement('canvas');
+      const reference=new Reference({width,height,pixelRatio,alpha:true});
+      reference.init({text});
+      expected.width=width*pixelRatio;
+      expected.height=42*pixelRatio;
+      expected.getContext('2d').drawImage(reference.canvas,0,0,width*pixelRatio,height*pixelRatio);
+      const root=createRoot(canvas,{width,height:42,pixelRatio,onFrame(){
+        const pixels=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        const a=pixels(expected),b=pixels(canvas);
+        historyOfFrames.push([pixelRatio,text,a.findIndex((v,i)=>v!==b[i])]);
+      }});
+      root.render(<Text width={width} height={height} fontFamily="monospace" fontSize={14}
+        backgroundColor={backgroundColor} textAlign="center" lineHeight={18}>{text}</Text>);
+    }
+  `
+  );
+  await page.waitForFunction(() => historyOfFrames.length === 5);
+  assert.deepEqual(
+    await page.evaluate(() => historyOfFrames.filter(([, , mismatch]) => mismatch !== -1)),
+    []
   );
 });

@@ -10,7 +10,7 @@ const count = rows * columns;
 const colors = ['#344462', '#983e23'];
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
-window.createTrial = (mode) => {
+window.createTrial = (mode, tilesPerStep = 1) => {
   const dom = mode === 'dom';
   const worker = mode === 'worker';
   const Row = dom ? 'div' : View;
@@ -85,7 +85,7 @@ window.createTrial = (mode) => {
     let time = await nextFrame();
     for (let n = 0; n < steps; n++) {
       values = values.slice();
-      values[(step++ * 73) % count]++;
+      for (let i = 0; i < tilesPerStep; i++) values[(step++ * 73) % count]++;
       const stats = await submit();
       // Only one commit is in flight. Include missed refreshes in the interval.
       const next = await nextFrame();

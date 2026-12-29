@@ -1245,6 +1245,7 @@ test('Offscreen worker and main thread render the same paragraph pixels', async 
 test('React guide renders live JSX in the site canvas, switches threads and releases its worker', async (t) => {
   const p = await open(t, 'docs/react');
   await painted(p, '离屏绘制');
+  await painted(p, '与 React DOM 同屏对比');
   await painted(p, '152');
   assert.equal(await p.locator('canvas').count(), 1);
   const [x, y] = await p.evaluate(() => window.labels.get('图层缓存'));
@@ -1270,6 +1271,26 @@ test('React guide renders live JSX in the site canvas, switches threads and rele
   assert.equal(p.workers().length,0);
   await p.goto(url+'?lang=en#/docs/react');
   await painted(p,'React on Canvas');
+  await painted(p,'Compare React DOM');
   await painted(p,'Offscreen');
   await painted(p,'Counter.tsx');
+});
+
+test('home opens the paired React comparison with the current language', async (t) => {
+  const p = await open(t);
+  await painted(p, '同屏对比');
+  await p.evaluate(() => {
+    window.open = (href) => { window.opened = href; };
+  });
+  const pos = () => p.evaluate(() => window.labels.get('同屏对比'));
+  const [, y] = await pos();
+  await p.mouse.move(200, 440);
+  await p.mouse.wheel(0, y - 440);
+  await p.waitForFunction(() => window.labels.get('同屏对比')[1] < innerHeight - 10);
+  await settle(p);
+  await click(p, ...await pos());
+  const href = new URL(await p.evaluate(() => window.opened));
+  assert.ok(href.pathname.endsWith('/react/'));
+  assert.equal(href.searchParams.get('compare'), '1');
+  assert.equal(href.searchParams.get('lang'), 'zh');
 });

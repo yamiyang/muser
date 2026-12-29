@@ -1,20 +1,44 @@
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 
 const require = createRequire(import.meta.url);
-const warmup = 12,
-  steps = 60;
-const bundle = await build({
-  entryPoints: ['bench/scene.jsx'],
-  bundle: true,
-  minify: true,
-  write: false,
-  jsx: 'automatic',
-  alias: { react: dirname(require.resolve('react/package.json')) },
-  define: { 'process.env.NODE_ENV': '"production"' },
+const { values } = parseArgs({
+  options: {
+    warmup: { type: 'string', default: '12' },
+    steps: { type: 'string', default: '60' },
+    rounds: { type: 'string', default: '1' },
+    tiles: { type: 'string', default: '1' },
+    baseline: { type: 'string' },
+  },
 });
+function integer(key, max) {
+  const n = Number(values[key]);
+  if (!Number.isInteger(n) || n < 1 || n > max)
+    throw new RangeError('--' + key + ' must be an integer from 1 to ' + max);
+  return n;
+}
+const warmup = integer('warmup', 1000),
+  steps = integer('steps', 1000),
+  rounds = integer('rounds', 100),
+  tilesPerStep = integer('tiles', 240);
+const compile = (entry) =>
+  build({
+    entryPoints: ['bench/scene.jsx'],
+    bundle: true,
+    minify: true,
+    write: false,
+    jsx: 'automatic',
+    alias: {
+      react: dirname(require.resolve('react/package.json')),
+      ...(entry ? { 'muser-react': resolve(entry) } : {}),
+    },
+    define: { 'process.env.NODE_ENV': '"production"' },
+  });
+const bundle = await compile();
+const baseline = values.baseline ? await compile(values.baseline) : undefined;
 const ms = (value) => Number(value.toFixed(2));
 function mean(samples, key) {
   return ms(samples.reduce((sum, s) => sum + s[key], 0) / samples.length);
@@ -30,20 +54,21 @@ async function trial(browser, mode) {
     const session = await page.context().newCDPSession(page);
     await session.send('Performance.enable');
     await page.setContent('<!doctype html><body style="margin:0"><div id="root"></div></body>');
-    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    const source = mode === 'baseline' ? baseline : bundle;
+    await page.addScriptTag({ content: source.outputFiles[0].text });
     const timeout = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(mode + ' trial exceeded 30 seconds')), 30_000);
+      timer = setTimeout(() => reject(new Error(mode + ' trial timed out')), 30_000 + 100 * (warmup + steps));
     });
     const count = await Promise.race([
       timeout,
       page.evaluate(
-        async ({ mode, warmup }) => {
-          window.trial = window.createTrial(mode);
+        async ({ mode, warmup, tilesPerStep }) => {
+          window.trial = window.createTrial(mode, tilesPerStep);
           await window.trial.submit();
           await window.trial.run(warmup);
           return window.trial.count;
         },
-        { mode, warmup }
+        { mode, warmup, tilesPerStep }
       ),
     ]);
     const start = await metrics(session);
@@ -52,6 +77,31 @@ async function trial(browser, mode) {
     await session.send('HeapProfiler.collectGarbage');
     const heap = (await metrics(session)).JSHeapUsedSize;
     await page.evaluate(() => window.trial.verify());
+    // One diagnostic update after measurement. Prototype wrappers and pixel
+    // readbacks can otherwise change Chromium's behavior and bias timings.
+    let copies = '-';
+    if (mode !== 'dom' && mode !== 'worker') {
+      copies = await Promise.race([
+        timeout,
+        page.evaluate(async () => {
+          let n = 0;
+          for (const ctx of [
+            globalThis.CanvasRenderingContext2D,
+            globalThis.OffscreenCanvasRenderingContext2D,
+          ]) {
+            if (!ctx) continue;
+            const drawImage = ctx.prototype.drawImage;
+            ctx.prototype.drawImage = function (...args) {
+              n++;
+              return drawImage.apply(this, args);
+            };
+          }
+          await window.trial.run(1);
+          window.trial.verify();
+          return n;
+        }),
+      ]);
+    }
     const intervals = samples.map((s) => s.interval).sort((a, b) => a - b);
     const percentile = (p) => ms(intervals[Math.ceil(steps * p) - 1]);
     return {
@@ -64,6 +114,7 @@ async function trial(browser, mode) {
       'Muser ms': mode === 'dom' ? '-' : mean(samples, 'renderMs'),
       paints: mode === 'dom' ? '-' : mean(samples, 'paints'),
       reused: mode === 'dom' ? '-' : mean(samples, 'reused'),
+      drawImage: copies,
       sent: mode === 'worker' ? mean(samples, 'updates') : '-',
     };
   } finally {
@@ -80,9 +131,37 @@ try {
     warmup,
     steps
   );
+  const modes = ['dom', 'uncached', 'cached', 'worker'];
+  if (baseline) {
+    console.log('Cached baseline from %s', values.baseline);
+    modes.push('baseline');
+  }
   const results = [];
-  for (const mode of ['dom', 'uncached', 'cached', 'worker']) results.push(await trial(browser, mode));
-  console.table(results);
+  console.log('%d changed tile(s) per step · %d round(s)', tilesPerStep, rounds);
+  for (let round = 0; round < rounds; round++) {
+    const batch = [];
+    for (let i = 0; i < modes.length; i++) {
+      batch.push(await trial(browser, modes[(round + i) % modes.length]));
+    }
+    console.table(batch);
+    results.push(...batch);
+  }
+  if (rounds > 1) {
+    console.log('Median across rounds');
+    console.table(
+      modes.map((mode) => {
+        const rows = results.filter((row) => row.mode === mode);
+        const median = { ...rows[0] };
+        for (const key of Object.keys(median)) {
+          if (typeof median[key] !== 'number') continue;
+          const sorted = rows.map((row) => row[key]).sort((a, b) => a - b);
+          const mid = Math.floor(sorted.length / 2);
+          median[key] = sorted.length % 2 ? sorted[mid] : ms((sorted[mid - 1] + sorted[mid]) / 2);
+        }
+        return median;
+      })
+    );
+  }
   console.log(
     'Intervals measure rAF pacing, not display latency. Main times and heap exclude the worker and GPU. See bench/README.md.'
   );

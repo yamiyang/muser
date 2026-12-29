@@ -15,7 +15,7 @@
 | Project | What it does |
 | --- | --- |
 | [Muser](src) | Components, events, animation and layer compositing |
-| [Muser React](packages/muser-react) | [Render a React subtree](https://yamiyang.github.io/muser/?lang=en#/docs/react) with retained layers and an optional worker |
+| [Muser React](packages/muser-react) | [Render a React subtree](https://yamiyang.github.io/muser/?lang=en#/docs/react) with retained layers and an optional worker · [Compare with React DOM](https://yamiyang.github.io/muser/react/?compare=1&lang=en) |
 | [Muser Layout](packages/muser-layout) | Nested flex rows and columns, text measurement and positioned layers |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | Convert selected JSX into Canvas components in a [running React app](https://yamiyang.github.io/muser/react/?lang=en) |
 | [Muser Text](packages/muser-text) | [Canvas typography](https://yamiyang.github.io/muser/?lang=en#/docs/text) for wrapping, truncation and caret placement |

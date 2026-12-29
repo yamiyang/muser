@@ -458,6 +458,14 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
   if (d.key === 'Slider')
     g.text(String(values.get('Slider')) + '%', x + w - 28, y + 149, 12, p.muted, 500, 'right', mono);
 }
+function compareReact() {
+  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/muser/' : location.href;
+  const href = new URL('react/', base);
+  href.searchParams.set('compare', '1');
+  href.searchParams.set('lang', en ? 'en' : 'zh');
+  external(href.href);
+}
+
 function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   y = intro(g, x, y, w, mobile);
   g.line(x, y, x + w, y);
@@ -489,40 +497,31 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     .slice(0, 6)
     .forEach((d, i) => item(g, d, x + (i % cols) * (width + gap), top + Math.floor(i / cols) * 195, width));
   const next = top + 195 * (mobile ? 6 : 2) + 30;
-  g.box(x, next, w, mobile ? 190 : 148, 16, p.soft);
-  g.icon('layers', x + 36, next + 40, p.accent, 24);
-  g.text(
+  const height = mobile ? 190 : 148;
+  function preview(top: number, icon: string, title: string, sub: string, label: string, run: () => void) {
+    g.box(x, top, w, height, 16, p.soft);
+    g.icon(icon, x + 36, top + 40, p.accent, 24);
+    g.text(title, x + 60, top + 40, mobile ? 17 : 21, p.ink, 630, 'left', sans, w - (mobile ? 78 : 260));
+    g.text(sub, x + 26, top + 82, mobile ? 13 : 15, p.body, 400, 'left', sans, w - (mobile ? 52 : 226));
+    g.button(mobile ? x + 26 : x + w - 188, top + (mobile ? 115 : 49), 159, label, run);
+  }
+  preview(
+    next,
+    'grid',
+    'React DOM × Muser',
+    t('同时更新两张网格，切换缓存，实测耗时。', 'Change the same tiles on both sides and time each update.'),
+    t('同屏对比', 'Compare live'),
+    compareReact
+  );
+  preview(
+    next + height + gap,
+    'layers',
     t('同一张画布，十万行数据', '100,000 rows. One canvas.'),
-    x + 60,
-    next + 40,
-    mobile ? 17 : 21,
-    p.ink,
-    630,
-    'left',
-    sans,
-    w - 78
-  );
-  g.text(
     t('连续滚动十万行，看看画布实际绘制了几行。', 'Scroll to see how many rows get painted.'),
-    x + 26,
-    next + 82,
-    mobile ? 13 : 15,
-    p.body,
-    400,
-    'left',
-    sans,
-    w - 52
-  );
-  g.button(
-    mobile ? x + 26 : x + w - 174,
-    next + (mobile ? 115 : 49),
-    145,
     t('打开示例', 'Try the table'),
-    () => {
-      go('examples/table');
-    }
+    () => go('examples/table')
   );
-  return next + (mobile ? 220 : 188);
+  return next + height * 2 + gap + (mobile ? 30 : 40);
 }
 function title(g: Pen, x: number, y: number, w: number, name: string, sub: string, mobile: boolean) {
   g.text(name, x, y + 60, mobile ? 33 : 44, g.p.ink, 690);
@@ -978,10 +977,27 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       const open = t('打开 Vite 示例', 'Open Vite demo');
       const href = new URL('react/', location.href);
       href.searchParams.set('lang', en ? 'en' : 'zh');
-      g.button(x, end + 24, 192, open, () =>
-        external(location.protocol === 'file:' ? repo + '/tree/master/examples/react' : href.href)
+      const stack = w < 424;
+      g.button(x, end + 24, 220, t('与 React DOM 同屏对比', 'Compare React DOM'), compareReact);
+      g.button(
+        stack ? x : x + 232,
+        end + (stack ? 86 : 24),
+        192,
+        open,
+        () => external(location.protocol === 'file:' ? repo + '/tree/master/examples/react' : href.href),
+        false
       );
-      end += 82;
+      end += stack ? 144 : 82;
+      end = guideText(
+        g,
+        t(
+          '从每步改 1 格开始，再切到 240 格。只改一格时，Muser 可复用布局，在主线程把变化的像素从格子贴到行，再贴到画布。格子重叠或父层有底色时，会重新合成以保留遮挡关系。全部更新时，缓存能省下的工作就少了。',
+          'Start with one tile per step, then try all 240. For one isolated tile, Muser can reuse layout and copy just the changed pixels to its row and then the main canvas. Overlap or a parent background requires recomposition. When every tile changes, little can be reused.'
+        ),
+        x,
+        end + 22,
+        w
+      );
       g.heading(t('1   在现有应用中安装', '1   Install in an existing app'), x, end + 44, w, 20);
       end = guideText(
         g,
@@ -1107,8 +1123,8 @@ new Muser([new Tile({
       note(
         t('在自己的设备上比较', 'Compare on your device'),
         t(
-          '在 muser 根目录运行下方命令。基准每次修改 240 个格子中的一个，比较 React DOM、关闭缓存、开启缓存和 Worker 四种方式。主线程时间不包含 Worker 开销。',
-          'Run this at the muser root to change one of 240 tiles per step. Compare React DOM, uncached Canvas, cached Canvas and cached worker rendering. Main-thread time excludes worker work.'
+          '在 muser 根目录运行下方命令。同屏对比展示响应时间。独立基准每次修改 240 个格子中的一个，比较 React DOM、关闭缓存、开启缓存和 Worker 四种方式。主线程时间不包含 Worker 开销。',
+          'The live demo shows response time. Run the benchmark at the muser root to measure main-thread work for one of 240 tiles per step. Compare React DOM, uncached Canvas, cached Canvas and cached worker rendering. Main-thread time excludes worker work.'
         )
       );
       end = code(g, x, end + 28, w, 'npm run bench --prefix examples/react', 'Shell');

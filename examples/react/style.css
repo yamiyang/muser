@@ -114,3 +114,17 @@ canvas {
     margin-top: 28px;
   }
 }
+
+header .compare {
+  color: #c94310;
+  font-size: 14px;
+  font-weight: 600;
+}
+header .compare:hover {
+  text-decoration: underline;
+}
+@media (max-width: 380px) {
+  header .compare {
+    font-size: 12px;
+  }
+}
