@@ -42,9 +42,9 @@ async function ready(page, count) {
 // Compare tile interiors with a reference drawn from the DOM's current labels and colors.
 // Sample backing pixels so the same check works when CSS scales the boards down.
 async function grid(page) {
-  const { labels, errors } = await page.evaluate(() => {
-    const canvas = document.querySelector('canvas[data-race=muser]');
-    const { width, height } = canvas;
+  const { labels, reactErrors, pureErrors } = await page.evaluate(() => {
+    const width = 600,
+      height = 312;
     const cells = Array.from(document.querySelectorAll('[data-race=dom] span'));
     const reference = document.createElement('canvas');
     reference.width = width;
@@ -64,45 +64,61 @@ async function grid(page) {
       return cell.textContent;
     });
     const pixels = (c) => new Uint32Array(c.getImageData(0, 0, width, height).data.buffer);
-    const expected = pixels(ctx),
-      actual = pixels(canvas.getContext('2d'));
-    const errors = labels.flatMap((_, i) => {
-      const offset = Math.floor(i / 20) * 26 * width + (i % 20) * 30;
-      for (let y = 3; y < 21; y++) {
-        for (let x = 3; x < 25; x++) {
-          const at = offset + y * width + x;
-          if (actual[at] !== expected[at]) return [i];
-        }
+    const expected = pixels(ctx);
+    function mismatches(renderer) {
+      const canvas = document.querySelector('canvas[data-race="' + renderer + '"]');
+      if (!canvas || canvas.width !== width || canvas.height !== height) {
+        throw new Error('Expected a 600 × 312 grid for ' + renderer);
       }
-      return [];
-    });
-    return { labels, errors };
+      const actual = pixels(canvas.getContext('2d'));
+      return labels.flatMap((_, i) => {
+        const offset = Math.floor(i / 20) * 26 * width + (i % 20) * 30;
+        for (let y = 3; y < 21; y++) {
+          for (let x = 3; x < 25; x++) {
+            const at = offset + y * width + x;
+            if (actual[at] !== expected[at]) return [i];
+          }
+        }
+        return [];
+      });
+    }
+    return { labels, reactErrors: mismatches('muser'), pureErrors: mismatches('pure') };
   });
   assert.equal(labels.length, 240);
-  assert.deepEqual(errors, [], 'DOM content and Muser pixels disagree at the indicated cells');
+  assert.deepEqual(reactErrors, [], 'React + Muser pixels differ from DOM text or colors');
+  assert.deepEqual(pureErrors, [], 'Pure Muser pixels differ from DOM text or colors');
   return labels;
 }
 
 const changed = (before, after) => after.flatMap((value, index) => (value !== before[index] ? [index] : []));
 
 async function counters(page, paints) {
-  const [painted, reused, domMs, muserMs] = await page.evaluate(() =>
-    ['painted', 'reused', 'dom-ms', 'muser-ms'].map((key) =>
-      parseFloat(document.getElementById('race-' + key).textContent)
-    )
-  );
-  assert.deepEqual([painted, reused], [paints, 252 - paints]);
-  assert.ok(Number.isFinite(domMs) && domMs >= 0 && Number.isFinite(muserMs) && muserMs >= 0);
+  const { react, pure, times } = await page.evaluate(() => {
+    const read = (name) => parseFloat(document.getElementById('race-' + name).textContent);
+    return {
+      react: [read('painted'), read('reused')],
+      pure: [read('pure-painted'), read('pure-reused')],
+      times: [read('dom-ms'), read('muser-ms'), read('pure-ms')],
+    };
+  });
+  assert.deepEqual(react, [paints, 252 - paints], 'React + Muser layer counts');
+  assert.deepEqual(pure, [paints, 252 - paints], 'Pure Muser layer counts');
+  assert.ok(times.every((ms) => Number.isFinite(ms) && ms >= 0));
 }
 
-test('The DOM and Canvas agree on each cell with and without layer caching', async (t) => {
+test('React DOM, React + Muser and pure Muser agree with and without layer caching', async (t) => {
   const page = await open(t);
   const initial = await grid(page);
+  assert.deepEqual(
+    initial,
+    Array.from({ length: 240 }, (_, i) => String(i % 100).padStart(2, '0'))
+  );
   const step = page.locator('#race-step');
   await step.click();
   await ready(page, 1);
   const first = await grid(page);
   assert.deepEqual(changed(initial, first), [0]);
+  assert.equal(first[0], '01');
   await counters(page, 2);
   await step.click();
   await ready(page, 2);
@@ -120,11 +136,11 @@ test('The DOM and Canvas agree on each cell with and without layer caching', asy
   assert.deepEqual(await grid(page), initial);
 });
 
-test('A Worker paints the same partial and full batches as the DOM grid', async (t) => {
+test('React + Muser in a Worker matches DOM and pure Muser on partial and full batches', async (t) => {
   const page = await open(t);
   const initial = await grid(page);
   await page.locator('#race-worker').click();
-  await page.waitForSelector('[data-thread=worker]');
+  await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=worker]');
   await ready(page, 0);
   assert.ok(page.workers().length > 0);
   for (const load of [1, 24, 240]) {
@@ -139,7 +155,7 @@ test('A Worker paints the same partial and full batches as the DOM grid', async 
     await counters(page, load + rows.size);
   }
   await page.locator('#race-worker').click();
-  await page.waitForSelector('[data-thread=main]');
+  await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=main]');
   await ready(page, 0);
   assert.deepEqual(await grid(page), initial);
 });
@@ -159,4 +175,8 @@ test('Touch controls run, pause and reset the comparison on a narrow viewport', 
   await page.locator('#race-reset').tap();
   await ready(page, 0);
   assert.deepEqual(await grid(page), initial);
+  await page.locator('#race-step').tap();
+  await ready(page, 1);
+  assert.deepEqual(changed(initial, await grid(page)), [0]);
+  await counters(page, 2);
 });

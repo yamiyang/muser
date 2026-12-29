@@ -83,5 +83,10 @@ test(
     assert.equal(await p.locator('output').getAttribute('data-thread'), 'worker');
     await p.locator('canvas').click({ position: { x: 36, y: 106 } });
     await mixed(p);
+    await p.locator('a.compare').click();
+    await p.waitForSelector('#race-step:enabled');
+    await p.locator('#race-step').click();
+    await p.waitForFunction(() => document.querySelector('#race-count').textContent === '1');
+    assert.equal(await p.locator('#race-pure-painted').textContent(), '2');
   }
 );

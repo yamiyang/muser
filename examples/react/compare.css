@@ -11,7 +11,7 @@ main:has(.compare-shell) {
   --muted: #62635e;
   --accent: #ea5016;
   --edge: #e2e1da;
-  width: min(1184px, calc(100% - 68px));
+  width: min(1360px, calc(100% - 68px));
   margin: auto;
   padding: 26px 0 46px;
   color: var(--ink);
@@ -69,6 +69,7 @@ main:has(.compare-shell) {
   font-weight: 720;
 }
 .compare-shell h1 span {
+  display: inline-block;
   color: var(--accent);
   font-weight: 500;
 }
@@ -185,8 +186,8 @@ main:has(.compare-shell) {
 }
 .compare-shell .match {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 30px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
   margin: 21px 0 16px;
 }
 .compare-shell h2 {
@@ -249,6 +250,17 @@ main:has(.compare-shell) {
 .compare-shell .challenger b {
   color: #dd4913;
 }
+.compare-shell .pure svg,
+.compare-shell .pure b {
+  color: #16735f;
+}
+.compare-shell .scope {
+  font-size: 13px;
+  margin-top: 12px;
+}
+.compare-shell .help + .help {
+  margin-top: 4px;
+}
 .compare-shell .note,
 .compare-shell .summary {
   font-size: 14px;
@@ -280,6 +292,53 @@ main:has(.compare-shell) {
 }
 .compare-shell details p {
   margin: 8px 0;
+}
+@media (min-width: 901px) and (max-width: 1160px) {
+  .compare-shell .match {
+    gap: 16px;
+  }
+  .compare-shell h2 {
+    font-size: 19px;
+  }
+  .compare-shell .readout {
+    gap: 14px;
+  }
+  .compare-shell .readout b {
+    font-size: 22px;
+  }
+}
+@media (max-width: 900px) {
+  .compare-shell .match {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 590px) and (max-width: 900px) {
+  .compare-shell article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+    column-gap: 22px;
+    padding-bottom: 13px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .compare-shell article:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .compare-shell .board {
+    grid-column: 1;
+    grid-row: 1/4;
+  }
+  .compare-shell h2,
+  .compare-shell .readout,
+  .compare-shell .note {
+    grid-column: 2;
+  }
+  .compare-shell h2 {
+    font-size: 19px;
+    margin: 0;
+  }
 }
 @media (max-width: 870px) {
   .compare-shell {
@@ -397,6 +456,9 @@ main:has(.compare-shell) {
   }
 }
 @media (max-width: 460px) {
+  .compare-shell h1:lang(zh) {
+    font-size: min(30px, 7.4vw);
+  }
   .compare-shell .control-bar {
     display: flex;
     gap: 5px;

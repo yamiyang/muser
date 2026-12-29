@@ -508,8 +508,8 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   preview(
     next,
     'grid',
-    'React DOM × Muser',
-    t('同时更新两张网格，切换缓存，实测耗时。', 'Change the same tiles on both sides and time each update.'),
+    t('同一组数据，三种渲染方式', 'One grid, three renderers'),
+    t('React DOM、React + Muser、纯 Muser', 'React DOM, React + Muser and pure Muser'),
     t('同屏对比', 'Compare live'),
     compareReact
   );
@@ -978,7 +978,7 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       const href = new URL('react/', location.href);
       href.searchParams.set('lang', en ? 'en' : 'zh');
       const stack = w < 424;
-      g.button(x, end + 24, 220, t('与 React DOM 同屏对比', 'Compare React DOM'), compareReact);
+      g.button(x, end + 24, 220, t('三种渲染方式同屏对比', 'Compare renderers'), compareReact);
       g.button(
         stack ? x : x + 232,
         end + (stack ? 86 : 24),
@@ -991,8 +991,8 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       end = guideText(
         g,
         t(
-          '从每步改 1 格开始，再切到 240 格。只改一格时，Muser 可复用布局，在主线程把变化的像素从格子贴到行，再贴到画布。格子重叠或父层有底色时，会重新合成以保留遮挡关系。全部更新时，缓存能省下的工作就少了。',
-          'Start with one tile per step, then try all 240. For one isolated tile, Muser can reuse layout and copy just the changed pixels to its row and then the main canvas. Overlap or a parent background requires recomposition. When every tile changes, little can be reused.'
+          '让 React DOM、React + Muser 和纯 Muser 同步改 1 个格子，再试 240 个。纯 Muser 直接用 Element 和 useElement 画出 12 行、240 个格子。两张画布都只重绘两层时，贴图次数仍可能不同。React 适配层会对没有遮挡的格子做局部合成，纯 Muser 示例沿用默认的父层合成方式。',
+          'Try one tile per step, then all 240. Compare React DOM and React + Muser with a native grid built from Element and useElement. Both canvases can repaint just two layers and still make different numbers of copies. The React renderer can copy just an isolated tile, while this native example uses the default parent compositor.'
         ),
         x,
         end + 22,
@@ -1123,8 +1123,8 @@ new Muser([new Tile({
       note(
         t('在自己的设备上比较', 'Compare on your device'),
         t(
-          '在 muser 根目录运行下方命令。同屏对比展示响应时间。独立基准每次修改 240 个格子中的一个，比较 React DOM、关闭缓存、开启缓存和 Worker 四种方式。主线程时间不包含 Worker 开销。',
-          'The live demo shows response time. Run the benchmark at the muser root to measure main-thread work for one of 240 tiles per step. Compare React DOM, uncached Canvas, cached Canvas and cached worker rendering. Main-thread time excludes worker work.'
+          '同屏页显示各自的响应时间。要看主线程耗时，在 muser 根目录运行下方命令。每种渲染方式使用独立页面。纯 Muser 的构建不加载 React，还能对比直接挂载、嵌入 Canvas、关闭缓存和启用 Worker 的结果。主线程时间不包含 Worker 开销。',
+          'The live view measures response time. Run this benchmark at the muser root for main-thread work in separate pages. The native bundle excludes React. Compare direct mounting, the Canvas wrapper, caching and workers. Main-thread totals exclude worker work.'
         )
       );
       end = code(g, x, end + 28, w, 'npm run bench --prefix examples/react', 'Shell');

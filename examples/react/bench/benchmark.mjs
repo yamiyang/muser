@@ -24,9 +24,10 @@ const warmup = integer('warmup', 1000),
   steps = integer('steps', 1000),
   rounds = integer('rounds', 100),
   tilesPerStep = integer('tiles', 240);
-const compile = (entry) =>
+const compile = (entry, pure = false) =>
   build({
-    entryPoints: ['bench/scene.jsx'],
+    entryPoints: [pure ? 'bench/native.mjs' : 'bench/scene.jsx'],
+    metafile: pure,
     bundle: true,
     minify: true,
     write: false,
@@ -38,6 +39,12 @@ const compile = (entry) =>
     define: { 'process.env.NODE_ENV': '"production"' },
   });
 const bundle = await compile();
+const nativeBundle = await compile(undefined, true);
+for (const file of Object.keys(nativeBundle.metafile.inputs)) {
+  if (/(^|[/\\])(react|react-dom|react-reconciler|muser-react)([/\\]|$)/.test(file)) {
+    throw new Error('React dependency in native benchmark: ' + file);
+  }
+}
 const baseline = values.baseline ? await compile(values.baseline) : undefined;
 const ms = (value) => Number(value.toFixed(2));
 function mean(samples, key) {
@@ -54,7 +61,7 @@ async function trial(browser, mode) {
     const session = await page.context().newCDPSession(page);
     await session.send('Performance.enable');
     await page.setContent('<!doctype html><body style="margin:0"><div id="root"></div></body>');
-    const source = mode === 'baseline' ? baseline : bundle;
+    const source = mode.startsWith('pure') ? nativeBundle : mode === 'baseline' ? baseline : bundle;
     await page.addScriptTag({ content: source.outputFiles[0].text });
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error(mode + ' trial timed out')), 30_000 + 100 * (warmup + steps));
@@ -131,7 +138,7 @@ try {
     warmup,
     steps
   );
-  const modes = ['dom', 'uncached', 'cached', 'worker'];
+  const modes = ['dom', 'react-root', 'pure', 'cached', 'worker', 'uncached', 'pure-uncached'];
   if (baseline) {
     console.log('Cached baseline from %s', values.baseline);
     modes.push('baseline');

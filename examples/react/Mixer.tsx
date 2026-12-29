@@ -27,7 +27,7 @@ export default function Mixer() {
           <i /> Muser
         </a>
         <a className="compare" href={'?compare=1&lang=' + (en ? 'en' : 'zh')}>
-          {t('同台对比 React DOM', 'Compare with React DOM')} →
+          {t('三方同屏对比', 'Compare renderers')} →
         </a>
       </header>
       <h1>{t('更新一列，重画了多少层？', 'What does one click repaint?')}</h1>

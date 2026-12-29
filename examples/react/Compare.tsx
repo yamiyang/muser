@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot as domRoot } from 'react-dom/client';
 import { createRoot as canvasRoot, Text, View, type Frame } from 'muser-react';
 import { createWorker } from 'virtual:muser-worker';
+import { createNativeGrid, raceTile } from './NativeGrid';
 import './compare.css';
 
 const en = new URL(location.href).searchParams.get('lang') !== 'zh';
@@ -22,21 +23,9 @@ const labelStyle = {
   textAlign: 'center' as const,
 };
 
-const gray = ['#30312f', '#373835', '#41423f', '#494a46'];
-const ember = ['#bd471b', '#de4c15', '#f45b1d', '#fe702f', '#ff8641', '#ff9e58'];
-// A slow colour sweep through the three Muser stripes. Only changed cells advance.
 const Tile = memo(function Tile({ dom, index, version }: { dom: boolean; index: number; version: number }) {
-  const row = Math.floor(index / cols);
-  const x = (index % cols) + Math.floor(row / 3);
-  const mark = row >= 2 && row < 10 && x >= 6 && x < 17 && x % 4 !== 1;
-  const wave = 0.5 + 0.5 * Math.sin((version + (index % cols) * 3 + row) * 0.09);
-  const backgroundColor = mark
-    ? ember[Math.round(wave * 5)]
-    : version === 0
-    ? gray[(index * 7 + row * 3) % 2]
-    : gray[Math.round(wave * 3)];
-  const style = { ...labelStyle, backgroundColor, color: mark ? '#ffffff' : version ? '#d5d7ce' : '#999c93' };
-  const value = String((index + version) % 100).padStart(2, '0');
+  const { backgroundColor, color, value } = raceTile(index, version);
+  const style = { ...labelStyle, backgroundColor, color };
   if (dom) return <span style={{ ...style, lineHeight: '24px' }}>{value}</span>;
   return <Text style={{ ...style, lineHeight: 24 }}>{value}</Text>;
 });
@@ -57,14 +46,23 @@ function Grid({ dom, values, commit }: { dom: boolean; values: number[]; commit?
 }
 
 type Settings = { cache: boolean; worker: boolean; load: number };
-type Stats = { step: number; dom: number[]; canvas: number[]; frame?: Frame; error?: boolean };
-const empty = (): Stats => ({ step: 0, dom: [], canvas: [] });
+type Stats = {
+  step: number;
+  dom: number[];
+  canvas: number[];
+  pure: number[];
+  frame?: Frame;
+  pureFrame?: ReturnType<ReturnType<typeof createNativeGrid>['render']>;
+  error?: boolean;
+};
+const empty = (): Stats => ({ step: 0, dom: [], canvas: [], pure: [] });
 
-// Two independent roots. Submit exactly the same array to each, in alternating
-// order, never allowing update N+1 to overtake either half of update N.
+// Rotate the first renderer each step and use exactly the same values for all three.
+// Do not start another step until every renderer has completed the previous one.
 function session(
   domHost: HTMLElement,
   canvasHost: HTMLElement,
+  pureHost: HTMLElement,
   conf: Settings,
   report: (stats: Stats) => void
 ) {
@@ -77,16 +75,20 @@ function session(
   const history = empty();
   const elements = document.createElement('div');
   const canvas = document.createElement('canvas');
+  const pureCanvas = document.createElement('canvas');
+  pureCanvas.dataset.race = 'pure';
   elements.dataset.race = 'dom';
   canvas.dataset.race = 'muser';
   elements.style.width = width + 'px';
   elements.style.height = height + 'px';
   domHost.replaceChildren(elements);
   canvasHost.replaceChildren(canvas);
+  pureHost.replaceChildren(pureCanvas);
   const scale = () => {
     for (const [node, host] of [
       [elements, domHost],
       [canvas, canvasHost],
+      [pureCanvas, pureHost],
     ] as const)
       node.style.transform = 'scale(' + host.clientWidth / width + ')';
   };
@@ -94,6 +96,7 @@ function session(
   const observer = new ResizeObserver(scale);
   observer.observe(domHost);
   observer.observe(canvasHost);
+  observer.observe(pureHost);
   let values = Array<number>(count).fill(0);
   let resolveCanvas: (f: Frame) => void;
   const fail = () => {
@@ -102,6 +105,7 @@ function session(
       report({ ...empty(), error: true });
     }
   };
+  const pure = createNativeGrid(pureCanvas, { cache: conf.cache });
   const native = domRoot(elements, { onUncaughtError: fail });
   const muser = canvasRoot(canvas, {
     width,
@@ -134,9 +138,24 @@ function session(
       muser.render(<Grid dom={false} values={values} />);
     });
   }
+  function sendPure() {
+    const start = performance.now();
+    history.pureFrame = pure.render(values);
+    return performance.now() - start;
+  }
+  const renderers = [
+    ['dom', sendDOM],
+    ['canvas', sendCanvas],
+    ['pure', sendPure],
+  ] as const;
   function publish() {
     lastReport = performance.now();
-    report({ ...history, dom: history.dom.slice(), canvas: history.canvas.slice() });
+    report({
+      ...history,
+      dom: history.dom.slice(),
+      canvas: history.canvas.slice(),
+      pure: history.pure.slice(),
+    });
   }
   function schedule() {
     if (live && ready && running && !busy && !raf) {
@@ -156,23 +175,25 @@ function session(
         values[((n * conf.load + i) * 73) % count]++;
       }
     }
-    const first = n % 2 === 0 ? sendDOM : sendCanvas;
-    const second = n % 2 === 0 ? sendCanvas : sendDOM;
-    const a = await first();
-    if (!live) return;
-    const b = await second();
-    if (!live) return;
+    try {
+      for (let i = 0; i < renderers.length; i++) {
+        const [key, render] = renderers[(n + i) % renderers.length];
+        const elapsed = await render();
+        if (!live) return;
+        if (!initial) {
+          const samples = history[key];
+          samples.push(elapsed);
+          if (samples.length > 120) samples.shift();
+        }
+      }
+    } catch (error) {
+      console.error(error);
+      fail();
+      return;
+    }
     ready = true;
     busy = false;
-    if (!initial) {
-      history.step++;
-      history.dom.push(n % 2 === 0 ? a : b);
-      history.canvas.push(n % 2 === 0 ? b : a);
-      if (history.dom.length > 120) {
-        history.dom.shift();
-        history.canvas.shift();
-      }
-    }
+    if (!initial) history.step++;
     if (initial || !running || performance.now() - lastReport > 160) publish();
     schedule();
   }
@@ -199,6 +220,7 @@ function session(
       queueMicrotask(() => {
         native.unmount();
         muser.unmount();
+        pure.destroy();
       });
     },
   };
@@ -248,15 +270,16 @@ export default function Compare() {
   const [options, setOptions] = useState<Settings>({ cache: true, worker: false, load: 1 });
   const [stats, setStats] = useState<Stats>(empty);
   const domHost = useRef<HTMLDivElement>(null),
-    canvasHost = useRef<HTMLDivElement>(null);
+    canvasHost = useRef<HTMLDivElement>(null),
+    pureHost = useRef<HTMLDivElement>(null);
   const trial = useRef<ReturnType<typeof session> | null>(null);
   useEffect(() => {
-    document.title = 'React DOM × Muser · ' + t('同屏对比', 'Live comparison');
+    document.title = t('三种渲染方式同屏对比', 'Three renderers, one grid') + ' · Muser';
     document.documentElement.lang = en ? 'en' : 'zh-CN';
   }, []);
   useLayoutEffect(() => {
     setStats(empty());
-    const current = session(domHost.current!, canvasHost.current!, options, setStats);
+    const current = session(domHost.current!, canvasHost.current!, pureHost.current!, options, setStats);
     trial.current = current;
     return () => {
       current.close();
@@ -266,8 +289,13 @@ export default function Compare() {
   useEffect(() => {
     trial.current?.play(running);
   }, [running, options]);
-  const { frame } = stats;
-  const limit = Math.max(0.1, percentile(stats.dom, 0.95) * 1.3, percentile(stats.canvas, 0.95) * 1.3);
+  const { frame, pureFrame } = stats;
+  const limit = Math.max(
+    0.1,
+    percentile(stats.dom, 0.95) * 1.3,
+    percentile(stats.canvas, 0.95) * 1.3,
+    percentile(stats.pure, 0.95) * 1.3
+  );
   const change = (patch: Partial<Settings>) => setOptions({ ...options, ...patch });
   return (
     <div className="compare-shell">
@@ -281,12 +309,13 @@ export default function Compare() {
       </header>
       <div className="intro">
         <h1>
-          React DOM <span>×</span> Muser
+          {t('同一组数据，', 'One grid, ')}
+          <span>{t('三种渲染方式', 'three renderers')}</span>
         </h1>
         <p>
           {t(
-            '同一份 React 组件，240 个格子。试试每次只改一个格子，再对比全部更新的耗时。',
-            'Both sides run the same React component. Try changing one tile at a time, then all 240.'
+            '每一步，三张网格都更新相同的格子。先改一个，再试试一次更新全部 240 个。',
+            'All three grids receive the same updates. Try changing one tile at a time, then all 240.'
           )}
         </p>
       </div>
@@ -344,6 +373,12 @@ export default function Compare() {
           </button>
         </div>
       </div>
+      <p className="scope">
+        {t(
+          '缓存作用于两种 Muser，Worker 仅用于 React + Muser。',
+          'Layer cache applies to both Muser grids. Worker runs only in React + Muser.'
+        )}
+      </p>
       {stats.error && <p role="alert">{t('渲染出错，请重置。', 'Render failed. Try Reset.')}</p>}
       <div className="match">
         <article>
@@ -360,14 +395,14 @@ export default function Compare() {
         </article>
         <article className="challenger">
           <h2>
-            Muser{' '}
+            React + Muser{' '}
             <small data-thread={frame?.thread}>
               {!frame
                 ? '…'
                 : frame.thread === 'worker'
                 ? 'Worker'
                 : options.worker
-                ? t('已回退至主线程', 'Main thread fallback')
+                ? t('已回退', 'Fallback')
                 : t('主线程', 'Main thread')}
             </small>
           </h2>
@@ -380,38 +415,77 @@ export default function Compare() {
             <b id="race-reused">{frame?.reused ?? '–'}</b> / {frame?.nodes ?? '–'} {t('层', 'layers')}
           </div>
         </article>
+        <article className="pure">
+          <h2>
+            {t('纯 Muser', 'Pure Muser')}
+            <small>{t('主线程', 'Main thread')}</small>
+          </h2>
+          <div className="board" role="img" aria-label={t('纯 Muser 数字矩阵', 'Pure Muser tile grid')}>
+            <div ref={pureHost} />
+          </div>
+          <Latency samples={stats.pure} limit={limit} id="pure" />
+          <div className="note">
+            {t('重绘', 'Painted')} <b id="race-pure-painted">{pureFrame?.paints ?? '–'}</b> ·{' '}
+            {t('复用', 'Reused')} <b id="race-pure-reused">{pureFrame?.reused ?? '–'}</b> /{' '}
+            {pureFrame?.nodes ?? '–'} {t('层', 'layers')}
+          </div>
+        </article>
       </div>
       <div className="summary">
         <div>
-          <b id="race-count">{stats.step}</b> {t('步完成', 'steps completed')}
+          <b id="race-count">{stats.step}</b>{' '}
+          {t('步完成', stats.step === 1 ? 'step completed' : 'steps completed')}
         </div>
         <div>
-          {t('最近', 'Last')} {stats.dom.length} {t('步', 'steps')} · {t('两图同刻度', 'Shared scale')} 0–
+          {t('最近', 'Last')} {stats.dom.length} {t('步', stats.dom.length === 1 ? 'step' : 'steps')} ·{' '}
+          {t('三图同刻度', 'Shared scale')} 0–
           {limit.toFixed(2)} ms
         </div>
       </div>
       <p className="help">
         {t(
-          '每步交替先后顺序，各自计时。React DOM 从提交请求计到布局读取完成，Muser 计到画布更新完成，包含 Worker 往返。两边都不含屏幕显示延迟。',
-          'Each step alternates which side runs first. Timers run from the render request through a DOM layout read or a canvas update, including worker messaging. Both exclude time to display.'
+          '三方轮流先渲染，分别计时。React DOM 计到布局读取完成，React + Muser 计到画布更新完成，启用 Worker 时包含消息往返。纯 Muser 记录同步渲染耗时。',
+          'The starting renderer rotates each step. React DOM timing ends after layout is read. React + Muser includes canvas updates and the worker round trip when enabled. Pure Muser measures the synchronous render call.'
+        )}
+      </p>
+      <p className="help">
+        {t(
+          '浏览器计时精度有限，0.00 ms 也可能表示耗时低于可分辨范围。',
+          'The browser timer has limited precision. A reading of 0.00 ms can mean an update was too short to measure.'
         )}
       </p>
       <details>
         <summary>{t('如何解读结果？', 'How to read the results')}</summary>
         <p>
           {t(
-            '两边完成后才请求下一帧。更改配置会重新开始，首次挂载不计入样本。两边均复用未更新的 React 组件。Muser 的图层数还包含 12 个行容器。曲线显示最近 120 步，超过纵轴上限的峰值截顶。',
-            'The next frame waits for both sides. Changing settings resets the run. Initial mount is excluded. Both sides memoize tiles. Muser counts the 12 row containers as layers too. Charts show up to 120 steps and clip peaks above the shared scale.'
+            '中位数反映典型耗时。P95 表示至少 95% 的样本耗时不超过这个数。两种 Muser 都统计 12 个行图层和 240 个格子图层，因此改一个格子也会重绘它所在的行。',
+            'The median shows a typical update. At least 95% of samples took no longer than the P95 value. Both Muser grids count 12 row layers and 240 tile layers. Changing one tile also repaints its row.'
           )}
         </p>
         <p>
           {t(
-            'DOM 绘制由浏览器调度。这里展示的响应时间不能用来推算帧率或主线程占用。需要对比主线程工作时间时，请运行独立基准。',
-            'The browser schedules DOM painting. These response times cannot predict frame rate or main-thread cost. For main-thread measurements, run the standalone benchmark.'
+            '三方完成后才请求下一帧。更改配置会重新开始，首次挂载不计入样本。两种 React 实现都复用未更新的格子组件，纯 Muser 跳过 React，直接接收同一组数据。曲线显示最近 120 步，超过纵轴上限的峰值截顶。',
+            'Each frame waits for all three grids. Settings changes reset the run. Initial mount is excluded. Both React grids use memoized tiles. Pure Muser takes the same data directly. Charts show up to 120 steps and clip peaks above the shared scale.'
+          )}
+        </p>
+        <p>
+          {t(
+            '重绘数相同，贴图次数也可能不同。打开缓存，在主线程只改一格。纯 Muser 默认贴回这一行的 20 个格子和画布的 12 行，React 适配层可以只复制两次变化的矩形。因此两列的差值还包含合成方式的影响。',
+            'With caching on, a single tile update repaints two layers on both canvases. The native grid copies 20 tiles and 12 rows. On the main thread the React renderer can copy the changed rectangle twice. This difference in composition also affects the timings.'
+          )}
+        </p>
+        <p>
+          {t(
+            'DOM 绘制由浏览器调度。三方都不计入实际显示延迟。这里展示的响应时间不能用来推算帧率或主线程占用。需要对比主线程工作时间时，请运行独立基准。',
+            'The browser schedules DOM painting. All three measurements exclude time to display. These response times cannot predict frame rate or main-thread cost. For main-thread measurements, run the standalone benchmark.'
           )}
         </p>
         <a href="https://github.com/yamiyang/muser/tree/master/examples/react/bench">
           {t('查看独立基准', 'View the benchmark')} ↗
+        </a>
+        {' · '}
+        <a href="https://github.com/yamiyang/muser/blob/master/examples/react/NativeGrid.ts">
+          {t('纯 Muser 源码', 'Pure Muser source')} ↗
         </a>
       </details>
     </div>

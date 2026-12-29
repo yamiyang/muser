@@ -1245,7 +1245,7 @@ test('Offscreen worker and main thread render the same paragraph pixels', async 
 test('React guide renders live JSX in the site canvas, switches threads and releases its worker', async (t) => {
   const p = await open(t, 'docs/react');
   await painted(p, '离屏绘制');
-  await painted(p, '与 React DOM 同屏对比');
+  await painted(p, '三种渲染方式同屏对比');
   await painted(p, '152');
   assert.equal(await p.locator('canvas').count(), 1);
   const [x, y] = await p.evaluate(() => window.labels.get('图层缓存'));
@@ -1271,12 +1271,12 @@ test('React guide renders live JSX in the site canvas, switches threads and rele
   assert.equal(p.workers().length,0);
   await p.goto(url+'?lang=en#/docs/react');
   await painted(p,'React on Canvas');
-  await painted(p,'Compare React DOM');
+  await painted(p,'Compare renderers');
   await painted(p,'Offscreen');
   await painted(p,'Counter.tsx');
 });
 
-test('home opens the paired React comparison with the current language', async (t) => {
+test('home opens the three-way rendering comparison with the current language', async (t) => {
   const p = await open(t);
   await painted(p, '同屏对比');
   await p.evaluate(() => {
