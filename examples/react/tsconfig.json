@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["*.tsx", "*.d.ts"]
+  "include": ["*.tsx", "*.d.ts", "admin/*.ts", "admin/*.tsx"]
 }
