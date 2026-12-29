@@ -5,14 +5,20 @@ import { createWorker } from 'virtual:muser-worker';
 import { createNativeGrid, raceTile } from './NativeGrid';
 import './compare.css';
 
-const en = new URL(location.href).searchParams.get('lang') !== 'zh';
+const query = new URL(location.href).searchParams;
+const en = query.get('lang') !== 'zh';
 const t = (zh: string, english: string) => (en ? english : zh);
-const rows = 12,
-  cols = 20,
-  count = rows * cols,
-  width = 600,
-  height = 312;
-const gridStyle = { width, height: 26, flexDirection: 'row' as const };
+const sizes = [240, 2400] as const;
+type Size = (typeof sizes)[number];
+function gridSpec(cols: number, rows: number) {
+  const width = cols * 30,
+    height = rows * 26;
+  const rowStyle = { width, height: 26, flexDirection: 'row' as const };
+  const domStyle = { ...rowStyle, display: 'flex' };
+  const boardStyle = { aspectRatio: width + ' / ' + height };
+  return { cols, rows, width, height, rowStyle, domStyle, boardStyle };
+}
+const grids = { 240: gridSpec(20, 12), 2400: gridSpec(60, 40) };
 const labelStyle = {
   width: 28,
   height: 24,
@@ -23,29 +29,33 @@ const labelStyle = {
   textAlign: 'center' as const,
 };
 
-const Tile = memo(function Tile({ dom, index, version }: { dom: boolean; index: number; version: number }) {
-  const { backgroundColor, color, value } = raceTile(index, version);
+type TileProps = { dom: boolean; size: Size; index: number; version: number };
+const Tile = memo(function Tile({ dom, size, index, version }: TileProps) {
+  const { cols, rows } = grids[size];
+  const { backgroundColor, color, value } = raceTile(index, version, cols, rows);
   const style = { ...labelStyle, backgroundColor, color };
   if (dom) return <span style={{ ...style, lineHeight: '24px' }}>{value}</span>;
   return <Text style={{ ...style, lineHeight: 24 }}>{value}</Text>;
 });
 
-function Grid({ dom, values, commit }: { dom: boolean; values: number[]; commit?: () => void }) {
+type GridProps = { dom: boolean; size: Size; values: number[]; commit?: () => void };
+function Grid({ dom, size, values, commit }: GridProps) {
   useLayoutEffect(() => {
     commit?.();
   }, [commit]);
   const Row = dom ? 'div' : View;
+  const { cols, rows, domStyle, rowStyle } = grids[size];
   return Array.from({ length: rows }, (_, row) => (
-    <Row key={row} style={dom ? { ...gridStyle, display: 'flex' } : gridStyle}>
+    <Row key={row} style={dom ? domStyle : rowStyle}>
       {Array.from({ length: cols }, (_, col) => {
         const index = row * cols + col;
-        return <Tile key={index} dom={dom} index={index} version={values[index]} />;
+        return <Tile key={index} dom={dom} size={size} index={index} version={values[index]} />;
       })}
     </Row>
   ));
 }
 
-type Settings = { cache: boolean; worker: boolean; direct: boolean; load: number };
+type Settings = { cache: boolean; worker: boolean; direct: boolean; size: Size; load: number };
 type Stats = {
   step: number;
   dom: number[];
@@ -66,6 +76,8 @@ function session(
   conf: Settings,
   report: (stats: Stats) => void
 ) {
+  const { size } = conf;
+  const { rows, cols, width, height } = grids[size];
   let live = true,
     ready = false,
     busy = false,
@@ -97,7 +109,7 @@ function session(
   observer.observe(domHost);
   observer.observe(canvasHost);
   observer.observe(pureHost);
-  let values = Array<number>(count).fill(0);
+  let values = Array<number>(size).fill(0);
   let resolveCanvas: (f: Frame) => void;
   const fail = () => {
     if (live) {
@@ -105,7 +117,7 @@ function session(
       report({ ...empty(), error: true });
     }
   };
-  const pure = createNativeGrid(pureCanvas, { cache: conf.cache, direct: conf.direct });
+  const pure = createNativeGrid(pureCanvas, { cache: conf.cache, direct: conf.direct, rows, cols });
   const native = domRoot(elements, { onUncaughtError: fail });
   const muser = canvasRoot(canvas, {
     width,
@@ -124,7 +136,7 @@ function session(
         done(performance.now() - start);
       };
       const start = performance.now();
-      native.render(<Grid dom values={values} commit={commit} />);
+      native.render(<Grid dom size={size} values={values} commit={commit} />);
     });
   }
   function sendCanvas() {
@@ -135,7 +147,7 @@ function session(
         done(ms);
       };
       const start = performance.now();
-      muser.render(<Grid dom={false} values={values} />);
+      muser.render(<Grid dom={false} size={size} values={values} />);
     });
   }
   function sendPure() {
@@ -172,7 +184,7 @@ function session(
     if (!initial) {
       values = values.slice();
       for (let i = 0; i < conf.load; i++) {
-        values[((n * conf.load + i) * 73) % count]++;
+        values[((n * conf.load + i) * 73) % size]++;
       }
     }
     try {
@@ -267,7 +279,15 @@ function Latency({ samples, limit, id }: { samples: number[]; limit: number; id:
 
 export default function Compare() {
   const [running, setRunning] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [options, setOptions] = useState<Settings>({ cache: true, worker: false, direct: true, load: 1 });
+  const [options, setOptions] = useState<Settings>({
+    cache: true,
+    worker: false,
+    direct: true,
+    size: query.get('size') === '2400' ? 2400 : 240,
+    load: 1,
+  });
+  const { size } = options;
+  const { cols, rows, boardStyle } = grids[size];
   const [stats, setStats] = useState<Stats>(empty);
   const domHost = useRef<HTMLDivElement>(null),
     canvasHost = useRef<HTMLDivElement>(null),
@@ -297,6 +317,14 @@ export default function Compare() {
     percentile(stats.pure, 0.95) * 1.3
   );
   const change = (patch: Partial<Settings>) => setOptions({ ...options, ...patch });
+  function resize(next: Size) {
+    if (next === size) return;
+    const url = new URL(location.href);
+    url.searchParams.set('size', String(next));
+    history.replaceState(history.state, '', url);
+    // Keep the same number of edits when comparing the two grid sizes.
+    change({ size: next, load: Math.min(options.load, next) });
+  }
   return (
     <div className="compare-shell">
       <header>
@@ -304,7 +332,7 @@ export default function Compare() {
           <i />
           Muser
         </a>
-        <a href={'./?compare=1&lang=' + (en ? 'zh' : 'en')}>{en ? '中文' : 'EN'}</a>
+        <a href={'./?compare=1&lang=' + (en ? 'zh' : 'en') + '&size=' + size}>{en ? '中文' : 'EN'}</a>
         <a href={'./?lang=' + (en ? 'en' : 'zh')}>{t('图层实验', 'Layer lab')} ↗</a>
       </header>
       <div className="intro">
@@ -314,23 +342,42 @@ export default function Compare() {
         </h1>
         <p>
           {t(
-            '每一步，三张网格都更新相同的格子。先改一个，再试试一次更新全部 240 个。',
-            'All three grids receive the same updates. Try changing one tile at a time, then all 240.'
+            `三张网格都显示 ${cols} 列 × ${rows} 行，每一步更新相同的格子。试试每次改 1 个、10%（${
+              size / 10
+            } 个）或全部 ${size} 个。`,
+            `All three ${cols} × ${rows} grids receive the same updates. Try one tile per step, 10% (${
+              size / 10
+            } tiles), or all ${size}.`
           )}
         </p>
       </div>
       <div className="control-bar">
-        <div id="race-load">
-          {t('每步更新', 'Tiles per step')}
+        <div className="choices" id="race-size" role="group" aria-labelledby="size-label">
+          <span id="size-label">{t('格子总数', 'Total tiles')}</span>
           <div>
-            {[1, 24, 240].map((load) => (
+            {sizes.map((value) => (
+              <button
+                key={value}
+                data-size={value}
+                aria-pressed={size === value}
+                onClick={() => resize(value)}
+              >
+                {value.toLocaleString('en-US')}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="choices" id="race-load" role="group" aria-labelledby="load-label">
+          <span id="load-label">{t('每步更新', 'Tiles per step')}</span>
+          <div>
+            {(size === 2400 ? [1, 24, 240, 2400] : [1, 24, 240]).map((load) => (
               <button
                 key={load}
                 data-load={load}
                 aria-pressed={load === options.load}
                 onClick={() => change({ load })}
               >
-                {load}
+                {load.toLocaleString('en-US')}
               </button>
             ))}
           </div>
@@ -395,11 +442,15 @@ export default function Compare() {
             React DOM <small>{t('浏览器原生', 'Native DOM')}</small>
           </h2>
           <div className="board" role="img" aria-label={t('原生 DOM 数字矩阵', 'DOM tile grid')}>
-            <div ref={domHost} />
+            <div ref={domHost} style={boardStyle} />
           </div>
           <Latency samples={stats.dom} limit={limit} id="dom" />
           <div className="note">
-            {t('每步更新', 'Changed per step')} <b>{options.load} / 240</b> {t('个格子', 'tiles')}
+            {t('每步更新', 'Changed per step')}{' '}
+            <b>
+              {options.load} / {size}
+            </b>{' '}
+            {t('个格子', 'tiles')}
           </div>
         </article>
         <article className="challenger">
@@ -416,7 +467,7 @@ export default function Compare() {
             </small>
           </h2>
           <div className="board" role="img" aria-label={t('Muser 数字矩阵', 'Muser tile grid')}>
-            <div ref={canvasHost} />
+            <div ref={canvasHost} style={boardStyle} />
           </div>
           <Latency samples={stats.canvas} limit={limit} id="muser" />
           <div className="note">
@@ -430,7 +481,7 @@ export default function Compare() {
             <small>{t('主线程', 'Main thread')}</small>
           </h2>
           <div className="board" role="img" aria-label={t('纯 Muser 数字矩阵', 'Pure Muser tile grid')}>
-            <div ref={pureHost} />
+            <div ref={pureHost} style={boardStyle} />
           </div>
           <Latency samples={stats.pure} limit={limit} id="pure" />
           <div className="note">
@@ -470,14 +521,22 @@ export default function Compare() {
         <summary>{t('如何解读结果？', 'How to read the results')}</summary>
         <p>
           {t(
-            '两种 Muser 首帧都绘制 252 层，包括 12 行和 240 个格子。纯 Muser 开启直绘后，只把有变化的格子贴到画布上，跳过其余图层。直绘数是上一步实际直绘的格子数，已计入重绘数。',
-            'Both Muser grids start by painting 252 layers across 12 rows and 240 tiles. With Direct enabled, Pure Muser copies changed tiles straight to the canvas and skips the remaining layers. The Direct count shows how many tiles took this path in the last update. They also count toward Painted.'
+            `两种 Muser 首帧都绘制 ${
+              size + rows
+            } 层，包括 ${rows} 行和 ${size} 个格子。纯 Muser 开启直绘后，只把有变化的格子贴到画布上，跳过其余图层。直绘数是上一步实际直绘的格子数，已计入重绘数。`,
+            `Both Muser grids start by painting ${
+              size + rows
+            } layers across ${rows} rows and ${size} tiles. With Direct enabled, Pure Muser copies changed tiles straight to the canvas and skips the remaining layers. The Direct count shows how many tiles took this path in the last update. They also count toward Painted.`
           )}
         </p>
         <p>
           {t(
-            '开启缓存，只改一个格子。纯 Muser 直绘时重绘 1 层、贴图 1 次。关闭直绘后，格子和所在行都要重绘，再贴回 20 个格子和 12 行，共贴图 32 次。React + Muser 在主线程可以只复制两次变化的矩形。',
-            'With caching on, changing a single tile in Pure Muser takes one repaint and one copy with Direct enabled. Turning it off repaints the tile and its row, then copies 20 tiles and 12 rows for 32 copies in all. On the main thread, React + Muser can copy just the changed rectangle twice.'
+            `开启缓存，只改一个格子。纯 Muser 直绘时重绘 1 层、贴图 1 次。关闭直绘后，格子和所在行都要重绘，再贴回 ${cols} 个格子和 ${rows} 行，共贴图 ${
+              cols + rows
+            } 次。React + Muser 在主线程可以只复制两次变化的矩形。`,
+            `With caching on, changing a single tile in Pure Muser takes one repaint and one copy with Direct enabled. Turning it off repaints the tile and its row, then copies ${cols} tiles and ${rows} rows for ${
+              cols + rows
+            } copies in all. On the main thread, React + Muser can copy just the changed rectangle twice.`
           )}
         </p>
         <p>

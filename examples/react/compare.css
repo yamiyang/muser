@@ -19,8 +19,7 @@ main:has(.compare-shell) {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-.compare-shell
-  :where(header, .transport, .toggles, #race-load, #race-load > div, .control-bar, .summary, h2) {
+.compare-shell :where(header, .transport, .toggles, .choices, .choices > div, .control-bar, .summary, h2) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -138,17 +137,17 @@ main:has(.compare-shell) {
 .compare-shell #race-reset:hover {
   background: #eeede8;
 }
-.compare-shell #race-load {
+.compare-shell .choices {
   font-size: 14px;
   font-weight: 550;
 }
-.compare-shell #race-load > div {
+.compare-shell .choices > div {
   padding: 3px;
   border-radius: 11px;
   background: #eeede8;
   gap: 1px;
 }
-.compare-shell #race-load button {
+.compare-shell .choices button {
   border: none;
   background: transparent;
   color: var(--muted);
@@ -157,7 +156,7 @@ main:has(.compare-shell) {
   height: 32px;
   border-radius: 8px;
 }
-.compare-shell #race-load button[aria-pressed='true'] {
+.compare-shell .choices button[aria-pressed='true'] {
   background: white;
   color: var(--ink);
   box-shadow: 0 1px 3px #2222;
@@ -211,7 +210,6 @@ main:has(.compare-shell) {
 }
 .compare-shell .board > div {
   position: relative;
-  aspect-ratio: 600/312;
 }
 .compare-shell [data-race] {
   position: absolute;
@@ -377,14 +375,15 @@ main:has(.compare-shell) {
     border-radius: 11px;
   }
 }
-@media (min-width: 711px) and (max-width: 924px) {
+@media (min-width: 621px) and (max-width: 1190px) {
   .compare-shell .control-bar {
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: auto 1fr;
     gap: 12px;
   }
+  .compare-shell #race-load,
   .compare-shell .transport {
-    width: 100%;
-    justify-content: flex-end;
+    justify-self: end;
   }
 }
 @media (max-width: 710px) {
@@ -393,19 +392,15 @@ main:has(.compare-shell) {
     gap: 16px;
     margin: 16px 0;
   }
-  .compare-shell .transport {
-    width: 100%;
-    justify-content: flex-end;
-  }
   .compare-shell button {
     font-size: 13px;
     height: 34px;
   }
-  .compare-shell #race-load {
+  .compare-shell .choices {
     gap: 6px;
     font-size: 13px;
   }
-  .compare-shell #race-load button {
+  .compare-shell .choices button {
     min-width: 35px;
     font-size: 12px;
     padding: 0 6px;
@@ -443,19 +438,20 @@ main:has(.compare-shell) {
     gap: 4px;
   }
 }
-@media (max-width: 575px) {
+@media (max-width: 620px) {
   .compare-shell .control-bar {
     gap: 5px;
   }
   .compare-shell .toggles,
-  .compare-shell #race-load {
+  .compare-shell .choices {
     width: 100%;
     justify-content: space-between;
   }
-  .compare-shell #race-load button {
+  .compare-shell .choices button {
     min-width: 44px;
   }
   .compare-shell .transport {
+    width: 100%;
     gap: 5px;
   }
   .compare-shell #race-play,
@@ -473,6 +469,9 @@ main:has(.compare-shell) {
   }
 }
 @media (max-width: 345px) {
+  .compare-shell .choices button {
+    min-width: 35px;
+  }
   .compare-shell .toggles button {
     gap: 5px;
     font-size: 12px;

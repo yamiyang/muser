@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-async function open(t, { mobile = false, lang = 'zh' } = {}) {
+const small = { cols: 20, rows: 12 };
+const large = { cols: 60, rows: 40 };
+
+async function open(t, { mobile = false, lang = 'zh', size } = {}) {
   const remote = process.env.MUSER_REACT_URL;
   const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
@@ -26,6 +29,7 @@ async function open(t, { mobile = false, lang = 'zh' } = {}) {
   const url = new URL(remote ?? server.resolvedUrls.local[0]);
   url.searchParams.set('compare', '1');
   url.searchParams.set('lang', lang);
+  if (size) url.searchParams.set('size', String(size));
   await page.goto(url.href);
   await page.waitForSelector('#race-play[aria-pressed=false]');
   await ready(page, 0);
@@ -42,10 +46,18 @@ async function ready(page, count) {
 
 // Compare tile interiors with a reference drawn from the DOM's current labels and colors.
 // Sample backing pixels so the same check works when CSS scales the boards down.
-async function grid(page) {
-  const { labels, reactErrors, pureErrors } = await page.evaluate(() => {
-    const width = 600,
-      height = 312;
+async function grid(page, shape = small) {
+  const { labels, reactErrors, pureErrors } = await page.evaluate(({ cols, rows }) => {
+    const width = cols * 30,
+      height = rows * 26;
+    // The backing pixels can be correct even if an outdated aspect ratio clips the last rows.
+    for (const grid of document.querySelectorAll('[data-race]')) {
+      const rect = grid.getBoundingClientRect();
+      const board = grid.closest('.board').getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.right > board.right + 1 || rect.bottom > board.bottom + 1) {
+        throw new Error('Grid does not fit its board: ' + grid.dataset.race);
+      }
+    }
     const cells = Array.from(document.querySelectorAll('[data-race=dom] span'));
     const reference = document.createElement('canvas');
     reference.width = width;
@@ -55,8 +67,8 @@ async function grid(page) {
     ctx.textBaseline = 'middle';
     const labels = cells.map((cell, i) => {
       const style = getComputedStyle(cell);
-      const x = (i % 20) * 30,
-        y = Math.floor(i / 20) * 26;
+      const x = (i % cols) * 30,
+        y = Math.floor(i / cols) * 26;
       ctx.fillStyle = style.backgroundColor;
       ctx.fillRect(x, y, 28, 24);
       ctx.font = style.fontSize + ' ' + style.fontFamily;
@@ -69,11 +81,11 @@ async function grid(page) {
     function mismatches(renderer) {
       const canvas = document.querySelector('canvas[data-race="' + renderer + '"]');
       if (!canvas || canvas.width !== width || canvas.height !== height) {
-        throw new Error('Expected a 600 × 312 grid for ' + renderer);
+        throw new Error(`Expected a ${width} × ${height} grid for ${renderer}`);
       }
       const actual = pixels(canvas.getContext('2d'));
       return labels.flatMap((_, i) => {
-        const offset = Math.floor(i / 20) * 26 * width + (i % 20) * 30;
+        const offset = Math.floor(i / cols) * 26 * width + (i % cols) * 30;
         for (let y = 3; y < 21; y++) {
           for (let x = 3; x < 25; x++) {
             const at = offset + y * width + x;
@@ -84,8 +96,8 @@ async function grid(page) {
       });
     }
     return { labels, reactErrors: mismatches('muser'), pureErrors: mismatches('pure') };
-  });
-  assert.equal(labels.length, 240);
+  }, shape);
+  assert.equal(labels.length, shape.cols * shape.rows);
   assert.deepEqual(reactErrors, [], 'React + Muser pixels differ from DOM text or colors');
   assert.deepEqual(pureErrors, [], 'Pure Muser pixels differ from DOM text or colors');
   return labels;
@@ -93,18 +105,20 @@ async function grid(page) {
 
 const changed = (before, after) => after.flatMap((value, index) => (value !== before[index] ? [index] : []));
 
-async function counters(page, paints, directCells = 0) {
+async function counters(page, paints, directCells = 0, { cols, rows } = small) {
+  const nodes = (cols + 1) * rows;
   const { react, pure, times } = await page.evaluate(() => {
-    const read = (name) => parseFloat(document.getElementById('race-' + name).textContent);
+    const read = (name) =>
+      parseFloat(document.getElementById('race-' + name).textContent.replaceAll(',', ''));
     return {
       react: [read('painted'), read('reused')],
       pure: [read('pure-painted'), read('pure-reused'), read('pure-direct')],
       times: [read('dom-ms'), read('muser-ms'), read('pure-ms')],
     };
   });
-  assert.deepEqual(react, [paints, 252 - paints], 'React + Muser layer counts');
+  assert.deepEqual(react, [paints, nodes - paints], 'React + Muser layer counts');
   const purePaints = directCells || paints;
-  assert.deepEqual(pure, [purePaints, 252 - purePaints, directCells], 'Pure Muser layer counts');
+  assert.deepEqual(pure, [purePaints, nodes - purePaints, directCells], 'Pure Muser layer counts');
   assert.ok(times.every((ms) => Number.isFinite(ms) && ms >= 0));
 }
 
@@ -192,6 +206,45 @@ test('Direct draws a single cell to the pure Muser root, bypassing row compositi
   assert.deepEqual(await grid(page), first);
 });
 
+test('The 2,400-tile grid renders every tile and resets cleanly at 240', async (t) => {
+  const page = await open(t, { size: 2400 });
+  assert.equal(await page.locator('#race-size [data-size="2400"]').getAttribute('aria-pressed'), 'true');
+  const initial = await grid(page, large);
+  assert.deepEqual(
+    initial,
+    Array.from({ length: 2400 }, (_, i) => String(i % 100).padStart(2, '0'))
+  );
+
+  // A single composited update copies all 60 cells in one row, then all 40 rows.
+  const direct = page.locator('#race-direct');
+  await direct.click();
+  await ready(page, 0);
+  assert.deepEqual(await traceStep(page), { root: 40, total: 100 });
+  await counters(page, 2, 0, large);
+  const composed = await grid(page, large);
+  await direct.click();
+  for (const load of [1, 24, 240, 2400]) {
+    const choice = page.locator(`#race-load [data-load="${load}"]`);
+    if ((await choice.getAttribute('aria-pressed')) !== 'true') await choice.click();
+    await ready(page, 0);
+    assert.deepEqual(await traceStep(page), { root: load, total: load });
+    const labels = await grid(page, large);
+    if (load === 1) assert.deepEqual(labels, composed);
+    const edits = Array.from({ length: load }, (_, i) => (i * 73) % 2400);
+    const expected = initial.slice();
+    for (const i of edits) expected[i] = String((i + 1) % 100).padStart(2, '0');
+    assert.deepEqual(labels, expected);
+    const rows = new Set(edits.map((i) => Math.floor(i / large.cols)));
+    await counters(page, load + rows.size, load, large);
+  }
+
+  await page.locator('#race-size [data-size="240"]').click();
+  await ready(page, 0);
+  assert.equal(await page.locator('#race-load [data-load="2400"]').count(), 0);
+  assert.equal(await page.locator('#race-load [data-load="240"]').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await grid(page), initial.slice(0, 240));
+});
+
 test('React + Muser in a Worker matches DOM and pure Muser on partial and full batches', async (t) => {
   const page = await open(t);
   const initial = await grid(page);
@@ -243,4 +296,16 @@ test('Touch controls run, pause and reset the comparison on a narrow viewport', 
   await ready(page, 1);
   assert.deepEqual(changed(initial, await grid(page)), [0]);
   await counters(page, 2, 1);
+
+  await page.locator('#race-size [data-size="2400"]').tap();
+  await ready(page, 0);
+  assert.equal(new URL(page.url()).searchParams.get('size'), '2400');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await grid(page, large);
+  await page.locator('#race-load [data-load="2400"]').tap();
+  await ready(page, 0);
+  await page.locator('#race-step').tap();
+  await ready(page, 1);
+  await counters(page, 2440, 2400, large);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });

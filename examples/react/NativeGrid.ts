@@ -1,15 +1,14 @@
 import { Element, Muser, useElement, type Brush } from 'muser';
 import { brushLabel } from 'muser-text';
 
-const rows = 12,
-  cols = 20;
 const gray = ['#30312f', '#373835', '#41423f', '#494a46'];
 const ember = ['#bd471b', '#de4c15', '#f45b1d', '#fe702f', '#ff8641', '#ff9e58'];
 
 // The three live renderers use the same content function and version array.
-export function raceTile(index: number, version: number) {
-  const row = Math.floor(index / cols);
-  const x = (index % cols) + Math.floor(row / 3);
+export function raceTile(index: number, version: number, cols = 20, rows = 12) {
+  // Keep the logo in proportion without changing the backing size of a tile.
+  const row = Math.floor((Math.floor(index / cols) * 12) / rows);
+  const x = Math.floor(((index % cols) * 20) / cols) + Math.floor(row / 3);
   const mark = row >= 2 && row < 10 && x >= 6 && x < 17 && x % 4 !== 1;
   const wave = 0.5 + 0.5 * Math.sin((version + (index % cols) * 3 + row) * 0.09);
   const backgroundColor = mark
@@ -38,7 +37,12 @@ const live: Geometry = { width: 28, height: 24, gap: 2, radius: 3, fontSize: 12,
 // bitmaps. As in the React renderer, the stage itself is excluded from counts.
 export function createNativeGrid(
   canvas: HTMLCanvasElement,
-  { cache, direct = true }: { cache: boolean; direct?: boolean },
+  {
+    cache,
+    direct = true,
+    rows = 12,
+    cols = 20,
+  }: { cache: boolean; direct?: boolean; rows?: number; cols?: number },
   { width, height, gap, radius, fontSize, tile }: Geometry = live
 ) {
   const dx = width + gap,
@@ -58,7 +62,7 @@ export function createNativeGrid(
     render() {
       return (b: Brush) => {
         paints++;
-        const { backgroundColor, color, value } = tile(this.props.index, this.state.version);
+        const { backgroundColor, color, value } = tile(this.props.index, this.state.version, cols, rows);
         if (radius) b.circleRect([0, 0, width, height, radius], { fillStyle: backgroundColor });
         else {
           b.ctx.fillStyle = backgroundColor;

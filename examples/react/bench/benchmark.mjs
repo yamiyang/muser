@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { gridSize, width, height } from './trial.mjs';
 
 const require = createRequire(import.meta.url);
 const { values } = parseArgs({
@@ -11,6 +12,8 @@ const { values } = parseArgs({
     steps: { type: 'string', default: '60' },
     rounds: { type: 'string', default: '1' },
     tiles: { type: 'string', default: '1' },
+    size: { type: 'string', default: '240' },
+    compare: { type: 'boolean' },
     baseline: { type: 'string' },
   },
 });
@@ -20,10 +23,13 @@ function integer(key, max) {
     throw new RangeError('--' + key + ' must be an integer from 1 to ' + max);
   return n;
 }
+const grid = gridSize(Number(values.size));
+const count = grid.rows * grid.columns;
+const viewport = { width: width * grid.columns, height: height * grid.rows };
 const warmup = integer('warmup', 1000),
   steps = integer('steps', 1000),
   rounds = integer('rounds', 100),
-  tilesPerStep = integer('tiles', 240);
+  tilesPerStep = integer('tiles', count);
 const compile = (entry, pure = false) =>
   build({
     entryPoints: [pure ? 'bench/native.mjs' : 'bench/scene.jsx'],
@@ -55,7 +61,7 @@ async function metrics(cdp) {
   return Object.fromEntries(metrics.map((m) => [m.name, m.value]));
 }
 async function trial(browser, mode) {
-  const page = await browser.newPage({ viewport: { width: 800, height: 384 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   let timer;
   try {
     const session = await page.context().newCDPSession(page);
@@ -66,18 +72,19 @@ async function trial(browser, mode) {
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error(mode + ' trial timed out')), 30_000 + 100 * (warmup + steps));
     });
-    const count = await Promise.race([
+    const actual = await Promise.race([
       timeout,
       page.evaluate(
-        async ({ mode, warmup, tilesPerStep }) => {
-          window.trial = window.createTrial(mode, tilesPerStep);
+        async ({ mode, warmup, tilesPerStep, grid }) => {
+          window.trial = window.createTrial(mode, tilesPerStep, grid);
           await window.trial.submit();
           await window.trial.run(warmup);
           return window.trial.count;
         },
-        { mode, warmup, tilesPerStep }
+        { mode, warmup, tilesPerStep, grid }
       ),
     ]);
+    if (actual !== count) throw new Error('Unexpected tile count: ' + actual);
     const start = await metrics(session);
     const samples = await Promise.race([timeout, page.evaluate((n) => window.trial.run(n), steps)]);
     const end = await metrics(session);
@@ -139,22 +146,21 @@ try {
     warmup,
     steps
   );
-  const modes = [
-    'dom',
-    'react-root',
-    'pure',
-    'pure-composed',
-    'cached',
-    'worker',
-    'uncached',
-    'pure-uncached',
-  ];
+  const modes = ['dom', 'react-root', 'pure', 'pure-composed'];
+  if (!values.compare) modes.push('cached', 'worker', 'uncached', 'pure-uncached');
   if (baseline) {
     console.log('Cached baseline from %s', values.baseline);
     modes.push('baseline');
   }
   const results = [];
-  console.log('%d changed tile(s) per step · %d round(s)', tilesPerStep, rounds);
+  console.log(
+    '%d of %d tiles per step · %d × %d px · %d round(s)',
+    tilesPerStep,
+    count,
+    viewport.width,
+    viewport.height,
+    rounds
+  );
   for (let round = 0; round < rounds; round++) {
     const batch = [];
     for (let i = 0; i < modes.length; i++) {

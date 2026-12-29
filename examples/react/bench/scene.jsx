@@ -1,9 +1,10 @@
 import { memo, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, Text, View, createRoot as createMuserRoot } from 'muser-react';
-import { rows, columns, width, height, tile, trial } from './trial.mjs';
+import { width, height, tile, trial } from './trial.mjs';
 
-window.createTrial = (mode, tilesPerStep = 1) => {
+window.createTrial = (mode, tilesPerStep, grid) => {
+  const { rows, columns } = grid;
   const dom = mode === 'dom';
   const worker = mode === 'worker';
   const standalone = mode === 'react-root';
@@ -64,6 +65,7 @@ window.createTrial = (mode, tilesPerStep = 1) => {
 
   return trial(
     dom,
+    grid,
     tilesPerStep,
     (values) =>
       new Promise((ok, bad) => {

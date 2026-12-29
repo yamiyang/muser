@@ -991,8 +991,8 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       end = guideText(
         g,
         t(
-          '先暂停，每次只改 1 格，切换纯 Muser 的直绘开关。关闭时，先贴回所在行的 20 个格子，再合成 12 行。开启时，Muser 判断格子在各级父层都没被挡住，直接贴到根画布。中间缓存被标记为过期，等下一次读取或合成时再刷新。',
-          'Pause, step one tile and toggle Direct on the native grid. With Direct off, Muser copies 20 cells into a row and 12 rows onto the stage. With Direct on, it checks the tile for occlusion at every level and copies it straight to the root. Intermediate caches refresh on the next read or composition.'
+          '先暂停，选 2,400 格，每步只改 1 格。关闭纯 Muser 的直绘，单步一次，需要贴回所在行的 60 个格子，再合成 40 行。打开直绘再试一次。Muser 确认这个格子在各级父层都没被挡住，就直接贴到根画布。中间缓存等下一次读取或合成时再刷新。',
+          'Pause, choose 2,400 tiles and step one tile at a time. With Direct off, Pure Muser copies 60 tiles into a row and 40 rows onto the stage. Turn Direct on and step again. Muser checks for occlusion at every level and copies the exposed tile straight to the root. Intermediate caches refresh on the next read or composition.'
         ),
         x,
         end + 22,
@@ -1133,11 +1133,18 @@ new Muser([new Tile({
       note(
         t('在自己的设备上比较', 'Compare on your device'),
         t(
-          '同屏页显示各自的响应时间。要看主线程耗时，在 muser 根目录运行下方命令。每种渲染方式使用独立页面。纯 Muser 的构建不加载 React，还能对比直接挂载、嵌入 Canvas、关闭缓存和启用 Worker 的结果。主线程时间不包含 Worker 开销。',
-          'The live view measures response time. Run this benchmark at the muser root for main-thread work in separate pages. The native bundle excludes React. Compare direct mounting, the Canvas wrapper, caching and workers. Main-thread totals exclude worker work.'
+          '同屏页显示响应时间。先固定每步更新 24 格，在 240 格和 2,400 格之间切换。再把大网格改成每步更新 240 格，对比相同的 10% 更新比例。要看主线程耗时，在 muser 根目录运行下方命令。每种模式使用独立页面，主线程计时不含 Worker 开销。',
+          'The live view measures response time. Change 24 tiles per step and switch between 240 and 2,400 tiles. Then change 240 tiles on the larger grid to compare both at 10%. Run the command below from the muser root to measure main-thread work on separate pages. These times exclude worker work.'
         )
       );
-      end = code(g, x, end + 28, w, 'npm run bench --prefix examples/react', 'Shell');
+      end = code(
+        g,
+        x,
+        end + 28,
+        w,
+        'npm run bench --prefix examples/react -- --size=2400 --tiles=24 --compare',
+        'Shell'
+      );
     } else if (section[1] === 'text') {
       note(
         t('从点击到光标', 'From clicks to carets'),
