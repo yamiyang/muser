@@ -15,14 +15,17 @@ export abstract class Element<P extends object = object> {
     return this.state;
   }
   readonly childMap: Record<string, Element> = Object.create(null);
-  readonly childs = new Proxy<Record<string, Factory<Values>>>(Object.create(null), {
-    get: (_, key: string) => {
-      const child = this.childMap[key] ?? Reflect.get(this, key);
-      if (!(child instanceof Element)) throw new Error('Unknown child: ' + key);
-      this.childMap[key] = child;
-      return factory(this, child);
-    },
-  });
+  readonly childs: Record<string, Factory<Values>> = new Proxy<Record<string, Factory<Values>>>(
+    Object.create(null),
+    {
+      get: (_, key: string) => {
+        const child = this.childMap[key] ?? Reflect.get(this, key);
+        if (!(child instanceof Element)) throw new Error('Unknown child: ' + key);
+        this.childMap[key] = child;
+        return factory(this, child);
+      },
+    }
+  );
   readonly config: ElementConfig & {
     width: number;
     height: number;
@@ -49,7 +52,7 @@ export abstract class Element<P extends object = object> {
       height: config.height ?? (provided?.height ?? 0) / scale,
       alpha: config.alpha ?? false,
       cache: config.cache ?? true,
-      direct: config.direct ?? false,
+      direct: config.direct ?? true,
       pixelRatio: scale,
     };
     this.brush = createBrush(this);
@@ -64,9 +67,11 @@ export abstract class Element<P extends object = object> {
   destroyed?(): void;
 
   get canvas() {
+    this.view.expose();
     return this.view.canvas;
   }
   get context() {
+    this.view.expose();
     return this.view.ctx;
   }
   get PR() {
@@ -80,6 +85,10 @@ export abstract class Element<P extends object = object> {
   init(props: P) {
     if (this.disposed) throw new Error('Cannot render a destroyed element');
     this.view.render(props ?? {});
+  }
+  /** Whether a state update can bypass parent paints in the current composition. */
+  canRenderDirect(): boolean {
+    return this.view.canRenderDirect();
   }
   setState(patch: Values) {
     return this.view.update(patch);

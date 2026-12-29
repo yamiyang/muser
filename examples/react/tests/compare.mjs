@@ -37,6 +37,7 @@ async function ready(page, count) {
     const step = document.querySelector('#race-step');
     return step && !step.disabled && Number(document.querySelector('#race-count').textContent) === target;
   }, count);
+  if (count === 0) assert.equal(await page.locator('#race-pure-direct').textContent(), '0');
 }
 
 // Compare tile interiors with a reference drawn from the DOM's current labels and colors.
@@ -92,17 +93,18 @@ async function grid(page) {
 
 const changed = (before, after) => after.flatMap((value, index) => (value !== before[index] ? [index] : []));
 
-async function counters(page, paints) {
+async function counters(page, paints, directCells = 0) {
   const { react, pure, times } = await page.evaluate(() => {
     const read = (name) => parseFloat(document.getElementById('race-' + name).textContent);
     return {
       react: [read('painted'), read('reused')],
-      pure: [read('pure-painted'), read('pure-reused')],
+      pure: [read('pure-painted'), read('pure-reused'), read('pure-direct')],
       times: [read('dom-ms'), read('muser-ms'), read('pure-ms')],
     };
   });
   assert.deepEqual(react, [paints, 252 - paints], 'React + Muser layer counts');
-  assert.deepEqual(pure, [paints, 252 - paints], 'Pure Muser layer counts');
+  const purePaints = directCells || paints;
+  assert.deepEqual(pure, [purePaints, 252 - purePaints, directCells], 'Pure Muser layer counts');
   assert.ok(times.every((ms) => Number.isFinite(ms) && ms >= 0));
 }
 
@@ -119,12 +121,14 @@ test('React DOM, React + Muser and pure Muser agree with and without layer cachi
   const first = await grid(page);
   assert.deepEqual(changed(initial, first), [0]);
   assert.equal(first[0], '01');
-  await counters(page, 2);
+  await counters(page, 2, 1);
   await step.click();
   await ready(page, 2);
   assert.deepEqual(changed(first, await grid(page)), [73]);
+  await counters(page, 2, 1);
   await page.locator('#race-cache').click();
   await page.waitForSelector('#race-cache[aria-pressed=false]');
+  assert.ok(await page.locator('#race-direct').isDisabled());
   await ready(page, 0);
   assert.deepEqual(await grid(page), initial);
   await step.click();
@@ -136,6 +140,58 @@ test('React DOM, React + Muser and pure Muser agree with and without layer cachi
   assert.deepEqual(await grid(page), initial);
 });
 
+// The two canvas renderers share a thread. Attribute drawImage calls by following
+// their source surfaces back from the pure Muser root after the paused step.
+async function traceStep(page) {
+  await page.evaluate(() => {
+    const sources = new Map();
+    const restore = [];
+    for (const Context of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
+      const original = Context.prototype.drawImage;
+      Context.prototype.drawImage = function (source, ...args) {
+        if (!sources.has(this.canvas)) sources.set(this.canvas, []);
+        sources.get(this.canvas).push(source);
+        return original.call(this, source, ...args);
+      };
+      restore.push(() => {
+        Context.prototype.drawImage = original;
+      });
+    }
+    window.finishTrace = () => {
+      for (const reset of restore) reset();
+      delete window.finishTrace;
+      const root = document.querySelector('canvas[data-race=pure]');
+      const seen = new Set([root]);
+      let total = 0;
+      for (const target of seen) {
+        for (const source of sources.get(target) ?? []) {
+          seen.add(source);
+          total++;
+        }
+      }
+      return { root: sources.get(root)?.length ?? 0, total };
+    };
+  });
+  await page.locator('#race-step').click();
+  await ready(page, 1);
+  return page.evaluate(() => window.finishTrace());
+}
+
+test('Direct draws a single cell to the pure Muser root, bypassing row composition', async (t) => {
+  const page = await open(t);
+  const direct = page.locator('#race-direct');
+  assert.equal(await direct.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await traceStep(page), { root: 1, total: 1 });
+  await counters(page, 2, 1);
+  const first = await grid(page);
+  await direct.click();
+  await ready(page, 0);
+  assert.equal(await direct.getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(await traceStep(page), { root: 12, total: 32 });
+  await counters(page, 2);
+  assert.deepEqual(await grid(page), first);
+});
+
 test('React + Muser in a Worker matches DOM and pure Muser on partial and full batches', async (t) => {
   const page = await open(t);
   const initial = await grid(page);
@@ -143,16 +199,24 @@ test('React + Muser in a Worker matches DOM and pure Muser on partial and full b
   await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=worker]');
   await ready(page, 0);
   assert.ok(page.workers().length > 0);
-  for (const load of [1, 24, 240]) {
-    if (load !== 1) await page.locator('#race-load [data-load="' + load + '"]').click();
-    await ready(page, 0);
-    await page.locator('#race-step').click();
-    await ready(page, 1);
-    const edits = changed(initial, await grid(page));
-    const expected = Array.from({ length: load }, (_, i) => (i * 73) % 240).sort((a, b) => a - b);
-    assert.deepEqual(edits, expected);
-    const rows = new Set(edits.map((i) => Math.floor(i / 20)));
-    await counters(page, load + rows.size);
+  for (const direct of [true, false]) {
+    if (!direct) {
+      await page.locator('#race-direct').click();
+      await ready(page, 0);
+    }
+    for (const load of direct ? [1, 24, 240] : [240, 24, 1]) {
+      const choice = page.locator('#race-load [data-load="' + load + '"]');
+      if ((await choice.getAttribute('aria-pressed')) !== 'true') await choice.click();
+      await ready(page, 0);
+      await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=worker]');
+      await page.locator('#race-step').click();
+      await ready(page, 1);
+      const edits = changed(initial, await grid(page));
+      const expected = Array.from({ length: load }, (_, i) => (i * 73) % 240).sort((a, b) => a - b);
+      assert.deepEqual(edits, expected);
+      const rows = new Set(edits.map((i) => Math.floor(i / 20)));
+      await counters(page, load + rows.size, direct ? load : 0);
+    }
   }
   await page.locator('#race-worker').click();
   await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=main]');
@@ -178,5 +242,5 @@ test('Touch controls run, pause and reset the comparison on a narrow viewport', 
   await page.locator('#race-step').tap();
   await ready(page, 1);
   assert.deepEqual(changed(initial, await grid(page)), [0]);
-  await counters(page, 2);
+  await counters(page, 2, 1);
 });

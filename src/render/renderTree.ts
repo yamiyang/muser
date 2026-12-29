@@ -10,10 +10,8 @@ export function haveOverlay(a: Position, b: Position) {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-export interface Placement {
+export interface Placement extends Position {
   child: Element;
-  x: number;
-  y: number;
   radians: number;
   plain: boolean;
   nested: readonly Placement[];

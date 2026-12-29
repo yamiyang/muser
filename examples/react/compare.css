@@ -269,6 +269,9 @@ main:has(.compare-shell) {
 .compare-shell .note b {
   font-weight: 600;
 }
+.compare-shell .note span {
+  white-space: nowrap;
+}
 .compare-shell .summary {
   justify-content: space-between;
   border-block: 1px solid var(--edge);
@@ -374,7 +377,11 @@ main:has(.compare-shell) {
     border-radius: 11px;
   }
 }
-@media (min-width: 711px) and (max-width: 770px) {
+@media (min-width: 711px) and (max-width: 924px) {
+  .compare-shell .control-bar {
+    justify-content: space-between;
+    gap: 12px;
+  }
   .compare-shell .transport {
     width: 100%;
     justify-content: flex-end;
@@ -436,33 +443,11 @@ main:has(.compare-shell) {
     gap: 4px;
   }
 }
-@media (max-width: 550px) {
+@media (max-width: 575px) {
   .compare-shell .control-bar {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto auto;
-    gap: 6px;
-  }
-  .compare-shell .transport {
-    grid-column: 1/3;
-    justify-content: space-between;
-  }
-  .compare-shell #race-play,
-  .compare-shell #race-step {
-    flex: 1;
-  }
-  .compare-shell .toggles {
-    justify-content: end;
-  }
-}
-@media (max-width: 460px) {
-  .compare-shell h1:lang(zh) {
-    font-size: min(30px, 7.4vw);
-  }
-  .compare-shell .control-bar {
-    display: flex;
     gap: 5px;
   }
+  .compare-shell .toggles,
   .compare-shell #race-load {
     width: 100%;
     justify-content: space-between;
@@ -470,10 +455,26 @@ main:has(.compare-shell) {
   .compare-shell #race-load button {
     min-width: 44px;
   }
-  .compare-shell .toggles {
-    gap: 20px;
-  }
   .compare-shell .transport {
     gap: 5px;
+  }
+  .compare-shell #race-play,
+  .compare-shell #race-step {
+    flex: 1;
+  }
+  .compare-shell .toggles {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 460px) {
+  .compare-shell h1:lang(zh) {
+    font-size: min(30px, 7.4vw);
+  }
+}
+@media (max-width: 345px) {
+  .compare-shell .toggles button {
+    gap: 5px;
+    font-size: 12px;
   }
 }

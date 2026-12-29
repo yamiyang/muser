@@ -15,6 +15,14 @@ export class Muse {
     if (this.closed) throw new Error('Application has been destroyed');
     for (const node of this.childs) node.init(props);
   }
+  /** Commit queued setState calls inside an existing frame. Returns the number
+   * of components copied straight to a root, excluding ordinary repaints. */
+  flush() {
+    if (this.closed) throw new Error('Application has been destroyed');
+    let direct = 0;
+    for (const node of this.childs) if (node.view.frames.flush()) direct += node.view.directCount;
+    return direct;
+  }
   use(plugin: Plugin) {
     if (this.closed) throw new Error('Application has been destroyed');
     if (!this.extensions.has(plugin)) {

@@ -38,7 +38,7 @@ const live: Geometry = { width: 28, height: 24, gap: 2, radius: 3, fontSize: 12,
 // bitmaps. As in the React renderer, the stage itself is excluded from counts.
 export function createNativeGrid(
   canvas: HTMLCanvasElement,
-  { cache }: { cache: boolean },
+  { cache, direct = true }: { cache: boolean; direct?: boolean },
   { width, height, gap, radius, fontSize, tile }: Geometry = live
 ) {
   const dx = width + gap,
@@ -47,11 +47,18 @@ export function createNativeGrid(
   const font = '400 ' + fontSize + 'pr monospace';
   const layer = { alpha: true, cache };
   let paints = 0;
-  class Cell extends Element<{ index: number; version: number }> {
+  const cells: Cell[] = [];
+  let previous: number[] | undefined;
+  class Cell extends Element<{ index: number }> {
+    state = { version: 0 };
+    created() {
+      cells[this.props.index] = this;
+      this.state.version = previous![this.props.index];
+    }
     render() {
       return (b: Brush) => {
         paints++;
-        const { backgroundColor, color, value } = tile(this.props.index, this.props.version);
+        const { backgroundColor, color, value } = tile(this.props.index, this.state.version);
         if (radius) b.circleRect([0, 0, width, height, radius], { fillStyle: backgroundColor });
         else {
           b.ctx.fillStyle = backgroundColor;
@@ -66,36 +73,25 @@ export function createNativeGrid(
       };
     }
   }
-  class Row extends Element<{ offset: number; values: number[] }> {
+  class Row extends Element<{ offset: number }> {
     render() {
       return () => {
         paints++;
-        const { offset, values } = this.props;
+        const { offset } = this.props;
         for (let col = 0; col < cols; col++) {
           useElement(Cell, { ...layer, key: String(col), width, height })({
             index: offset + col,
-            version: values[col],
           }).paste({ x: col * dx });
         }
       };
     }
   }
-  class Board extends Element<{ values: number[] }> {
-    private previous: number[][] = [];
+  class Board extends Element {
     render() {
       return () => {
-        const { values } = this.props;
         for (let row = 0; row < rows; row++) {
-          const offset = row * cols;
-          // Keep row references stable when all their cells are unchanged.
-          // The full scan is performed inside the timed render.
-          let line = this.previous[row];
-          if (!line || line.some((v, i) => v !== values[offset + i])) {
-            line = this.previous[row] = values.slice(offset, offset + cols);
-          }
           useElement(Row, { ...layer, key: String(row), width: dx * cols, height: dy })({
-            offset,
-            values: line,
+            offset: row * cols,
           }).paste({ y: row * dy });
         }
       };
@@ -107,15 +103,28 @@ export function createNativeGrid(
     height: dy * rows,
     pixelRatio: 1,
     alpha: true,
-    cache: false,
+    cache,
+    direct: cache && direct,
   });
   const app = new Muser([board]);
   return {
     render(values: number[]) {
       const start = performance.now();
       paints = 0;
-      app.render({ values });
-      return { nodes, paints, reused: nodes - paints, renderMs: performance.now() - start };
+      let copied = 0;
+      if (!previous) {
+        previous = values;
+        app.render();
+      } else {
+        // Both modes find changes inside the timed region. Only Muser decides
+        // whether the resulting state batch can bypass the cached parents.
+        for (let i = 0; i < values.length; i++) {
+          if (values[i] !== previous[i]) void cells[i].setState({ version: values[i] });
+        }
+        previous = values;
+        copied = app.flush();
+      }
+      return { nodes, paints, direct: copied, reused: nodes - paints, renderMs: performance.now() - start };
     },
     destroy: () => app.destroy(),
   };

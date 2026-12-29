@@ -991,8 +991,18 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       end = guideText(
         g,
         t(
-          '让 React DOM、React + Muser 和纯 Muser 同步改 1 个格子，再试 240 个。纯 Muser 直接用 Element 和 useElement 画出 12 行、240 个格子。两张画布都只重绘两层时，贴图次数仍可能不同。React 适配层会对没有遮挡的格子做局部合成，纯 Muser 示例沿用默认的父层合成方式。',
-          'Try one tile per step, then all 240. Compare React DOM and React + Muser with a native grid built from Element and useElement. Both canvases can repaint just two layers and still make different numbers of copies. The React renderer can copy just an isolated tile, while this native example uses the default parent compositor.'
+          '先暂停，每次只改 1 格，切换纯 Muser 的直绘开关。关闭时，先贴回所在行的 20 个格子，再合成 12 行。开启时，Muser 判断格子在各级父层都没被挡住，直接贴到根画布。中间缓存被标记为过期，等下一次读取或合成时再刷新。',
+          'Pause, step one tile and toggle Direct on the native grid. With Direct off, Muser copies 20 cells into a row and 12 rows onto the stage. With Direct on, it checks the tile for occlusion at every level and copies it straight to the root. Intermediate caches refresh on the next read or composition.'
+        ),
+        x,
+        end + 22,
+        w
+      );
+      end = guideText(
+        g,
+        t(
+          '原生组件的 setState 默认自动判断。调用 tile.canRenderDirect() 查看当前结果。遮挡、重复贴图、旋转或无法判断的自定义绘制会触发普通合成。给根或子树设置 direct: false 可关闭。若已有自己的帧循环，可在多次 setState 后调用 app.flush()，返回本次直绘的组件数。',
+          'Native setState checks eligibility automatically. Inspect it with tile.canRenderDirect(). Overlap, repeated placements, rotations or untracked drawing can require normal composition. Set direct: false on a subtree to opt out. In your own frame loop, app.flush() commits queued updates and returns the number of direct copies.'
         ),
         x,
         end + 22,

@@ -11,6 +11,7 @@ export interface ElementConfig {
   alpha?: boolean;
   backgroundColor?: string;
   cache?: boolean;
+  /** Auto-detect exposed state updates. Set false to disable for this subtree. */
   direct?: boolean;
   pixelRatio?: number;
 }

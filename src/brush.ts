@@ -27,6 +27,7 @@ export type Style = Partial<
   >
 >;
 interface Target {
+  view: { brushContext(): CanvasRenderingContext2D };
   context: CanvasRenderingContext2D;
   canvas: Canvas;
   PR: number;
@@ -43,7 +44,7 @@ export function createBrush(target: Target) {
   const box = ([a, b, w, h]: Coords): [number, number, number, number] => [x(a), y(b), x(w), y(h)];
 
   function styled<T>(style: Style, draw: (ctx: CanvasRenderingContext2D) => T) {
-    const ctx = target.context;
+    const ctx = target.view.brushContext();
     return saved(ctx, () => {
       for (const [key, value] of Object.entries(style)) {
         if (value === undefined) continue;
@@ -86,14 +87,14 @@ export function createBrush(target: Target) {
       return target.context;
     },
     clear() {
-      const ctx = target.context;
+      const ctx = target.view.brushContext();
       saved(ctx, () => {
         ctx.resetTransform();
         ctx.clearRect(0, 0, target.canvas.width, target.canvas.height);
       });
     },
     clearRect(coords: Coords) {
-      target.context.clearRect(...box(coords));
+      target.view.brushContext().clearRect(...box(coords));
     },
     rect(coords: Coords, style: Style) {
       styled(style, (ctx) => {

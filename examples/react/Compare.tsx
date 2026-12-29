@@ -45,7 +45,7 @@ function Grid({ dom, values, commit }: { dom: boolean; values: number[]; commit?
   ));
 }
 
-type Settings = { cache: boolean; worker: boolean; load: number };
+type Settings = { cache: boolean; worker: boolean; direct: boolean; load: number };
 type Stats = {
   step: number;
   dom: number[];
@@ -105,7 +105,7 @@ function session(
       report({ ...empty(), error: true });
     }
   };
-  const pure = createNativeGrid(pureCanvas, { cache: conf.cache });
+  const pure = createNativeGrid(pureCanvas, { cache: conf.cache, direct: conf.direct });
   const native = domRoot(elements, { onUncaughtError: fail });
   const muser = canvasRoot(canvas, {
     width,
@@ -267,7 +267,7 @@ function Latency({ samples, limit, id }: { samples: number[]; limit: number; id:
 
 export default function Compare() {
   const [running, setRunning] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [options, setOptions] = useState<Settings>({ cache: true, worker: false, load: 1 });
+  const [options, setOptions] = useState<Settings>({ cache: true, worker: false, direct: true, load: 1 });
   const [stats, setStats] = useState<Stats>(empty);
   const domHost = useRef<HTMLDivElement>(null),
     canvasHost = useRef<HTMLDivElement>(null),
@@ -350,6 +350,15 @@ export default function Compare() {
           >
             Worker
           </button>
+          <button
+            id="race-direct"
+            aria-pressed={options.cache && options.direct}
+            aria-describedby="race-scope"
+            disabled={!options.cache}
+            onClick={() => change({ direct: !options.direct })}
+          >
+            {t('直绘', 'Direct')}
+          </button>
         </div>
         <div className="transport">
           <button
@@ -373,10 +382,10 @@ export default function Compare() {
           </button>
         </div>
       </div>
-      <p className="scope">
+      <p className="scope" id="race-scope">
         {t(
-          '缓存作用于两种 Muser，Worker 仅用于 React + Muser。',
-          'Layer cache applies to both Muser grids. Worker runs only in React + Muser.'
+          '两种 Muser 都可使用图层缓存。Worker 仅用于 React + Muser。直绘仅用于纯 Muser，需开启缓存。',
+          'Layer cache applies to both Muser grids. Worker runs only in React + Muser. Direct rendering is exclusive to Pure Muser and requires caching.'
         )}
       </p>
       {stats.error && <p role="alert">{t('渲染出错，请重置。', 'Render failed. Try Reset.')}</p>}
@@ -426,8 +435,11 @@ export default function Compare() {
           <Latency samples={stats.pure} limit={limit} id="pure" />
           <div className="note">
             {t('重绘', 'Painted')} <b id="race-pure-painted">{pureFrame?.paints ?? '–'}</b> ·{' '}
-            {t('复用', 'Reused')} <b id="race-pure-reused">{pureFrame?.reused ?? '–'}</b> /{' '}
-            {pureFrame?.nodes ?? '–'} {t('层', 'layers')}
+            {pureFrame?.direct ? t('跳过', 'Skipped') : t('复用', 'Reused')}{' '}
+            <b id="race-pure-reused">{pureFrame?.reused ?? '–'}</b> ·{' '}
+            <span>
+              {t('直绘', 'Direct')} <b id="race-pure-direct">{pureFrame?.direct ?? 0}</b>
+            </span>
           </div>
         </article>
       </div>
@@ -458,8 +470,14 @@ export default function Compare() {
         <summary>{t('如何解读结果？', 'How to read the results')}</summary>
         <p>
           {t(
-            '中位数反映典型耗时。P95 表示至少 95% 的样本耗时不超过这个数。两种 Muser 都统计 12 个行图层和 240 个格子图层，因此改一个格子也会重绘它所在的行。',
-            'The median shows a typical update. At least 95% of samples took no longer than the P95 value. Both Muser grids count 12 row layers and 240 tile layers. Changing one tile also repaints its row.'
+            '两种 Muser 首帧都绘制 252 层，包括 12 行和 240 个格子。纯 Muser 开启直绘后，只把有变化的格子贴到画布上，跳过其余图层。直绘数是上一步实际直绘的格子数，已计入重绘数。',
+            'Both Muser grids start by painting 252 layers across 12 rows and 240 tiles. With Direct enabled, Pure Muser copies changed tiles straight to the canvas and skips the remaining layers. The Direct count shows how many tiles took this path in the last update. They also count toward Painted.'
+          )}
+        </p>
+        <p>
+          {t(
+            '开启缓存，只改一个格子。纯 Muser 直绘时重绘 1 层、贴图 1 次。关闭直绘后，格子和所在行都要重绘，再贴回 20 个格子和 12 行，共贴图 32 次。React + Muser 在主线程可以只复制两次变化的矩形。',
+            'With caching on, changing a single tile in Pure Muser takes one repaint and one copy with Direct enabled. Turning it off repaints the tile and its row, then copies 20 tiles and 12 rows for 32 copies in all. On the main thread, React + Muser can copy just the changed rectangle twice.'
           )}
         </p>
         <p>
@@ -470,8 +488,8 @@ export default function Compare() {
         </p>
         <p>
           {t(
-            '重绘数相同，贴图次数也可能不同。打开缓存，在主线程只改一格。纯 Muser 默认贴回这一行的 20 个格子和画布的 12 行，React 适配层可以只复制两次变化的矩形。因此两列的差值还包含合成方式的影响。',
-            'With caching on, a single tile update repaints two layers on both canvases. The native grid copies 20 tiles and 12 rows. On the main thread the React renderer can copy the changed rectangle twice. This difference in composition also affects the timings.'
+            '中位数反映典型耗时。P95 表示至少 95% 的样本耗时不超过这个数。不同的合成方式也会影响计时结果。',
+            'The median shows a typical update. At least 95% of samples took no longer than the P95 value. Differences in compositing also affect these timings.'
           )}
         </p>
         <p>

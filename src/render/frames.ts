@@ -3,31 +3,45 @@ import type { Dispose, Values } from '../types';
 type Waiter = { resolve: () => void; reject: (reason: unknown) => void };
 
 export class Frames {
-  private pending: Waiter[] = [];
+  private pending?: Waiter;
+  private result?: Promise<void>;
   private handle?: number;
   constructor(private paint: () => void) {}
 
   request(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.pending.push({ resolve, reject });
-      if (this.handle !== undefined) return;
-      this.handle = requestAnimationFrame(() => {
-        this.handle = undefined;
-        const batch = this.pending.splice(0);
-        try {
-          this.paint();
-          batch.forEach((waiter) => waiter.resolve());
-        } catch (error) {
-          batch.forEach((waiter) => waiter.reject(error));
-        }
-      });
+    // All writes collected for one frame share its completion and its error.
+    if (this.result) return this.result;
+    this.result = new Promise((resolve, reject) => {
+      this.pending = { resolve, reject };
     });
+    this.handle = requestAnimationFrame(() => this.commit(false));
+    return this.result;
+  }
+
+  private commit(sync: boolean) {
+    const batch = this.pending;
+    this.pending = this.result = this.handle = undefined;
+    if (!batch) return;
+    try {
+      this.paint();
+      batch.resolve();
+    } catch (error) {
+      batch.reject(error);
+      if (sync) throw error;
+    }
+  }
+
+  flush() {
+    if (this.handle === undefined) return false;
+    cancelAnimationFrame(this.handle);
+    this.commit(true);
+    return true;
   }
 
   stop() {
     if (this.handle !== undefined) cancelAnimationFrame(this.handle);
-    this.pending.splice(0).forEach((waiter) => waiter.resolve());
-    this.handle = undefined;
+    this.pending?.resolve();
+    this.pending = this.result = this.handle = undefined;
   }
 }
 
@@ -53,7 +67,8 @@ export class Motion {
       const patch: Values = {};
       steps++;
       for (const { key, from, to } of tracks)
-        patch[key] = duration === undefined ? from + steps * to : ratio === 1 ? to : from + (to - from) * ratio;
+        patch[key] =
+          duration === undefined ? from + steps * to : ratio === 1 ? to : from + (to - from) * ratio;
       void this.update(patch);
       if (ratio === 1) this.active.delete(stop);
       else frame = requestAnimationFrame(tick);

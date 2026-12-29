@@ -5,9 +5,18 @@ import { Canvas, Painter, Values } from '../types';
 import { Inputs, Reads } from './inputs';
 import { Frames } from './frames';
 import type { Placement } from './renderTree';
+import { OcclusionIndex } from './occlusion';
 
 export type Slot = (target: Element) => void;
+interface DirectPatch {
+  view: View;
+  placement: Placement;
+  x: number;
+  y: number;
+}
 interface Layer {
+  order?: OcclusionIndex;
+  barrier: number;
   draw: Painter;
   reads: Reads;
   placements: Placement[];
@@ -22,7 +31,11 @@ export class View {
   parent?: Element;
   placements: Placement[] = [];
   private layers: Layer[] = [];
-  private patch?: Placement;
+  private barrier = -1;
+  private rawOutsidePainter = false;
+  private stale = false;
+  private pending?: Set<View>;
+  directCount = 0;
   private initialized = false;
   private created = false;
   private painted = false;
@@ -76,7 +89,7 @@ export class View {
     const parent = this.parent?.view;
     if (!parent) return this;
     for (const layer of parent.layers) {
-      if (layer.placements.some((p) => p.child === this.host)) layer.dirty = true;
+      if (!layer.dirty && layer.placements.some((p) => p.child === this.host)) layer.dirty = true;
     }
     return parent.bubble();
   }
@@ -88,26 +101,136 @@ export class View {
       return Promise.resolve();
     }
     if (!this.invalidate(this.state.patch(patch))) return Promise.resolve();
-    // Opt-in fast path for a single opaque, topmost child of a root.
-    // Other arrangements must recompose through the parent to preserve stacking.
-    const parent = this.parent?.view;
-    const cfg = this.host.config;
-    if (cfg.direct && !cfg.alpha && parent && !parent.parent && parent.layers.length === 1) {
-      const copies = parent.placements.filter((p) => p.child === this.host);
-      const last = parent.placements[parent.placements.length - 1];
-      if (
-        copies.length === 1 &&
-        copies[0] === last &&
-        last.plain &&
-        !last.radians &&
-        Number.isInteger(last.x * parent.host.PR) &&
-        Number.isInteger(last.y * parent.host.PR)
-      ) {
-        parent.patch = last;
-        return parent.frames.request();
-      }
+    if (this.parent && this.host.config.direct) {
+      let root: View = this;
+      while (root.parent) root = root.parent.view;
+      (root.pending ??= new Set()).add(this);
+      return root.frames.request();
     }
     return this.bubble().frames.request();
+  }
+
+  // A raw context can be clipped, transformed, or painted anywhere. A normal
+  // brush command instead forms a barrier for previously placed children.
+  expose() {
+    if (this.staging) this.barrier = Infinity;
+    else if (this.drawing) this.rawOutsidePainter = true;
+    if (!this.drawing && this.stale) {
+      this.paint();
+      // A read may refresh an intermediate canvas without a parent paste.
+      for (const placement of this.parent?.view.placements ?? []) {
+        if (placement.child === this.host) placement.nested = this.placements;
+      }
+    }
+  }
+  brushContext() {
+    if (this.staging) this.barrier = Math.max(this.barrier, this.staging.length);
+    else if (this.drawing) this.rawOutsidePainter = true;
+    return this.ctx;
+  }
+  canRenderDirect() {
+    return !!this.route();
+  }
+  private route(): DirectPatch | undefined {
+    const target = this.host;
+    const { width, height, alpha } = target.config;
+    const ratio = target.PR;
+    if (
+      !this.parent ||
+      !this.painted ||
+      target.disposed ||
+      !target.config.direct ||
+      !target.config.cache ||
+      width <= 0 ||
+      height <= 0 ||
+      !Number.isInteger(width * ratio) ||
+      !Number.isInteger(height * ratio)
+    )
+      return;
+    // An externally supplied canvas may already have an alpha-enabled context.
+    if (!alpha && target.config.canvas && this.ctx.getContextAttributes?.().alpha) return;
+    const box = { x: 0, y: 0, w: width, h: height };
+    let node = target;
+    let first: Placement | undefined;
+    while (node.view.parent) {
+      const parent = node.view.parent;
+      const view = parent.view;
+      const cfg = parent.config;
+      if (
+        parent.disposed ||
+        !cfg.direct ||
+        !cfg.cache ||
+        view.rawOutsidePainter ||
+        view.layers.length !== 1 ||
+        view.layers[0].dirty ||
+        parent.PR !== ratio
+      )
+        return;
+      const layer = view.layers[0];
+      const order = (layer.order ??= new OcclusionIndex(layer.placements, layer.barrier));
+      const place = order.locate(node);
+      if (
+        !place ||
+        !place.plain ||
+        place.radians ||
+        place.w !== node.config.width ||
+        place.h !== node.config.height ||
+        !Number.isInteger(place.x * ratio) ||
+        !Number.isInteger(place.y * ratio) ||
+        !Number.isInteger(place.w * ratio) ||
+        !Number.isInteger(place.h * ratio)
+      )
+        return;
+      box.x += place.x;
+      box.y += place.y;
+      if (
+        box.x < 0 ||
+        box.y < 0 ||
+        box.x + width > cfg.width ||
+        box.y + height > cfg.height ||
+        (alpha && (cfg.backgroundColor || (!cfg.alpha && view.parent))) ||
+        !order.exposed(place, target, box, alpha)
+      )
+        return;
+      first ??= place;
+      node = parent;
+    }
+    if (!first) return;
+    return { view: this, placement: first, x: box.x * ratio, y: box.y * ratio };
+  }
+
+  private commitDirect() {
+    const pending = this.pending!;
+    this.pending = undefined;
+    const patches: DirectPatch[] = [];
+    // Validate the whole batch before drawing anything. A dirty ancestor, a
+    // shared child or an occluded update sends the batch through normal paint.
+    for (const view of pending) {
+      const patch = view.route();
+      if (!patch) {
+        for (const item of pending) item.bubble();
+        return;
+      }
+      patches.push(patch);
+    }
+    try {
+      const ctx = this.ctx;
+      for (const { view, placement, x, y } of patches) {
+        view.paint();
+        placement.nested = view.placements;
+        // Parent bitmaps stay lazy. The next paste or explicit canvas read
+        // rebuilds each stale intermediate surface from its current children.
+        for (let parent = view.parent; parent && parent.view !== this; parent = parent.view.parent)
+          parent.view.stale = true;
+        const source = view.canvas;
+        if (view.host.config.alpha) ctx.clearRect(x, y, source.width, source.height);
+        ctx.drawImage(source, x, y);
+      }
+      this.directCount = patches.length;
+    } catch (error) {
+      for (const item of pending) item.bubble();
+      throw error;
+    }
   }
 
   render(props: object, slots = new Map<string, Slot>()) {
@@ -150,7 +273,7 @@ export class View {
         buffer = allocate();
         resize(buffer, host.config.width, host.config.height, host.PR);
       }
-      return { draw, buffer, dirty: true, placements: [], reads: new Set() };
+      return { draw, buffer, barrier: -1, dirty: true, placements: [], reads: new Set() };
     });
     this.initialized = true;
   }
@@ -169,6 +292,7 @@ export class View {
     const positions: Placement[] = [];
     this.active = layer.buffer;
     this.staging = positions;
+    this.barrier = -1;
     this.layerIndex = index;
     this.sequence = 0;
     this.props.collect(reads);
@@ -183,6 +307,8 @@ export class View {
       });
       layer.reads = reads;
       layer.placements = positions;
+      layer.order = undefined;
+      layer.barrier = this.barrier;
     } catch (error) {
       layer.dirty = true;
       throw error;
@@ -203,25 +329,13 @@ export class View {
       withOwner(this.host, () => {
         const initial = !this.initialized;
         if (initial) this.setup();
-        const patch = this.patch;
-        if (!initial && !this.layers.some((layer) => layer.dirty)) {
-          if (patch) {
-            const { child, x, y } = patch;
-            const ratio = this.host.PR;
-            child.view.paint();
-            this.ctx.drawImage(
-              child.canvas,
-              x * ratio,
-              y * ratio,
-              child.config.width * ratio,
-              child.config.height * ratio
-            );
-            patch.nested = child.view.placements;
-            this.patch = undefined;
-          }
-          return;
+        this.directCount = 0;
+        if (this.pending) this.commitDirect();
+        if (this.stale) {
+          this.stale = false;
+          for (const layer of this.layers) layer.dirty = true;
         }
-        this.patch = undefined;
+        if (!initial && !this.layers.some((layer) => layer.dirty)) return;
         this.host.beforeRender?.();
         this.layers.forEach((layer, i) => {
           if (layer.dirty) this.drawLayer(layer, i);
@@ -250,6 +364,7 @@ export class View {
   }
   dispose() {
     this.frames.stop();
+    this.pending = undefined;
     this.parent = undefined;
     this.layers = [];
     this.placements = [];

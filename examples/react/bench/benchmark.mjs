@@ -121,6 +121,7 @@ async function trial(browser, mode) {
       'Muser ms': mode === 'dom' ? '-' : mean(samples, 'renderMs'),
       paints: mode === 'dom' ? '-' : mean(samples, 'paints'),
       reused: mode === 'dom' ? '-' : mean(samples, 'reused'),
+      direct: mode.startsWith('pure') ? mean(samples, 'direct') : '-',
       drawImage: copies,
       sent: mode === 'worker' ? mean(samples, 'updates') : '-',
     };
@@ -138,7 +139,16 @@ try {
     warmup,
     steps
   );
-  const modes = ['dom', 'react-root', 'pure', 'cached', 'worker', 'uncached', 'pure-uncached'];
+  const modes = [
+    'dom',
+    'react-root',
+    'pure',
+    'pure-composed',
+    'cached',
+    'worker',
+    'uncached',
+    'pure-uncached',
+  ];
   if (baseline) {
     console.log('Cached baseline from %s', values.baseline);
     modes.push('baseline');

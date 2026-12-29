@@ -6,7 +6,7 @@ window.createTrial = (mode, tilesPerStep = 1) => {
   document.getElementById('root').append(canvas);
   const grid = createNativeGrid(
     canvas,
-    { cache: mode === 'pure' },
+    { cache: mode !== 'pure-uncached', direct: mode === 'pure' },
     { width, height, gap: 0, radius: 0, fontSize: 13, tile }
   );
   return trial(false, tilesPerStep, (values) => grid.render(values));

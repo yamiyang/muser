@@ -25,17 +25,19 @@ export class Child<P extends object> {
     const { parent, element, radians } = this;
     const effects = this.effects.splice(0);
     element.view.render(this.props, this.slots);
-    const ctx = parent.context;
+    const ctx = parent.view.ctx;
     const scale = parent.PR;
     saved(ctx, () => {
       ctx.translate(x * scale, y * scale);
       if (radians) ctx.rotate(radians);
       const { width, height } = element.config;
-      if (width && height) ctx.drawImage(element.canvas, 0, 0, width * scale, height * scale);
+      if (width && height) ctx.drawImage(element.view.canvas, 0, 0, width * scale, height * scale);
       effects.forEach((draw) => draw(parent));
     });
     parent.view.place({
       child: element,
+      w: element.config.width,
+      h: element.config.height,
       x,
       y,
       radians,

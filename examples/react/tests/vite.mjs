@@ -8,7 +8,7 @@ async function start(t, { dev = false, offline = false, width = 1000 } = {}) {
   const server = remote
     ? null
     : dev
-    ? await createServer({ server: { port: 0, host: '127.0.0.1' } })
+    ? await createServer({ optimizeDeps: { force: true }, server: { port: 0, host: '127.0.0.1' } })
     : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   if (dev && server) await server.listen();
   const browser = await chromium.launch();
@@ -87,6 +87,6 @@ test(
     await p.waitForSelector('#race-step:enabled');
     await p.locator('#race-step').click();
     await p.waitForFunction(() => document.querySelector('#race-count').textContent === '1');
-    assert.equal(await p.locator('#race-pure-painted').textContent(), '2');
+    assert.equal(await p.locator('#race-pure-painted').textContent(), '1');
   }
 );
