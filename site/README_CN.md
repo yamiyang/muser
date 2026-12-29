@@ -2,7 +2,7 @@
 
 [English](README.md) · [中文官网](https://yamiyang.github.io/muser/?lang=zh) · [English site](https://yamiyang.github.io/muser/?lang=en)
 
-官网本身就是三个包一起工作的示例。站内可见内容由画布绘制。HTML 宿主管理滚动和视口，临时透明 textarea 接入浏览器文字编辑服务。画布文字对页面查找、搜索引擎索引和读屏支持有限，两种语言均另有 Markdown 文档。
+官网本身就是四个包一起工作的示例。站内可见内容由画布绘制。HTML 宿主管理滚动和视口，临时透明 textarea 接入浏览器文字编辑服务。画布文字对页面查找、搜索引擎索引和读屏支持有限，两种语言均另有 Markdown 文档。
 
 ## [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start)
 

@@ -1,3 +1,5 @@
+import { drawRuns, layoutText } from 'muser-text';
+import { typography } from './typography';
 import { ParticleField } from './particles';
 import { RemoteLayer } from './remote';
 import { Tutorial, guideText } from './tutorial';
@@ -162,7 +164,9 @@ async function copy(text: string) {
     e.select();
     const ok = document.execCommand('copy');
     e.remove();
-    toast(ok ? t('已复制到剪贴板', 'Copied to clipboard') : t('浏览器未允许复制', 'Clipboard access blocked'));
+    toast(
+      ok ? t('已复制到剪贴板', 'Copied to clipboard') : t('浏览器未允许复制', 'Clipboard access blocked')
+    );
   }
 }
 function external(url = repo) {
@@ -320,29 +324,46 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   g.action(x, ty - 14, 145, 28, t('版本说明', 'Release notes'), () => go('docs/changes'));
   const a = ty + font * 0.92 + 14,
     b = a + font * 1.17;
-  let pos = x + g.text(t('用', 'Build'), x, a, font, p.ink, 720) + font * 0.18;
-  const c = g.c;
-  c.font = 'italic ' + Math.round(font * 1.14) + 'px Georgia, "Times New Roman",serif';
-  c.fillStyle = p.accent;
-  c.textBaseline = 'middle';
-  c.fillText('Canvas', pos, a + font * 0.025);
-  const word = c.measureText('Canvas');
+  g.font(font, 720);
+  g.c.fillStyle = p.ink;
+  g.c.textBaseline = 'middle';
+  const title = drawRuns(
+    g.c,
+    [
+      { text: t('用', 'Build'), gap: font * 0.18 },
+      {
+        text: 'Canvas',
+        font: 'italic ' + Math.round(font * 1.14) + 'px Georgia, "Times New Roman",serif',
+        color: p.accent,
+        dy: font * 0.025,
+        gap: font * 0.17,
+      },
+      { text: t('构建', 'UIs') },
+    ],
+    x,
+    a
+  );
   if (lab.mode)
-    lab.regions.push({
-      x: pos - word.actualBoundingBoxLeft,
-      y: a + font * 0.025 - word.actualBoundingBoxAscent,
-      w: word.actualBoundingBoxLeft + word.actualBoundingBoxRight,
-      h: word.actualBoundingBoxAscent + word.actualBoundingBoxDescent,
-      label: 'Canvas',
-    });
-  pos += word.width + font * 0.17;
-  g.text(t('构建', 'UIs'), pos, a, font, p.ink, 720);
+    title.forEach(({ x, y, metrics: m }, i) =>
+      lab.regions.push({
+        x: x - m.actualBoundingBoxLeft,
+        y: y - m.actualBoundingBoxAscent,
+        w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight,
+        h: m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
+        label: i === 1 ? 'Canvas' : 'Text',
+      })
+    );
   const end = x + g.text(t('交互式界面', 'in TypeScript'), x, b, font, p.ink, 720);
   g.circle(end + font * 0.2, b + font * 0.33, font * 0.089, p.accent);
   const cy = b + font * 0.58 + 29,
     fs = mobile ? 14 : Math.min(18, w / 62);
   g.text(
-    t('Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。', 'Muser brings components and events to Canvas 2D.'),
+    t(
+      mobile
+        ? 'Muser 用 TypeScript 构建 Canvas 界面。'
+        : 'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
+      mobile ? 'Build Canvas UIs with TypeScript.' : 'Muser brings components and events to Canvas 2D.'
+    ),
     x,
     cy,
     fs,
@@ -353,7 +374,12 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     mobile ? w : w * 0.5
   );
   g.text(
-    t('用可复用的组件，搭建表单、数据表格和可视化应用。', 'Compose forms, virtual tables and live graphics.'),
+    mobile
+      ? t('用组件搭建表单、表格和可视化应用。', 'Compose forms, tables and live graphics.')
+      : t(
+          '用可复用的组件，搭建表单、数据表格和可视化应用。',
+          'Compose forms, virtual tables and live graphics.'
+        ),
     x,
     cy + fs * 1.76,
     fs,
@@ -414,7 +440,9 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
   const h = expanded ? 226 : 177;
   if (y + h < 0 || y > innerHeight + 40) return;
   g.box(x, y, w, h, 15, p.surface, p.line);
-  const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () => go('components/' + d.key));
+  const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () =>
+    go('components/' + d.key)
+  );
   const ink = hot ? p.accent : p.ink;
   const l = g.text(d.label, x + 23, y + 31, 16, ink, 610);
   if (!en) g.text(d.key, x + l + 33, y + 32, 12, p.muted, 450, 'left', mono);
@@ -469,7 +497,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     w - 78
   );
   g.text(
-    t('连续滚动十万行，看看画布实际绘制了几行。', 'Scroll all 100,000 rows and see how many get painted.'),
+    t('连续滚动十万行，看看画布实际绘制了几行。', 'Scroll to see how many rows get painted.'),
     x + 26,
     next + 82,
     mobile ? 13 : 15,
@@ -479,9 +507,15 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     sans,
     w - 52
   );
-  g.button(mobile ? x + 26 : x + w - 174, next + (mobile ? 115 : 49), 145, t('打开示例', 'Try the table'), () => {
-    go('examples/table');
-  });
+  g.button(
+    mobile ? x + 26 : x + w - 174,
+    next + (mobile ? 115 : 49),
+    145,
+    t('打开示例', 'Try the table'),
+    () => {
+      go('examples/table');
+    }
+  );
   return next + (mobile ? 220 : 188);
 }
 function title(g: Pen, x: number, y: number, w: number, name: string, sub: string, mobile: boolean) {
@@ -517,7 +551,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const example = demos.find((d) => d.key === detail);
   const { p } = g;
   if (example) {
-    const back = y + 44;
+    let back = y + 44;
     const hot = g.action(x, back - 17, 130, 34, t('返回组件库', 'All controls'), () =>
       go(example.group === 6 ? 'components/canvas' : 'components')
     );
@@ -525,8 +559,18 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.text(t('返回组件库', 'All controls'), x + 27, back, 14, hot ? p.accent : p.body);
     const len = g.text(en ? example.key : example.label, x, back + 70, mobile ? 29 : 38, p.ink, 650);
     if (!en)
-      g.text(example.key, x + len + 14, back + 73, mobile ? 17 : 23, p.muted, 470, 'left', mono, w - len - 15);
-    g.text(example.description, x, back + 118, 15, p.body, 400, 'left', sans, w);
+      g.text(
+        example.key,
+        x + len + 14,
+        back + 73,
+        mobile ? 17 : 23,
+        p.muted,
+        470,
+        'left',
+        mono,
+        w - len - 15
+      );
+    back = guideText(g, example.description, x, back + 118, w) - 118;
     g.box(x, back + 155, w, 175, 15, p.surface, p.line);
     renderExample(g, example, x, back + 242, w);
     return code(g, x, back + 362, w, snippet(example)) + 32;
@@ -544,7 +588,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         )
       : en
       ? 'Try all ' + demos.length + ' controls. Open a title for code.'
-      : '在画布中直接操作 ' + demos.length + ' 个组件。点击名称查看用法和代码。',
+      : '试用 ' + demos.length + ' 个组件，点击名称查看代码。',
     mobile
   );
   const sy = mobile ? yy - 18 : y + 48,
@@ -581,7 +625,8 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.text('↻  ' + replay, x + w - 4, start - 38, 14, hot ? p.accent : p.body, 550, 'right');
   }
   const list = demos.filter(
-    (d) => (!group || d.group === group) && (d.key + d.label).toLowerCase().includes(query.toLowerCase().trim())
+    (d) =>
+      (!group || d.group === group) && (d.key + d.label).toLowerCase().includes(query.toLowerCase().trim())
   );
   const cols = w > 970 ? 3 : w > 600 ? 2 : 1,
     gap = 18,
@@ -607,33 +652,25 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   return start + Math.ceil(list.length / cols) * stride + 35;
 }
 function code(g: Pen, x: number, y: number, w: number, source: string, language = 'TypeScript') {
-  const lines = source.split('\n'),
-    wrap: string[] = [],
-    size = w < 580 ? 12 : 14;
-  const max = Math.max(25, Math.floor((w - 42) / (size * 0.62)));
-  for (let s of lines) {
-    while (g.width(s, size, 420, mono) > w - 42) {
-      let i = Math.min(max, s.length - 1);
-      while (i > 1 && g.width(s.slice(0, i), size, 420, mono) > w - 42) i--;
-      const breakAt = Math.max(...[' ', ',', '(', '.', ':'].map((char) => s.lastIndexOf(char, i - 1)));
-      if (breakAt > i * 0.44) i = breakAt + 1;
-      wrap.push(s.slice(0, i));
-      s = '  ' + s.slice(i).trimStart();
-    }
-    wrap.push(s);
-  }
-  const h = wrap.length * 23 + 85;
+  const size = w < 580 ? 12 : 14;
+  const block = layoutText(source, {
+    measure: (s) => g.width(s, size, 420, mono),
+    width: w - 42,
+    lineHeight: 23,
+    wrap: 'code',
+  });
+  const h = block.height + 85;
   g.box(x, y, w, h, 14, '#212220');
   g.text(language, x + 22, y + 26, 13, '#c5c7bf', 450, 'left', mono);
   const hot = g.action(x + w - 100, y + 8, 87, 36, t('复制代码', 'Copy code'), () => copy(source));
   g.icon('copy', x + w - 72, y + 26, hot ? '#ff9865' : '#f5f4ec', 16);
   g.text(t('复制', 'Copy'), x + w - 52, y + 26, 13, hot ? '#ff9865' : '#f5f4ec');
   g.line(x, y + 52, x + w, y + 52, '#3e403b');
-  wrap.forEach((line, i) =>
+  block.lines.forEach(({ text: line, y: offset }) =>
     g.text(
       line,
       x + 21,
-      y + 78 + 23 * i,
+      y + 78 + offset,
       size,
       line.trim().startsWith('//')
         ? '#99a49c'
@@ -648,6 +685,7 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
   );
   return y + h;
 }
+declare const TEXT_SOURCE: string;
 declare const TABLE_SOURCE: string;
 const guides = [
   [t('互动教程', 'Tutorial'), 'start'],
@@ -707,14 +745,25 @@ node.destroy();`,
     t('安装 Muser 生态包', 'Set up the ecosystem'),
     t('一次克隆，使用同一份 Muser 运行时。', 'One checkout, one shared Muser runtime.'),
     t(
-      '使用 Git、Node.js 22 和 npm 10。2.0 是源码预览版，npm 默认版本仍是 1.x。递归克隆会取回 packages 下的 muser-ui 和 muser-table。已有核心仓库可从 npm run setup 开始，它会初始化缺少的子模块、构建各包并安装 Chromium。',
-      'Use Git, Node.js 22 and npm 10. The 2.0 source preview uses two submodules under packages. The default npm release is still 1.x. Already cloned the core? Start at npm run setup to fetch missing submodules, build the packages and install Chromium.'
+      '使用 Git、Node.js 22 和 npm 10。2.0 是源码预览版，npm 默认版本仍是 1.x。递归克隆会取回 packages 下的 muser-text、muser-ui 和 muser-table。已有核心仓库可从 npm run setup 开始，它会初始化缺少的子模块、构建各包并安装 Chromium。',
+      'Use Git, Node.js 22 and npm 10. The 2.0 source preview uses three submodules under packages. The default npm release is still 1.x. Already cloned the core? Start at npm run setup to fetch missing submodules, build the packages and install Chromium.'
     ),
     `git clone --recurse-submodules https://github.com/yamiyang/muser.git
 cd muser
 npm run setup
 npm run verify`,
     'Shell',
+  ],
+  [
+    t('文字排版', 'Typography'),
+    'text',
+    t('画布上的文字', 'Canvas typography'),
+    t('换行后，光标还跟得上吗？', 'Can the caret follow a line break?'),
+    t(
+      '点击文字，再切换栏宽。Muser Text 用同一份排版结果绘制文字、查找点击的字符和定位光标。下面的示例需要一个 <canvas></canvas>。',
+      'Click a character and change the line width. Muser Text uses the same lines for drawing, hit testing and caret placement. Add <canvas></canvas> to try the code below.'
+    ),
+    TEXT_SOURCE.trim(),
   ],
   [
     t('表单交互', 'Forms'),
@@ -851,9 +900,14 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     }
     end = cy + 12;
   } else {
-    g.text(section[2], x, top + 8, mobile ? 28 : 36, p.ink, 680, 'left', sans, w);
-    g.text(section[3], x, top + 60, 16, p.body, 450, 'left', sans, w);
-    end = guideText(g, section[4], x, top + 109, w);
+    g.heading(section[2], x, top + 8, w, mobile ? 28 : 36);
+    const subtitle = layoutText(section[3], {
+      width: w,
+      lineHeight: 23,
+      measure: (s) => g.width(s, 16, 450),
+    });
+    for (const line of subtitle.lines) g.text(line.text.trim(), x, top + 60 + line.y, 16, p.body, 450);
+    end = guideText(g, section[4], x, top + 86 + subtitle.height, w);
     if (section[1] === 'worker') {
       const top = end + 30,
         height = Math.min(360, w + 12);
@@ -889,9 +943,10 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         w
       );
     }
+    if (section[1] === 'text') end = typography(g, x, end + 30, w, request);
     end = code(g, x, end + 36, w, section[5], section[6]);
     const note = (heading: string, text: string) => {
-      g.text(heading, x, end + 45, 19, p.ink, 640, 'left', sans, w);
+      g.heading(heading, x, end + 45, w, 19);
       end = guideText(g, text, x, end + 82, w);
     };
     if (section[1] === 'worker') {
@@ -930,12 +985,27 @@ new Muser([new Tile({
           'The site transfers separate layers. Each worker renders one frame at a time and hands an ImageBitmap to the main canvas for composition. Old bitmaps are closed and workers stop on navigation. Unsupported browsers and startup failures use the main thread.'
         )
       );
+    } else if (section[1] === 'text') {
+      note(
+        t('从点击到光标', 'From clicks to carets'),
+        t(
+          'hitTest 返回浏览器选区使用的 UTF-16 下标。组合表情可能占多个下标，点击时只会落在完整字符的边界。改变栏宽后重新排版，再把原下标传给 caretAt。示例按从左到右的顺序定位光标。',
+          'hitTest returns a UTF-16 offset compatible with browser selections. A joined emoji can span multiple offsets. Clicks snap to its edges. After resizing, lay out the text again and pass the same offset to caretAt. Caret positioning assumes left-to-right text.'
+        )
+      );
+      note(
+        t('在项目中使用', 'Use it in a project'),
+        t(
+          '正文用 word 换行，代码用 code，控件和表格用 brushLabel 按宽度省略。用 lineHeight 控制行高，paragraphGap 调整段间距。主线程和 Worker 都可使用 metrics。字体变化后调用 clearMetrics 并重新排版。',
+          'Use word wrapping for prose, code for snippets and brushLabel for bounded control and table labels. Set lineHeight and paragraphGap in logical pixels. Use metrics on the main thread or in a worker. After changing fonts, call clearMetrics and lay out the text again.'
+        )
+      );
     } else if (section[1] === 'ecosystem') {
       note(
         t('接入应用', 'In your app'),
         t(
-          '在互动教程创建的 my-app 目录运行下面的命令。只用一个扩展包时可省略另一个。三个包共享核心，避免同一页面加载两份运行时。',
-          'Run this in my-app from the tutorial. Omit either extension if unused. Keep all packages on the same local runtime.'
+          '在互动教程创建的 my-app 目录运行下面的命令。第一行安装核心与文字排版，第二行按需安装控件和表格。两个扩展包都依赖 muser-text。',
+          'Run this in my-app from the tutorial. Install the runtime and Muser Text first. Add UI and Table as needed. Both use the same text package.'
         )
       );
       end = code(
@@ -943,7 +1013,7 @@ new Muser([new Tile({
         x,
         end + 28,
         w,
-        'npm install ../muser ../muser/packages/muser-ui ../muser/packages/muser-table',
+        'npm install ../muser ../muser/packages/muser-text\nnpm install ../muser/packages/muser-ui ../muser/packages/muser-table',
         'Shell'
       );
       note(
@@ -979,8 +1049,8 @@ new Muser([new Tile({
       note(
         t('固定列和自定义单元格', 'Pinned columns and custom cells'),
         t(
-          '列宽为正数，行高固定。fixed 可取 true、left 或 right。格式化函数可以返回值或 { element, config, props }。单元格离开视口后会被销毁，请按记录 ID 在数据模型中保存选择和编辑状态。',
-          'Use positive column widths and a fixed row height. Set fixed to true, left or right. A formatter returns a value or { element, config, props }. Cells are destroyed outside the viewport, so keep edits and selections by record ID in your data model.'
+          '列宽为正数，行高固定。普通单元格默认显示省略号。将列的 overflow 设为 clip 可直接裁剪。fixed 可取 true、left 或 right。格式化函数可以返回值或 { element, config, props }。单元格离开视口后会被销毁，请按记录 ID 在数据模型中保存选择和编辑状态。',
+          'Use positive column widths and a fixed row height. Plain cells use an ellipsis by default. Set column overflow to clip to crop the full label. Set fixed to true, left or right. A formatter returns a value or { element, config, props }. Cells are destroyed outside the viewport, so keep edits and selections by record ID in your data model.'
         )
       );
       g.button(x, end + 32, 184, t('试用库存表格', 'Try the grid'), () => go('examples/table'));
@@ -1336,7 +1406,13 @@ class Website extends Node<{ version: number }> {
       const y = bar - scrollY;
       artBounds = { x: 0, y: 0, w: 0, h: 0 };
       const pageFn =
-        route === 'components' ? components : route === 'docs' ? docs : route === 'examples' ? examples : home;
+        route === 'components'
+          ? components
+          : route === 'docs'
+          ? docs
+          : route === 'examples'
+          ? examples
+          : home;
       const footer = route === 'examples' && sample === 1 ? 0 : 85;
       const end = Math.max(h - footer - scrollY, pageFn(g, x, y, tw, mobile)),
         len = Math.ceil(end + scrollY + footer);
@@ -1455,7 +1531,7 @@ canvas.addEventListener('mousemove', (e) => {
     fanTarget = insideArt(mouse.x, mouse.y) ? ((mouse.x - artBounds.x) / artBounds.w) * 2 - 1 : 0;
   }
   if (a || insideArt(mouse.x, mouse.y) || prev)
-    canvas.style.cursor = a ? 'pointer' : insideArt(mouse.x, mouse.y) ? 'grab' : 'default';
+    canvas.style.cursor = a ? a.cursor : insideArt(mouse.x, mouse.y) ? 'grab' : 'default';
   if (a !== prev) request();
 });
 canvas.addEventListener('mouseleave', () => {
@@ -1501,7 +1577,7 @@ canvas.addEventListener(
         mobileMenu = false;
         request();
       }
-      a?.run();
+      a?.run(e.clientX);
     }
   },
   true

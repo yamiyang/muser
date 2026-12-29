@@ -15,6 +15,7 @@
 | 项目 | 用途 |
 | --- | --- |
 | [Muser](src) | 组件、事件、动画和图层合成 |
+| [Muser Text](packages/muser-text) | [画布文字排版](https://yamiyang.github.io/muser/?lang=zh#/docs/text)，统一换行、省略和光标定位 |
 | [Muser UI](packages/muser-ui) | [38 个画布控件](https://yamiyang.github.io/muser/?lang=zh#/components)，从输入框到磁吸选择器 |
 | [Muser Table](packages/muser-table) | [虚拟表格](https://yamiyang.github.io/muser/?lang=zh#/examples/table)，只绘制可见行 |
 | [Canvas Lab](https://yamiyang.github.io/muser/?lang=zh&lab=bounds) | 在官网查看组件边界、放大像素、体验粒子效果 |

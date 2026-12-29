@@ -2,7 +2,7 @@
 
 [简体中文](README_CN.md) · [English site](https://yamiyang.github.io/muser/?lang=en) · [中文官网](https://yamiyang.github.io/muser/?lang=zh)
 
-The site is a working example of the three packages. Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
+The site is a working example of the four packages. Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
 
 ## [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start)
 

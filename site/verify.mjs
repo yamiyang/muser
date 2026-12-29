@@ -98,11 +98,11 @@ test('all published TypeScript snippets typecheck against the actual package dec
   }
   assert.equal(files.size, demos.length * 2);
   const root = path.resolve(dir, '..');
-  for (const name of ['blocks', 'table']) {
+  for (const name of ['blocks', 'table', 'text']) {
     const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
     files.set(path.join(dir, name + '.ts'), source);
   }
-  for (const repo of ['.', 'packages/muser-ui', 'packages/muser-table']) {
+  for (const repo of ['.', 'packages/muser-ui', 'packages/muser-table', 'packages/muser-text']) {
     const base = path.join(root, repo);
     for (const file of ['README.md', 'README_CN.md']) {
       const markdown = readFileSync(path.join(base, file), 'utf8');
@@ -271,7 +271,7 @@ test('The block tutorial also works by touch and resets when leaving the guide',
 test('The ecosystem guide connects submodule setup, controls and the sortable grid', async (t) => {
   const p = await open(t, 'docs/ecosystem');
   await painted(p, 'git clone --recurse-submodules https://github.com/yamiyang/muser.git');
-  await painted(p, 'npm install ../muser ../muser/packages/muser-ui ../muser/packages/muser-table');
+  await painted(p, 'npm install ../muser ../muser/packages/muser-text');
   await route(p, 'docs/form');
   await painted(p, '焦点与输入');
   await route(p, 'docs/table');
@@ -1102,4 +1102,141 @@ test('Button fill is uniform, darkens while held and recovers on release', async
   await advance(85);
   assert.deepEqual(await fill(), hover);
   await painted(p, '已点击 1 次');
+});
+
+test('Typography guide keeps a clicked UTF-16 offset when the column reflows', async (t) => {
+  const p = await open(t, 'docs/text', 375, 840, true);
+  await painted(p, '收窄');
+  const [x, y, bx, by] = await p.evaluate(() => {
+    const [line, pos] = [...window.labels].find(([s]) => s.startsWith('Muser Text 把'));
+    return [...pos, ...window.labels.get('收窄')];
+  });
+  const offset = () =>
+    p.evaluate(() =>
+      window.painted
+        .filter((s) => s.includes('UTF-16  '))
+        .at(-1)
+        .split('  ')
+        .at(-1)
+    );
+  await p.touchscreen.tap(x + 1, y);
+  await settle(p);
+  assert.equal(await offset(), '0');
+  await p.touchscreen.tap(x + 60, y);
+  await settle(p);
+  const chosen = Number(await offset());
+  assert.ok(chosen > 0 && chosen < 10);
+  await p.touchscreen.tap(bx, by);
+  await painted(p, '加宽');
+  assert.equal(Number(await offset()), chosen);
+  await p.goto(url + '?lang=en#/docs/text');
+  await painted(p, 'Narrow');
+});
+
+test('Canvas input clicks skip joined emoji and combining marks, arrows follow painted rows', async (t) => {
+  const p = await open(t, 'components/Textarea');
+  await click(p, 615, 350);
+  const editor = p.locator('textarea');
+  const left = await editor.evaluate((e) => parseFloat(e.style.left));
+  const value = '👩‍💻e\u0301x';
+  await p.keyboard.insertText(value);
+  await painted(p, value);
+  const right = await editor.evaluate((e) => parseFloat(e.style.left));
+  assert.ok(right > left + 10);
+  const selected = () => editor.evaluate((e) => e.selectionStart);
+  for (let x = left; x < right + 2; x += 3) {
+    await click(p, x, 350);
+    assert.ok([0, 5, 7, 8].includes(await selected()));
+  }
+  await click(p, right + 6, 350);
+  assert.equal(await selected(), value.length);
+  await p.keyboard.press('Enter');
+  await p.keyboard.insertText('x');
+  await p.keyboard.press('ArrowLeft');
+  await p.keyboard.press('ArrowUp');
+  assert.equal(await selected(), 0);
+  await p.keyboard.press('ArrowDown');
+  assert.equal(await selected(), value.length + 1);
+});
+
+async function fixture(contents) {
+  const result = await build({
+    stdin: { contents, resolveDir: process.cwd() },
+    bundle: true,
+    write: false,
+    format: 'iife',
+  });
+  return result.outputFiles[0].text;
+}
+
+test('At 2x resolution a button and grid cell use the same measured ellipsis', async (t) => {
+  const p = await browser.newPage();
+  t.after(() => p.close());
+  await p.addScriptTag({
+    content: await fixture(`
+    import { Button } from 'muser-ui';
+    import { TableElement } from 'muser-table';
+    import { drawText } from 'muser-text';
+    const value='👩‍💻 canvas typography and long labels';
+    const font='500 14pr sans-serif';
+    const paint = (tag) => {
+      const canvas = document.createElement('canvas');
+      const c = canvas.getContext('2d');
+      const original=c.fillText.bind(c);
+      c.fillText = (...args) => {
+        window[tag]=[args[0], args.length, c.measureText(args[0]).width];
+        original(...args);
+      };
+      return {canvas, width:104, height:40, pixelRatio:2};
+    };
+    const button=new Button(paint('buttonText'));
+    button.init({text:value,theme:{font},action(){}});
+    const grid=new TableElement(paint('gridText'));
+    grid.init({data:[{id:value}],dataConfig:{id:{width:104,label:'ID'}},config:{font,padding:8}});
+    const c=paint('directText').canvas.getContext('2d');
+    c.font='500 28px sans-serif';
+    drawText(c,value,0,0,176);
+  `),
+  });
+  const [button, grid, direct] = await p.evaluate(() => [
+    window.buttonText,
+    window.gridText,
+    window.directText,
+  ]);
+  assert.ok(direct[0].startsWith('👩‍💻') && direct[0].endsWith('…'));
+  assert.equal(direct[1], 3);
+  assert.ok(direct[2] <= 176);
+  assert.deepEqual(button, direct);
+  assert.deepEqual(grid, direct);
+});
+
+test('Offscreen worker and main thread render the same paragraph pixels', async (t) => {
+  const p = await browser.newPage();
+  t.after(() => p.close());
+  const script = await fixture(`
+    import { layoutText, metrics, drawParagraph } from 'muser-text';
+    const c=new OffscreenCanvas(180,120).getContext('2d');
+    c.font='16px monospace';
+    const box=layoutText('Canvas words 123. Testing text.',{measure:s=>metrics(c,s).width,width:140,lineHeight:24});
+    drawParagraph(c,box,4,6);
+    const pixels=c.getImageData(0,0,180,120).data;
+    if (typeof document === 'undefined') postMessage(pixels);
+    else window.pixels=pixels;
+  `);
+  await p.addScriptTag({ content: script });
+  const result = await p.evaluate(async (source) => {
+    const href = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    const worker = new Worker(href);
+    try {
+      const pixels = await new Promise((resolve, reject) => {
+        worker.onmessage = (e) => resolve(e.data);
+        worker.onerror = (e) => reject(new Error(e.message));
+      });
+      return pixels.some(Boolean) && pixels.every((v, i) => v === window.pixels[i]);
+    } finally {
+      worker.terminate();
+      URL.revokeObjectURL(href);
+    }
+  }, script);
+  assert.ok(result);
 });

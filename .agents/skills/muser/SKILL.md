@@ -1,6 +1,6 @@
 ---
 name: muser
-description: Build, explain, or debug TypeScript Canvas 2D components with Muser, muser-ui, and muser-table. Use for Muser setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 适用于 Muser 组件开发、性能排查与画布回归测试。
+description: Build, explain, or debug TypeScript Canvas 2D components with Muser, muser-text, muser-ui, and muser-table. Use for Muser setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 适用于 Muser 组件开发、性能排查与画布回归测试。
 ---
 
 # Muser
@@ -10,9 +10,9 @@ Use this skill for the Muser framework. Keep an existing app’s tooling, langua
 ## Find the right package
 
 - Check the installed package version and its public exports before using examples. The workflow below targets the 2.x source preview. The older 1.x examples use different drawing and mounting conventions.
-- In the core checkout, start with `src/index.ts` and `examples/blocks/main.ts`. The website lives in `site/`, the inventory demo in `lab/`. Controls and virtual tables live in Git submodules `packages/muser-ui` and `packages/muser-table`.
+- In the core checkout, start with `src/index.ts` and `examples/blocks/main.ts`. The website lives in `site/`, the inventory demo in `lab/`. Text, controls and virtual tables live in Git submodules `packages/muser-text`, `packages/muser-ui` and `packages/muser-table`.
 - For a new project, clone [the core](https://github.com/yamiyang/muser) and run `npm ci` and `npm run example` there with Node 22 and npm 10. Open `examples/blocks/index.html` to verify a standalone build. A sibling TypeScript app can then run `npm install ../muser`.
-- For the full ecosystem, clone the core with `--recurse-submodules` and run `npm run setup` from the root. Setup initializes missing submodules and installs a shared compiler and runtime for both. From a sibling application run `npm install ../muser ../muser/packages/muser-ui ../muser/packages/muser-table`. Multiple runtime copies can break the active render context used by `useElement`. Check resolution from each package if that call fails inside a painter.
+- For the full ecosystem, clone the core with `--recurse-submodules` and run `npm run setup` from the root. Setup initializes missing submodules and installs a shared compiler and runtime. From a sibling application run `npm install ../muser ../muser/packages/muser-text ../muser/packages/muser-ui ../muser/packages/muser-table`. Multiple runtime copies can break the active render context used by `useElement`. Check resolution from each package if that call fails inside a painter.
 
 ## Compose the view
 
@@ -30,6 +30,7 @@ Start with the component that owns each changing value. A parent usually owns pl
 
 Choose checks that exercise the change. Run commands from the core unless specified otherwise.
 
+- Use `layoutText` from `muser-text` for lines, caret positions and pointer hits. Keep offsets in UTF-16. Use `brushLabel` with the component pixel ratio for bounded labels. Rebuild text before its consumers.
 - Rebuild touched packages in dependency order. For example, run `npm run build`, then `npm run build --prefix packages/muser-ui` after changing UI code. The website imports package builds.
 - For update bugs, count **painter executions** separately from setup calls. Await `setState` before sampling pixels. In the block example, initial paint, move and recolor should yield parent/child counts of 1/1, 2/1 and 3/2.
 - For drawing changes, inspect `test/visual/scenes/`. Add a deterministic scene with fixed dimensions and DPR. Run `npm run test:visual:setup` once, then `npm run test:visual -- moved-child` or substitute the relevant scene. Inspect `test/visual/results/<scene>/` on failure. Review the actual image before intentionally updating that scene with `npm run test:visual:update -- <scene>`.

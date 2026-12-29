@@ -9,7 +9,7 @@ Use Node.js 22 with npm 10. Run commands in the core repository. Setup initializ
 | Install locked dependencies and build the workspace | `npm run setup` |
 | Compile the runtime, lint and run Jest and pixel tests | `npm run check` |
 | Run all package, website and inventory checks | `npm run verify` |
-| Rebuild a changed submodule before retesting | `npm run build --prefix packages/muser-ui` or `npm run build --prefix packages/muser-table` |
+| Rebuild a changed submodule before retesting | `npm run build --prefix packages/muser-text`, `npm run build --prefix packages/muser-ui` or `npm run build --prefix packages/muser-table` |
 | Check browser behavior and bilingual examples | `npm test --prefix site` |
 | Check sorting, scrolling, Worker rendering and CSV | `npm test --prefix lab` |
 
@@ -23,6 +23,6 @@ Use Node.js 22 with npm 10. Run commands in the core repository. Setup initializ
 
 Each repository calls the [same read-only suite](.github/workflows/suite.yml) for pushes to master and pull requests targeting it. Core pushes and pull requests test pinned submodules. Package runs use the calling commit and master for the other repositories. On visual failure, look for the `canvas-diffs` artifact.
 
-The [Pages workflow](.github/workflows/canvas.yml) publishes the tested site after core master passes. It checks the latest package branches at minute 19 of each hour and skips unchanged builds. Use **Actions → Canvas CI → Run workflow** on core master for a manual refresh. Only the deployment job requests Pages write and OIDC permissions. Pull requests cannot publish. [revisions.txt](https://yamiyang.github.io/muser/revisions.txt) records all three deployed commits.
+The [Pages workflow](.github/workflows/canvas.yml) publishes the tested site after core master passes. It checks the latest package branches at minute 19 of each hour and skips unchanged builds. Use **Actions → Canvas CI → Run workflow** on core master for a manual refresh. Only the deployment job requests Pages write and OIDC permissions. Pull requests cannot publish. [revisions.txt](https://yamiyang.github.io/muser/revisions.txt) records all four deployed commits.
 
 Website development lives in [site](site). The original canvas-site and gh-pages branches are historical snapshots. To recover a release, revert the offending change in its source repository and let the checks run again.

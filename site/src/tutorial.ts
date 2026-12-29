@@ -1,3 +1,4 @@
+import { layoutText } from 'muser-text';
 import { Element, useElement, type Brush } from 'muser';
 import { Pen, mono, sans } from './design';
 import { t } from './locale';
@@ -37,17 +38,9 @@ class Board extends Element<{ radius?: number }> {
 }
 
 export function guideText(g: Pen, text: string, x: number, y: number, w: number, color = g.p.body) {
-  let line = '';
-  for (const word of text.match(/[a-zA-Z0-9./_'@-]+|./gu) ?? []) {
-    if (line && g.width(line + word, 15) > w) {
-      g.text(line.trimEnd(), x, y, 15, color);
-      line = '';
-      y += 25;
-    }
-    line += line ? word : word.trimStart();
-  }
-  g.text(line, x, y, 15, color);
-  return y;
+  const box = layoutText(text, { width: w, lineHeight: 25, measure: (s) => g.width(s, 15) });
+  for (const line of box.lines) g.text(line.text.trim(), x, y + line.y, 15, color);
+  return y + box.height - box.lineHeight;
 }
 
 type Code = (g: Pen, x: number, y: number, w: number, source: string, language: string) => number;
@@ -131,7 +124,7 @@ export class Tutorial {
     const { p } = g;
     const narrow = w < 690;
     const title = t('移动积木，需要重画吗？', 'Does moving mean repainting?');
-    g.text(title, x, y, narrow ? 26 : 36, p.ink, 680, 'left', sans, w);
+    g.heading(title, x, y, w, narrow ? 26 : 36);
     const step = this.step;
     let task = tasks[step];
     if (step === 0 && !this.cached)

@@ -1,3 +1,4 @@
+import { metrics, drawText } from 'muser-text';
 import type { Theme } from 'muser-ui';
 export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
 export const mono = '"SFMono-Regular",Menlo,Consolas,monospace';
@@ -44,17 +45,29 @@ export type Action = {
   w: number;
   h: number;
   label: string;
-  run: () => void;
+  run: (pointerX?: number) => void;
   cursor: string;
 };
 export class Pen {
   actions: Action[] = [];
   record?: (region: { x: number; y: number; w: number; h: number; label: string }) => void;
-  constructor(public c: CanvasRenderingContext2D, public p: Palette, public mouse: { x: number; y: number }) {}
+  constructor(
+    public c: CanvasRenderingContext2D,
+    public p: Palette,
+    public mouse: { x: number; y: number }
+  ) {}
   hot(x: number, y: number, w: number, h: number) {
     return this.mouse.x >= x && this.mouse.x < x + w && this.mouse.y >= y && this.mouse.y < y + h;
   }
-  action(x: number, y: number, w: number, h: number, label: string, run: () => void, cursor = 'pointer') {
+  action(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    run: (pointerX?: number) => void,
+    cursor = 'pointer'
+  ) {
     this.actions.push({ x, y, w, h, label, run, cursor });
     return this.hot(x, y, w, h);
   }
@@ -93,7 +106,12 @@ export class Pen {
   }
   width(text: string, size = 14, weight = 400, family = sans) {
     this.font(size, weight, family);
-    return this.c.measureText(text).width;
+    return metrics(this.c, text).width;
+  }
+  heading(value: string, x: number, y: number, width: number, size: number) {
+    const natural = this.width(value, size, 680);
+    const fitted = natural <= width ? size : Math.floor((size * (width - 1)) / natural);
+    return this.text(value, x, y, fitted, this.p.ink, 680);
   }
   text(
     text: string,
@@ -111,9 +129,7 @@ export class Pen {
     c.fillStyle = color;
     c.textAlign = align;
     c.textBaseline = 'middle';
-    if (max) c.fillText(text, x, y, max);
-    else c.fillText(text, x, y);
-    const width = c.measureText(text).width;
+    const width = drawText(c, text, x, y, max).width;
     if (this.record && width) {
       const w = Math.min(width, max ?? width);
       const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;

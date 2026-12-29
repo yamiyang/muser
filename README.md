@@ -15,6 +15,7 @@
 | Project | What it does |
 | --- | --- |
 | [Muser](src) | Components, events, animation and layer compositing |
+| [Muser Text](packages/muser-text) | [Canvas typography](https://yamiyang.github.io/muser/?lang=en#/docs/text) for wrapping, truncation and caret placement |
 | [Muser UI](packages/muser-ui) | [38 Canvas controls](https://yamiyang.github.io/muser/?lang=en#/components), from text inputs to magnetic tabs |
 | [Muser Table](packages/muser-table) | A [virtual grid](https://yamiyang.github.io/muser/?lang=en#/examples/table) that paints only visible rows |
 | [Canvas Lab](https://yamiyang.github.io/muser/?lang=en&lab=bounds) | Inspect component bounds, magnify pixels and turn the site into particles |

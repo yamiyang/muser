@@ -13,6 +13,7 @@ const app = await build({
   define: {
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
     BLOCK_SOURCE: JSON.stringify(await readFile('../examples/blocks/main.ts', 'utf8')),
+    TEXT_SOURCE: JSON.stringify(await readFile('../examples/text/main.ts', 'utf8')),
     TABLE_SOURCE: JSON.stringify(await readFile('../examples/table/main.ts', 'utf8')),
   },
   entryPoints: ['src/main.ts'],
