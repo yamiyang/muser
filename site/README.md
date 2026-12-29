@@ -54,6 +54,6 @@ Follow the [workspace setup](../README.md) and run `npm test --prefix site` from
 | [design.ts](src/design.ts) and [art.ts](src/art.ts) | Typography, themes and the animated hero with reduced motion support |
 | [verify.mjs](verify.mjs) | Example type checks, route and interaction tests, and PNG comparisons |
 
-[Profile](https://yamiyang.github.io/muser/?lang=en#/examples/profile) saves to local storage on request. [Table](https://yamiyang.github.io/muser/?lang=en#/examples/table) generates 100,000 sample rows in memory. [Studio](https://yamiyang.github.io/muser/?lang=en#/examples/studio) changes the drawing parameters in real time.
+[Profile](https://yamiyang.github.io/muser/?lang=en#/examples/profile) saves to local storage on request. [Table](https://yamiyang.github.io/muser/?lang=en#/examples/table) scrolls through all 100,000 rows with a pinned header and a seek slider. The visible range and row count come from TableElement.range. [Studio](https://yamiyang.github.io/muser/?lang=en#/examples/studio) changes the drawing parameters in real time.
 
 Review `site/visual/results` after an image mismatch. Run `node verify.mjs --update-images` inside site only after rebuilding and reviewing all four geometry baselines. See the [deployment guide](../CONTRIBUTING.md).

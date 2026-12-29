@@ -190,7 +190,7 @@ function draw<T extends object>(
   ctx.save();
   ctx.resetTransform();
   try {
-    child(props).paste({ x: Math.round(x), y: Math.round(y) });
+    return child(props).paste({ x: Math.round(x), y: Math.round(y) }).element;
   } finally {
     ctx.restore();
   }
@@ -469,7 +469,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     w - 78
   );
   g.text(
-    t('体验按可视区域绘制的虚拟表格，试试排序和翻页。', 'Sort and page through a virtual table.'),
+    t('连续滚动十万行，看看画布实际绘制了几行。', 'Scroll all 100,000 rows and see how many get painted.'),
     x + 26,
     next + 82,
     mobile ? 13 : 15,
@@ -972,8 +972,8 @@ new Muser([new Tile({
       note(
         t('只画可见行', 'Paint the viewport'),
         t(
-          '行高 50 像素、视口高 400 像素时，对齐显示 8 行，滚动到两行之间最多绘制 9 行。让宿主滚动区表示总行数乘行高，把 scrollTop 和 scrollLeft 传给表体，同步表头的 scrollLeft。body.range 给出可见范围，包含 start，不含 end。排序仍会处理完整数据集。',
-          'A 400 px viewport paints eight 50 px rows, or nine when partially scrolled. Size the scroll area to row count times row height. Pass scrollTop and scrollLeft to the body and mirror scrollLeft on the header. body.range includes start and excludes end. Sorting still processes all rows.'
+          '下方库存示例把十万行放在同一条滚动轴上。移动上方滑块可以直接定位，角标显示当前绘制行数。让宿主滚动区表示总行数乘行高，把 scrollTop 和 scrollLeft 传给表体，同步表头的 scrollLeft。body.range 给出可见范围，包含 start，不含 end。排序仍会处理完整数据集。',
+          'The inventory example below scrolls all 100,000 rows in one list. Drag the slider to jump and watch the painted row count. Size the scroll area to row count times row height. Pass scrollTop and scrollLeft to the body and mirror scrollLeft on the header. body.range includes start and excludes end. Sorting still processes all rows.'
         )
       );
       note(
@@ -1001,22 +1001,24 @@ new Muser([new Tile({
 let sample = 0,
   identity = '',
   occupation = '',
-  enabled = true,
-  page = 1;
+  enabled = true;
 let sort: Sort = { key: '', direction: 0 };
 let source: Row[] = [];
 let data: readonly Row[] = [];
 function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
-  const top = title(
-    g,
-    x,
-    y,
-    w,
-    t('交互示例', 'Examples'),
-    t('试试组合表单、虚拟表格和实时绘图。', 'Edit a form, explore a large table or draw in real time.'),
-    mobile
-  );
+  const top =
+    sample === 1
+      ? y + scrollY + 32
+      : title(
+          g,
+          x,
+          y,
+          w,
+          t('交互示例', 'Examples'),
+          t('试试组合表单、虚拟表格和实时绘图。', 'Edit a form, explore a large table or draw in real time.'),
+          mobile
+        );
   const sy = chips(
     g,
     x,
@@ -1143,19 +1145,30 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
           stock: { label: t('库存', 'Stock'), width: 150, sortable: true },
           price: { label: t('单价', 'Unit price'), width: 150, sortable: true },
         };
+    // The document is the scroll surface. Only the header, controls and viewport occupy canvas memory.
+    const rowHeight = 40;
+    const compact = w < 720;
+    const headY = sy + (compact ? 76 : 45);
+    const bodyY = headY + 42;
+    const height = Math.max(1, innerHeight - bodyY);
+    const limit = data.length * rowHeight - height;
     const order = (s: Sort) => {
       sort = s;
-      page = 1;
       data = sortRows(source, s, locale);
+      scrollTo(0, 0);
       request();
     };
-    g.text(
-      t('100,000 行模拟数据，点击表头排序。', '100,000 sample rows. Select a header to sort.'),
-      x,
-      sy + 11,
-      14,
-      p.body
-    );
+    if (!compact) {
+      g.text(
+        t('滚动浏览全部数据，点击表头排序', 'Scroll all rows or select a header to sort'),
+        x + w,
+        sy - 38,
+        14,
+        p.body,
+        450,
+        'right'
+      );
+    }
     draw(
       TableHeader,
       'head',
@@ -1166,17 +1179,17 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         colors: { background: p.soft, line: p.line, text: p.body, accent: p.accent },
       },
       x,
-      sy + 39,
+      headY,
       w,
       42
     );
-    draw(
+    const table = draw(
       TableElement,
       'rows',
       {
         data,
         dataConfig: cols,
-        scrollTop: (page - 1) * 320,
+        scrollTop: scrollY,
         config: {
           rowHeight: 40,
           background: p.surface,
@@ -1187,38 +1200,46 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         onRowClick: (r) => toast(t('商品编号 ', 'Item ') + r.id + ' · ' + r.name),
       },
       x,
-      sy + 81,
+      bodyY,
       w,
-      320
-    );
+      height
+    ) as TableElement;
+    const { start, end, offset } = table.range;
+    const format = (n: number) => n.toLocaleString('en-US');
+    const range = format(start + 1) + '–' + format(end) + ' / ' + format(data.length);
+    g.text(range, x, sy + 11, compact ? 14 : 17, p.ink, 620, 'left', mono, compact ? w - 103 : 252);
+    const label = t('绘制 ' + (end - start) + ' 行', end - start + ' painted');
+    const badge = g.width(label, 13, 580) + 22;
+    const bx = compact ? x + w - badge : x + Math.min(252, g.width(range, 17, 620, mono)) + 18;
+    g.box(bx, sy - 3, badge, 28, 7, p.pale);
+    g.text(label, bx + badge / 2, sy + 11, 13, p.accent, 580, 'center');
+
+    const span = compact ? w : Math.min(483, w * 0.47);
+    const left = x + w - span;
+    const center = sy + (compact ? 47 : 11);
+    const jump = (caption: string, pos: number, target: number) => {
+      const hot = g.action(pos, center - 18, 46, 36, caption, () => scrollTo(0, target));
+      g.text(caption, pos + 23, center, 14, hot ? p.accent : p.body, 520, 'center');
+    };
+    jump(t('首行', 'First'), left, 0);
+    jump(t('末行', 'Last'), x + w - 46, limit);
     draw(
-      UI.Pagination,
-      'pg',
+      UI.Slider,
+      'table-position',
       {
-        total: 12500,
-        value: page,
-        onChange: (v) => {
-          page = v;
-          request();
-        },
+        min: 0,
+        max: data.length - 1,
+        step: 1,
+        value: Math.round((offset / limit) * (data.length - 1)),
+        onChange: (v) => scrollTo(0, Math.round((limit * v) / (data.length - 1))),
         theme,
       },
-      x,
-      sy + 422,
-      Math.min(310, w),
-      40
+      left + 48,
+      center - 19,
+      span - 96,
+      38
     );
-    if (!mobile)
-      g.text(
-        en ? 'Page ' + page + ' of 12,500' : '第 ' + page + ' / 12,500 页',
-        x + w,
-        sy + 442,
-        14,
-        p.muted,
-        480,
-        'right'
-      );
-    return sy + 506;
+    return bodyY + data.length * rowHeight - scrollY;
   }
   const sw = mobile ? w : w * 0.56,
     sh = Math.min(444, w * 1.02);
@@ -1316,14 +1337,27 @@ class Website extends Node<{ version: number }> {
       artBounds = { x: 0, y: 0, w: 0, h: 0 };
       const pageFn =
         route === 'components' ? components : route === 'docs' ? docs : route === 'examples' ? examples : home;
-      const end = Math.max(h - 85 - scrollY, pageFn(g, x, y, tw, mobile)),
-        len = Math.ceil(end + scrollY + 85);
+      const footer = route === 'examples' && sample === 1 ? 0 : 85;
+      const end = Math.max(h - footer - scrollY, pageFn(g, x, y, tw, mobile)),
+        len = Math.ceil(end + scrollY + footer);
       document.body.style.height = len + 'px';
       document.body.style.background = p.bg;
-      g.line(x, end, x + tw, end);
-      g.text('Muser  /  Canvas 2D', x, end + 40, 12, p.muted, 480, 'left', mono);
-      const hot = g.action(x + tw - 104, end + 18, 104, 42, t('回到顶部', 'Back to top'), () => scrollTo(0, 0));
-      g.text(t('回到顶部 ↑', 'Back to top ↑'), x + tw, end + 40, 13, hot ? p.accent : p.muted, 500, 'right');
+      if (footer) {
+        g.line(x, end, x + tw, end);
+        g.text('Muser  /  Canvas 2D', x, end + 40, 12, p.muted, 480, 'left', mono);
+        const hot = g.action(x + tw - 104, end + 18, 104, 42, t('回到顶部', 'Back to top'), () =>
+          scrollTo(0, 0)
+        );
+        g.text(
+          t('回到顶部 ↑', 'Back to top ↑'),
+          x + tw,
+          end + 40,
+          13,
+          hot ? p.accent : p.muted,
+          500,
+          'right'
+        );
+      }
       g.actions = g.actions.filter((a) => a.y >= bar - 1 && a.y < h);
       if (mobileMenu) g.actions = [];
       if (lab.mode) lab.regions = lab.regions.filter((r) => r.y + r.h > bar);

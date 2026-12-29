@@ -54,6 +54,6 @@
 | [design.ts](src/design.ts) 与 [art.ts](src/art.ts) | 字体、主题和首页交互动效，支持减少动态效果 |
 | [verify.mjs](verify.mjs) | 示例类型检查、路由、交互与 PNG 对比 |
 
-[个人资料](https://yamiyang.github.io/muser/?lang=zh#/examples/profile) 只在点击保存后写入本机存储。[表格](https://yamiyang.github.io/muser/?lang=zh#/examples/table) 在内存中生成 10 万行模拟数据。[图形工坊](https://yamiyang.github.io/muser/?lang=zh#/examples/studio) 支持实时调节绘制参数。
+[个人资料](https://yamiyang.github.io/muser/?lang=zh#/examples/profile) 只在点击保存后写入本机存储。[表格](https://yamiyang.github.io/muser/?lang=zh#/examples/table) 用原生滚动连续浏览 10 万行数据。表头保持固定，滑块可快速定位，行号与绘制行数来自 TableElement.range。[图形工坊](https://yamiyang.github.io/muser/?lang=zh#/examples/studio) 支持实时调节绘制参数。
 
 像素比对失败时检查 `site/visual/results`。重新构建并确认四张图形基准都符合预期后，才在 site 目录执行 `node verify.mjs --update-images`。另见[部署说明](../CONTRIBUTING_CN.md)。

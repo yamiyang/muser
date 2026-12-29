@@ -389,17 +389,78 @@ test('date picker, modal and keyboard cancel', async (t) => {
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('canvas').count(), 1);
 });
-test('table pagination and live geometry controls', async (t) => {
+test('The full 100,000-row table scrolls by pixels and sorts beyond the viewport', async (t) => {
   const p = await open(t, 'examples');
   await click(p, 230, 245);
-  await painted(p, '第 1 / 12,500 页');
-  await click(p, 196, 728);
-  await painted(p, '第 2 / 12,500 页');
-  await click(p, 322, 245);
+  await painted(p, '1–17 / 100,000');
+  await painted(p, '绘制 17 行');
+  const offset = () => p.evaluate(() => scrollY);
+  const bottom = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  assert.equal(bottom, 4000000 - 659);
+  const fixedHeader = () => p.screenshot({ clip: { x: 90, y: 199, width: 1180, height: 42 } });
+  const before = await fixedHeader();
+  await p.mouse.move(210, 397);
+  await p.mouse.wheel(0, 23);
+  await painted(p, '1–18 / 100,000');
+  await painted(p, '绘制 18 行');
+  await p.mouse.wheel(0, 40);
+  await painted(p, '2–19 / 100,000');
+  assert.equal(await offset(), 63);
+  assert.ok(before.equals(await fixedHeader()));
+  await p.mouse.move(845, 165);
+  await p.mouse.down();
+  await p.mouse.move(1028, 165, { steps: 5 });
+  await settle(p);
+  assert.ok(Math.abs(await offset() - bottom / 2) < 20000);
+  await p.mouse.move(1214, 165);
+  await p.mouse.up();
+  await settle(p);
+  await painted(p, '99,984–100,000 / 100,000');
+  assert.equal(await offset(), bottom);
+  await click(p, 170, 881);
+  await painted(p, '商品编号 100000 · 降噪耳机');
+  await click(p, 125, 219);
+  assert.equal(await offset(), 0);
+  await click(p, 125, 219);
+  await p.evaluate(() => { window.painted = []; });
+  await click(p, 170, 260);
+  await painted(p, '商品编号 100000 · 降噪耳机');
+  await click(p, 125, 219);
+  await click(p, 1247, 165);
+  await settle(p);
+  assert.equal(await offset(), bottom);
+  await click(p, 810, 165);
+  await settle(p);
+  assert.equal(await offset(), 0);
+  await click(p, 322, 115);
   await painted(p, '图层数量');
   await click(p, 1160, 485);
   await settle(p);
   assert.ok(await p.evaluate(() => window.painted.some((v) => Number(v) >= 49 && Number(v) <= 62)));
+});
+
+test('Mobile inventory supports native touch scrolling, direct seeking and the final row', async (t) => {
+  const p = await open(t, 'examples/table', 375, 812, true);
+  const session = await p.context().newCDPSession(p);
+  const touch = (type, x, y) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+    });
+  await touch('touchStart', 150, 680);
+  for (let y = 643; y > 350; y -= 37) await touch('touchMove', 150, y);
+  await touch('touchEnd');
+  await p.waitForFunction(() => scrollY > 100);
+  await touch('touchStart', 90, 188);
+  await touch('touchMove', 306, 188);
+  await touch('touchEnd');
+  await painted(p, '99,987–100,000 / 100,000');
+  await painted(p, '绘制 14 行');
+  await p.touchscreen.tap(132, 789);
+  await painted(p, '商品编号 100000 · 降噪耳机');
+  await p.touchscreen.tap(43, 188);
+  await p.waitForFunction(() => scrollY === 0);
+  assert.equal(await p.locator('canvas').count(), 1);
 });
 test('touch navigation and responsive form on a narrow screen', async (t) => {
   const p = await open(t, 'home', 375, 820, true);
@@ -466,11 +527,11 @@ test('English URLs, language switch, code samples and localized popups', async (
 
 test('deep links open each example and the locale override survives navigation', async (t) => {
   const p = await open(t, 'examples/table');
-  await painted(p, '第 1 / 12,500 页');
+  await painted(p, '绘制 17 行');
   await p.goto(url + '?lang=en#/examples/studio');
   await painted(p, 'Layers');
   await route(p, 'examples/table');
-  await painted(p, 'Page 1 of 12,500');
+  await painted(p, '17 painted');
   await route(p, 'examples/profile');
   await painted(p, 'Save on this device');
 });
