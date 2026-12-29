@@ -6,7 +6,7 @@ import { getPropsProxy, setChildProxy, setCanvasProxy } from './utils/proxy';
 import { setState, smoothState, infiniteState, reactiveState } from './render/state';
 import { ElementPrivateProps, initElementPrivateProps } from './utils/element-private-props';
 import ChildProxy from './render/child';
-import { addEventListener, EventCallBack } from './event/index';
+import { addEventListener, EventCallBack, listenEvent } from './event/index';
 import getBrush, { Brush } from './canvas-api/index';
 import { updateProps } from './render/updateCheck';
 import { bindCanvas } from './utils/canvas';
@@ -84,6 +84,8 @@ export default abstract class Element<T extends Object = Object> {
 
   resize(width: number, height: number) {
     if (this.config.canvas instanceof HTMLCanvasElement) {
+      this.config.width = width;
+      this.config.height = height;
       bindCanvas(this.config.canvas, width, height);
     }
   }
@@ -104,10 +106,11 @@ export default abstract class Element<T extends Object = Object> {
      */
     this.childs = setChildProxy(this);
     this.canvas = setCanvasProxy(this);
+    if (this.config.canvas) listenEvent(this);
     this.brush = getBrush(this);
 
     // set a Proxy to record the reading action of 'Props'
-    this.props = getPropsProxy(this) as T;
+    this.props = getPropsProxy(this);
     reactiveState(this); // listen for state changes
 
     this.$.lifecycle.start();

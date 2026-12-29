@@ -12,6 +12,10 @@
 - 高性能
 - 易于使用
 
+## 渲染测试
+
+首次运行 `npm run test:visual:setup`，之后执行 `npm run test:visual`。参见[画布测试、差异图和基准更新说明](test/visual/README.md)。
+
 ## 安装
 
 ```shell

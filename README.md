@@ -16,6 +16,10 @@ A Canvas Componentization Framework to Help You Build Complex UI.
 
 *This repo is still under development. If you encounter any issues, please feel free to contact me. Additionally, you are welcome to participate in the development together.*
 
+## Canvas tests
+
+Run `npm run test:visual:setup` once, then `npm run test:visual`. See the [visual test guide (中文)](test/visual/README.md).
+
 ## Install
 
 ```shell

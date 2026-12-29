@@ -14,31 +14,23 @@ export interface ElementPrivateProps<T> {
   props: T;
   state: Data;
   elPainterMap: { [name: string]: Function };
-  isCollectingChilds: boolean;
   childList: Element[];
   childMap: { [name: string]: Element };
   childs: { [name: string]: (props: Data, config?: ElementConfigExtend) => ChildProxy<Object> };
   stale: StaleStatus; // if component need update
   hasInit: boolean; // if the component rendered for the first time
-  dependence: Map<number, { stateSet: Set<string>; propSet: Set<string> }>;
+  dependence: Map<number, { state: Set<string>; props: Set<string> }>;
   renderFunctions: RenderFunction[];
   updateRenderFunctions: Set<number>;
   currentRenderFunctionIndex: number;
-  fatherRenderFunctionIndex: number;
-  isAnsysingDependence: boolean;
   lifecycle: LifeCycle;
-  stateReactive: boolean;
-  snapFlag: boolean;
-  positionSnapshots: PaintConfig[];
-  propsSnapshots: Object[];
-  currentPosition: [number[], number[]];
+  placements: { painter: number; style: PaintConfig; props: Object }[];
   floor: number;
   canvasName: string | null;
   processSet: Set<(element: Element) => void>;
   slotsMap: Map<string, (element: Element) => void>;
   eventMap: Map<string, Set<Function>>;
   useElementIndex: number;
-  mouseIn: boolean;
 }
 
 export const initElementPrivateProps = function <T extends Object>(element: Element<T>) {
@@ -49,31 +41,23 @@ export const initElementPrivateProps = function <T extends Object>(element: Elem
     updater: new Updater(element),
     props: {} as T,
     state: {},
-    elPainterMap: {},
-    isCollectingChilds: false,
+    elPainterMap: Object.create(null),
     childList: [],
-    childMap: {},
+    childMap: Object.create(null),
     childs: {},
     stale: StaleStatus.Stale,
     hasInit: false,
-    isAnsysingDependence: false,
     dependence: new Map(),
     renderFunctions: [],
     updateRenderFunctions: new Set<number>(),
     currentRenderFunctionIndex: -1,
-    fatherRenderFunctionIndex: 0,
     lifecycle: new LifeCycle(element),
-    stateReactive: false,
-    snapFlag: false,
-    positionSnapshots: [],
-    propsSnapshots: [],
-    currentPosition: [[], []] as [number[], number[]],
+    placements: [],
     floor: 0,
     canvasName: null,
     processSet: new Set<(element: Element) => void>(),
     slotsMap: new Map<string, (element: Element) => void>(),
     eventMap: new Map(),
     useElementIndex: 0,
-    mouseIn: false,
   };
 };

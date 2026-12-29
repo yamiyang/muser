@@ -1,0 +1,12 @@
+{
+  "name": "muser-visual-tests",
+  "private": true,
+  "scripts": {
+    "browser": "playwright install --only-shell chromium"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.60.0",
+    "pngjs": "7.0.0"
+  }
+}

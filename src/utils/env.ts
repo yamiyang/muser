@@ -4,14 +4,11 @@ export enum ENV {
   worker,
 }
 
-let env = ENV.browser;
-
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  env = ENV.worker;
-} else if (global) {
-  env = ENV.node;
-} else if (window) {
-  env = ENV.browser;
-}
+const env =
+  typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope
+    ? ENV.worker
+    : typeof window !== 'undefined'
+    ? ENV.browser
+    : ENV.node;
 
 export default env;

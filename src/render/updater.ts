@@ -1,35 +1,24 @@
 import Element from '../element';
-import { signUpdateChain, directUpdate, canDirectUpdate, updateElementTree, collectDirectRender } from './render';
+import { signUpdateChain, canDirectUpdate, collectDirectRender } from './render';
 import { StaleStatus } from '../const/render';
 
 export default class Updater {
-  private element: Element;
-  private updatePool: Set<Element> = new Set();
-  public coverElements: Set<Element> = new Set();
-  public ticket: number | null = null;
-  public needDirectRender = false;
+  readonly coverElements = new Set<Element>();
+  private ticket: number | null = null;
+  needDirectRender = false;
 
-  constructor(element: Element) {
-    this.element = element;
-  }
-
-  add(element: Element) {
-    this.updatePool.add(element);
-    this.registUpdate();
-  }
+  constructor(private element: Element) {}
 
   addCoverElement(element: Element) {
     this.coverElements.add(element);
   }
 
-  beginUpdate() {
-    this.ticket = null;
-    collectDirectRender(this.element);
-  }
-
-  registUpdate() {
-    if (this.ticket) cancelAnimationFrame(this.ticket);
-    this.ticket = requestAnimationFrame(() => this.beginUpdate());
+  private schedule() {
+    if (this.ticket !== null) return;
+    this.ticket = requestAnimationFrame(() => {
+      this.ticket = null;
+      collectDirectRender(this.element);
+    });
   }
 
   update() {
@@ -39,6 +28,6 @@ export default class Updater {
     }
     updateRoot.$.updater.needDirectRender = true;
     signUpdateChain(this.element, StaleStatus.Updater, updateRoot);
-    (this.element.$.root?.$.updater || this).registUpdate();
+    (this.element.$.root?.$.updater || this).schedule();
   }
 }

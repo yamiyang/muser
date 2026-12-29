@@ -1,7 +1,7 @@
 import Element from '../element';
 
 enum EventTriggerType {
-  tigger = 'trigger',
+  trigger = 'trigger',
   bubble = 'bubble',
 }
 
@@ -13,105 +13,61 @@ interface ElementEvent {
   type?: EventTriggerType;
 }
 
-let MouseInSetOld = new Set<Element>();
-let MouseInSet = new Set<Element>();
-
-export const listenEvent = (element: Element) => {
-  const canvas = element.canvas as HTMLCanvasElement;
-
-  const addEvent = (eventName: keyof HTMLElementEventMap) => {
-    canvas?.addEventListener(eventName, ((event: MouseEvent) => {
-      let x, y;
-      const rect = canvas.getBoundingClientRect();
-
-      x = event.clientX;
-      y = event.clientY;
-      x -= rect.left;
-      y -= rect.top;
-      x |= 0;
-      y |= 0;
-
-      MouseInSetOld = MouseInSet;
-      MouseInSet = new Set();
-
-      broadcastEvent(element, {
-        name: eventName,
-        event,
-        x,
-        y,
-      });
-
-      for (const element of MouseInSetOld) {
-        if (!MouseInSet.has(element)) {
-          trigerEvent(element, {
-            name: 'out',
-            event,
-            x,
-            y,
-          });
-        }
-      }
-
-      for (const element of MouseInSet) {
-        if (!MouseInSetOld.has(element)) {
-          trigerEvent(element, {
-            name: 'in',
-            event,
-            x,
-            y,
-          });
-        }
-      }
-    }) as any);
-  };
-
-  addEvent('mousemove');
-  addEvent('click');
-};
-
 export type EventCallBack = (event: ElementEvent) => void;
 
-export const addEventListener = (element: Element, eventName: string, callback: EventCallBack) => {
-  const map = element.$.eventMap;
-  if (!map.has(eventName)) {
-    map.set(eventName, new Set());
-  }
-  const set = map.get(eventName);
-  set?.add(callback);
-};
+export function addEventListener(element: Element, eventName: string, callback: EventCallBack) {
+  const { eventMap } = element.$;
+  if (!eventMap.has(eventName)) eventMap.set(eventName, new Set());
+  eventMap.get(eventName)!.add(callback);
+}
 
-export const trigerEvent = (element: Element, event: ElementEvent) => {
-  const map = element.$.eventMap;
-  if (map.has(event?.name)) {
-    map.get(event.name)?.forEach((callback) => callback(event));
-  }
-};
+function trigger(element: Element, event: ElementEvent) {
+  element.$.eventMap.get(event.name)?.forEach((callback) => callback(event));
+}
 
-export const broadcastEvent = (element: Element, event: ElementEvent) => {
+function broadcastEvent(element: Element, event: ElementEvent, hits: Set<Element>) {
   const { x, y } = event;
-  const childList = element.$.childList || [];
-
   let hasChildTrigger = false;
-  for (const child of childList) {
+  for (const child of element.$.childList) {
     const { width, height } = child.config;
-    for (const snap of child.$.positionSnapshots || []) {
-      const { x: styleX = 0, y: styleY = 0 } = snap;
-      const currentX = styleX;
-      const currentY = styleY;
-      if (x >= currentX && x <= currentX + width && y >= currentY && y <= currentY + height) {
+    for (const { style } of child.$.placements) {
+      const localX = x - (style.x ?? 0);
+      const localY = y - (style.y ?? 0);
+      if (localX >= 0 && localX < width && localY >= 0 && localY < height) {
         hasChildTrigger = true;
-        MouseInSet.add(child);
-        broadcastEvent(child, {
-          ...event,
-          x: x - currentX,
-          y: y - currentY,
-        });
+        hits.add(child);
+        broadcastEvent(child, { ...event, x: localX, y: localY }, hits);
       }
     }
   }
-
-  trigerEvent(element, {
+  trigger(element, {
     ...event,
-    type: hasChildTrigger ? EventTriggerType.bubble : EventTriggerType.tigger,
+    type: hasChildTrigger ? EventTriggerType.bubble : EventTriggerType.trigger,
   });
-};
+}
+
+export function listenEvent(element: Element) {
+  const canvas = element.canvas;
+  if (typeof HTMLCanvasElement === 'undefined' || !(canvas instanceof HTMLCanvasElement)) return;
+
+  // Hover state belongs to one canvas, independent of other roots on the page.
+  let hovered = new Set<Element>();
+  const handle = (event: MouseEvent) => {
+    const bounds = canvas.getBoundingClientRect();
+    const x = Math.floor((event.clientX - bounds.left) * (bounds.width ? element.config.width / bounds.width : 1));
+    const y = Math.floor((event.clientY - bounds.top) * (bounds.height ? element.config.height / bounds.height : 1));
+    const hits = new Set<Element>();
+    if (event.type !== 'mouseleave') broadcastEvent(element, { name: event.type, event, x, y }, hits);
+    for (const child of hovered) {
+      if (!hits.has(child)) trigger(child, { name: 'out', event, x, y });
+    }
+    for (const child of hits) {
+      if (!hovered.has(child)) trigger(child, { name: 'in', event, x, y });
+    }
+    hovered = hits;
+  };
+
+  canvas.addEventListener('mousemove', handle);
+  canvas.addEventListener('click', handle);
+  canvas.addEventListener('mouseleave', handle);
+}

@@ -1,11 +1,10 @@
-import { Data } from '../const/common';
 import { ElementConfigExtend } from '../const/element';
 import { PaintConfig } from '../const/render';
 import Element from '../element';
-import { renderToFather, updateElementTree } from '../render/render';
-import { updateProps } from '../render/updateCheck';
+import { renderToFather } from '../render/render';
+import { bindElements } from '../utils/element';
 
-export default class ChildProxy<T> {
+export default class ChildProxy<T extends Object> {
   element: Element<T>;
   constructor(element: Element<T>) {
     this.element = element;
@@ -16,8 +15,7 @@ export default class ChildProxy<T> {
   }
 
   updateProps(props: T, config?: ElementConfigExtend) {
-    updateProps(this.element, props);
-    updateElementTree(this.element);
+    this.element.init(props);
     return this;
   }
 
@@ -37,8 +35,16 @@ export default class ChildProxy<T> {
   }
 }
 
-export const addChildList = (element: Element, child: Element) => {
-  const currentChildList = element.$.childList;
-  currentChildList.unshift(child);
-  element.$.childList = Array.from(new Set(currentChildList));
-};
+// Both useElement() and this.childs must register with the immediate parent.
+export function childPainter<T extends Object>(parent: Element, key: string, create: () => Element<T>) {
+  const { elPainterMap, childMap, childList } = parent.$;
+  if (!Object.prototype.hasOwnProperty.call(elPainterMap, key)) {
+    const child = create();
+    bindElements(parent, child);
+    childMap[key] = child;
+    if (!childList.includes(child)) childList.unshift(child);
+    const proxy = new ChildProxy(child);
+    elPainterMap[key] = proxy.updateProps.bind(proxy);
+  }
+  return elPainterMap[key] as (props: T) => ChildProxy<T>;
+}

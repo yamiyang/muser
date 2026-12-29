@@ -1,7 +1,7 @@
 import Element from '../element';
 import { PaintConfig, StaleStatus } from '../const/render';
+import { reactiveState } from './state';
 import { updateProps } from './updateCheck';
-import { Data } from '../const/common';
 import { setCurrentRenderElement, exitCurrentRenderElement } from '../store/global';
 
 export const canDirectUpdate = (element: Element) => {
@@ -9,220 +9,146 @@ export const canDirectUpdate = (element: Element) => {
   return direct || !alpha || backgroundColor;
 };
 
-export const signUpdateChain = (leaf: Element, status: StaleStatus, end?: Element) => {
-  if (leaf.$.stale !== StaleStatus.Updater) {
-    leaf.$.stale = status;
+export function signUpdateChain(leaf: Element, status: StaleStatus, end?: Element) {
+  const { $ } = leaf;
+  if ($.stale !== StaleStatus.Updater) $.stale = status;
+  if (leaf === end || !$.father) return;
+  for (const placement of $.placements) {
+    $.father.$.updateRenderFunctions.add(placement.painter);
   }
-  if (leaf === end) {
-    return;
-  }
-  if (leaf.$.father) {
-    leaf.$.father.$.updateRenderFunctions.add(leaf.$.fatherRenderFunctionIndex);
+  signUpdateChain($.father, StaleStatus.Stale, end);
+}
 
-    signUpdateChain(leaf.$.father, StaleStatus.Stale, end);
-  }
-};
-
-export const updateElementTree = (element: Element, props?: Data) => {
-  /**
-   * render function of a Element
-   */
-
-  if (props) {
-    element.$.props = props;
-  }
-
-  // if component is not stale, skip rerender
-  if (!element.$.stale) {
-    return;
-  }
-
-  // init some props before rendering
-  setCurrentRenderElement(element);
-  element.$.isAnsysingDependence = true;
-  element.$.isCollectingChilds = true;
-
-  const { context } = element;
-
-  let renderList: number[];
-  if (!element.$.hasInit) {
-    const renderFunctions = element.render(element);
-    element.$.renderFunctions = Array.isArray(renderFunctions) ? renderFunctions : [renderFunctions];
-    renderList = [];
-    for (let index = 0; index < element.$.renderFunctions.length; index += 1) {
-      renderList.unshift(index);
-    }
-  } else {
-    renderList = Array.from(element.$.updateRenderFunctions);
-    element.$.updateRenderFunctions?.clear();
-  }
-
-  for (let i = renderList.length - 1; i >= 0; i -= 1) {
-    const index = renderList[i];
-    element.$.currentRenderFunctionIndex = index;
-    element.$.useElementIndex = 0;
-    element.$.fatherRenderFunctionIndex = element.$.father?.$.currentRenderFunctionIndex || 0;
-
-    const renderFunction = element.$.renderFunctions[index];
-    context.save();
-    if (renderFunction) {
-      renderFunction(element.brush);
-    }
+function paint(element: Element, index: number) {
+  const { $, context } = element;
+  $.currentRenderFunctionIndex = index;
+  $.useElementIndex = 0;
+  $.dependence.set(index, { props: new Set(), state: new Set() });
+  context.save();
+  try {
+    const renderFunction = $.renderFunctions[index];
+    renderFunction(element.brush);
+  } finally {
     context.restore();
   }
+}
 
-  element.$.isAnsysingDependence = false;
-  element.$.isCollectingChilds = false;
-  element.$.stale = StaleStatus.UnStale;
-  element.$.hasInit = true;
-  element.$.currentRenderFunctionIndex = -1;
-  exitCurrentRenderElement();
+export function updateElementTree(element: Element) {
+  const { $ } = element;
+  if (!$.stale) return;
 
-  element.$.lifecycle.afterUpdate();
-};
+  setCurrentRenderElement(element);
+  try {
+    if (!$.hasInit) {
+      // Native subclass fields can replace the accessor installed by super().
+      if (Object.getOwnPropertyDescriptor(element, 'state')?.get === undefined) reactiveState(element);
+      const painters = element.render(element);
+      $.renderFunctions = Array.isArray(painters) ? painters : [painters];
+      $.renderFunctions.forEach((_, index) => $.updateRenderFunctions.add(index));
+    }
 
-export const renderTo = (element: Element, target: Element, style: PaintConfig = { x: 0, y: 0 }) => {
-  const elementContent = element.$.canvas;
-  const targetContext = target.context;
-  const { x = 0, y = 0 } = style;
-  const PR = element.PR;
-
-  targetContext.save();
-  targetContext.translate(x * PR, y * PR);
-  if (elementContent) targetContext?.drawImage(elementContent, 0, 0); // 主绘制逻辑
-  element.$.processSet.forEach((process) => process(target)); // 后处理
-  targetContext.restore();
-
-  element.$.processSet.clear();
-};
-
-export const renderToFather = (element: Element, style: PaintConfig = {}) => {
-  if (!element.$.father) {
-    throw new Error(`Element don't have a father element`);
+    // A parent may redraw twice in one task, or repaint only some of its layers.
+    // Replace only the placements owned by painters that are about to run.
+    const dirty = $.updateRenderFunctions;
+    for (const child of $.childList) {
+      child.$.placements = child.$.placements.filter((p) => !dirty.has(p.painter));
+    }
+    for (const index of [...dirty].sort((a, b) => a - b)) paint(element, index);
+    dirty.clear();
+    $.stale = StaleStatus.UnStale;
+    $.hasInit = true;
+  } finally {
+    $.currentRenderFunctionIndex = -1;
+    exitCurrentRenderElement();
   }
+  $.lifecycle.afterUpdate();
+}
 
-  /**
-   * 记录每次被渲染时，当前组件链的相对位置、props
-   * 为了在直接渲染时快速找到上次的位置与props
-   */
-  if (!element.$.snapFlag) {
-    element.$.snapFlag = true;
-    element.$.positionSnapshots = [];
-    element.$.propsSnapshots = [];
-    // TODO: need optimize
-    setTimeout(() => {
-      element.$.snapFlag = false;
-    }, 0);
+export function renderTo(element: Element, target: Element, { x = 0, y = 0 }: PaintConfig = {}) {
+  const { canvas, processSet } = element.$;
+  const ctx = target.context;
+  ctx.save();
+  try {
+    ctx.translate(x * element.PR, y * element.PR);
+    if (canvas) ctx.drawImage(canvas, 0, 0);
+    processSet.forEach((process) => process(target));
+  } finally {
+    ctx.restore();
+    processSet.clear();
   }
-  element.$.positionSnapshots.push(style);
-  element.$.propsSnapshots.push(element.$.props);
+}
 
-  renderTo(element, element.$.father, style);
-};
+export function renderToFather(element: Element, style: PaintConfig = {}) {
+  const { father, placements, props } = element.$;
+  if (!father) throw new Error('Cannot paste an element without a parent');
+  placements.push({ painter: father.$.currentRenderFunctionIndex, style: { ...style }, props });
+  renderTo(element, father, style);
+}
 
-export const getTargetPosition = (target: Element): { x: number; y: number }[] => {
-  const father = target?.$.father;
-  if (!target || !father) {
-    return [{ x: 0, y: 0 }];
-  }
+export function getTargetPosition(target: Element): { x: number; y: number }[] {
+  const { father, placements } = target.$;
+  if (!father) return [{ x: 0, y: 0 }];
 
-  const res = [];
-  const styles = target.$.positionSnapshots;
-  const fatherPositions = getTargetPosition(father);
-  for (const position of fatherPositions) {
-    for (const { x = 0, y = 0 } of styles) {
-      res.push({
-        x: position.x + x,
-        y: position.y + y,
-      });
+  const positions = [];
+  for (const parent of getTargetPosition(father)) {
+    for (const {
+      style: { x = 0, y = 0 },
+    } of placements) {
+      positions.push({ x: parent.x + x, y: parent.y + y });
     }
   }
-  return res;
-};
+  return positions;
+}
 
-export const directUpdate = (element: Element, target: Element) => {
-  // is root element
-  if (!element.$.father) {
+export function directUpdate(element: Element, target: Element) {
+  const { father, placements, updater } = element.$;
+  if (!father || !placements.length) {
     updateElementTree(element);
     return;
   }
 
-  const propsSnapshots = element.$.propsSnapshots;
-  const positionSnapshots = element.$.positionSnapshots;
-  for (let index = 0; index < positionSnapshots.length; index += 1) {
-    const props = propsSnapshots[index];
+  const positions = getTargetPosition(father);
+  for (const {
+    props,
+    style: { x = 0, y = 0 },
+  } of placements) {
     updateProps(element, props);
     updateElementTree(element);
-
-    const style = positionSnapshots[index];
-    const { x = 0, y = 0 } = style;
-    const positions = getTargetPosition(element.$.father);
-    positions.forEach((item) => {
-      const currentStyle = {
-        ...style,
-        x: x + item.x,
-        y: y + item.y,
-      };
-      renderTo(element, target, currentStyle);
-    });
+    for (const parent of positions) {
+      renderTo(element, target, { x: parent.x + x, y: parent.y + y });
+    }
   }
-
-  element.$.updater.coverElements.forEach((coverEl) => directUpdate(coverEl, target));
-};
+  updater.coverElements.forEach((cover) => directUpdate(cover, target));
+}
 
 export const renderToNewCanvas = (element: Element, newCanvas: OffscreenCanvas) => {
   element.canvas = newCanvas;
 };
 
-export const renderSlot = (element: Element, name: string = 'default') => {
+export function renderSlot(element: Element, name = 'default') {
   const process = element.$.slotsMap.get(name);
-  if (process instanceof Function) {
-    element.context.save();
+  if (!process) return;
+  const ctx = element.context;
+  ctx.save();
+  try {
     process(element);
-    element.context.restore();
+  } finally {
+    ctx.restore();
   }
-};
+}
 
-const iteratorElement = (element: Element) => {
-  let list: Array<Element> = [element];
-  return {
-    [Symbol.iterator]() {
-      return {
-        next() {
-          if (list.length === 0) {
-            return { done: true };
-          }
-
-          const current = list.pop() as Element;
-          if (current.$.childList) {
-            list = list.concat(current.$.childList);
-          }
-          return {
-            value: current,
-            done: false,
-          };
-        },
-      };
-    },
-  };
-};
-
-export const collectDirectRender = (root: Element | null) => {
-  if (!root) {
-    return;
-  }
-
-  const elementList = iteratorElement(root);
-  const directList = [];
-  for (const element of elementList) {
-    if (element?.$.updater.needDirectRender) {
+export function collectDirectRender(root: Element) {
+  const pending = [root];
+  const rendered: Element[] = [];
+  while (pending.length) {
+    const element = pending.pop()!;
+    const { updater, childList } = element.$;
+    if (updater.needDirectRender) {
       directUpdate(element, root);
-      element.$.updater.needDirectRender = false;
-      directList.push(element);
+      updater.needDirectRender = false;
+      rendered.push(element);
     }
+    for (const child of childList) pending.push(child);
   }
-
-  for (const element of directList) {
-    signUpdateChain(element, StaleStatus.Stale);
-  }
-};
+  for (const element of rendered) signUpdateChain(element, StaleStatus.Stale);
+}

@@ -1,6 +1,6 @@
 import Element from '../element';
 import { Data } from '../const/common';
-import { hasChangeState } from '../render/updateCheck';
+import { applyPatch } from '../render/updateCheck';
 import { StaleStatus } from '../const/render';
 import { getStateProxy } from '../utils/proxy';
 import { LifeCycleHooks } from '../lifecycle';
@@ -22,12 +22,7 @@ export const reactiveState = function (element: Element) {
 
 export const setState = function (newState: Data = {}, element: Element) {
   return new Promise<void>((resolve) => {
-    if (hasChangeState(element, newState)) {
-      element.$.state = {
-        ...element.$.state,
-        ...newState,
-      };
-
+    if (applyPatch(element, 'state', newState)) {
       element.$.stale = StaleStatus.Updater;
       element.$.updater.update();
       element.$.lifecycle.add(LifeCycleHooks.AFTER_UPDATE, () => {

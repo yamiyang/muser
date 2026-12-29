@@ -2,61 +2,31 @@ import { StaleStatus } from '../const/render';
 import { Data } from '../const/common';
 import Element from '../element';
 
-export const updateProps = (element: Element, props: Object = {}) => {
-  if (hasChangeProps(element, props)) {
-    element.$.stale = StaleStatus.Updater;
-    element.$.props = {
-      ...element.$.props,
-      ...props,
-    };
-  }
-};
+// A value can be read by a later conditional branch even when no painter reads it now.
+// Store every changed field, but invalidate only the painters that depend on it.
+export function applyPatch(element: Element, source: 'props' | 'state', patch: Object) {
+  const { $, config } = element;
+  const previous = $[source] as Data;
+  const changed = Object.keys(patch).filter((key) => previous[key] !== (patch as Data)[key]);
+  if (changed.length) $[source] = { ...previous, ...patch };
 
-export const isChildsStale = (element: Element) => {
-  for (const name in element.$.childList) {
-    const el = element.$.childList[name];
-    if (el.$.stale) {
-      return true;
+  if (!$.hasInit) return true;
+  if (source === 'props' && !config.cache) {
+    $.renderFunctions.forEach((_, index) => $.updateRenderFunctions.add(index));
+    return true;
+  }
+  if (!changed.length) return false;
+
+  let needsPaint = false;
+  for (const [index, dependencies] of $.dependence) {
+    if (changed.some((key) => dependencies[source].has(key))) {
+      $.updateRenderFunctions.add(index);
+      needsPaint = true;
     }
   }
-  return false;
-};
+  return needsPaint;
+}
 
-export const hasChangeProps = function (element: Element, props: Object) {
-  if (!element.$.hasInit) return true;
-  if (!element.config.cache) return true;
-
-  const oldProps = element.$.props as Data;
-
-  let flag = false;
-  for (const key in props) {
-    if (oldProps[key] !== (props as Data)[key]) {
-      for (const [renderFunctionIndex, { propSet }] of element.$.dependence) {
-        if (propSet?.has(key)) {
-          flag = true;
-          element.$.updateRenderFunctions.add(renderFunctionIndex);
-        }
-      }
-    }
-  }
-  return flag;
-};
-
-export const hasChangeState = (element: Element, state: Data) => {
-  if (!element.$.hasInit) return true;
-
-  const oldState = element.$.state as Data;
-
-  let flag = false;
-  for (const key in state) {
-    if (oldState[key] !== state[key]) {
-      for (const [renderFunctionIndex, { stateSet }] of element.$.dependence) {
-        if (stateSet?.has(key)) {
-          flag = true;
-          element.$.updateRenderFunctions.add(renderFunctionIndex);
-        }
-      }
-    }
-  }
-  return flag;
-};
+export function updateProps(element: Element, props: Object = {}) {
+  if (applyPatch(element, 'props', props)) element.$.stale = StaleStatus.Updater;
+}

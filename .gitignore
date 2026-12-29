@@ -2,3 +2,5 @@ node_modules
 dist
 package-lock.json
 dev.ts
+!test/visual/package-lock.json
+/test/visual/results/
