@@ -456,6 +456,7 @@ test('Mobile inventory supports native touch scrolling, direct seeking and the f
   await touch('touchEnd');
   await painted(p, '99,987–100,000 / 100,000');
   await painted(p, '绘制 14 行');
+  await painted(p, '100000');
   await p.touchscreen.tap(132, 789);
   await painted(p, '商品编号 100000 · 降噪耳机');
   await p.touchscreen.tap(43, 188);

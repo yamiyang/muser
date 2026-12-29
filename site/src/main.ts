@@ -362,7 +362,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       mobile
         ? 'Muser 用 TypeScript 构建 Canvas 界面。'
         : 'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
-      mobile ? 'Build Canvas UIs with TypeScript.' : 'Muser brings components and events to Canvas 2D.'
+      mobile ? 'Muser brings reusable controls to Canvas.' : 'Muser brings components and events to Canvas 2D.'
     ),
     x,
     cy,
@@ -760,8 +760,8 @@ npm run verify`,
     t('画布上的文字', 'Canvas typography'),
     t('换行后，光标还跟得上吗？', 'Can the caret follow a line break?'),
     t(
-      '点击文字，再切换栏宽。Muser Text 用同一份排版结果绘制文字、查找点击的字符和定位光标。下面的示例需要一个 <canvas></canvas>。',
-      'Click a character and change the line width. Muser Text uses the same lines for drawing, hit testing and caret placement. Add <canvas></canvas> to try the code below.'
+      '点击文字，再切换栏宽。Muser Text 用同一份排版结果绘制文字、查找点击的字符和定位光标。运行示例前，在页面里添加一个 canvas 元素。',
+      'Click a character and change the line width. Muser Text uses the same lines for drawing, hit testing and caret placement. Add a canvas element to try the code below.'
     ),
     TEXT_SOURCE.trim(),
   ],
@@ -1204,8 +1204,8 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     }
     const cols: Columns = mobile
       ? {
-          id: { label: t('序号', 'ID'), width: 78, sortable: true },
-          name: { label: t('名称', 'Item'), width: w - 158 },
+          id: { label: t('序号', 'ID'), width: 90, sortable: true },
+          name: { label: t('名称', 'Item'), width: w - 170 },
           stock: { label: t('库存', 'Stock'), width: 80, sortable: true },
         }
       : {
