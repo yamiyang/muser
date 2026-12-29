@@ -4,6 +4,10 @@
 
 The site is a working example of the three packages. Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
 
+## [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start)
+
+Move a block, change its color, then turn caching off and move again. The board runs in a separate Muser root so the counters only track painter calls for the experiment. Below it, five steps take you from setup to your own app. Pick a corner radius and starting cell, then use Copy main.ts to keep your changes.
+
 ## First paint
 
 On a direct visit to the home page, the [opening sequence](src/entrance.ts) samples the positions of text, controls and graphics from the first frame. An orange ribbon resolves into those pixels in 1.68 seconds. Its final crest travels through the [stack](src/art.ts). Navigation stays available. A tap, scroll or keystroke ends the sequence. In-page navigation does not replay it.

@@ -57,10 +57,12 @@ async function open(t, route = '', width = 1360, height = 900, touch = false, ge
   });
   await p.addInitScript((omitGlyphs) => {
     window.painted = [];
+    window.labels = new Map();
     for (const ctx of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
       const text = ctx.prototype.fillText;
       ctx.prototype.fillText = function (s, ...args) {
         window.painted.push(String(s));
+        if (this.canvas.id === 'site') window.labels.set(s, args.slice(0, 2));
         if (!omitGlyphs) return text.call(this, s, ...args);
       };
     }
@@ -182,6 +184,98 @@ test('The README board moves a cached block and repaints it on a color change', 
   assert.deepEqual(await sample(), [1, 1, orange, white]);
 });
 
+test('The tutorial counts real paints through movement, recoloring and a cache comparison', async (t) => {
+  const p = await open(t, 'docs/start');
+  const stage = async (title, counts, pixel, color) => {
+    await painted(p, title);
+    const result = await p.evaluate(([x, y]) => {
+      const ctx = document.querySelector('#site').getContext('2d');
+      return [
+        window.painted
+          .filter((s) => /^\d+$/.test(s))
+          .slice(-2)
+          .map(Number),
+        Array.from(ctx.getImageData(x, y, 1, 1).data).slice(0, 3),
+      ];
+    }, pixel);
+    assert.deepEqual(result, [counts, color]);
+  };
+  const orange = [239, 88, 30],
+    blue = [50, 104, 220];
+  await stage('首次绘制', [1, 1], [410, 310], orange);
+  await click(p, 585, 409);
+  await stage('复用了积木', [2, 1], [570, 390], orange);
+  await painted(p, '  .paste({ x: 170, y: 90 });');
+  await click(p, 585, 409);
+  await stage('积木换色了', [3, 2], [570, 390], blue);
+  await click(p, 400, 258);
+  await stage('已关闭缓存', [3, 2], [570, 390], blue);
+  await click(p, 425, 409);
+  await stage('两者都重画了', [4, 3], [410, 390], blue);
+  await painted(p, '完成');
+  await click(p, 400, 258);
+  await click(p, 1127, 38);
+  await p.mouse.move(550, 350);
+  await settle(p);
+  await stage('已开启缓存', [4, 3], [410, 390], blue);
+  await click(p, 670, 258);
+  await stage('首次绘制', [1, 1], [410, 310], orange);
+});
+
+test('The tutorial exports an editable main.ts from the reader’s choices', async (t) => {
+  const p = await open(t, 'docs/start');
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copied = text;
+        },
+      },
+    });
+  });
+  // Text metrics vary across platforms. Follow the centers of the chapter labels.
+  const chapter = async (label) => {
+    const [x, y] = await p.evaluate((label) => window.labels.get(label), label);
+    await click(p, x, y);
+  };
+  const source = readFileSync(new URL('../examples/blocks/main.ts', import.meta.url), 'utf8');
+  await click(p, 1215, 655);
+  assert.equal(await p.evaluate(() => window.copied), source);
+  await chapter('2  画积木');
+  await p.evaluate(() => scrollTo(0, 540));
+  await settle(p);
+  await click(p, 1205, 325);
+  await painted(p, 'radius = 14');
+  await chapter('3  放入容器');
+  await click(p, 1125, 308);
+  await painted(p, 'x = 80');
+  await chapter('4  响应点击');
+  await click(p, 1125, 315);
+  await painted(p, 'type = bubble');
+  await click(p, 1215, 118);
+  assert.equal(
+    await p.evaluate(() => window.copied),
+    source.replace('28, 28, 6]', '28, 28, 14]').replace('state = { x: 0,', 'state = { x: 80,')
+  );
+  await chapter('5  接入项目');
+  await painted(p, 'npm install ../muser');
+  await painted(p, 'npx esbuild main.ts --bundle --outfile=app.js');
+});
+
+test('The block tutorial also works by touch and resets when leaving the guide', async (t) => {
+  const p = await open(t, 'docs/start', 375, 820, true);
+  const y = await p.evaluate(() => window.labels.get('积木缓存')[1] + 144);
+  await p.touchscreen.tap(226, y);
+  await painted(p, '复用了积木');
+  await p.touchscreen.tap(226, y);
+  await painted(p, '积木换色了');
+  await route(p, 'docs/compose');
+  await painted(p, '在父组件中使用子组件');
+  await route(p, 'docs');
+  await painted(p, '首次绘制');
+  await painted(p, '1 / 3');
+});
+
 test('a canvas-only homepage, theme, live sculpture controls and routing', async (t) => {
   const p = await open(t);
   assert.deepEqual(
@@ -197,7 +291,7 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await click(p, 1199, 580);
   await painted(p, '波浪');
   await click(p, 170, 510);
-  await painted(p, '安装与首次绘制');
+  await painted(p, '移动积木，需要重画吗？');
   await click(p, 160, 230);
   await painted(p, '在父组件中使用子组件');
   await click(p, 725, 40);
@@ -356,12 +450,12 @@ test('English URLs, language switch, code samples and localized popups', async (
     );
   }
   await route(p, 'docs/start');
-  await painted(p, 'Your first canvas');
-  await painted(p, 'Try the blocks');
+  await painted(p, 'Does moving mean repainting?');
+  await painted(p, 'Build it yourself');
   await painted(p, 'Codex Skill');
   await p.mouse.click(1079, 39);
   await p.waitForURL(/lang=zh#\/docs\/start/);
-  await painted(p, '安装与首次绘制');
+  await painted(p, '移动积木，需要重画吗？');
 });
 
 test('deep links open each example and the locale override survives navigation', async (t) => {

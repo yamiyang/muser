@@ -4,15 +4,15 @@
 
 **Muser 是一个用 TypeScript 构建复杂界面的 Canvas 组件化框架。** 你可以把一段绘图代码封装成独立的组件，给它传参数、绑定事件，再把这些组件组合成表单、数据表格，甚至一整个网站。
 
-[官网](https://yamiyang.github.io/muser/?lang=zh) · [运行第一个示例](https://yamiyang.github.io/muser/blocks/?lang=zh) · [组件库](https://yamiyang.github.io/muser/?lang=zh#/components) · [运行时指南](doc/INTERNAL.MD) · [Codex Skill](.agents/skills/muser/SKILL.md)
+[官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [组件库](https://yamiyang.github.io/muser/?lang=zh#/components) · [运行时指南](doc/INTERNAL.MD) · [Codex Skill](.agents/skills/muser/SKILL.md)
 
 ## 移动一块积木，需要再画一遍它吗？
 
 假设我们有一个棋盘和一块「田」字积木。棋盘决定积木放在哪儿，积木只关心自己是什么颜色。移动时，棋盘可以把上次画好的积木贴到新位置。换色时，积木才需要重新画。
 
-[![首次绘制、移动、换色三个时刻，容器的绘制次数为 1、2、3，积木为 1、1、2](doc/blocks-zh.png)](https://yamiyang.github.io/muser/blocks/?lang=zh)
+[![首次绘制、移动、换色三个时刻，容器的绘制次数为 1、2、3，积木为 1、1、2](doc/blocks-zh.png)](https://yamiyang.github.io/muser/?lang=zh#/docs/start)
 
-[亲手试一试](https://yamiyang.github.io/muser/blocks/?lang=zh)。先点一个空白格，再点积木。图下方的数字记录了两个组件的绘制函数实际执行了几次。
+[亲手试一试](https://yamiyang.github.io/muser/?lang=zh#/docs/start)。先点一个空白格，再点积木。图下方的数字记录了两个组件的绘制函数实际执行了几次。
 
 这就是 Muser 的组件模型。用 `Element` 封装绘制和交互，用 `props` 传入数据，用 `state` 保存状态。Muser 跟踪每个绘制函数读取的字段，合并同一帧的更新，复用内容未变的组件画面。例如，表格滚动时，一枚内容没变的状态标签可以直接贴到新位置。
 

@@ -1,3 +1,4 @@
+import { Tutorial } from './tutorial';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
@@ -105,7 +106,10 @@ const go = (path: string) => {
   if (location.hash === '#/' + path) readRoute();
   else location.hash = '/' + path;
 };
+let tutorial: Tutorial | undefined;
 function readRoute() {
+  tutorial?.destroy();
+  tutorial = undefined;
   stopPreview();
   finishOpening();
   fanTarget = fan = 0;
@@ -347,7 +351,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   );
   const btn = cy + fs * 1.76 + 36,
     bw = Math.min(150, (w - 12) / 2);
-  g.button(x, btn, bw, t('快速开始', 'Get started'), () => go('docs'));
+  g.button(x, btn, bw, t('互动教程', 'Try tutorial'), () => go('docs/start'));
   g.button(x + bw + 12, btn, bw, t('浏览组件', 'Components'), () => go('components'), false, 'grid');
   const hintY = btn + 83;
   const hint = mobile
@@ -631,36 +635,7 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
   return y + h;
 }
 const guides = [
-  [
-    t('快速开始', 'Get started'),
-    'start',
-    t('安装与首次绘制', 'Your first canvas'),
-    t('准备一个 Canvas，将组件挂载到画布。', 'Mount a component on a canvas element.'),
-    t(
-      '使用 Node.js 22，克隆核心仓库后依次运行 npm ci 和 npm run example。打开 examples/blocks/index.html 体验组件缓存。在同级应用里运行 npm install ../muser，给页面加上 <canvas></canvas>，即可使用下方代码。',
-      'Clone the core repository. With Node.js 22, run npm ci and npm run example. Open examples/blocks/index.html to try the cache demo. To run the code below in a sibling app, install with npm install ../muser and add <canvas></canvas> to the page.'
-    ),
-    `import { Element, Muser, type Brush } from 'muser';
-
-class Bar extends Element {
-  state = { width: 140 };
-  render() {
-    return ({ rect }: Brush) => {
-      rect([0, 0, this.state.width, 24], {
-        fillStyle: '#ef581e'
-      });
-    };
-  }
-}
-
-const bar = new Bar({
-  canvas: document.querySelector('canvas')!,
-  width: 300, height: 24
-});
-const app = new Muser([bar]);
-app.render();
-await bar.setState({ width: 260 });`,
-  ],
+  [t('互动教程', 'Tutorial'), 'start'],
   [
     t('组件组合', 'Composition'),
     'compose',
@@ -787,32 +762,22 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     x += 236;
     w -= 236;
   }
-  g.text(section[2], x, top + 8, mobile ? 28 : 36, p.ink, 680, 'left', sans, w);
-  g.text(section[3], x, top + 60, 16, p.body, 450, 'left', sans, w);
-  let line = '',
-    cy = top + 109;
-  for (const ch of section[4].match(/[a-zA-Z0-9.\/-]+|./gu) ?? []) {
-    if (g.width(line + ch, 15) > w) {
-      g.text(line, x, cy, 15, p.body);
-      cy += 27;
-      line = '';
-    }
-    line += ch;
-  }
-  g.text(line, x, cy, 15, p.body);
+  let end: number;
   if (i === 0) {
+    tutorial ??= new Tutorial(request);
+    let cy = tutorial.paint(g, x, top + 8, w, code, copy) + 16;
     const example = new URL(
       location.protocol === 'file:' ? '../examples/blocks/index.html' : 'blocks/',
       location.href
     );
     example.searchParams.set('lang', en ? 'en' : 'zh');
     const links = [
-      [t('运行积木示例', 'Try the blocks'), example.href],
-      [t('分步教程', 'Tutorial'), repo + '/blob/master/' + t('README_CN.md', 'README.md')],
+      [t('独立示例', 'Standalone demo'), example.href],
+      ['README', repo + '/blob/master/' + t('README_CN.md', 'README.md')],
       ['Codex Skill', repo + '/tree/master/.agents/skills/muser'],
     ];
     let dx = x;
-    cy += 40;
+
     for (const [label, href] of links) {
       const size = g.width(label, 14, 550) + 20;
       if (dx + size > x + w) {
@@ -825,8 +790,23 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       g.arrow(dx + size - 8, cy, -Math.PI / 4, color, 5);
       dx += size + 19;
     }
+    end = cy + 12;
+  } else {
+    g.text(section[2], x, top + 8, mobile ? 28 : 36, p.ink, 680, 'left', sans, w);
+    g.text(section[3], x, top + 60, 16, p.body, 450, 'left', sans, w);
+    let line = '',
+      cy = top + 109;
+    for (const ch of section[4].match(/[a-zA-Z0-9.\/-]+|./gu) ?? []) {
+      if (g.width(line + ch, 15) > w) {
+        g.text(line, x, cy, 15, p.body);
+        cy += 27;
+        line = '';
+      }
+      line += ch;
+    }
+    g.text(line, x, cy, 15, p.body);
+    end = code(g, x, cy + 40, w, section[5], i === 4 ? 'Shell' : 'TypeScript');
   }
-  const end = code(g, x, cy + 40, w, section[5], i === 4 ? 'Shell' : 'TypeScript');
   const next = guides[i + 1];
   g.button(
     x + w - 174,

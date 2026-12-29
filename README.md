@@ -4,15 +4,15 @@
 
 **Build complex Canvas interfaces from small components.** Muser is a TypeScript framework for Canvas 2D. Write the drawing code for each component, then compose them into a form, a data grid or an entire interactive page.
 
-[Website](https://yamiyang.github.io/muser/?lang=en) · [Run the example](https://yamiyang.github.io/muser/blocks/?lang=en) · [Components](https://yamiyang.github.io/muser/?lang=en#/components) · [Runtime guide](DOC_EN.md) · [Codex skill](.agents/skills/muser/SKILL.md)
+[Website](https://yamiyang.github.io/muser/?lang=en) · [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start) · [Components](https://yamiyang.github.io/muser/?lang=en#/components) · [Runtime guide](DOC_EN.md) · [Codex skill](.agents/skills/muser/SKILL.md)
 
 ## Does moving a block mean drawing it again?
 
 Imagine a board with a single block. The board knows where the block belongs. The block knows its color. When you move it, the board can place the same image in a different cell. When you change its color, the block needs to paint again.
 
-[![On first paint, move and recolor, the Container counter reads 1, 2, 3 while Block reads 1, 1, 2](doc/blocks-en.png)](https://yamiyang.github.io/muser/blocks/?lang=en)
+[![On first paint, move and recolor, the Container counter reads 1, 2, 3 while Block reads 1, 1, 2](doc/blocks-en.png)](https://yamiyang.github.io/muser/?lang=en#/docs/start)
 
-[Try it in your browser](https://yamiyang.github.io/muser/blocks/?lang=en). Click an empty cell, then click the block. Each counter records how many times that component’s drawing function ran.
+[Try it in your browser](https://yamiyang.github.io/muser/?lang=en#/docs/start). Click an empty cell, then click the block. Each counter records how many times that component’s drawing function ran.
 
 That division of work is the core of Muser. An `Element` owns its drawing and interaction. It receives `props` and keeps local `state`. Muser tracks which fields each drawing function reads, batches updates into a frame and reuses the images of unchanged components.
 
