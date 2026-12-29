@@ -1,0 +1,12 @@
+[submodule "muser"]
+	path = muser
+	url = https://github.com/yamiyang/muser.git
+	branch = rewrite/canvas-runtime
+[submodule "muser-ui"]
+	path = muser-ui
+	url = https://github.com/yamiyang/muser-ui.git
+	branch = feature/canvas-controls
+[submodule "muser-table"]
+	path = muser-table
+	url = https://github.com/yamiyang/muser-table.git
+	branch = feature/table-palette

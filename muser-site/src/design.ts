@@ -1,0 +1,184 @@
+import type { Theme } from 'muser-ui';
+export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+export const mono = '"SFMono-Regular",Menlo,Consolas,monospace';
+export const palettes = [
+  {
+    bg: '#fcfbf8',
+    surface: '#ffffff',
+    soft: '#f3f2ee',
+    ink: '#1b1b19',
+    body: '#575753',
+    muted: '#787873',
+    line: '#e4e2dc',
+    accent: '#ef581e',
+    pale: '#fff0e7',
+  },
+  {
+    bg: '#161615',
+    surface: '#20201f',
+    soft: '#2a2927',
+    ink: '#f8f6ef',
+    body: '#cccac2',
+    muted: '#a4a29a',
+    line: '#3b3b37',
+    accent: '#ff7846',
+    pale: '#482d20',
+  },
+];
+export type Palette = (typeof palettes)[number];
+export function tokens(p: Palette): Theme {
+  return {
+    surface: p.surface,
+    accent: p.accent,
+    hover: '#c8410b',
+    soft: p.pale,
+    muted: p.muted,
+    text: p.ink,
+    border: p === palettes[0] ? '#d8d6d1' : '#55544f',
+    font: '450 14pr ' + sans,
+  };
+}
+export type Action = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+  run: () => void;
+  cursor: string;
+};
+export class Pen {
+  actions: Action[] = [];
+  constructor(public c: CanvasRenderingContext2D, public p: Palette, public mouse: { x: number; y: number }) {}
+  hot(x: number, y: number, w: number, h: number) {
+    return this.mouse.x >= x && this.mouse.x < x + w && this.mouse.y >= y && this.mouse.y < y + h;
+  }
+  action(x: number, y: number, w: number, h: number, label: string, run: () => void, cursor = 'pointer') {
+    this.actions.push({ x, y, w, h, label, run, cursor });
+    return this.hot(x, y, w, h);
+  }
+  box(x: number, y: number, w: number, h: number, r: number, fill: string, edge = '') {
+    const c = this.c;
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+    if (fill) {
+      c.fillStyle = fill;
+      c.fill();
+    }
+    if (edge) {
+      c.lineWidth = 1;
+      c.strokeStyle = edge;
+      c.stroke();
+    }
+  }
+  line(x: number, y: number, u: number, v: number, color = this.p.line, width = 1) {
+    const c = this.c;
+    c.lineWidth = width;
+    c.strokeStyle = color;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(u, v);
+    c.stroke();
+  }
+  circle(x: number, y: number, r: number, color: string) {
+    const c = this.c;
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  font(size: number, weight = 400, family = sans) {
+    this.c.font = weight + ' ' + size + 'px ' + family;
+  }
+  width(text: string, size = 14, weight = 400, family = sans) {
+    this.font(size, weight, family);
+    return this.c.measureText(text).width;
+  }
+  text(
+    text: string,
+    x: number,
+    y: number,
+    size = 14,
+    color = this.p.ink,
+    weight = 400,
+    align: CanvasTextAlign = 'left',
+    family = sans,
+    max?: number
+  ) {
+    const c = this.c;
+    this.font(size, weight, family);
+    c.fillStyle = color;
+    c.textAlign = align;
+    c.textBaseline = 'middle';
+    if (max) c.fillText(text, x, y, max);
+    else c.fillText(text, x, y);
+    return c.measureText(text).width;
+  }
+  arrow(x: number, y: number, angle = 0, color = this.p.ink, r = 7) {
+    const c = this.c;
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    this.line(-r, 0, r, 0, color, 1.65);
+    this.line(r * 0.2, -r * 0.8, r, 0, color, 1.65);
+    this.line(r * 0.2, r * 0.8, r, 0, color, 1.65);
+    c.restore();
+  }
+  icon(name: string, x: number, y: number, color: string, size = 20) {
+    const c = this.c;
+    c.save();
+    c.translate(x, y);
+    c.scale(size / 24, size / 24);
+    c.strokeStyle = color;
+    c.lineWidth = 1.8;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    const paths: Record<string, string> = {
+      grid: 'M-10 -10 h7 v7 h-7 Z M3 -10 h7 v7 h-7 Z M-10 3 h7 v7 h-7 Z M3 3 h7 v7 h-7 Z',
+      menu: 'M-9 -5 H9 M-9 1 H9 M-9 7 H9',
+      close: 'M-7 -7 L7 7 M-7 7 L7 -7',
+      copy: 'M-8 -3 V-9 H3 V-5 M-4 -5 H8 V9 H-4 Z',
+      moon: 'M9 4 A10 10 0 0 1 -3 -9 A9 9 0 1 0 9 4 Z',
+      sun: 'M-5 0 A5 5 0 1 1 5 0 A5 5 0 1 1 -5 0 M0 -8 V-11 M0 8 V11 M8 0 H11 M-8 0 H-11 M6 6 l2 2 M-6 6 l-2 2 M6 -6 l2 -2 M-6 -6 l-2 -2',
+      pause: 'M-3 -6 V6 M3 -6 V6',
+      play: 'M-4 -7 L6 0 L-4 7Z',
+      code: 'M-6 -5 L-11 0 L-6 5 M6 -5 L11 0 L6 5 M2 -8 L-2 8',
+      layers: 'M-10 -5 L0 -10 L10 -5 L0 0Z M-10 0 L0 5 L10 0 M-10 5 L0 10 L10 5',
+      left: 'M3 -6 L-3 0 L3 6',
+      right: 'M-3 -6 L3 0 L-3 6',
+      check: 'M-8 0 L-2 6 L8 -6',
+    };
+    c.stroke(new Path2D(paths[name]));
+    c.restore();
+  }
+  logo(x: number, y: number) {
+    const c = this.c;
+    c.save();
+    c.translate(x, y);
+    c.fillStyle = this.p.accent;
+    c.fill(
+      new Path2D('M0 12 L7 -12 L15 -12 L8 12Z M11 12 L18 -12 L26 -12 L19 12Z M22 12 L29 -12 L37 -12 L30 12Z')
+    );
+    c.restore();
+    this.text('Muser', x + 43, y + 1, 24, this.p.ink, 730, 'left', 'Arial, sans-serif');
+  }
+  button(x: number, y: number, w: number, label: string, run: () => void, primary = true, icon = 'arrow') {
+    const p = this.p,
+      hot = this.action(x, y, w, 50, label, run);
+    const fg = primary ? p.bg : p.ink;
+    this.box(
+      x,
+      y,
+      w,
+      50,
+      10,
+      primary ? (hot ? p.accent : p.ink) : hot ? p.soft : p.surface,
+      primary ? '' : p.line
+    );
+    this.text(label, x + w / 2 - 14, y + 25, 15, fg, 600, 'center');
+    if (icon === 'arrow') this.arrow(x + w / 2 + 35, y + 25, 0, fg);
+    else this.icon(icon, x + w / 2 + 35, y + 25, fg, 16);
+  }
+}
