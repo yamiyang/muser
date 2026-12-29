@@ -1,208 +1,65 @@
-> 旧版设计记录。新版接口与行为见[迁移说明](README_CN.md)。
+# Runtime guide
 
-# Muser <a href="https://www.npmjs.com/package/muser">   <img src="https://img.shields.io/npm/v/muser"/> </a>  [English](https://github.com/ymssx/muse/blob/master/README.md)
+[简体中文](doc/INTERNAL.MD) · [Quick start](README.md) · [Rendering tests](test/visual/README.md)
 
-Muser is a canvas-based component framework for building complex UIs. 
+## One component, two placements
 
-- Componentization
-- High-performance
-- Easy-to-use
-
-## Installation
-
-```shell
-npm install muser
-```
-
-or
-
-```shell
-yarn add muser
-```
-
-## Usage
-
-To demonstrate how to use Muser to build your application, we'll create a simple Tetris game.
-
-### Creating the First Component
-
-First, we'll create a container component. This component will draw a solid rectangle in the `render` method as the background of our application.
-
-```js
-import { Element } from 'muser';
-
-class Container extends Element {
-  // Custom component content
-  render() {
-    return (context) => {
-      context.fillStyle = '#DDDDDD';
-      context.fillRect(0, 0, 300, 1000);
-    }
-  }
-}
-```
-
-The `render` method should return a drawing function that takes a canvas context `context` as its parameter. You can use it for custom canvas drawing.
-
-### Passing Parameters to Components
-
-Now let's create a second component. This time, we'll add a tetromino element to the `Container` component. Let's take the "O" shape tetromino as an example:
-
-```js
-class Block extends Element {
-  render({ props }) {
-    return (context) => {
-      // Agreement on required external parameters
-      const { boxColor } = props;
-
-      context.fillStyle = boxColor || 'blue';
-      context.fillRect(0, 0, 49, 49);
-      context.fillRect(51, 0, 100, 49);
-      context.fillRect(0, 51, 49, 100);
-      context.fillRect(51, 51, 100, 100);
-    };
-  }
-}
-```
-
-We have a "O" tetromino component `Block` that is blue by default. When using this component, we can pass the `boxColor` parameter. In the `render` method, we can read this parameter from `props` to dynamically change the color.
-
-In fact, when instantiating the `Block` component, we maintain an `Offscreen Canvas` internally to cache the internal state of the component. This way, when unnecessary (such as when `boxColor` hasn't been updated), we don't need to repeatedly execute the `render` method for rendering the view.
-
-### Component References
-
-Muser is a component framework, which means we can easily reference other components to build complex applications.
-
-Let's reference the `Block` component in the initial `Container` component!
-
-We need to modify the component:
-
-```js
-import { Element } from 'muser';
-
-class Container extends Element {
-  // Here, we refer to other components and specify their sizes
-  block = new Block({ width: 100, height: 100 });
-
-  render({ childs }) {
-    // Accessing the specified components from `childs`
-    const { block } = childs;
-
-    return (context) => {
-      context.fillStyle = '#DDDDDD';
-      context.fillRect(0, 0, 300, 1000);
-
-      block({
-        boxColor: 'green', // Passed parameter
-      })
-      .process(({ context }) => {
-        // Post-processing, secondary drawing of the block component's view.
-      })
-      .paste({
-        x: 0, // x-coordinate for pasting in the parent component
-        y: 0, // y-coordinate for pasting in the parent component
-      });
-    };
-  }
-}
-```
-
-After referencing the component in the manner described above, we can perform secondary processing on the referenced component and paste the view using the `paste` method.
-
-### Animating the View
-
-Muser is a data-driven framework, which means that when data is updated, the corresponding component's view is automatically updated. However, when a component doesn't need updating, we use the cached view in the `Offscreen Canvas` to prevent redundant rendering. In addition, we try to perform partial rendering of the component to maximize the efficiency of the framework.
-
-Each component has its own internal state, which we maintain using a `State` object. To make the view animate, we must first make the data animated.
-
-According to our goal, we need to slowly slide the "O" tetromino down. In the `Container` component, we've specified the paste position for the child component as `(0, 0)`. Now, let's modify this by animating the "O" tetromino:  
-
-```js
-import { Element } from 'muser';
-
-class Container extends Element {
-  block = new Block({ width: 100, height: 100 });
-
-  // Initial value for internal state
-  state = {
-    y: 0,
-  };
-
-  // Lifecycle - instantiated
-  created() {
-    setTimeout(() => {
-      // Increase the value of the internal state y by 50
-      this.setState({
-        y: 50,
-      });
-    }, 1000);
-  }
-
-  render({ childs, state }) {
-    const { block } = childs;
-
-    // Read the internal state
-    const { y } = state;
-
-    return (context) => {
-      context.fillStyle = '#DDDDDD';
-      context.fillRect(0, 0, 300, 1000);
-
-      block({
-        boxColor: 'green',
-      })
-      .paste({
-        x: 100,
-        y, // Dynamically adjust the coordinates as state changes
-      });
-    };
-  }
-}
-```
-
-We have now defined an internal state `y` that changes the position of the "O" tetromino. When `y` changes, the position of the `block` component that is pasted in the container component also changes.
-
-During this process, because the internal state changes, the `Container` component is automatically redrawn, but the `block` component does not need to be redrawn because the `boxColor` parameter has not changed. This way, we efficiently complete one tree update of the components.
-
-### Mounting on the Page
-
-The outermost container `Container` needs to be mounted on a real `Canvas` node to take effect. Using the following code, you'll need to manually specify an `HTMLCanvasElement` node for it and set its drawing range.
+The child below draws one dot. Its parent places that canvas twice. Both placements share an instance and its state. Give the dots separate keys if they should change independently.
 
 ```ts
-import { Muse } from 'muser';
-import Container from 'src/components/container';
+import { Element, useElement, type Brush } from 'muser';
 
-const app = new Muse([
-  new Container({
-    canvas: document.querySelector('#main'),
-    width: 300,
-    height: 300,
-  }),
-]);
+class Dot extends Element<{ color: string }> {
+  render() {
+    return (b: Brush) => {
+      b.circle([8, 8, 7], { fillStyle: this.props.color });
+    };
+  }
+}
 
-app.render();
+class Pair extends Element {
+  render() {
+    const dot = useElement(Dot, { key: 'pin', width: 16, height: 16, alpha: true });
+    return () => {
+      dot({ color: '#ef581e' }).paste({ x: 8, y: 8 }).paste({ x: 40, y: 8 });
+    };
+  }
+}
+
+new Pair({ canvas: document.querySelector('canvas')!, width: 64, height: 32 }).init({});
 ```
 
-As you can see, our `Muse` constructor receives an array of components, which means that you can specify multiple root components to achieve multi-layer rendering.
+`useElement` runs in a rendering parent. A stable key preserves a child across redraws. `paste` records a placement for both composition and hit testing. Apply `rotate({ angle })` before placement to rotate around the top left in radians. Use `slot(draw, name)` to supply content for a child's `this.slot(name)` and `process(effect)` for a post-paste drawing operation.
 
-Finally, use the `render` method on our `Muse` instance `app`, and the entire application will start running!
+## From a change to a frame
 
-### Using WebWorker Off-Screen Rendering
+1. `init(props)` merges top-level properties. Pass `undefined` explicitly to clear an old value. `setState(patch)` applies changes and returns a promise. Compare nested data by replacing the containing reference.
+2. Muser records the top-level keys each painter reads. Read `this.props` and `this.state` inside the function returned by `render`. Capturing a primitive outside it loses that dependency. A field with no readers can change without scheduling a frame.
+3. A root batches pending frame requests. When `render` returns several painters, each draws its complete layer into a separate buffer. Muser redraws dirty layers and composites all layers in declaration order. Draw through the supplied `Brush` to target the active buffer.
+4. The event system uses the recorded placements to convert a hit into local coordinates. `addEventListener` returns an unsubscribe function. `in` and `out` track hover. Use `event.stopPropagation()` to stop bubbling.
 
-Compared to DOM rendering, one of the great advantages of canvas application is that we can use a `WebWorker` to perform off-screen rendering, ensuring that the rendering program will not block the main program.
+## Sizing and cost
 
-In Muser, we can easily support this mode by adding a new file:
+| Option | Use |
+| --- | --- |
+| `width`, `height` | Logical units. Use `resize(width, height)` when the host changes size. |
+| `pixelRatio` | Defaults to device pixel ratio. A `14pr` font scales with this ratio. Native context coordinates use physical pixels. |
+| `alpha` | Allow a child surface to retain transparency. |
+| `cache: false` | Repaint every time the child is placed. |
+| `direct: true` | Only opt in for a topmost opaque child without later brush overlays. The fast path needs one pixel-aligned placement in a single-layer root, with no rotation, slot or effect. Other cases recompose through the parent. |
 
-```js
-import { WorkerBridge } from 'muser';
+A full-size transparent layer costs about `width × height × pixelRatio² × 4` bytes for an RGBA buffer, before browser overhead. Split layers when the redraw work saved justifies this memory.
 
-const canvas = document.querySelector('#main');
-const bridge = new WorkerBridge(
-  'src/canvas-app.js',
-  { wrapper: canvas },
-);
+## Lifecycle and motion
 
-bridge.render();
-```
+`created` runs once after subclass fields exist and before the first paint. Use `beforeRender` and `rendered` for drawing hooks and `updated` for later paints. `smoothState(target, ms)` interpolates numeric fields. `infiniteState(steps)` increments them each frame. Save the returned functions to stop motion early.
 
-We may need to use bundling tools such as `Webpack` to merge applications into a single file, then reference it in the `WorkerBridge`, binding it to a real `Canvas` node. We will automatically perform `Offscreen Canvas` rendering in the worker thread and synchronize it to the real `Canvas` at the appropriate time.
+Register a plugin with `app.use(plugin)`. A plugin may return a cleanup function. `app.destroy()` runs cleanups in reverse registration order and destroys the roots. Clear external timers and listeners in `destroyed`.
+
+## Workers
+
+Before getting a rendering context, pass a canvas to `new WorkerBridge(url, { tile: canvas })`. In the worker create a root with `canvas: 'tile'` and pass it to `new Muser([root])`. Call `bridge.render(props)` on the main thread. Transfer only cloneable data. DOM input events need their own forwarding. Call `bridge.destroy()` to terminate the worker. The [browser test](lab/verify.mjs) demonstrates a complete round trip.
+
+## Moving from the original runtime
+
+Use the public exports in [src/index.ts](src/index.ts). `Muse` and `Muser` name the same application class. Replace private `$` fields and deep imports. Move state reads into painters and replace incremental drawing with a complete image per layer. Use npm lockfiles and build the local packages before running examples. The [pre-rewrite tree](https://github.com/yamiyang/muser/tree/367e48b) remains available for migration.

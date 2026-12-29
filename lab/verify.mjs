@@ -181,3 +181,17 @@ test('scrolling keeps only visible custom cells alive and repaints at most a win
     height: 400,
   });
 });
+
+test('sortRows respects the requested collation and preserves the source', () => {
+  const rows = [{ name: 'ä' }, { name: 'z' }, { name: 'a' }];
+  const sort = { key: 'name', direction: 1 };
+  assert.deepEqual(
+    sortRows(rows, sort, 'sv').map((r) => r.name),
+    ['a', 'z', 'ä']
+  );
+  assert.deepEqual(
+    sortRows(rows, sort, 'en').map((r) => r.name),
+    ['ä', 'a', 'z']
+  );
+  assert.equal(rows[0].name, 'ä');
+});

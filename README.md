@@ -1,7 +1,72 @@
 # Muser
 
-A TypeScript Canvas 2D runtime for composable views. State changes schedule one frame per root. Independent painters can cache transparent layers, while child placement and hit testing share the same coordinates.
+**English** · [简体中文](README_CN.md)　 [![Canvas CI](https://github.com/yamiyang/muser/actions/workflows/canvas.yml/badge.svg?branch=master)](https://github.com/yamiyang/muser/actions/workflows/canvas.yml)
 
-Use Node 22 and npm 10. Run `npm ci`, `npm run test:visual:setup`, then `npm run check`. This development version builds CommonJS modules and TypeScript declarations in `dist/`.
+Muser is a TypeScript framework for interactive Canvas 2D views. Give each component its own drawing code, place it in a parent and handle input in local coordinates. The site below runs on Muser itself.
 
-See the [Chinese API and migration guide](README_CN.md), [visual tests](test/visual/README.md), and [component examples](test/visual/scenes).
+[Website](https://yamiyang.github.io/muser/?lang=en)　·　[Guides](https://yamiyang.github.io/muser/?lang=en#/docs)　·　[Components](https://yamiyang.github.io/muser/?lang=en#/components)　·　[Playground](https://yamiyang.github.io/muser/?lang=en#/examples)
+
+[![Muser running a live stack of rotating Canvas layers](site/preview.png)](https://yamiyang.github.io/muser/?lang=en)
+
+
+## Where to start
+
+| Build | Explore | What to look for |
+| --- | --- | --- |
+| A custom view | [Runtime guide](DOC_EN.md) | Change one state field and redraw the layers that read it. |
+| A form | [Muser UI](https://github.com/yamiyang/muser-ui) | Try 32 controls with selection, keyboard navigation and input method support. |
+| A data grid | [Muser Table](https://github.com/yamiyang/muser-table) | Scroll a fixed-height viewport over 100,000 sample rows. |
+| A regression test | [PNG comparisons](test/visual/README.md) | Review the expected frame, the actual frame and a marked diff. |
+
+## Run the preview
+
+**2.0.0-dev.0** is a source preview. Use Node.js 22 and npm 10. Clone the three repositories into one parent directory so npm can resolve a single copy of the runtime.
+
+```sh
+git clone https://github.com/yamiyang/muser.git
+git clone https://github.com/yamiyang/muser-ui.git
+git clone https://github.com/yamiyang/muser-table.git
+cd muser
+npm run setup
+npm run verify
+```
+
+Open `site/index.html` for the offline website or `lab/index.html` for the inventory demo. To work on the runtime alone, run `npm ci && npm run build` in this repository.
+
+## Draw a meter
+
+In a sibling TypeScript app, run `npm install ../muser`. Add `<canvas></canvas>` to the page and run the following after that element exists. Click anywhere on the track to set the fill level.
+
+```ts
+import { Element, Muser, type Brush } from 'muser';
+
+class Meter extends Element {
+  state = { ratio: 0.25 };
+
+  render() {
+    return ({ rect }: Brush) => {
+      const { width, height } = this.config;
+      rect([0, 0, width, height], { fillStyle: '#f3eee8' });
+      rect([0, 0, width * this.state.ratio, height], { fillStyle: '#ef581e' });
+    };
+  }
+}
+
+const canvas = document.querySelector('canvas')!;
+const meter = new Meter({ canvas, width: 280, height: 12 });
+const app = new Muser([meter]);
+app.render();
+meter.addEventListener('click', ({ x }) => {
+  void meter.setState({ ratio: x / meter.config.width });
+});
+```
+
+The painter reads `ratio`, so a click schedules a frame. Call `app.destroy()` when the view unmounts.
+
+## Engineering notes
+
+- [Runtime and migration](DOC_EN.md) covers layers, child placement, animation and workers.
+- [Website source](site) includes the bilingual catalog, code examples and browser tests. [Inventory lab](lab) exercises scrolling, sorting and CSV export.
+- [Contributing](CONTRIBUTING.md) explains local checks, failure artifacts and the Pages release workflow.
+
+Canvas works well when exact placement, custom drawing and hit testing matter. Keep text-heavy content and essential accessibility semantics available through the host application. See the [deployed revisions](https://yamiyang.github.io/muser/revisions.txt) for the exact sources behind the live site.

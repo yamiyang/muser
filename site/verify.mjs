@@ -1,14 +1,17 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compare } from '../test/visual/compare.mjs';
-import { rmSync } from 'node:fs';
+import { rmSync, readFileSync, existsSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
 import ts from 'typescript';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const url = new URL('./index.html', import.meta.url).href;
+const url = process.env.MUSER_SITE_URL ?? new URL('./index.html', import.meta.url).href;
+if (process.argv.includes('--update-images') && (process.env.CI || process.env.MUSER_SITE_URL)) {
+  throw new Error('Update approved images only from a local build.');
+}
 const req = createRequire(import.meta.url);
 const catalogCode = await build({
   entryPoints: ['src/catalog.ts'],
@@ -18,9 +21,19 @@ const catalogCode = await build({
   write: false,
   external: ['muser-ui'],
 });
-const library = {};
-new Function('exports', 'module', 'require', catalogCode.outputFiles[0].text)(library, library, req);
-const { demos, snippet } = library.exports;
+function catalog(lang) {
+  const library = {};
+  new Function('exports', 'module', 'require', 'window', 'location', catalogCode.outputFiles[0].text)(
+    library,
+    library,
+    req,
+    {},
+    { href: url + '?lang=' + lang }
+  );
+  return library.exports;
+}
+const { demos } = catalog('zh');
+
 let browser;
 before(async () => {
   browser = await chromium.launch();
@@ -30,6 +43,7 @@ after(async () => browser?.close());
 async function open(t, route = '', width = 1360, height = 900, touch = false, geometryOnly = false) {
   const p = await browser.newPage({
     viewport: { width, height },
+    locale: 'zh-CN',
     hasTouch: touch,
     isMobile: touch,
     reducedMotion: 'reduce',
@@ -75,8 +89,26 @@ async function route(p, key) {
 }
 test('all published TypeScript snippets typecheck against the actual package declarations', () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
-  const files = new Map(demos.map((d) => [path.join(dir, 'snippet-' + d.key + '.ts'), snippet(d)]));
-  assert.equal(files.size, 32);
+  const files = new Map();
+  for (const lang of ['zh', 'en']) {
+    const { demos, snippet } = catalog(lang);
+    for (const d of demos) files.set(path.join(dir, lang + '-' + d.key + '.ts'), snippet(d));
+  }
+  assert.equal(files.size, 64);
+  for (const repo of ['muser', 'muser-ui', 'muser-table']) {
+    const root = repo === 'muser' ? path.resolve(dir, '..') : path.resolve(dir, '../..', repo);
+    for (const file of ['README.md', 'README_CN.md']) {
+      const markdown = readFileSync(path.resolve(root, file), 'utf8');
+      const examples = [...markdown.matchAll(/```ts\n([\s\S]*?)```/g)];
+      assert.ok(examples.length, repo + '/' + file + ' must have a TypeScript example');
+      examples.forEach(([, code], i) => files.set(path.join(dir, repo + '-' + file + '-' + i + '.ts'), code));
+      for (const [, href] of markdown.matchAll(/\]\(([^)]+)\)/g)) {
+        if (!/^(?:https?:|#)/.test(href)) {
+          assert.ok(existsSync(path.resolve(root, href.split('#')[0])), repo + '/' + file + ' -> ' + href);
+        }
+      }
+    }
+  }
   const config = {
     target: ts.ScriptTarget.ES2020,
     module: ts.ModuleKind.ESNext,
@@ -244,3 +276,44 @@ for (const [name, x, y, width, height, point] of [
     compare(name, actual, process.argv.includes('--update-images'), visualRoot);
   });
 }
+
+test('English URLs, language switch, code samples and localized popups', async (t) => {
+  const p = await open(t, 'components/Dialog');
+  await p.mouse.click(1079, 39);
+  await p.waitForURL(/lang=en#\/components\/Dialog/);
+  await painted(p, 'Open dialog');
+  assert.equal(await p.locator('html').getAttribute('lang'), 'en');
+  await click(p, 680, 363);
+  await painted(p, 'Cancel');
+  await p.keyboard.press('Escape');
+  await route(p, 'components/DatePicker');
+  await click(p, 680, 363);
+  await painted(p, 'Mo');
+  await p.keyboard.press('Escape');
+  for (const d of demos) {
+    await route(p, 'components/' + d.key);
+    await painted(p, 'Copy');
+    const han = await p.evaluate(() => window.painted.filter((s) => /[\u4e00-\u9fff]/.test(s)));
+    assert.deepEqual(
+      han.filter((s) => s !== '中文'),
+      [],
+      d.key
+    );
+  }
+  await route(p, 'docs/start');
+  await painted(p, 'Your first canvas');
+  await p.mouse.click(1079, 39);
+  await p.waitForURL(/lang=zh#\/docs\/start/);
+  await painted(p, '安装与首次绘制');
+});
+
+test('deep links open each example and the locale override survives navigation', async (t) => {
+  const p = await open(t, 'examples/table');
+  await painted(p, '第 1 / 12,500 页');
+  await p.goto(url + '?lang=en#/examples/studio');
+  await painted(p, 'Layers');
+  await route(p, 'examples/table');
+  await painted(p, 'Page 1 of 12,500');
+  await route(p, 'examples/profile');
+  await painted(p, 'Save on this device');
+});

@@ -177,8 +177,8 @@ export class Pen {
       primary ? (hot ? p.accent : p.ink) : hot ? p.soft : p.surface,
       primary ? '' : p.line
     );
-    this.text(label, x + w / 2 - 14, y + 25, 15, fg, 600, 'center');
-    if (icon === 'arrow') this.arrow(x + w / 2 + 35, y + 25, 0, fg);
-    else this.icon(icon, x + w / 2 + 35, y + 25, fg, 16);
+    this.text(label, x + w / 2 - 13, y + 25, 15, fg, 600, 'center', sans, w - 52);
+    if (icon === 'arrow') this.arrow(x + w - 23, y + 25, 0, fg);
+    else this.icon(icon, x + w - 23, y + 25, fg, 16);
   }
 }

@@ -1,42 +1,72 @@
-# Muser · Canvas 组件引擎
+# Muser
 
-这是本地开发版本。使用 Node.js 22，在本目录执行 `npm ci`、`npm run test:visual:setup` 和 `npm run check`。构建结果在 `dist/`。本目录的测试可独立运行。
+[English](README.md) · **简体中文**　 [![Canvas CI](https://github.com/yamiyang/muser/actions/workflows/canvas.yml/badge.svg?branch=master)](https://github.com/yamiyang/muser/actions/workflows/canvas.yml)
 
-## 第一个组件
+Muser 是用 TypeScript 编写的 Canvas 2D 组件框架。每个组件负责自己的绘制，父组件决定它的位置。点击事件会换算到组件的局部坐标。下面的官网也由 Muser 绘制。
+
+[官网](https://yamiyang.github.io/muser/?lang=zh)　·　[开发文档](https://yamiyang.github.io/muser/?lang=zh#/docs)　·　[组件库](https://yamiyang.github.io/muser/?lang=zh#/components)　·　[在线示例](https://yamiyang.github.io/muser/?lang=zh#/examples)
+
+[![Muser 官网实时绘制的旋转图层](site/preview-zh.png)](https://yamiyang.github.io/muser/?lang=zh)
+
+
+## 从一个具体问题开始
+
+| 想做什么 | 从哪里看 | 可以验证什么 |
+| --- | --- | --- |
+| 自定义视图 | [运行时指南](doc/INTERNAL.MD) | 修改一个状态字段，观察读取它的图层重绘。 |
+| 交互表单 | [Muser UI](https://github.com/yamiyang/muser-ui/blob/master/README_CN.md) | 试用 32 个控件，检查选区、焦点和中文输入。 |
+| 数据表格 | [Muser Table](https://github.com/yamiyang/muser-table/blob/master/README_CN.md) | 在固定高度的视口上浏览 10 万条模拟记录。 |
+| 绘制回归 | [PNG 像素比对](test/visual/README_CN.md) | 对照基准图、实际图和标红的差异图。 |
+
+## 运行开发预览版
+
+**2.0.0-dev.0** 当前从源码构建。使用 Node.js 22 和 npm 10，在同一个父目录下克隆三个仓库，让各包共用一份运行时。
+
+```sh
+git clone https://github.com/yamiyang/muser.git
+git clone https://github.com/yamiyang/muser-ui.git
+git clone https://github.com/yamiyang/muser-table.git
+cd muser
+npm run setup
+npm run verify
+```
+
+打开 `site/index.html` 查看离线官网，打开 `lab/index.html` 试用库存示例。只开发核心时，在本仓库执行 `npm ci && npm run build` 即可。
+
+## 画一条可以点击的进度条
+
+在同级 TypeScript 应用中运行 `npm install ../muser`，在页面加入 `<canvas></canvas>`，等画布就绪后运行以下代码。点击轨道任意位置，橙色进度会跟随鼠标。
 
 ```ts
 import { Element, Muser, type Brush } from 'muser';
 
-class Meter extends Element<{color: string}> {
-  state = { value: 0.3 };
+class Meter extends Element {
+  state = { ratio: 0.25 };
+
   render() {
     return ({ rect }: Brush) => {
-      rect([0, 0, '100%', '100%'], {fillStyle:'#e5ede8'});
-      rect([0, 0, this.state.value * this.config.width, '100%'], {fillStyle:this.props.color});
+      const { width, height } = this.config;
+      rect([0, 0, width, height], { fillStyle: '#f3eee8' });
+      rect([0, 0, width * this.state.ratio, height], { fillStyle: '#ef581e' });
     };
   }
 }
 
-const meter = new Meter({canvas: document.querySelector('canvas')!, width: 240, height: 12});
+const canvas = document.querySelector('canvas')!;
+const meter = new Meter({ canvas, width: 280, height: 12 });
 const app = new Muser([meter]);
-app.render({color:'#146953'});
-await meter.setState({value: 0.7});
-// 页面卸载时调用 app.destroy()
+app.render();
+meter.addEventListener('click', ({ x }) => {
+  void meter.setState({ ratio: x / meter.config.width });
+});
 ```
 
-## 组件和重绘
+绘制函数读取了 `ratio`，点击修改它后会请求下一帧。卸载视图时调用 `app.destroy()`。
 
-- `render()` 返回绘制函数或数组。请在返回的函数内读取 `props`、`state` 或 `data`。框架追踪顶层键，更新嵌套对象时请传新引用。传入的属性按键合并，显式传入 `undefined` 可清除旧值。
-- `useElement(Component, {key, width, height})` 获取工厂，调用 `factory(props).paste({x, y})` 绘制。支持连续贴图、`slot`、`process` 和 `rotate({angle})`，旋转以弧度计，原点为贴图左上角。动态集合需要稳定键。
-- 每个绘制函数负责自己的完整画面。多个函数使用透明离屏图层，只重新执行依赖发生变化的函数，再按声明顺序合成。多层绘制应通过传入的 Brush 获取当前上下文。大面积图层会增加显存占用。
-- `cache: false` 每次贴图都执行绘制。`direct: true` 表示调用者保证上方没有额外笔刷内容遮挡。本版只对根画布中单次出现、最后贴入、不透明、无旋转和后处理的子组件尝试直接更新，其余情况沿父链重绘。逻辑尺寸按 `pixelRatio` 映射到物理像素。字体可写 `14pr sans-serif`。
-- `setState` 返回 Promise，同一根组件的多次更新合并到一帧。没有订阅该字段时只写入值。动画 `smoothState(target, ms)` 和 `infiniteState(steps)` 都返回停止函数。无限动画按帧递增数值字段。
-- `addEventListener` 返回取消监听函数。用 `in`、`out` 处理悬停，点击事件的 `x` 和 `y` 是局部坐标。可调用 `event.stopPropagation()`。
-- `app.use(app => cleanup)` 注册插件。同一插件只初始化一次，销毁时反序清理。Worker 通过 `new WorkerBridge(url, {tile:canvas})` 转移画布，在线程内创建 `new Muser([new Tile({canvas:'tile',width:240,height:12})])`，主线程调用 `bridge.render(props)`。DOM 事件不会跨线程自动转发。
-- `created` 在首次绘制前执行，此时子类字段已初始化。随后调用 `beforeRender` 和 `rendered`，重绘后调用 `updated`。销毁时执行 `destroyed`。组件自行创建的定时器需要自行清理。
+## 继续探索
 
-## 迁移与测试
+- [运行时与迁移指南](doc/INTERNAL.MD) 介绍图层、子组件、动画和 Worker。
+- [官网源码](site/README_CN.md) 包含双语组件目录、示例代码和浏览器测试。[库存示例](lab/README_CN.md) 覆盖滚动、排序和 CSV 导出。
+- [贡献指南](CONTRIBUTING_CN.md) 说明本地检查、失败产物和 Pages 发布流程。
 
-保留 `Element`、`Muse`、`Muser`、`Brush`、`useElement` 和 `ElementConfig` 入口。原先的内部 `$` 字段、深层源码路径与跨帧累积绘制不再兼容。多次 `init` 的绘制函数应能独立还原当前画面。新的依赖锁使用 npm。旧的实验代码和设计记录可在 Git 历史中查阅。
-
-[查看基准图、差异图和新增测试的方法](test/visual/README.md)
+当界面需要精确定位、自定义绘制和命中测试时，可以使用 Canvas。长篇正文和关键无障碍语义仍应由宿主提供。可以查看[线上版本清单](https://yamiyang.github.io/muser/revisions.txt)，找到当前官网实际使用的三个提交。

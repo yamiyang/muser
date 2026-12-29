@@ -1,6 +1,7 @@
+import { t } from './locale';
 import { Element, Brush } from 'muser';
 
-export const forms = ['螺旋', '波浪', '轨道'];
+export const forms = [t('螺旋', 'Twist'), t('波浪', 'Wave'), t('轨道', 'Orbit')];
 export class Sculpture extends Element<{
   angle: number;
   form: number;

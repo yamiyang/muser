@@ -1,3 +1,4 @@
+import { t, en, locale, switchLanguage } from './locale';
 import { Element as Node, Brush, Muser, useElement, ElementConfig } from 'muser';
 import * as UI from 'muser-ui';
 import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'muser-table';
@@ -6,9 +7,22 @@ import { Sculpture, forms } from './art';
 import { categories, colors, ctor, demos, Example, snippet } from './catalog';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#site')!;
-const repo = 'https://github.com/yamiyang/muser/tree/canvas-site';
+document.documentElement.lang = locale;
+canvas.setAttribute(
+  'aria-label',
+  t('Muser 官网，按 Tab 切换控件，回车确认', 'Muser. Press Tab to move between controls and Enter to select.')
+);
+if (en)
+  document
+    .querySelector('meta[name="description"]')
+    ?.setAttribute(
+      'content',
+      'Build Canvas 2D interfaces in TypeScript. Explore interactive controls, virtual tables and guides.'
+    );
+const repo = 'https://github.com/yamiyang/muser';
+const samples = ['profile', 'table', 'studio'];
 const routes = ['home', 'docs', 'components', 'examples'];
-const labels = ['首页', '文档', '组件库', '示例'];
+const labels = [t('首页', 'Home'), t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples')];
 const W = () => document.documentElement.clientWidth;
 let route = 'home',
   detail = '',
@@ -47,11 +61,15 @@ function readRoute() {
   const [key, sub] = location.hash.replace(/^#\/?/, '').split('/');
   route = routes.includes(key) ? key : 'home';
   detail = sub ?? '';
+  if (route === 'examples') sample = Math.max(0, samples.indexOf(detail));
   UI.blurUI(canvas);
   mobileMenu = false;
   focus = -1;
   scrollTo(0, 0);
-  document.title = route === 'home' ? 'Muser · Canvas 组件框架' : labels[routes.indexOf(route)] + ' · Muser';
+  document.title =
+    route === 'home'
+      ? t('Muser · Canvas 组件框架', 'Muser · Canvas UI for TypeScript')
+      : labels[routes.indexOf(route)] + ' · Muser';
   request();
 }
 function toast(text: string) {
@@ -66,7 +84,7 @@ function toast(text: string) {
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast('已复制到剪贴板');
+    toast(t('已复制到剪贴板', 'Copied to clipboard'));
   } catch {
     const e = document.createElement('textarea');
     e.style.cssText = 'opacity:0;position:fixed;inset:0;pointer-events:none';
@@ -75,7 +93,7 @@ async function copy(text: string) {
     e.select();
     const ok = document.execCommand('copy');
     e.remove();
-    toast(ok ? '已复制到剪贴板' : '浏览器未允许复制');
+    toast(ok ? t('已复制到剪贴板', 'Copied to clipboard') : t('浏览器未允许复制', 'Clipboard access blocked'));
   }
 }
 function external(url = repo) {
@@ -114,9 +132,14 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     mode = 1 - mode;
     request();
   };
-  toggle(x + w - (mobile ? 62 : 143), mode ? 'sun' : 'moon', '切换主题', dark);
+  const languageX = x + w - (mobile ? 109 : 191);
+  const language = t('EN', '中文');
+  const languageHot = g.action(languageX - 21, y - 18, 42, 36, language, switchLanguage);
+  g.box(languageX - 20, y - 13, 40, 26, 7, languageHot ? p.soft : p.bg, p.line);
+  g.text(language, languageX, y + 0.5, 12, languageHot ? p.accent : p.ink, 600, 'center');
+  toggle(x + w - (mobile ? 62 : 143), mode ? 'sun' : 'moon', t('切换主题', 'Toggle theme'), dark);
   if (mobile) {
-    toggle(x + w - 16, mobileMenu ? 'close' : 'menu', '菜单', () => {
+    toggle(x + w - 16, mobileMenu ? 'close' : 'menu', t('菜单', 'Menu'), () => {
       mobileMenu = !mobileMenu;
       request();
     });
@@ -132,18 +155,18 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   } else {
     const cx = W() / 2;
     labels.forEach((name, i) => {
-      const left = cx - 180 + i * 90;
-      const hot = g.action(left, y - 21, 90, 42, name, () => go(routes[i]));
+      const left = cx - (en ? 220 : 180) + i * (en ? 106 : 90);
+      const hot = g.action(left, y - 21, en ? 106 : 90, 42, name, () => go(routes[i]));
       g.text(
         name,
-        left + 45,
+        left + (en ? 53 : 45),
         y,
         15,
         routes[i] === route ? p.ink : hot ? p.accent : p.body,
         routes[i] === route ? 650 : 450,
         'center'
       );
-      if (route === routes[i]) g.box(left + 33, 2 * y - 3, 24, 3, 1, p.accent);
+      if (route === routes[i]) g.box(left + (en ? 41 : 33), 2 * y - 3, 24, 3, 1, p.accent);
     });
     g.line(x + w - 113, y - 10, x + w - 113, y + 10, p.line);
     const hot = g.action(x + w - 104, y - 21, 105, 42, 'GitHub', () => external());
@@ -170,7 +193,13 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
       by - 18,
       36,
       36,
-      i === 0 ? '上一幅' : i === 2 ? '下一幅' : playing ? '暂停' : '播放',
+      i === 0
+        ? t('上一幅', 'Previous')
+        : i === 2
+        ? t('下一幅', 'Next')
+        : playing
+        ? t('暂停', 'Pause')
+        : t('播放', 'Play'),
       () => {
         if (i === 1) playing = !playing;
         else form = (form + (i === 0 ? 2 : 1)) % 3;
@@ -185,29 +214,35 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
 function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
   const h = mobile ? Math.min(370, w * 1.01) : Math.min(510, w * 0.43);
-  const font = mobile ? Math.min(57, w / 7.45) : Math.min(76, w / 14.65);
+  const font = en
+    ? mobile
+      ? Math.min(60, w / 8.1)
+      : Math.min(68, w / 16.6)
+    : mobile
+    ? Math.min(57, w / 7.45)
+    : Math.min(76, w / 14.65);
   const ty = mobile ? y + 50 : y + Math.max(70, (h - font * 2.12 - 151) / 2);
   g.box(x, ty - 14, 145, 28, 14, p.pale);
   g.circle(x + 15, ty, 3.5, p.accent);
   g.text('v2.0.0-dev.0', x + 26, ty + 1, 13, p.accent, 550, 'left', mono);
   g.arrow(x + 129, ty, -Math.PI / 4, p.accent, 5);
-  g.action(x, ty - 14, 145, 28, '版本说明', () => go('docs/changes'));
+  g.action(x, ty - 14, 145, 28, t('版本说明', 'Release notes'), () => go('docs/changes'));
   const a = ty + font * 0.92 + 14,
     b = a + font * 1.17;
-  let pos = x + g.text('用', x, a, font, p.ink, 720) + font * 0.18;
+  let pos = x + g.text(t('用', 'Build'), x, a, font, p.ink, 720) + font * 0.18;
   const c = g.c;
   c.font = 'italic ' + Math.round(font * 1.14) + 'px Georgia, "Times New Roman",serif';
   c.fillStyle = p.accent;
   c.textBaseline = 'middle';
   c.fillText('Canvas', pos, a + font * 0.025);
   pos += c.measureText('Canvas').width + font * 0.17;
-  g.text('构建', pos, a, font, p.ink, 720);
-  const end = x + g.text('交互式界面', x, b, font, p.ink, 720);
+  g.text(t('构建', 'UIs'), pos, a, font, p.ink, 720);
+  const end = x + g.text(t('交互式界面', 'in TypeScript'), x, b, font, p.ink, 720);
   g.circle(end + font * 0.2, b + font * 0.33, font * 0.089, p.accent);
   const cy = b + font * 0.58 + 29,
     fs = mobile ? 14 : Math.min(18, w / 62);
   g.text(
-    'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
+    t('Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。', 'Muser brings components and events to Canvas 2D.'),
     x,
     cy,
     fs,
@@ -218,7 +253,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     mobile ? w : w * 0.5
   );
   g.text(
-    '用可复用的组件，搭建表单、数据表格和可视化应用。',
+    t('用可复用的组件，搭建表单、数据表格和可视化应用。', 'Compose forms, virtual tables and live graphics.'),
     x,
     cy + fs * 1.76,
     fs,
@@ -230,8 +265,8 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   );
   const btn = cy + fs * 1.76 + 36,
     bw = Math.min(150, (w - 12) / 2);
-  g.button(x, btn, bw, '快速开始', () => go('docs'));
-  g.button(x + bw + 12, btn, bw, '浏览组件', () => go('components'), false, 'grid');
+  g.button(x, btn, bw, t('快速开始', 'Get started'), () => go('docs'));
+  g.button(x + bw + 12, btn, bw, t('浏览组件', 'Components'), () => go('components'), false, 'grid');
   if (mobile) {
     scene(g, x, btn + 73, w, h);
     return btn + h + 101;
@@ -250,11 +285,12 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   };
   const props: Record<string, unknown> = { ...d.props, theme: tokens(p), onChange: change, value: val };
   if (id === 'Button') {
-    props.text = val ? '已点击 ' + val + ' 次' : '点击试用';
+    props.text = val ? (en ? 'Clicks · ' + val : '已点击 ' + val + ' 次') : t('点击试用', 'Click me');
     props.action = () => change(val + 1);
   }
   if (id === 'Collapse') props.open = val;
-  if (id === 'Dialog') props.onConfirm = () => toast('已确认');
+  if (en) props.locale = locale;
+  if (id === 'Dialog') props.onConfirm = () => toast(t('已确认', 'Confirmed'));
   const width = Math.min(d.w, w - 42);
   const dx = x + (w - width) / 2;
   draw(ctor(d), 'demo-' + id, props, dx, y - d.h / 2, width, d.h);
@@ -264,10 +300,10 @@ function item(g: Pen, d: Example, x: number, y: number, w: number) {
   const h = 177;
   if (y + h < 0 || y > innerHeight + 40) return;
   g.box(x, y, w, h, 15, p.surface, p.line);
-  const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + '文档', () => go('components/' + d.key));
+  const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () => go('components/' + d.key));
   const ink = hot ? p.accent : p.ink;
   const l = g.text(d.label, x + 23, y + 31, 16, ink, 610);
-  g.text(d.key, x + l + 33, y + 32, 12, p.muted, 450, 'left', mono);
+  if (!en) g.text(d.key, x + l + 33, y + 32, 12, p.muted, 450, 'left', mono);
   g.arrow(x + w - 30, y + 31, -Math.PI / 4, hot ? p.accent : p.muted, 6);
   renderExample(g, d, x, y + 106, w);
   if (d.key === 'Slider')
@@ -278,10 +314,10 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   g.line(x, y, x + w, y);
   const { p } = g;
   const ty = y + (mobile ? 46 : 56);
-  g.text('组件预览', x, ty, mobile ? 24 : 29, p.ink, 660);
-  const link = '全部 ' + demos.length + ' 个组件';
-  const hot = g.action(x + w - 135, ty - 19, 135, 38, link, () => go('components'));
-  g.text(link, x + w - 26, ty, 14, hot ? p.accent : p.body, 520, 'right');
+  g.text(t('组件预览', 'Playground'), x, ty, mobile ? (en ? 21 : 24) : 29, p.ink, 660);
+  const link = en ? 'All ' + demos.length + ' controls' : '全部 ' + demos.length + ' 个组件';
+  const hot = g.action(x + w - 145, ty - 19, 145, 38, link, () => go('components'));
+  g.text(link, x + w - 26, ty, 14, hot ? p.accent : p.body, 520, 'right', sans, Math.min(140, w - 158));
   g.arrow(x + w - 8, ty, 0, hot ? p.accent : p.body, 6);
   const top = ty + 42,
     gap = 18,
@@ -293,9 +329,19 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const next = top + 195 * (mobile ? 3 : 1) + 30;
   g.box(x, next, w, mobile ? 190 : 148, 16, p.soft);
   g.icon('layers', x + 36, next + 40, p.accent, 24);
-  g.text('同一张画布，十万行数据', x + 60, next + 40, mobile ? 17 : 21, p.ink, 630);
   g.text(
-    '体验按可视区域绘制的虚拟表格，试试排序和翻页。',
+    t('同一张画布，十万行数据', '100,000 rows. One canvas.'),
+    x + 60,
+    next + 40,
+    mobile ? 17 : 21,
+    p.ink,
+    630,
+    'left',
+    sans,
+    w - 78
+  );
+  g.text(
+    t('体验按可视区域绘制的虚拟表格，试试排序和翻页。', 'Sort and page through a virtual table.'),
     x + 26,
     next + 82,
     mobile ? 13 : 15,
@@ -305,9 +351,8 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     sans,
     w - 52
   );
-  g.button(mobile ? x + 26 : x + w - 174, next + (mobile ? 115 : 49), 145, '打开示例', () => {
-    sample = 1;
-    go('examples');
+  g.button(mobile ? x + 26 : x + w - 174, next + (mobile ? 115 : 49), 145, t('打开示例', 'Try the table'), () => {
+    go('examples/table');
   });
   return next + (mobile ? 220 : 188);
 }
@@ -345,11 +390,12 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
   if (example) {
     const back = y + 44;
-    const hot = g.action(x, back - 17, 130, 34, '返回组件库', () => go('components'));
+    const hot = g.action(x, back - 17, 130, 34, t('返回组件库', 'All controls'), () => go('components'));
     g.arrow(x + 8, back, Math.PI, hot ? p.accent : p.body);
-    g.text('返回组件库', x + 27, back, 14, hot ? p.accent : p.body);
-    const len = g.text(example.label, x, back + 70, mobile ? 29 : 38, p.ink, 650);
-    g.text(example.key, x + len + 14, back + 73, mobile ? 17 : 23, p.muted, 470, 'left', mono, w - len - 15);
+    g.text(t('返回组件库', 'All controls'), x + 27, back, 14, hot ? p.accent : p.body);
+    const len = g.text(en ? example.key : example.label, x, back + 70, mobile ? 29 : 38, p.ink, 650);
+    if (!en)
+      g.text(example.key, x + len + 14, back + 73, mobile ? 17 : 23, p.muted, 470, 'left', mono, w - len - 15);
     g.text(example.description, x, back + 118, 15, p.body, 400, 'left', sans, w);
     g.box(x, back + 155, w, 175, 15, p.surface, p.line);
     renderExample(g, example, x, back + 242, w);
@@ -360,8 +406,10 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     x,
     y,
     w,
-    '组件库',
-    '在画布中直接操作 ' + demos.length + ' 个组件。点击名称查看用法和代码。',
+    t('组件库', 'Components'),
+    en
+      ? 'Try all ' + demos.length + ' controls. Open a title for code.'
+      : '在画布中直接操作 ' + demos.length + ' 个组件。点击名称查看用法和代码。',
     mobile
   );
   const sy = mobile ? yy - 18 : y + 48,
@@ -371,7 +419,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     'search',
     {
       value: query,
-      placeholder: '搜索组件名称…',
+      placeholder: t('搜索组件名称…', 'Find a component…'),
       onChange: (v) => {
         query = v;
         request();
@@ -394,12 +442,12 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     gap = 18,
     width = (w - (cols - 1) * gap) / cols;
   if (!list.length) {
-    g.text('没有匹配的组件', x + w / 2, start + 80, 17, p.muted, 500, 'center');
+    g.text(t('没有匹配的组件', 'No matching components'), x + w / 2, start + 80, 17, p.muted, 500, 'center');
     g.button(
       x + w / 2 - 70,
       start + 120,
       140,
-      '重置筛选',
+      t('重置筛选', 'Reset filters'),
       () => {
         group = 0;
         query = '';
@@ -431,9 +479,9 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
   const h = wrap.length * 23 + 85;
   g.box(x, y, w, h, 14, '#212220');
   g.text(language, x + 22, y + 26, 13, '#c5c7bf', 450, 'left', mono);
-  const hot = g.action(x + w - 100, y + 8, 87, 36, '复制代码', () => copy(source));
+  const hot = g.action(x + w - 100, y + 8, 87, 36, t('复制代码', 'Copy code'), () => copy(source));
   g.icon('copy', x + w - 72, y + 26, hot ? '#ff9865' : '#f5f4ec', 16);
-  g.text('复制', x + w - 52, y + 26, 13, hot ? '#ff9865' : '#f5f4ec');
+  g.text(t('复制', 'Copy'), x + w - 52, y + 26, 13, hot ? '#ff9865' : '#f5f4ec');
   g.line(x, y + 52, x + w, y + 52, '#3e403b');
   wrap.forEach((line, i) =>
     g.text(
@@ -456,11 +504,14 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
 }
 const guides = [
   [
-    '快速开始',
+    t('快速开始', 'Get started'),
     'start',
-    '安装与首次绘制',
-    '准备一个 Canvas，将组件挂载到画布。',
-    '使用 Node.js 22。点击右上角 GitHub，按说明克隆项目。在 muser-site 目录执行 npm run setup，再在同级应用中执行 npm install ../muser。',
+    t('安装与首次绘制', 'Your first canvas'),
+    t('准备一个 Canvas，将组件挂载到画布。', 'Mount a component on a canvas element.'),
+    t(
+      '使用 Node.js 22，按 GitHub 首页说明克隆三个仓库，在 muser 目录运行 npm run setup。在相邻的应用目录运行 npm install ../muser，并在页面加入 <canvas></canvas>。',
+      'With Node.js 22, clone the three repositories as shown on GitHub. Run npm run setup inside muser. In a sibling app, run npm install ../muser and add <canvas></canvas> to the page.'
+    ),
     `import { Element, Muser, type Brush } from 'muser';
 
 class Bar extends Element {
@@ -483,11 +534,17 @@ app.render();
 await bar.setState({ width: 260 });`,
   ],
   [
-    '组件组合',
+    t('组件组合', 'Composition'),
     'compose',
-    '在父组件中使用子组件',
-    '用 useElement 创建工厂，调用 paste 放置子组件。',
-    '在 render 中创建子组件，使用稳定的 key 标识实例。绘制函数内读取的 props 和 state 会被追踪。相同子组件可以在多个位置绘制。',
+    t('在父组件中使用子组件', 'Compose child views'),
+    t(
+      '用 useElement 创建工厂，调用 paste 放置子组件。',
+      'Create a child with useElement and place it with paste.'
+    ),
+    t(
+      '在 render 中创建子组件，使用稳定的 key 标识实例。绘制函数内读取的 props 和 state 会被追踪。相同子组件可以在多个位置绘制。',
+      'Give each child a stable key. Read state and props inside the returned painter so Muser knows which layers to redraw. Call paste twice to draw the same child at two positions.'
+    ),
     `import { Element, useElement, type Brush } from 'muser';
 
 class Dot extends Element {
@@ -508,49 +565,61 @@ class Group extends Element {
 }`,
   ],
   [
-    '状态与动画',
+    t('状态与动画', 'Motion'),
     'motion',
-    '按帧更新',
-    '状态变化会触发订阅它的绘制函数。',
-    'setState 在同一根组件内合并帧请求。smoothState 对数值进行插值，infiniteState 按帧递增。它们都返回可主动调用的停止函数。',
-    `// 在子类中声明 state = { x: 0, y: 0 }
+    t('按帧更新', 'Animate state'),
+    t('状态变化会触发订阅它的绘制函数。', 'Update the layers that read a changed field.'),
+    t(
+      'setState 在同一根组件内合并帧请求。smoothState 对数值进行插值，infiniteState 按帧递增。它们都返回可主动调用的停止函数。',
+      'setState batches updates per root. smoothState interpolates a number over time. infiniteState adds a fixed amount each frame. Both return a function you can call to stop the animation.'
+    ),
+    `// Declare state in the subclass. state = { x: 0, y: 0 }
 await node.setState({ x: 40 });
 const stop = node.smoothState({ x: 168 }, 800);
 const cancel = node.infiniteState({ y: 1 });
 
-// 停止动画，最后释放组件
+// Stop animations before disposal
 stop();
 cancel();
 node.destroy();`,
   ],
   [
-    '表单交互',
+    t('表单交互', 'Forms'),
     'form',
-    '受控输入框',
-    '用 onChange 将编辑结果写回 value。',
-    '先构建 muser-ui 再在应用中安装本地包。浏览器的文字输入服务负责输入法和粘贴；光标、选择区域和文本由画布绘制。',
+    t('受控输入框', 'Controlled input'),
+    t('用 onChange 将编辑结果写回 value。', 'Write edits back to value in onChange.'),
+    t(
+      '先构建 muser-ui 再在应用中安装本地包。浏览器的文字输入服务负责输入法和粘贴；光标、选择区域和文本由画布绘制。',
+      'Build muser-ui and install the local package in your app. A temporary transparent textarea provides composition, paste and mobile keyboard input. Muser paints text, selection and the caret.'
+    ),
     snippet(demos[0]),
   ],
   [
-    '测试',
+    t('测试', 'Testing'),
     'tests',
-    '逐像素回归测试',
-    '把绘制结果与已确认的基准图进行比较。',
-    '在 muser 根目录运行下列命令。尺寸变化或任一 RGBA 通道变化都会导致失败。查看 test/visual/results 下的差异图后，再决定是否更新指定基准。',
+    t('逐像素回归测试', 'Pixel regression'),
+    t('把绘制结果与已确认的基准图进行比较。', 'Compare each frame with an approved PNG.'),
+    t(
+      '在 muser 根目录运行下列命令。尺寸变化或任一 RGBA 通道变化都会导致失败。查看 test/visual/results 下的差异图后，再决定是否更新指定基准。',
+      'Run the commands below in muser. A change to dimensions or any RGBA channel fails the test. Review the expected, actual and diff images under test/visual/results before updating a baseline.'
+    ),
     `npm ci
 npm run test:visual:setup
 npm run check
 
-# 只验证一个场景
+# Run a single scene
 npm run test:visual -- layer-order`,
   ],
   [
-    '版本说明',
+    t('版本说明', 'Release notes'),
     'changes',
     '2.0.0-dev.0',
-    '当前为开发预览版，尚未发布至 npm。',
-    '保留 Element、Muse、Muser 和 useElement 入口。created 现在在首次渲染前调用。每层绘制函数负责还原完整画面。旧版内部字段和深层路径不再兼容。',
-    `// 注册和卸载插件
+    t('当前为开发预览版，尚未发布至 npm。', 'Development preview. Build from the GitHub source.'),
+    t(
+      '保留 Element、Muse、Muser 和 useElement 入口。created 现在在首次渲染前调用。每层绘制函数负责还原完整画面。旧版内部字段和深层路径不再兼容。',
+      'Element, Muse, Muser and useElement remain public. The created hook now runs before the first paint. Each layer must redraw its full contents. Migrate deep imports to the public package entry.'
+    ),
+    `// Register a plugin with a cleanup function
 app.use(instance => {
   const root = instance.childs[0];
   return root.addEventListener('click', ({ x, y }) => {
@@ -580,7 +649,7 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         (n) => go('docs/' + guides[n][1])
       ) + 20;
   else {
-    g.text('开发文档', x, top, 17, p.ink, 650);
+    g.text(t('开发文档', 'Guides'), x, top, 17, p.ink, 650);
     guides.forEach(([name, target], j) => {
       const sy = top + 32 + j * 49;
       const hot = g.action(x, sy, 186, 42, name, () => go('docs/' + target));
@@ -590,7 +659,7 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     x += 236;
     w -= 236;
   }
-  g.text(section[2], x, top + 8, mobile ? 28 : 36, p.ink, 680);
+  g.text(section[2], x, top + 8, mobile ? 28 : 36, p.ink, 680, 'left', sans, w);
   g.text(section[3], x, top + 60, 16, p.body, 450, 'left', sans, w);
   let line = '',
     cy = top + 109;
@@ -606,10 +675,10 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const end = code(g, x, cy + 40, w, section[5], i === 4 ? 'Shell' : 'TypeScript');
   const next = guides[i + 1];
   g.button(
-    x + w - 154,
+    x + w - 174,
     end + 28,
-    154,
-    next?.[0] ?? '组件库',
+    174,
+    next?.[0] ?? t('组件库', 'Components'),
     () => go(next ? 'docs/' + next[1] : 'components'),
     false
   );
@@ -625,24 +694,39 @@ let source: Row[] = [];
 let data: readonly Row[] = [];
 function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
-  const top = title(g, x, y, w, '交互示例', '试试组合表单、虚拟表格和实时绘图。', mobile);
-  const sy = chips(g, x, top - 12, w, ['个人资料', '虚拟表格', '图形工坊'], sample, (i) => {
-    sample = i;
-    request();
-  });
+  const top = title(
+    g,
+    x,
+    y,
+    w,
+    t('交互示例', 'Examples'),
+    t('试试组合表单、虚拟表格和实时绘图。', 'Edit a form, explore a large table or draw in real time.'),
+    mobile
+  );
+  const sy = chips(
+    g,
+    x,
+    top - 12,
+    w,
+    [t('个人资料', 'Profile'), t('虚拟表格', 'Table'), t('图形工坊', 'Studio')],
+    sample,
+    (i) => {
+      go('examples/' + samples[i]);
+    }
+  );
   const theme = tokens(p);
   if (sample === 0) {
     const width = Math.min(440, w - 48),
       xx = x + (w - width) / 2;
     g.box(x, sy, w, 408, 15, p.surface, p.line);
-    g.text('个人资料', xx, sy + 42, 21, p.ink, 640);
-    g.text('昵称', xx, sy + 94, 14, p.body, 510);
+    g.text(t('个人资料', 'Profile'), xx, sy + 42, 21, p.ink, 640);
+    g.text(t('昵称', 'Display name'), xx, sy + 94, 14, p.body, 510);
     draw(
       UI.Input,
       'identity',
       {
         value: identity,
-        placeholder: '输入昵称',
+        placeholder: t('输入昵称', 'Your name'),
         maxLength: 32,
         onChange: (v) => {
           identity = v;
@@ -655,12 +739,13 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       width,
       44
     );
-    g.text('工作方向', xx, sy + 188, 14, p.body, 510);
+    g.text(t('工作方向', 'Role'), xx, sy + 188, 14, p.body, 510);
     draw(
       UI.Select,
       'job',
       {
         value: occupation,
+        locale,
         options: choiceList(),
         onChange: (v) => {
           occupation = v;
@@ -673,7 +758,7 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       width,
       44
     );
-    g.text('接收产品更新', xx, sy + 290, 14, p.body);
+    g.text(t('接收产品更新', 'Receive product updates'), xx, sy + 290, 14, p.body);
     draw(
       UI.Switch,
       'enabled',
@@ -694,15 +779,16 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       UI.Button,
       'save',
       {
-        text: '保存到本机',
+        text: t('保存到本机', 'Save on this device'),
         theme,
         action: () => {
-          if (!identity.trim() || !occupation) return toast('请填写昵称并选择工作方向');
+          if (!identity.trim() || !occupation)
+            return toast(t('请填写昵称并选择工作方向', 'Enter a name and select a role'));
           try {
             localStorage.setItem('muser-profile', JSON.stringify({ identity, occupation, enabled }));
-            toast('资料已保存到本机');
+            toast(t('资料已保存到本机', 'Saved on this device'));
           } catch {
-            toast('浏览器未允许保存');
+            toast(t('浏览器未允许保存', 'Storage access blocked'));
           }
         },
       },
@@ -717,33 +803,45 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     if (!source.length) {
       source = Array.from({ length: 100000 }, (_, i) => ({
         id: i + 1,
-        name: ['机械键盘', '蓝牙音箱', '无线鼠标', '保温杯', '降噪耳机'][i % 5],
+        name: [
+          t('机械键盘', 'Keyboard'),
+          t('蓝牙音箱', 'Speaker'),
+          t('无线鼠标', 'Mouse'),
+          t('保温杯', 'Flask'),
+          t('降噪耳机', 'Headphones'),
+        ][i % 5],
         stock: (i * 137 + 374) % 501,
         price: 9 + ((i * 17) % 279),
-        store: ['上海仓', '杭州仓', '深圳仓'][i % 3],
+        store: [t('上海仓', 'Shanghai'), t('杭州仓', 'Hangzhou'), t('深圳仓', 'Shenzhen')][i % 3],
       }));
       data = source;
     }
     const cols: Columns = mobile
       ? {
-          id: { label: '序号', width: 78, sortable: true },
-          name: { label: '名称', width: w - 158 },
-          stock: { label: '库存', width: 80, sortable: true },
+          id: { label: t('序号', 'ID'), width: 78, sortable: true },
+          name: { label: t('名称', 'Item'), width: w - 158 },
+          stock: { label: t('库存', 'Stock'), width: 80, sortable: true },
         }
       : {
-          id: { label: '序号', width: 130, sortable: true },
-          name: { label: '商品', width: w - 586 },
-          store: { label: '仓库', width: 156 },
-          stock: { label: '库存', width: 150, sortable: true },
-          price: { label: '单价', width: 150, sortable: true },
+          id: { label: t('序号', 'ID'), width: 130, sortable: true },
+          name: { label: t('商品', 'Product'), width: w - 586 },
+          store: { label: t('仓库', 'Warehouse'), width: 156 },
+          stock: { label: t('库存', 'Stock'), width: 150, sortable: true },
+          price: { label: t('单价', 'Unit price'), width: 150, sortable: true },
         };
     const order = (s: Sort) => {
       sort = s;
       page = 1;
-      data = sortRows(source, s);
+      data = sortRows(source, s, locale);
       request();
     };
-    g.text('100,000 行模拟数据，点击表头排序。', x, sy + 11, 14, p.body);
+    g.text(
+      t('100,000 行模拟数据，点击表头排序。', '100,000 sample rows. Select a header to sort.'),
+      x,
+      sy + 11,
+      14,
+      p.body
+    );
     draw(
       TableHeader,
       'head',
@@ -772,7 +870,7 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
           foreground: p.ink,
           activeColor: p.pale,
         },
-        onRowClick: (r) => toast('商品编号 ' + r.id + ' · ' + r.name),
+        onRowClick: (r) => toast(t('商品编号 ', 'Item ') + r.id + ' · ' + r.name),
       },
       x,
       sy + 81,
@@ -796,7 +894,16 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       Math.min(310, w),
       40
     );
-    if (!mobile) g.text('第 ' + page + ' / 12,500 页', x + w, sy + 442, 14, p.muted, 480, 'right');
+    if (!mobile)
+      g.text(
+        en ? 'Page ' + page + ' of 12,500' : '第 ' + page + ' / 12,500 页',
+        x + w,
+        sy + 442,
+        14,
+        p.muted,
+        480,
+        'right'
+      );
     return sy + 506;
   }
   const sw = mobile ? w : w * 0.56,
@@ -805,7 +912,7 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const xx = mobile ? x : x + sw + 42,
     yy = mobile ? sy + sh + 28 : sy + 64,
     ww = mobile ? w : w - sw - 42;
-  g.text('形态', xx, yy, 14, p.body, 530);
+  g.text(t('形态', 'Shape'), xx, yy, 14, p.body, 530);
   draw(
     UI.Segmented,
     'shape',
@@ -823,7 +930,7 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     ww,
     40
   );
-  g.text('图层数量', xx, yy + 103, 14, p.body, 530);
+  g.text(t('图层数量', 'Layers'), xx, yy + 103, 14, p.body, 530);
   g.text(String(density), xx + ww, yy + 103, 15, p.ink, 530, 'right', mono);
   draw(
     UI.Slider,
@@ -845,7 +952,7 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     38
   );
   const hues = [18, 41, 150, 211, 260, 333];
-  g.text('色彩', xx, yy + 191, 14, p.body, 530);
+  g.text(t('色彩', 'Color'), xx, yy + 191, 14, p.body, 530);
   draw(
     UI.ColorPicker,
     'color',
@@ -866,7 +973,13 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   return Math.max(sy + sh + 35, yy + 292);
 }
 function choiceList() {
-  return ['产品设计', '前端开发', '数据分析', '内容运营', '其他'];
+  return [
+    t('产品设计', 'Design'),
+    t('前端开发', 'Engineering'),
+    t('数据分析', 'Analytics'),
+    t('内容运营', 'Content'),
+    t('其他', 'Other'),
+  ];
 }
 class Website extends Node<{ version: number }> {
   render() {
@@ -874,7 +987,7 @@ class Website extends Node<{ version: number }> {
       void this.props.version;
       const w = W(),
         h = innerHeight,
-        mobile = w < 790;
+        mobile = w < (en ? 1030 : 920);
       const tw = Math.min(1180, Math.floor(w - (mobile ? 40 : Math.max(92, w * 0.13)))),
         x = Math.round((w - tw) / 2),
         bar = mobile ? 65 : 78;
@@ -893,8 +1006,8 @@ class Website extends Node<{ version: number }> {
       document.body.style.background = p.bg;
       g.line(x, end, x + tw, end);
       g.text('Muser  /  Canvas 2D', x, end + 40, 12, p.muted, 480, 'left', mono);
-      const hot = g.action(x + tw - 104, end + 18, 104, 42, '回到顶部', () => scrollTo(0, 0));
-      g.text('回到顶部 ↑', x + tw, end + 40, 13, hot ? p.accent : p.muted, 500, 'right');
+      const hot = g.action(x + tw - 104, end + 18, 104, 42, t('回到顶部', 'Back to top'), () => scrollTo(0, 0));
+      g.text(t('回到顶部 ↑', 'Back to top ↑'), x + tw, end + 40, 13, hot ? p.accent : p.muted, 500, 'right');
       g.actions = g.actions.filter((a) => a.y >= bar - 1 && a.y < h);
       if (mobileMenu) g.actions = [];
       navigate(g, x, bar / 2, tw, mobile);
@@ -1047,7 +1160,12 @@ try {
   const profile = JSON.parse(localStorage.getItem('muser-profile') ?? 'null');
   if (profile) {
     identity = profile.identity;
-    occupation = profile.occupation;
+    const savedRoles = ['产品设计', '前端开发', '数据分析', '内容运营', '其他'];
+    const roleIndex = Math.max(
+      savedRoles.indexOf(profile.occupation),
+      ['Design', 'Engineering', 'Analytics', 'Content', 'Other'].indexOf(profile.occupation)
+    );
+    occupation = choiceList()[roleIndex] ?? '';
     enabled = profile.enabled;
   }
 } catch {}

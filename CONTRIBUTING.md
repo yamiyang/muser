@@ -1,0 +1,28 @@
+# Contributing to Muser
+
+[简体中文](CONTRIBUTING_CN.md) · [Workspace setup](README.md) · [Latest checks](https://github.com/yamiyang/muser/actions/workflows/canvas.yml)
+
+Run commands from the core repository after cloning all three packages as siblings. Use Node.js 22 with npm 10. The initial setup downloads Chromium.
+
+| Task | Command |
+| --- | --- |
+| Install locked dependencies and build the workspace | `npm run setup` |
+| Compile the runtime, lint and run Jest and pixel tests | `npm run check` |
+| Run all package, website and inventory checks | `npm run verify` |
+| Rebuild a changed sibling before retesting | `npm run build --prefix ../muser-ui` or `npm run build --prefix ../muser-table` |
+| Check browser behavior and bilingual examples | `npm test --prefix site` |
+| Check sorting, scrolling, Worker rendering and CSV | `npm test --prefix lab` |
+
+## A focused change
+
+1. Branch from the relevant repository's master. Add a failing assertion or a [small drawing scene](test/visual/README.md).
+2. Make the change and update both language editions of the affected guide. Run `npm run verify`. Review pixel changes before accepting new baselines.
+3. In the pull request, name the user-visible change, list the checks and include images for rendering changes. Link companion changes in other repositories. Land compatible producer changes first because CI uses master for the other two packages.
+
+## What gets deployed
+
+Each repository calls the [same read-only suite](.github/workflows/suite.yml) for pushes to master and pull requests targeting it. The caller contributes the tested commit. The remaining projects use master. On visual failure, look for the `canvas-diffs` artifact.
+
+The [Pages workflow](.github/workflows/canvas.yml) publishes the tested site after core master passes. It checks sibling revisions at minute 19 of each hour and skips unchanged builds. Use **Actions → Canvas CI → Run workflow** on core master for a manual refresh. Only the deployment job requests Pages write and OIDC permissions. Pull requests cannot publish. [revisions.txt](https://yamiyang.github.io/muser/revisions.txt) records all three deployed commits.
+
+Website development lives in [site](site). The original canvas-site and gh-pages branches are historical snapshots. To recover a release, revert the offending change in its source repository and let the checks run again.
