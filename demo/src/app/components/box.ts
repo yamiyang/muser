@@ -3,7 +3,7 @@ import { Element } from '@/muser/index'
 class Dot extends Element {
   render({ context: ctx, props }: Element) {
     return () => {
-      const { color } = props;
+      const { color } = props as { color: string };
   
       ctx.fillStyle = color as string || 'white';
       ctx.fillRect(0, 0, 8, 8);
@@ -23,7 +23,6 @@ export default class Box extends Element {
 
   created() {
     setTimeout(() => {
-      console.log('update');
       this.setState({
         boxColor: 'pink',
       });
@@ -35,7 +34,6 @@ export default class Box extends Element {
       const { color } = props as  { color: string, count: number };
       const { dot } = childs;
       const { boxColor } = data;
-      console.log('box render', this, color, boxColor, data.boxColor);
   
       ctx.fillStyle = color as string || 'green';
       ctx.fillRect(0, 0, 90, 90);

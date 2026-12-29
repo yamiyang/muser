@@ -1,6 +1,8 @@
-export { default as Element } from './element';
-export { default as Muse } from './muse';
-export { default as Muser } from './muse';
-export { useElement } from './hooks/element';
-export { ElementConfigExtend as ElementConfig } from './const/element';
-export { Brush } from './canvas-api/index';
+export { Element } from './element';
+export { useElement, Child } from './children';
+export type { Brush, Style } from './brush';
+export type { Canvas, ElementConfig, Painter, Dispose } from './types';
+export type { ElementEvent } from './events';
+export { Muse, Muse as Muser, usePlugin } from './muse';
+export type { Plugin } from './muse';
+export { WorkerBridge } from './worker/bridge';

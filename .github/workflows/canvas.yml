@@ -1,0 +1,27 @@
+name: Canvas regression
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+      - run: npm ci
+      - run: npm ci --prefix test/visual
+      - run: npm run browser --prefix test/visual -- --with-deps
+      - run: npm run check
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: canvas-diffs
+          path: test/visual/results/
+          if-no-files-found: ignore

@@ -1,0 +1,24 @@
+import type { Brush } from './brush';
+
+export type Canvas = HTMLCanvasElement | OffscreenCanvas;
+export type Values = Record<string, unknown>;
+export type Painter = (brush: Brush) => void;
+export interface ElementConfig {
+  canvas?: Canvas | string;
+  key?: string;
+  width?: number;
+  height?: number;
+  alpha?: boolean;
+  backgroundColor?: string;
+  cache?: boolean;
+  direct?: boolean;
+  pixelRatio?: number;
+}
+export interface Offset {
+  x?: number;
+  y?: number;
+}
+export type Dispose = () => void;
+export function isDOM(canvas: Canvas): canvas is HTMLCanvasElement {
+  return typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
+}

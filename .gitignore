@@ -1,4 +1,4 @@
-node_modules
-dist
-package-lock.json
-dev.ts
+node_modules/
+dist/
+.DS_Store
+test/visual/results/
