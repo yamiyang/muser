@@ -9,6 +9,12 @@ Muser is a TypeScript framework for interactive Canvas 2D views. Give each compo
 [![Muser running a live stack of rotating Canvas layers](site/preview.png)](https://yamiyang.github.io/muser/?lang=en)
 
 
+## Inspect the canvas itself
+
+Hold **Space** on the [live site](https://yamiyang.github.io/muser/?lang=en) to turn the entire viewport into particles. Stir the navigation, type, artwork and controls with your pointer. Release to put everything back. On touchscreens, tap the dots next to the logo.
+
+[Particles](https://yamiyang.github.io/muser/?lang=en&lab=particles)　·　[Pixel lens](https://yamiyang.github.io/muser/?lang=en&lab=lens)　·　[Component bounds](https://yamiyang.github.io/muser/?lang=en&lab=bounds#/components)　·　[How it works](site/README.md)
+
 ## Where to start
 
 | Build | Explore | What to look for |

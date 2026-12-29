@@ -4,6 +4,18 @@
 
 The site is a working example of the three packages. Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
 
+## Canvas Lab
+
+Select the dots by the logo on any page. Use 1, 2 or 3 or select a tool in the dock. Exit with Escape or ×. The lab captures input while open to protect the underlying controls.
+
+| Tool | Interaction | Implementation |
+| --- | --- | --- |
+| Particles | Hold Space for a temporary preview. Drag to stir. | Sample the composited viewport, discard the background and give each point a spring, damping and velocity. Resample on scroll or resize. |
+| Lens | Move or touch, then tap to cycle through 4×, 10× and 18×. | Read physical pixels before drawing the dock. Scale without interpolation and report the color and local coordinates. |
+| Bounds | Point at a control, label or button. | Record component placement, text layout boxes and hit regions. Show the selected dimensions and local coordinates. |
+
+[Input and compositing](src/lab.ts) · [Particle simulation](src/particles.ts)
+
 ## Work on the site
 
 Follow the [workspace setup](../README.md) and run `npm test --prefix site` from the core repository. Open the generated `site/index.html` directly. For a deployed smoke test, run `MUSER_SITE_URL=https://yamiyang.github.io/muser/ npm test --prefix site`.

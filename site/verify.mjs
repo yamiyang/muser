@@ -317,3 +317,71 @@ test('deep links open each example and the locale override survives navigation',
   await route(p, 'examples/profile');
   await painted(p, 'Save on this device');
 });
+
+test('Space transforms the full frame and restores the same pixels without losing edits', async (t) => {
+  const p = await open(t, 'components');
+  const image = () => p.evaluate(() => document.querySelector('canvas').toDataURL());
+  const before = await image();
+  await p.keyboard.down('Space');
+  await painted(p, '粒子场');
+  assert.notEqual(await image(), before);
+  assert.equal(await p.locator('canvas').count(), 1);
+  await p.keyboard.up('Space');
+  await settle(p);
+  assert.equal(await image(), before);
+  await click(p, 245, 391);
+  await p.keyboard.type('a b');
+  assert.equal(await p.locator('textarea').inputValue(), 'a b');
+  await p.keyboard.press('Escape');
+  await p.keyboard.down('Space');
+  await settle(p);
+  await p.keyboard.up('Space');
+  await settle(p);
+  await click(p, 225, 391);
+  assert.equal(await p.locator('textarea').inputValue(), 'a b');
+});
+
+test('Lens samples the actual composite, bounds report the input size and the dock consumes clicks', async (t) => {
+  const p = await open(t, 'components');
+  const color = await p.evaluate(() => {
+    const rgba = document.querySelector('canvas').getContext('2d').getImageData(260, 586, 1, 1).data;
+    return (
+      '#' +
+      Array.from(rgba.slice(0, 3), (v) => v.toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase()
+    );
+  });
+  await click(p, 285, 39);
+  await painted(p, '粒子场');
+  await click(p, 655, 849);
+  await painted(p, '移动查看像素  ·  轻点切换倍率');
+  await p.mouse.move(260, 586);
+  await p.waitForFunction((hex) => window.painted.some((s) => s.includes('4×  ' + hex)), color);
+  await click(p, 260, 586);
+  await p.waitForFunction((hex) => window.painted.some((s) => s.includes('10×  ' + hex)), color);
+  await p.keyboard.press('3');
+  await p.mouse.move(185, 382);
+  await painted(p, 'Input  ·  284 × 44');
+  await click(p, 185, 382);
+  assert.equal(await p.locator('textarea').count(), 0);
+  await click(p, 865, 849);
+  await click(p, 185, 382);
+  assert.equal(await p.locator('textarea').count(), 1);
+  assert.ok(!(await p.evaluate(() => window.painted.includes('已点击 1 次'))));
+});
+
+test('Canvas Lab supports deep links, mobile taps, English controls and exit', async (t) => {
+  const p = await open(t, 'home', 375, 812, true);
+  await p.goto(url + '?lang=en&lab=lens#/home');
+  await painted(p, 'Move to inspect  ·  Tap to zoom');
+  await p.touchscreen.tap(188, 388);
+  await p.waitForFunction(() => window.painted.some((s) => s.startsWith('10×')));
+  await p.touchscreen.tap(61, 769);
+  await p.waitForFunction(() => window.painted.some((s) => s.includes('Drag to stir')));
+  await p.touchscreen.tap(334, 769);
+  await settle(p);
+  assert.ok(!p.url().includes('lab='));
+  await p.touchscreen.tap(340, 31);
+  await painted(p, 'GitHub ↗');
+});

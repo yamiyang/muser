@@ -1,3 +1,4 @@
+import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
 import { Element as Node, Brush, Muser, useElement, ElementConfig } from 'muser';
 import * as UI from 'muser-ui';
@@ -53,11 +54,19 @@ const request = () => {
       site.init({ version: ++version });
     });
 };
+const lab = new CanvasLab(canvas, request, () => {
+  UI.blurUI(canvas);
+  focus = -1;
+  mobileMenu = false;
+  dragging = false;
+  mouse = { x: -1, y: -1 };
+});
 const go = (path: string) => {
   if (location.hash === '#/' + path) readRoute();
   else location.hash = '/' + path;
 };
 function readRoute() {
+  if (lab.mode) lab.close(true);
   const [key, sub] = location.hash.replace(/^#\/?/, '').split('/');
   route = routes.includes(key) ? key : 'home';
   detail = sub ?? '';
@@ -108,6 +117,14 @@ function draw<T extends object>(
   w: number,
   h: number
 ) {
+  if (lab.mode)
+    lab.regions.push({
+      x: Math.round(x),
+      y: Math.round(y),
+      w,
+      h,
+      label: key.startsWith('demo-') ? key.slice(5) : key,
+    });
   const ctx = site.context;
   const child = useElement(component, { width: w, height: h, key, alpha: true });
   ctx.save();
@@ -124,6 +141,13 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   g.line(0, y * 2 - 0.5, W(), y * 2 - 0.5);
   g.logo(x, y);
   g.action(x, y - 22, 123, 44, 'Muser', () => go('home'));
+  const labX = x + (mobile ? (w < 301 ? 114 : 126) : 139);
+  const iconOnly = mobile || w < (en ? 980 : 900);
+  const labW = iconOnly ? 29 : 119;
+  const labHot = g.action(labX, y - 17, labW, 34, 'Canvas Lab', () => lab.open());
+  g.box(labX, y - 14, labW, 28, 14, labHot ? p.ink : p.pale);
+  dotMark(g, labX + (iconOnly ? 14.5 : 17), y, labHot ? p.bg : p.accent);
+  if (!iconOnly) g.text('Canvas Lab', labX + 32, y + 0.5, 13, labHot ? p.bg : p.accent, 610);
   const toggle = (cx: number, name: string, tip: string, run: () => void) => {
     if (g.action(cx - 18, y - 18, 36, 36, tip, run)) g.circle(cx, y, 18, p.soft);
     g.icon(name, cx, y, p.ink, 20);
@@ -235,7 +259,16 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   c.fillStyle = p.accent;
   c.textBaseline = 'middle';
   c.fillText('Canvas', pos, a + font * 0.025);
-  pos += c.measureText('Canvas').width + font * 0.17;
+  const word = c.measureText('Canvas');
+  if (lab.mode)
+    lab.regions.push({
+      x: pos - word.actualBoundingBoxLeft,
+      y: a + font * 0.025 - word.actualBoundingBoxAscent,
+      w: word.actualBoundingBoxLeft + word.actualBoundingBoxRight,
+      h: word.actualBoundingBoxAscent + word.actualBoundingBoxDescent,
+      label: 'Canvas',
+    });
+  pos += word.width + font * 0.17;
   g.text(t('构建', 'UIs'), pos, a, font, p.ink, 720);
   const end = x + g.text(t('交互式界面', 'in TypeScript'), x, b, font, p.ink, 720);
   g.circle(end + font * 0.2, b + font * 0.33, font * 0.089, p.accent);
@@ -267,9 +300,23 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     bw = Math.min(150, (w - 12) / 2);
   g.button(x, btn, bw, t('快速开始', 'Get started'), () => go('docs'));
   g.button(x + bw + 12, btn, bw, t('浏览组件', 'Components'), () => go('components'), false, 'grid');
+  const hintY = btn + 83;
+  const hint = mobile
+    ? t('轻触，让整页化为粒子', 'Tap to scatter the entire page')
+    : t('按住空格，让整页化为粒子', 'Hold Space to scatter the entire page');
+  const hintHot = g.action(x, hintY - 17, Math.min(w, 285), 34, hint, () => lab.open());
+  const ink = hintHot ? p.accent : p.body;
+  if (mobile) dotMark(g, x + 8, hintY, p.accent);
+  else {
+    g.box(x, hintY - 10, 31, 20, 5, p.surface, hintHot ? p.accent : p.line);
+    g.line(x + 7, hintY, x + 7, hintY + 3, ink, 1.25);
+    g.line(x + 7, hintY + 3, x + 24, hintY + 3, ink, 1.25);
+    g.line(x + 24, hintY + 3, x + 24, hintY, ink, 1.25);
+  }
+  g.text(hint, x + (mobile ? 24 : 41), hintY, 13, ink, 480);
   if (mobile) {
-    scene(g, x, btn + 73, w, h);
-    return btn + h + 101;
+    scene(g, x, btn + 110, w, h);
+    return btn + h + 138;
   }
   const area = Math.max(400, h);
   scene(g, x + w * 0.51, y + 25, w * 0.49, area - 8);
@@ -993,6 +1040,8 @@ class Website extends Node<{ version: number }> {
         bar = mobile ? 65 : 78;
       const p = palettes[mode],
         g = new Pen(c, p, mouse);
+      lab.regions = [];
+      if (lab.mode === 'bounds') g.record = (region) => lab.regions.push(region);
       c.scale(this.PR, this.PR);
       c.fillStyle = p.bg;
       c.fillRect(0, 0, w, h);
@@ -1010,12 +1059,14 @@ class Website extends Node<{ version: number }> {
       g.text(t('回到顶部 ↑', 'Back to top ↑'), x + tw, end + 40, 13, hot ? p.accent : p.muted, 500, 'right');
       g.actions = g.actions.filter((a) => a.y >= bar - 1 && a.y < h);
       if (mobileMenu) g.actions = [];
+      if (lab.mode) lab.regions = lab.regions.filter((r) => r.y + r.h > bar);
       navigate(g, x, bar / 2, tw, mobile);
       if (notice) {
         const ww = Math.min(w - 18, g.width(notice, 14) + 44);
         g.box((w - ww) / 2, h - 79, ww, 46, 12, p.ink);
         g.text(notice, w / 2, h - 56, 14, p.bg, 520, 'center', sans, ww - 20);
       }
+      if (lab.mode) lab.paint(g, w, h, this.PR, !!mode, bar);
       actions = g.actions;
       const a = actions[focus];
       if (a) g.box(a.x - 2, a.y - 2, a.w + 4, a.h + 4, 8, '', p.accent);
@@ -1063,7 +1114,7 @@ function insideArt(x: number, y: number) {
   return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
 }
 function header(y: number) {
-  return y < (W() < 790 ? 65 : 78) || mobileMenu;
+  return y < (W() < (en ? 1030 : 920) ? 65 : 78) || mobileMenu;
 }
 canvas.addEventListener('mousemove', (e) => {
   const prev = hit(mouse.x, mouse.y);
@@ -1082,7 +1133,7 @@ canvas.addEventListener(
   'mousedown',
   (e) => {
     focus = -1;
-    if (header(e.clientY)) {
+    if (header(e.clientY) || hit(e.clientX, e.clientY)) {
       UI.blurUI(canvas);
       e.stopImmediatePropagation();
       return;
@@ -1172,10 +1223,18 @@ try {
 history.scrollRestoration = 'manual';
 readRoute();
 app.render({ version: 0 });
+lab.fromURL();
 let last = 0;
 function loop(now: number) {
   if (now - last >= 40) {
-    if (playing && !dragging && artBounds.h && artBounds.y + artBounds.h > 0 && artBounds.y < innerHeight) {
+    if (
+      lab.mode !== 'particles' &&
+      playing &&
+      !dragging &&
+      artBounds.h &&
+      artBounds.y + artBounds.h > 0 &&
+      artBounds.y < innerHeight
+    ) {
       angle += Math.min(65, now - last) * 0.00033;
       request();
     }

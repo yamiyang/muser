@@ -9,6 +9,12 @@ Muser 是用 TypeScript 编写的 Canvas 2D 组件框架。每个组件负责自
 [![Muser 官网实时绘制的旋转图层](site/preview-zh.png)](https://yamiyang.github.io/muser/?lang=zh)
 
 
+## 把整页变成实验台
+
+打开[官网](https://yamiyang.github.io/muser/?lang=zh)并按住空格。当前视口里的导航、标题、图形和控件会一起散成粒子。拖动指针搅动它们，松开空格让页面复原。触屏设备可轻触标志旁的点阵按钮。
+
+[粒子场](https://yamiyang.github.io/muser/?lang=zh&lab=particles)　·　[像素镜](https://yamiyang.github.io/muser/?lang=zh&lab=lens)　·　[组件边界](https://yamiyang.github.io/muser/?lang=zh&lab=bounds#/components)　·　[实现原理](site/README_CN.md)
+
 ## 从一个具体问题开始
 
 | 想做什么 | 从哪里看 | 可以验证什么 |

@@ -49,6 +49,7 @@ export type Action = {
 };
 export class Pen {
   actions: Action[] = [];
+  record?: (region: { x: number; y: number; w: number; h: number; label: string }) => void;
   constructor(public c: CanvasRenderingContext2D, public p: Palette, public mouse: { x: number; y: number }) {}
   hot(x: number, y: number, w: number, h: number) {
     return this.mouse.x >= x && this.mouse.x < x + w && this.mouse.y >= y && this.mouse.y < y + h;
@@ -112,7 +113,13 @@ export class Pen {
     c.textBaseline = 'middle';
     if (max) c.fillText(text, x, y, max);
     else c.fillText(text, x, y);
-    return c.measureText(text).width;
+    const width = c.measureText(text).width;
+    if (this.record && width) {
+      const w = Math.min(width, max ?? width);
+      const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      this.record({ x: left, y: y - size * 0.6, w, h: size * 1.2, label: 'Text' });
+    }
+    return width;
   }
   arrow(x: number, y: number, angle = 0, color = this.p.ink, r = 7) {
     const c = this.c;
