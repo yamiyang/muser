@@ -6,3 +6,7 @@
 	path = packages/muser-table
 	url = https://github.com/yamiyang/muser-table.git
 	branch = master
+[submodule "packages/muser-text"]
+	path = packages/muser-text
+	url = https://github.com/yamiyang/muser-text.git
+	branch = master

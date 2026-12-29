@@ -21,7 +21,7 @@ jobs:
         name: Skip scheduled builds when all deployed revisions are current
         run: |
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            for repo in muser muser-ui muser-table; do
+            for repo in muser muser-ui muser-table muser-text; do
               sha=$(git ls-remote --exit-code "https://github.com/yamiyang/$repo.git" refs/heads/master | cut -f1)
               echo "$repo $sha"
             done > latest.txt

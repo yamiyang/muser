@@ -28,7 +28,7 @@ jobs:
           CALLER: ${{ github.repository }}
           REVISION: ${{ github.sha }}
         run: |
-          for name in muser-ui muser-table; do
+          for name in muser-ui muser-table muser-text; do
             ref=master
             if [[ "$CALLER" == "yamiyang/$name" ]]; then ref="$REVISION"; fi
             git -C "packages/$name" fetch --depth 1 origin "$ref"
@@ -65,7 +65,7 @@ jobs:
           mkdir -p public/blocks
           cp muser/examples/blocks/index.html public/blocks/
           cp muser/site/index.html public/
-          for repo in muser muser/packages/muser-ui muser/packages/muser-table; do
+          for repo in muser muser/packages/muser-ui muser/packages/muser-table muser/packages/muser-text; do
             echo "${repo##*/} $(git -C "$repo" rev-parse HEAD)"
           done > public/revisions.txt
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5

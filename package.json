@@ -23,7 +23,7 @@
     "test:visual:update": "node test/visual/run.mjs --update",
     "check": "npm run build && tsc -p tsconfig.tests.json && npm run lint && npm test -- --runInBand && npm run test:visual",
     "setup": "node scripts/setup.mjs",
-    "verify": "npm run check && npm test --prefix site && npm test --prefix lab"
+    "verify": "npm run check && npm test --prefix packages/muser-text && npm test --prefix site && npm test --prefix lab"
   },
   "devDependencies": {
     "@babel/core": "7.29.21",

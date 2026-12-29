@@ -9,7 +9,7 @@ const npm = (dir, ...args) =>
     stdio: 'inherit',
   });
 
-const modules = ['packages/muser-ui', 'packages/muser-table'];
+const modules = ['packages/muser-text', 'packages/muser-ui', 'packages/muser-table'];
 const missing = modules.filter((dir) => !existsSync(root + dir + '/package.json'));
 if (missing.length) {
   // Leave initialized modules alone, including local branches under development.
@@ -20,7 +20,7 @@ if (missing.length) {
 }
 npm('.', 'ci');
 npm('.', 'run', 'build');
-// Both packages share this checkout of Muser and the same TypeScript compiler.
+// Compile text before its consumers with the shared TypeScript compiler.
 npm('packages', 'ci');
 for (const dir of modules) npm(dir, 'run', 'build');
 for (const dir of ['site', 'lab']) {
