@@ -1,4 +1,6 @@
 import '../examples/blocks/build.mjs';
+import { fileURLToPath } from 'node:url';
+import muser from '../packages/vite-plugin-muser/src/index.mjs';
 import { build } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 // Inline the worker as well so the same artifact works from Pages and file://.
@@ -9,11 +11,39 @@ const worker = await build({
   minify: true,
   target: 'es2020',
 });
+// Compile the same opted-in JSX as Vite. Delay React initialization until the guide opens.
+const demo = await build({
+  entryPoints: ['../examples/react/embed.tsx'],
+  jsx: 'automatic',
+  bundle: true,
+  minify: true,
+  write: false,
+  target: 'es2020',
+  format: 'iife',
+  globalName: 'ReactDemo',
+  alias: {
+    react: fileURLToPath(new URL('../examples/react/node_modules/react', import.meta.url)),
+    'muser-react': fileURLToPath(new URL('../packages/muser-react/dist/index.js', import.meta.url)),
+  },
+  define: { 'process.env.NODE_ENV': '"production"' },
+  plugins: [
+    {
+      name: 'muser',
+      setup(b) {
+        b.onLoad({ filter: /Track\.tsx$/ }, async ({ path }) => ({
+          contents: muser().transform(await readFile(path, 'utf8'), path).code,
+          loader: 'tsx',
+        }));
+      },
+    },
+  ],
+});
 const app = await build({
   define: {
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
     BLOCK_SOURCE: JSON.stringify(await readFile('../examples/blocks/main.ts', 'utf8')),
     TEXT_SOURCE: JSON.stringify(await readFile('../examples/text/main.ts', 'utf8')),
+    REACT_SOURCE: JSON.stringify(await readFile('../examples/react/Counter.tsx', 'utf8')),
     TABLE_SOURCE: JSON.stringify(await readFile('../examples/table/main.ts', 'utf8')),
   },
   entryPoints: ['src/main.ts'],
@@ -25,5 +55,12 @@ const app = await build({
 const html = await readFile('src/shell.html', 'utf8');
 await writeFile(
   'index.html',
-  html.replace('/*bundle*/', () => app.outputFiles[0].text)
+  html.replace(
+    '/*bundle*/',
+    () =>
+      'function loadReactDemo(){' +
+      demo.outputFiles[0].text +
+      '\nreturn ReactDemo;}\n' +
+      app.outputFiles[0].text
+  )
 );

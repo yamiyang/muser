@@ -10,7 +10,10 @@ const npm = (dir, ...args) =>
   });
 
 const modules = ['packages/muser-text', 'packages/muser-ui', 'packages/muser-table'];
-const missing = modules.filter((dir) => !existsSync(root + dir + '/package.json'));
+modules.push('packages/muser-layout');
+const react = 'packages/muser-react';
+const vite = 'packages/vite-plugin-muser';
+const missing = [...modules, react, vite].filter((dir) => !existsSync(root + dir + '/package.json'));
 if (missing.length) {
   // Leave initialized modules alone, including local branches under development.
   execFileSync('git', ['submodule', 'update', '--init', '--recursive', '--', ...missing], {
@@ -23,7 +26,11 @@ npm('.', 'run', 'build');
 // Compile text before its consumers with the shared TypeScript compiler.
 npm('packages', 'ci');
 for (const dir of modules) npm(dir, 'run', 'build');
-for (const dir of ['site', 'lab']) {
+// The React adapter has its own pinned reconciler and TypeScript toolchain.
+npm(react, 'ci');
+npm(react, 'run', 'build');
+npm(vite, 'ci');
+for (const dir of ['examples/react', 'site', 'lab']) {
   npm(dir, 'ci');
   npm(dir, 'run', 'build');
 }

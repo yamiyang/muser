@@ -10,3 +10,15 @@
 	path = packages/muser-text
 	url = https://github.com/yamiyang/muser-text.git
 	branch = master
+[submodule "packages/muser-layout"]
+	path = packages/muser-layout
+	url = https://github.com/yamiyang/muser-layout.git
+	branch = master
+[submodule "packages/vite-plugin-muser"]
+	path = packages/vite-plugin-muser
+	url = https://github.com/yamiyang/vite-plugin-muser.git
+	branch = master
+[submodule "packages/muser-react"]
+	path = packages/muser-react
+	url = https://github.com/yamiyang/muser-react.git
+	branch = master

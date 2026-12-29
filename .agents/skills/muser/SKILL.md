@@ -1,6 +1,6 @@
 ---
 name: muser
-description: Build, explain, or debug TypeScript Canvas 2D components with Muser, muser-text, muser-ui, and muser-table. Use for Muser setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 适用于 Muser 组件开发、性能排查与画布回归测试。
+description: Build, explain, or debug TypeScript Canvas 2D components with Muser, muser-text, muser-ui, muser-table, muser-layout, muser-react and vite-plugin-muser. Use for Muser setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 适用于 Muser 组件开发、性能排查与画布回归测试。
 ---
 
 # Muser
@@ -13,6 +13,12 @@ Use this skill for the Muser framework. Keep an existing app’s tooling, langua
 - In the core checkout, start with `src/index.ts` and `examples/blocks/main.ts`. The website lives in `site/`, the inventory demo in `lab/`. Text, controls and virtual tables live in Git submodules `packages/muser-text`, `packages/muser-ui` and `packages/muser-table`.
 - For a new project, clone [the core](https://github.com/yamiyang/muser) and run `npm ci` and `npm run example` there with Node 22 and npm 10. Open `examples/blocks/index.html` to verify a standalone build. A sibling TypeScript app can then run `npm install ../muser`.
 - For the full ecosystem, clone the core with `--recurse-submodules` and run `npm run setup` from the root. Setup initializes missing submodules and installs a shared compiler and runtime. From a sibling application run `npm install ../muser ../muser/packages/muser-text ../muser/packages/muser-ui ../muser/packages/muser-table`. Multiple runtime copies can break the active render context used by `useElement`. Check resolution from each package if that call fails inside a painter.
+
+## React applications
+
+- With Node 22.12+ and the 19.3 React preview integration, run `npm run setup` from the core and start `npm run dev --prefix examples/react`. The working Vite app uses a single React peer. Keep deduplication for React and React DOM in linked projects.
+- Use canvas primitives from `muser-react` or opt a JSX module into `vite-plugin-muser` with a leading `/* @muser */`. The plugin maps a supported tag and style subset. Keep DOM refs, CSS selectors and accessibility semantics in the host. Bridge providers using the Canvas contexts prop.
+- Use worker rendering for View, Text and Button. Controls that need the DOM and tables switch the whole scene to the main thread. Compare actual frame counts with `npm test --prefix examples/react` and local timings with `npm run bench --prefix examples/react`.
 
 ## Compose the view
 

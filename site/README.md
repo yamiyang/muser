@@ -2,11 +2,15 @@
 
 [简体中文](README_CN.md) · [English site](https://yamiyang.github.io/muser/?lang=en) · [中文官网](https://yamiyang.github.io/muser/?lang=zh)
 
-The site is a working example of the four packages. Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
+The site is a working example of the seven packages. Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
 
 ## [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start)
 
 Move a block, change its color, then turn caching off and move again. The board runs in a separate Muser root so the counters only track painter calls for the experiment. Below it, five steps take you from setup to your own app. Pick a corner radius and starting cell, then use Copy main.ts to keep your changes.
+
+## [React on Canvas](https://yamiyang.github.io/muser/?lang=en#/docs/react)
+
+The interactive mixer runs the [same React component](../examples/react/Track.tsx) as the standalone Vite app. The website initializes React when the guide opens and composites the resulting bitmap into the site canvas. Change a column, turn off caching or switch threads and compare actual paint counts.
 
 ## First paint
 

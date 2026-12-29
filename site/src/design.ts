@@ -45,7 +45,7 @@ export type Action = {
   w: number;
   h: number;
   label: string;
-  run: (pointerX?: number) => void;
+  run: (pointerX?: number, pointerY?: number) => void;
   cursor: string;
 };
 export class Pen {
@@ -65,7 +65,7 @@ export class Pen {
     w: number,
     h: number,
     label: string,
-    run: (pointerX?: number) => void,
+    run: (pointerX?: number, pointerY?: number) => void,
     cursor = 'pointer'
   ) {
     this.actions.push({ x, y, w, h, label, run, cursor });

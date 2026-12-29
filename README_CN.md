@@ -15,6 +15,9 @@
 | 项目 | 用途 |
 | --- | --- |
 | [Muser](src) | 组件、事件、动画和图层合成 |
+| [Muser React](packages/muser-react) | [接入 React](https://yamiyang.github.io/muser/?lang=zh#/docs/react)，复用图层，支持 Worker 绘制 |
+| [Muser Layout](packages/muser-layout) | 弹性行列布局、文字测量与图层定位 |
+| [Vite Plugin Muser](packages/vite-plugin-muser) | 在[现有 React 应用](https://yamiyang.github.io/muser/react/?lang=zh)中按需转换 JSX |
 | [Muser Text](packages/muser-text) | [画布文字排版](https://yamiyang.github.io/muser/?lang=zh#/docs/text)，统一换行、省略和光标定位 |
 | [Muser UI](packages/muser-ui) | [38 个画布控件](https://yamiyang.github.io/muser/?lang=zh#/components)，从输入框到磁吸选择器 |
 | [Muser Table](packages/muser-table) | [虚拟表格](https://yamiyang.github.io/muser/?lang=zh#/examples/table)，只绘制可见行 |

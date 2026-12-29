@@ -1,3 +1,4 @@
+import { ReactPreview } from './react';
 import { drawRuns, layoutText } from 'muser-text';
 import { typography } from './typography';
 import { ParticleField } from './particles';
@@ -114,10 +115,13 @@ const go = (path: string) => {
   if (location.hash === '#/' + path) readRoute();
   else location.hash = '/' + path;
 };
+let reactPreview: ReactPreview | undefined;
 let tutorial: Tutorial | undefined;
 function readRoute() {
   sculptureLayer.clear();
   localPreview = false;
+  reactPreview?.destroy();
+  reactPreview = undefined;
   tutorial?.destroy();
   tutorial = undefined;
   stopPreview();
@@ -362,7 +366,9 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       mobile
         ? 'Muser 用 TypeScript 构建 Canvas 界面。'
         : 'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
-      mobile ? 'Muser brings reusable controls to Canvas.' : 'Muser brings components and events to Canvas 2D.'
+      mobile
+        ? 'Muser brings reusable controls to Canvas.'
+        : 'Muser brings components and events to Canvas 2D.'
     ),
     x,
     cy,
@@ -685,6 +691,7 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
   );
   return y + h;
 }
+declare const REACT_SOURCE: string;
 declare const TEXT_SOURCE: string;
 declare const TABLE_SOURCE: string;
 const guides = [
@@ -745,14 +752,26 @@ node.destroy();`,
     t('安装 Muser 生态包', 'Set up the ecosystem'),
     t('一次克隆，使用同一份 Muser 运行时。', 'One checkout, one shared Muser runtime.'),
     t(
-      '使用 Git、Node.js 22 和 npm 10。2.0 是源码预览版，npm 默认版本仍是 1.x。递归克隆会取回 packages 下的 muser-text、muser-ui 和 muser-table。已有核心仓库可从 npm run setup 开始，它会初始化缺少的子模块、构建各包并安装 Chromium。',
-      'Use Git, Node.js 22 and npm 10. The 2.0 source preview uses three submodules under packages. The default npm release is still 1.x. Already cloned the core? Start at npm run setup to fetch missing submodules, build the packages and install Chromium.'
+      '使用 Git、Node.js 22 和 npm 10。2.0 是源码预览版，npm 默认版本仍是 1.x。递归克隆会取回 packages 下的六个子模块，包括 React 渲染器和 Vite 插件。已有核心仓库可从 npm run setup 开始，它会初始化缺少的子模块、构建各包并安装 Chromium。',
+      'Use Git, Node.js 22 and npm 10. The 2.0 source preview uses six submodules under packages. The default npm release is still 1.x. Already cloned the core? Start at npm run setup to fetch missing submodules, build the packages and install Chromium.'
     ),
     `git clone --recurse-submodules https://github.com/yamiyang/muser.git
 cd muser
 npm run setup
 npm run verify`,
     'Shell',
+  ],
+  [
+    t('接入 React', 'React'),
+    'react',
+    t('让 React 绘制画布', 'React on Canvas'),
+    t('点一列，观察重绘与复用。', 'Tap a column to inspect a React update.'),
+    t(
+      '这里运行着真正的 React 组件。每次点击只改变一列的状态。关闭图层缓存再点一次，比较重绘数。切换 Worker，观察同一份状态在两个线程之间如何保留。',
+      'This mixer runs a React component. Tap a column, then turn off the layer cache and tap again. Compare repaint counts. Switch threads and watch React keep the same state.'
+    ),
+    REACT_SOURCE.trim(),
+    'Counter.tsx',
   ],
   [
     t('文字排版', 'Typography'),
@@ -943,6 +962,84 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         w
       );
     }
+    if (section[1] === 'react') {
+      reactPreview ??= new ReactPreview(request);
+      end = reactPreview.paint(g, x, end + 28, w);
+      end = guideText(
+        g,
+        t(
+          '计数来自最近一次画布提交。点击后，变化的子层和需要重新合成的父层都计入重绘。复用数不代表节省的时间比例。',
+          'Counts reflect the last Canvas commit. Repaints include changed children and parents that recomposite them. Reuse counts do not predict a speedup.'
+        ),
+        x,
+        end + 30,
+        w
+      );
+      const open = t('打开 Vite 示例', 'Open Vite demo');
+      const href = new URL('react/', location.href);
+      href.searchParams.set('lang', en ? 'en' : 'zh');
+      g.button(x, end + 24, 192, open, () =>
+        external(location.protocol === 'file:' ? repo + '/tree/master/examples/react' : href.href)
+      );
+      end += 82;
+      g.heading(t('1   在现有应用中安装', '1   Install in an existing app'), x, end + 44, w, 20);
+      end = guideText(
+        g,
+        t(
+          '先按「安装生态包」构建源码预览版。以下命令在与 muser 同级的 Vite + React 19.3 应用中运行。使用 Node.js 22.12 或更高的 22.x 版本。',
+          'Build the source preview from Install packages. Run these commands in a Vite app next to the muser checkout. Use React 19.3 and Node 22.12 or later in the 22.x series.'
+        ),
+        x,
+        end + 79,
+        w
+      );
+      end = code(
+        g,
+        x,
+        end + 26,
+        w,
+        'npm install ../muser ../muser/packages/muser-text ../muser/packages/muser-layout\nnpm install ../muser/packages/muser-ui ../muser/packages/muser-table ../muser/packages/muser-react\nnpm install -D ../muser/packages/vite-plugin-muser',
+        'Shell'
+      );
+      g.heading(t('2   启用转换插件', '2   Enable JSX conversion'), x, end + 44, w, 20);
+      end = guideText(
+        g,
+        t(
+          '把 muser() 放在 react() 前面。链接本地包时，让 React 和 React DOM 解析到同一份依赖。',
+          'Place muser() before react(). Deduplicate React and React DOM when linking local packages.'
+        ),
+        x,
+        end + 79,
+        w
+      );
+      end = code(
+        g,
+        x,
+        end + 26,
+        w,
+        `import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import muser from 'vite-plugin-muser';
+
+export default defineConfig({
+  plugins: [muser(), react()],
+  resolve: { dedupe: ['react', 'react-dom'] },
+});`,
+        'vite.config.ts'
+      );
+      g.heading(t('3   用 JSX 写一个计数器', '3   Write a JSX counter'), x, end + 44, w, 20);
+      end = guideText(
+        g,
+        t(
+          '在 vite-env.d.ts 中引入下方类型声明。将计数器保存为 Counter.tsx，导入后在页面中使用 <Counter />。点按按钮即可触发 React 状态更新。',
+          'Add the type reference to vite-env.d.ts. Save Counter.tsx, import Counter and mount <Counter /> in your page. Tap the button to update React state.'
+        ),
+        x,
+        end + 79,
+        w
+      );
+      end = code(g, x, end + 26, w, '/// <reference types="vite-plugin-muser/client" />', 'vite-env.d.ts');
+    }
     if (section[1] === 'text') end = typography(g, x, end + 30, w, request);
     end = code(g, x, end + 36, w, section[5], section[6]);
     const note = (heading: string, text: string) => {
@@ -985,6 +1082,36 @@ new Muser([new Tile({
           'The site transfers separate layers. Each worker renders one frame at a time and hands an ImageBitmap to the main canvas for composition. Old bitmaps are closed and workers stop on navigation. Unsupported browsers and startup failures use the main thread.'
         )
       );
+    } else if (section[1] === 'react') {
+      note(
+        t('组件与边界', 'Supported components'),
+        t(
+          '也可以直接从 muser-react 导入 Canvas、View、Text、Button、Input、Select、Slider、Switch 和 Table，省去插件。给 Canvas 设置 worker 即可启用内置 Worker。外部 Context 通过 contexts={[ThemeContext]} 显式传入。宿主应用负责无障碍语义。',
+          'Without a plugin, import Canvas, View, Text, Button, Input, Select, Slider, Switch and Table from muser-react. Set worker on Canvas to use its bundled worker. Bridge outer providers with contexts={[ThemeContext]}. Supply accessibility semantics in the host.'
+        )
+      );
+      note(
+        t('迁移已有 JSX', 'Migrating existing JSX'),
+        t(
+          '插件只处理开头带 /* @muser */ 的文件。有 Canvas 时，只转换其内部的 div、span、p、button 和受控文本输入框。没有 Canvas 时，整个标记文件被视作画布子组件。支持内联样式、单行 Flex 容器和嵌套布局。依赖外部 CSS、DOM 引用或原生事件的部分请留在画布外。',
+          'Only files marked /* @muser */ opt in. Within Canvas, the plugin maps div, span, p, button and controlled text inputs. A marked file with no Canvas is a dedicated Canvas component. Use inline styles and nested single-line flex boxes. Keep DOM refs, browser events and stylesheet-driven content outside.'
+        )
+      );
+      note(
+        t('哪些工作交给 Worker？', 'What runs off-thread?'),
+        t(
+          'React 和事件回调留在主线程。Worker 接收变化的节点，完成布局、绘制和命中检测。输入框、选择器、滑块、开关和表格会让整张画布回到主线程。可单独拆分重绘频繁的画布。',
+          'React and callbacks stay on the main thread. A worker receives changed nodes, computes layout, paints and hit-tests. Input, Select, Slider, Switch and Table switch the entire canvas to the main thread. Separate heavy graphics into their own canvas.'
+        )
+      );
+      note(
+        t('在自己的设备上比较', 'Compare on your device'),
+        t(
+          '在 muser 根目录运行下方命令。基准每次修改 240 个格子中的一个，比较 React DOM、关闭缓存、开启缓存和 Worker 四种方式。主线程时间不包含 Worker 开销。',
+          'Run this at the muser root to change one of 240 tiles per step. Compare React DOM, uncached Canvas, cached Canvas and cached worker rendering. Main-thread time excludes worker work.'
+        )
+      );
+      end = code(g, x, end + 28, w, 'npm run bench --prefix examples/react', 'Shell');
     } else if (section[1] === 'text') {
       note(
         t('从点击到光标', 'From clicks to carets'),
@@ -1577,7 +1704,7 @@ canvas.addEventListener(
         mobileMenu = false;
         request();
       }
-      a?.run(e.clientX);
+      a?.run(e.clientX, e.clientY);
     }
   },
   true

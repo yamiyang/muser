@@ -28,7 +28,7 @@ jobs:
           CALLER: ${{ github.repository }}
           REVISION: ${{ github.sha }}
         run: |
-          for name in muser-ui muser-table muser-text; do
+          for name in muser-ui muser-table muser-text muser-layout muser-react vite-plugin-muser; do
             ref=master
             if [[ "$CALLER" == "yamiyang/$name" ]]; then ref="$REVISION"; fi
             git -C "packages/$name" fetch --depth 1 origin "$ref"
@@ -41,6 +41,9 @@ jobs:
           cache-dependency-path: |
             muser/package-lock.json
             muser/packages/package-lock.json
+            muser/packages/muser-react/package-lock.json
+            muser/packages/vite-plugin-muser/package-lock.json
+            muser/examples/react/package-lock.json
             muser/site/package-lock.json
             muser/lab/package-lock.json
             muser/test/visual/package-lock.json
@@ -65,7 +68,8 @@ jobs:
           mkdir -p public/blocks
           cp muser/examples/blocks/index.html public/blocks/
           cp muser/site/index.html public/
-          for repo in muser muser/packages/muser-ui muser/packages/muser-table muser/packages/muser-text; do
+          cp -R muser/examples/react/dist public/react
+          for repo in muser muser/packages/muser-ui muser/packages/muser-table muser/packages/muser-text muser/packages/muser-layout muser/packages/muser-react muser/packages/vite-plugin-muser; do
             echo "${repo##*/} $(git -C "$repo" rev-parse HEAD)"
           done > public/revisions.txt
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5

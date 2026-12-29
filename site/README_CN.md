@@ -2,11 +2,15 @@
 
 [English](README.md) · [中文官网](https://yamiyang.github.io/muser/?lang=zh) · [English site](https://yamiyang.github.io/muser/?lang=en)
 
-官网本身就是四个包一起工作的示例。站内可见内容由画布绘制。HTML 宿主管理滚动和视口，临时透明 textarea 接入浏览器文字编辑服务。画布文字对页面查找、搜索引擎索引和读屏支持有限，两种语言均另有 Markdown 文档。
+官网本身就是七个包一起工作的示例。站内可见内容由画布绘制。HTML 宿主管理滚动和视口，临时透明 textarea 接入浏览器文字编辑服务。画布文字对页面查找、搜索引擎索引和读屏支持有限，两种语言均另有 Markdown 文档。
 
 ## [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start)
 
 点空白格移动积木，点积木换色，再关闭缓存移动一次。棋盘有独立的 Muser 根组件，计数器记录绘制函数的执行次数，滚动和悬停不会影响实验。下方五步带你从源码安装到接入自己的项目。选好圆角和初始位置，点「复制 main.ts」就能带走改过的示例。
+
+## [接入 React](https://yamiyang.github.io/muser/?lang=zh#/docs/react)
+
+交互示例与独立的 Vite 应用运行[同一份 React 组件](../examples/react/Track.tsx)。打开这篇教程时才初始化 React，结果合成到官网画布。点击一列，开关缓存或切换线程，观察实际重绘的图层数。
 
 ## 首屏动效
 

@@ -102,7 +102,7 @@ test('all published TypeScript snippets typecheck against the actual package dec
     const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
     files.set(path.join(dir, name + '.ts'), source);
   }
-  for (const repo of ['.', 'packages/muser-ui', 'packages/muser-table', 'packages/muser-text']) {
+  for (const repo of ['.', 'packages/muser-ui', 'packages/muser-table', 'packages/muser-text', 'packages/muser-layout', 'packages/muser-react', 'packages/vite-plugin-muser']) {
     const base = path.join(root, repo);
     for (const file of ['README.md', 'README_CN.md']) {
       const markdown = readFileSync(path.join(base, file), 'utf8');
@@ -1240,4 +1240,36 @@ test('Offscreen worker and main thread render the same paragraph pixels', async 
     }
   }, script);
   assert.ok(result);
+});
+
+test('React guide renders live JSX in the site canvas, switches threads and releases its worker', async (t) => {
+  const p = await open(t, 'docs/react');
+  await painted(p, '离屏绘制');
+  await painted(p, '152');
+  assert.equal(await p.locator('canvas').count(), 1);
+  const [x, y] = await p.evaluate(() => window.labels.get('图层缓存'));
+  const [wx, wy] = await p.evaluate(() => window.labels.get('Worker'));
+  await click(p, x, y + 130);
+  await painted(p, '146');
+  await painted(p, '6');
+  const crop = () => p.screenshot({ clip: { x: x-22, y: y+89, width: 625, height: 145 } });
+  const original = await crop();
+  await click(p, wx, wy);
+  await painted(p, '主线程');
+  assert.ok(original.equals(await crop()));
+  await click(p, x, y);
+  await p.evaluate(() => {window.painted=[]});
+  await click(p, x, y + 130);
+  await painted(p,'152');
+  await painted(p,'0');
+  assert.ok(!original.equals(await crop()));
+  await click(p, wx, wy);
+  await painted(p, '离屏绘制');
+  await route(p,'docs/compose');
+  await painted(p, '在父组件中使用子组件');
+  assert.equal(p.workers().length,0);
+  await p.goto(url+'?lang=en#/docs/react');
+  await painted(p,'React on Canvas');
+  await painted(p,'Offscreen');
+  await painted(p,'Counter.tsx');
 });
