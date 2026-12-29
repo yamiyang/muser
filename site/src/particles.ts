@@ -4,14 +4,17 @@ type Point = { x: number; y: number; dx: number; dy: number; vx: number; vy: num
 type Ink = { color: string; size: number; points: Point[] };
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
+const spacing = (width: number, height: number) =>
+  Math.max(width < 640 ? 2.05 : 2.65, Math.sqrt((width * height) / 175000));
+
 export class ParticleField {
   private inks: Ink[] = [];
   private last = 0;
   private started = 0;
   private radius = 0;
   count = 0;
-  constructor(source: HTMLCanvasElement, width: number, height: number, dark: boolean) {
-    const step = Math.max(width < 640 ? 2.05 : 2.65, Math.sqrt((width * height) / 175000));
+  static sample(source: HTMLCanvasElement, width: number, height: number) {
+    const step = spacing(width, height);
     const nx = Math.ceil(width / step),
       ny = Math.ceil(height / step);
     const sample = document.createElement('canvas');
@@ -20,7 +23,12 @@ export class ParticleField {
     const c = sample.getContext('2d', { willReadFrequently: true })!;
     c.imageSmoothingQuality = 'high';
     c.drawImage(source, 0, 0, nx, ny);
-    const data = c.getImageData(0, 0, nx, ny).data;
+    return c.getImageData(0, 0, nx, ny);
+  }
+
+  constructor(pixels: ImageData, width: number, height: number, dark: boolean) {
+    const step = spacing(width, height);
+    const { width: nx, height: ny, data } = pixels;
     const inks = new Map<number, Ink>();
     const bg = dark ? [22, 22, 21] : [252, 251, 248];
     for (let y = 0; y < ny; y++)

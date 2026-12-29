@@ -1,3 +1,5 @@
+import { ParticleField } from './particles';
+import { RemoteLayer } from './remote';
 import { Tutorial, guideText } from './tutorial';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
@@ -77,6 +79,7 @@ function playPreview() {
   }, 220);
 }
 let entrance: Entrance | undefined;
+let started: number | undefined;
 let fan = 0;
 let fanTarget = 0;
 let opening = false;
@@ -84,6 +87,7 @@ function finishOpening() {
   if (!opening) return;
   opening = false;
   entrance = undefined;
+  introLayer.clear();
   request();
 }
 const request = () => {
@@ -93,6 +97,8 @@ const request = () => {
       site.init({ version: ++version });
     });
 };
+const sculptureLayer = new RemoteLayer('sculpture', canvas, request);
+const introLayer = new RemoteLayer('entrance', canvas, request);
 const lab = new CanvasLab(canvas, request, () => {
   stopPreview();
   UI.blurUI(canvas);
@@ -108,6 +114,8 @@ const go = (path: string) => {
 };
 let tutorial: Tutorial | undefined;
 function readRoute() {
+  sculptureLayer.clear();
+  localPreview = false;
   tutorial?.destroy();
   tutorial = undefined;
   stopPreview();
@@ -251,12 +259,17 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.arrow(x + w - 12, y, -Math.PI / 4, ink, 7);
   }
 }
+let localPreview = false;
 let artBounds = { x: 0, y: 0, w: 0, h: 0 };
 function scene(g: Pen, x: number, y: number, w: number, h: number) {
   artBounds = { x, y, w, h: h - 43 };
   if (y + h < 0 || y > innerHeight) return;
-  const landing = entrance?.landing(performance.now()) ?? 0;
-  draw(Sculpture, 'sculpture', { angle, form, dark: !!mode, density, hue, fan, landing }, x, y, w, h - 43);
+  const landing = opening && started !== undefined ? Entrance.landing(performance.now() - started) : 0;
+  const props = { angle, form, dark: !!mode, density, hue, fan, landing };
+  const renderer = localPreview ? 'local' : sculptureLayer.paint(g.c, x, y, w, h - 43, site.PR, props);
+  // First paint must be complete before sampling the page for the opening wave.
+  if (renderer !== 'worker') draw(Sculpture, 'sculpture', props, x, y, w, h - 43);
+  else if (lab.mode) lab.regions.push({ ...artBounds, label: 'sculpture' });
   const { p } = g;
   const by = y + h - 22;
   const start = x + w * 0.1;
@@ -287,6 +300,7 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
     g.circle(cx, by, 15.7, hot ? p.soft : p.bg);
     g.icon(icon, cx, by, hot ? p.accent : p.ink, 18);
   });
+  return renderer;
 }
 function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
@@ -725,6 +739,23 @@ npm run verify`,
     en ? TABLE_SOURCE.trim() : TABLE_SOURCE.trim().replace("'Stock'", "'库存'").replace("'en'", "'zh-CN'"),
   ],
   [
+    t('离屏渲染', 'Workers'),
+    'worker',
+    t('把画笔交给 Worker', 'Draw in a worker'),
+    t('拖动图形，再切换渲染方式。', 'Drag the stack and switch renderers.'),
+    t(
+      '首页叠层、开场动画和粒子场都用 WorkerBridge 绘制离屏图层。主线程负责输入与合成。暂停旋转后切换线程，比较同一角度的画面。',
+      'The homepage stack, opening wave and particles use WorkerBridge for offscreen layers. The main thread handles input and composition. Pause the stack to compare the same frame.'
+    ),
+    `import { WorkerBridge } from 'muser';
+
+const canvas = document.querySelector('canvas')!;
+const bridge = new WorkerBridge('./paint.js', { tile: canvas });
+bridge.render({ color: '#ef581e' });
+window.addEventListener('pagehide', () => bridge.destroy(), { once: true });`,
+    'main.ts',
+  ],
+  [
     t('测试', 'Testing'),
     'tests',
     t('逐像素回归测试', 'Pixel regression'),
@@ -823,12 +854,83 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.text(section[2], x, top + 8, mobile ? 28 : 36, p.ink, 680, 'left', sans, w);
     g.text(section[3], x, top + 60, 16, p.body, 450, 'left', sans, w);
     end = guideText(g, section[4], x, top + 109, w);
+    if (section[1] === 'worker') {
+      const top = end + 30,
+        height = Math.min(360, w + 12);
+      g.box(x, top, w, height + 62, 14, p.surface, p.line);
+      const span = Math.min(w, 535);
+      const result = scene(g, x + (w - span) / 2, top + 48, span, height);
+      const label =
+        result === 'worker'
+          ? t('Worker 渲染中', 'Worker active')
+          : result === 'loading'
+          ? t('Worker 启动中', 'Starting worker')
+          : t('主线程渲染', 'Main thread');
+      g.circle(x + 22, top + 27, 4, result === 'worker' ? p.accent : p.muted);
+      g.text(label, x + 35, top + 27, 14, p.ink, 560);
+      if (sculptureLayer.available) {
+        const toggle = localPreview ? t('启用 Worker', 'Use worker') : t('切到主线程', 'Use main thread');
+        const hot = g.action(x + w - 137, top + 6, 126, 42, toggle, () => {
+          localPreview = !localPreview;
+          sculptureLayer.clear();
+          request();
+        });
+        g.box(x + w - 135, top + 10, 120, 34, 9, hot ? p.pale : p.soft);
+        g.text(toggle, x + w - 75, top + 27, 13, hot ? p.accent : p.ink, 550, 'center');
+      }
+      end = guideText(
+        g,
+        t(
+          '先用一张独立画布试试。在页面加入 <canvas></canvas>，在获取绘图上下文之前，把画布以 tile 命名交给 WorkerBridge。下面的代码需要浏览器支持离屏画布。',
+          'Start with a dedicated <canvas></canvas>. Transfer it as tile before requesting any context. This minimal example needs offscreen canvas support.'
+        ),
+        x,
+        top + height + 101,
+        w
+      );
+    }
     end = code(g, x, end + 36, w, section[5], section[6]);
     const note = (heading: string, text: string) => {
       g.text(heading, x, end + 45, 19, p.ink, 640, 'left', sans, w);
       end = guideText(g, text, x, end + 82, w);
     };
-    if (section[1] === 'ecosystem') {
+    if (section[1] === 'worker') {
+      note(
+        t('在 Worker 里挂载组件', 'Mount a component in the worker'),
+        t(
+          '在 paint.ts 里用相同的名称绑定画布。将两个入口分别打包成 main.js 和 paint.js，通过本地 HTTP 服务打开页面，只在页面里引入 main.js。',
+          'Bind the same name in paint.ts. Bundle each entry as main.js and paint.js. Serve over HTTP and load only main.js from your HTML.'
+        )
+      );
+      end = code(
+        g,
+        x,
+        end + 28,
+        w,
+        `import { Element, Muser, type Brush } from 'muser';
+
+class Tile extends Element<{ color: string }> {
+  render() {
+    return ({ circleRect }: Brush) => {
+      circleRect([8, 8, 48, 48, 8], { fillStyle: this.props.color });
+    };
+  }
+}
+
+new Muser([new Tile({
+  canvas: 'tile', width: 64, height: 64, pixelRatio: 1, alpha: true
+})]);`,
+        'paint.ts'
+      );
+      end = code(g, x, end + 22, w, 'npx esbuild main.ts paint.ts --bundle --outdir=. --servedir=.', 'Shell');
+      note(
+        t('官网怎样合成整页', 'How the site composites a frame'),
+        t(
+          '官网交给 Worker 的是单独的图层。每次只提交一帧，Worker 返回 ImageBitmap，主画布合成后再画控件。图层替换时释放旧位图，切页时结束对应线程。浏览器不支持或启动失败时，官网改用主线程绘制。',
+          'The site transfers separate layers. Each worker renders one frame at a time and hands an ImageBitmap to the main canvas for composition. Old bitmaps are closed and workers stop on navigation. Unsupported browsers and startup failures use the main thread.'
+        )
+      );
+    } else if (section[1] === 'ecosystem') {
       note(
         t('接入应用', 'In your app'),
         t(
@@ -1232,9 +1334,30 @@ class Website extends Node<{ version: number }> {
         g.text(notice, w / 2, h - 56, 14, p.bg, 520, 'center', sans, ww - 20);
       }
       if (opening) {
-        entrance ??= new Entrance(canvas, w, h, bar);
-        if (entrance.paint(c, p.bg, performance.now())) request();
-        else finishOpening();
+        const now = performance.now();
+        started ??= now;
+        const time = now - started;
+        if (time >= Entrance.duration) finishOpening();
+        else {
+          const renderer = introLayer.paint(
+            c,
+            0,
+            0,
+            w,
+            h,
+            this.PR,
+            { kind: 'entrance', time, bg: p.bg },
+            () => ({ pixels: ParticleField.sample(canvas, w, h), bar })
+          );
+          if (renderer === 'local') {
+            entrance ??= new Entrance(ParticleField.sample(canvas, w, h), w, h, bar);
+            entrance.paint(c, p.bg, time);
+          } else if (renderer === 'loading') {
+            // Keep the header live and the initial wave visible during worker startup.
+            new Entrance(undefined, w, h, bar).paint(c, p.bg, time);
+          }
+          request();
+        }
       }
       if (lab.mode) lab.paint(g, w, h, this.PR, !!mode, bar);
       actions = g.actions;
@@ -1372,6 +1495,14 @@ window.addEventListener('keydown', (e) => {
     request();
   }
 });
+window.addEventListener('pagehide', () => {
+  finishOpening();
+  sculptureLayer.clear();
+  if (lab.mode) lab.close(true);
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) request();
+});
 window.addEventListener('hashchange', readRoute);
 window.addEventListener(
   'scroll',
@@ -1423,7 +1554,7 @@ function loop(now: number) {
     if (fan !== fanTarget) {
       fan += 0.21 * (fanTarget - fan);
       if (Math.abs(fan - fanTarget) < 0.002) fan = fanTarget;
-      request();
+      if (!sculptureLayer.advance({ fan })) request();
     }
     if (
       !opening &&
@@ -1435,7 +1566,7 @@ function loop(now: number) {
       artBounds.y < innerHeight
     ) {
       angle += Math.min(65, now - last) * 0.00033;
-      request();
+      if (!sculptureLayer.advance({ angle, fan })) request();
     }
     last = now;
   }

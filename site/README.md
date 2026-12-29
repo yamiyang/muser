@@ -24,6 +24,12 @@ Buttons change shade while pressed. A switch moves a single round thumb between 
 
 The six controls move together once on entry. Press a key or touch a control to interrupt. Preview values stay separate from saved edits. Reduced motion skips the sequence. The [browser suite](verify.mjs) freezes the clock, compares the tab highlight at 85 ms, reverses direction and checks that painting stops.
 
+## [Offscreen rendering](https://yamiyang.github.io/muser/?lang=en#/docs/worker)
+
+[WorkerBridge](src/remote.ts) sends separate canvases for the stack, opening wave and particle field to [workers](src/render.worker.ts). Each layer has at most one outstanding frame. The main thread samples the initial page, composites transferred ImageBitmaps and handles pointer, keyboard and IME input. Replaced bitmaps are closed and leaving a scene terminates its worker.
+
+Pause the stack in the guide and switch renderers to compare the same frame. The main canvas exposes layers that returned bitmaps via `data-workers`. Use `?worker=0` to force local rendering. Missing APIs, blocked workers and timeouts trigger a per-layer fallback.
+
 ## Canvas Lab
 
 Select the dots by the logo on any page. Use 1, 2 or 3 or select a tool in the dock. Exit with Escape or ×. The lab captures input while open to protect the underlying controls.

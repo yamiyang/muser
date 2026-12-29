@@ -1,3 +1,4 @@
+import { RemoteLayer } from './remote';
 import { Pen, mono, sans } from './design';
 import { ParticleField } from './particles';
 import { t } from './locale';
@@ -18,6 +19,7 @@ export function dotMark(g: Pen, x: number, y: number, ink: string) {
 export class CanvasLab {
   mode?: Mode;
   private field?: ParticleField;
+  private layer = new RemoteLayer('particles', this.canvas, this.request);
   private stamp = '';
   private buttons: Region[] = [];
   private pointer = { x: 0, y: 0 };
@@ -155,6 +157,8 @@ export class CanvasLab {
         y: innerHeight * (innerWidth > 990 ? 0.39 : 0.48),
       };
     }
+    this.layer.clear();
+    this.stamp = '';
     this.mode = mode;
     this.field = undefined;
     this.leaving = 0;
@@ -165,10 +169,17 @@ export class CanvasLab {
   }
   close(immediate = false) {
     this.held = false;
-    if (!immediate && this.mode === 'particles' && this.field && !reduced.matches && !this.leaving) {
+    if (
+      !immediate &&
+      this.mode === 'particles' &&
+      (this.field || this.layer.count) &&
+      !reduced.matches &&
+      !this.leaving
+    ) {
       this.leaving = performance.now();
     } else {
       this.mode = undefined;
+      this.layer.clear();
       const url = new URL(location.href);
       if (url.searchParams.has('lab')) {
         url.searchParams.delete('lab');
@@ -206,7 +217,7 @@ export class CanvasLab {
     }
     if (time - this.lastPaint >= 24) {
       this.lastPaint = time;
-      this.request();
+      if (!this.layer.advance({ time })) this.request();
     } else this.nextFrame = requestAnimationFrame(this.tick);
   };
 
@@ -217,7 +228,9 @@ export class CanvasLab {
     const { c, p } = g;
     const x = (this.pointer.x = clamp(this.pointer.x, 0, w - 1));
     const y = (this.pointer.y = clamp(this.pointer.y, 0, h - 1));
-    const regions = [...this.regions, ...g.actions].filter((r) => r.y < h && r.y + r.h > 0 && r.w > 1 && r.h > 1);
+    const regions = [...this.regions, ...g.actions].filter(
+      (r) => r.y < h && r.y + r.h > 0 && r.w > 1 && r.h > 1
+    );
     g.record = undefined;
     const target = regions
       .filter((r) => contains(r, x, y) && (y >= bar || r.y + r.h <= bar + 2))
@@ -229,17 +242,45 @@ export class CanvasLab {
     let hint = '';
     if (mode === 'particles') {
       const stamp = [scrollY, w, h, pr, dark].join('/');
-      if (!this.field || this.stamp !== stamp) {
+      if (this.stamp !== stamp) {
+        this.layer.clear();
+        this.field = undefined;
         this.stamp = stamp;
-        this.field = new ParticleField(this.canvas, w, h, dark);
+        this.lastPaint = now;
       }
       const fade = this.leaving ? clamp((now - this.leaving - 260) / 260, 0, 1) : 0;
       c.globalAlpha = 1 - fade;
-      c.fillStyle = p.bg;
-      c.fillRect(0, 0, w, h);
-      this.field.paint(c, now, x, y, this.pressed, reduced.matches, this.leaving);
+      const renderer = this.layer.paint(
+        c,
+        0,
+        0,
+        w,
+        h,
+        pr,
+        {
+          kind: 'particles',
+          time: this.lastPaint,
+          bg: p.bg,
+          x,
+          y,
+          pressed: this.pressed,
+          reduced: reduced.matches,
+          release: this.leaving,
+        },
+        () => ({ pixels: ParticleField.sample(this.canvas, w, h), dark })
+      );
+      if (renderer === 'local') {
+        this.field ??= new ParticleField(ParticleField.sample(this.canvas, w, h), w, h, dark);
+        c.fillStyle = p.bg;
+        c.fillRect(0, 0, w, h);
+        this.field.paint(c, now, x, y, this.pressed, reduced.matches, this.leaving);
+      }
       c.globalAlpha = 1;
-      hint = this.field.count.toLocaleString('en-US') + t(' 个粒子  ·  按住拖动', ' dots  ·  Drag to stir');
+      const count = this.field?.count ?? this.layer.count;
+      hint =
+        renderer === 'loading'
+          ? t('正在采样画面', 'Sampling the canvas')
+          : count.toLocaleString('en-US') + t(' 个粒子  ·  按住拖动', ' dots  ·  Drag to stir');
       if (!this.nextFrame && (!reduced.matches || this.leaving || this.pressed))
         this.nextFrame = requestAnimationFrame(this.tick);
     } else if (mode === 'lens') {

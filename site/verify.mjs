@@ -543,6 +543,135 @@ test('Canvas Lab supports deep links, mobile taps, English controls and exit', a
   await painted(p, 'GitHub ↗');
 });
 
+// Record transfers at the browser boundary, independently of the site's renderer status.
+function watchWorkers() {
+  window.framesDrawn = {};
+  window.workerPeak = 0;
+  window.Worker = class extends Worker {
+    constructor(url, options) {
+      super(url, options);
+      this.pending = 0;
+      this.kind = options.name;
+      this.addEventListener('message', ({ data }) => {
+        if (data.event !== 'frame') return;
+        this.pending--;
+        const { bitmap } = data.data;
+        if (bitmap instanceof ImageBitmap)
+          window.framesDrawn[this.kind] = {
+            width: bitmap.width,
+            height: bitmap.height,
+            time: this.time,
+            form: this.form,
+          };
+      });
+    }
+    postMessage(message, transfers) {
+      if (message.event === 'render') {
+        window.workerPeak = Math.max(window.workerPeak, ++this.pending);
+        this.time = message.data.time;
+        this.form = message.data.form;
+      }
+      return super.postMessage(message, transfers);
+    }
+  };
+}
+
+test('Offscreen sculpture matches local pixels, responds to input and releases its worker', async (t) => {
+  const p = await open(t, 'docs');
+  await p.addInitScript(watchWorkers);
+  await p.goto(url + '?lang=zh#/home');
+  await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 0);
+  await settle(p);
+  const clip = { x: 700, y: 116, width: 565, height: 438 };
+  const first = await p.screenshot({ clip });
+  await click(p, 1199, 580);
+  await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 1);
+  await settle(p);
+  assert.ok(!first.equals(await p.screenshot({ clip })));
+  await p.setViewportSize({ width: 1100, height: 800 });
+  await p.waitForFunction(() => window.framesDrawn['muser-sculpture'].width < 500);
+  await route(p, 'docs');
+  await p.waitForFunction(() => !document.querySelector('#site').dataset.workers);
+  await route(p, 'examples/studio');
+  await p.waitForFunction(() => document.querySelector('#site').dataset.workers === 'sculpture');
+  assert.equal(await p.evaluate(() => window.workerPeak), 1);
+  await p.setViewportSize({ width: 1360, height: 900 });
+  await p.goto(url + '?lang=zh&worker=0#/home');
+  await settle(p);
+  assert.equal(p.workers().length, 0);
+  assert.ok(first.equals(await p.screenshot({ clip })));
+});
+
+test('Worker guide switches renderers in place while keeping the paused stack unchanged', async (t) => {
+  const p = await open(t, 'docs/worker');
+  await painted(p, 'Worker 渲染中');
+  const stack = () => p.screenshot({ clip: { x: 580, y: 361, width: 435, height: 265 } });
+  const before = await stack();
+  const change = async (label) => {
+    const [x, y] = await p.evaluate((label) => window.labels.get(label), label);
+    await click(p, x, y);
+  };
+  await change('切到主线程');
+  await painted(p, '主线程渲染');
+  assert.ok(before.equals(await stack()));
+  assert.equal(p.workers().length, 0);
+  await change('启用 Worker');
+  await p.waitForFunction(() => document.querySelector('#site').dataset.workers === 'sculpture');
+  await settle(p);
+  assert.ok(before.equals(await stack()));
+  assert.equal(p.workers().length, 1);
+});
+
+test('Canvas Lab renders full-resolution particles off thread and discards them on exit', async (t) => {
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 740 },
+    deviceScaleFactor: 2,
+    reducedMotion: 'reduce',
+  });
+  t.after(() => p.close());
+  await p.addInitScript(watchWorkers);
+  await p.goto(url + '?lang=en#/docs');
+  await settle(p);
+  const before = await p.screenshot();
+  await p.keyboard.down('Space');
+  await p.waitForFunction(() => window.framesDrawn['muser-particles']?.width === 780);
+  await settle(p);
+  assert.equal(await p.evaluate(() => window.framesDrawn['muser-particles'].height), 1480);
+  const field = await p.screenshot();
+  await p.mouse.move(113, 342);
+  await p.mouse.down();
+  await p.mouse.move(207, 365, { steps: 8 });
+  await p.mouse.up();
+  await settle(p);
+  assert.ok(!field.equals(await p.screenshot()));
+  await p.keyboard.up('Space');
+  await settle(p);
+  assert.equal(await p.evaluate(() => window.workerPeak), 1);
+  assert.equal(p.workers().length, 0);
+  assert.ok(before.equals(await p.screenshot()));
+});
+
+test('Worker startup failure falls back without losing the visible canvas', async (t) => {
+  const p = await open(t, 'docs');
+  await p.addInitScript(() => {
+    window.Worker = class {
+      constructor() {
+        throw new Error('Worker unavailable');
+      }
+    };
+  });
+  await p.goto(url + '?lang=zh#/home');
+  await settle(p);
+  assert.ok((await ink(p, 700, 120, 560, 440)).orange > 28000);
+  await click(p, 1199, 580);
+  await painted(p, '波浪');
+  await p.keyboard.down('Space');
+  await p.waitForFunction(() => window.painted.some((s) => s.includes('个粒子')));
+  await p.keyboard.up('Space');
+  await click(p, 170, 510);
+  await painted(p, '移动积木，需要重画吗？');
+});
+
 // Advance the animation clock without sleeping. Chromium still schedules real
 // paints so these assertions exercise the published canvas, including its pixels.
 async function firstVisit(t, width = 1360, height = 900) {
@@ -559,6 +688,7 @@ async function firstVisit(t, width = 1360, height = 900) {
     await page.close();
     assert.deepEqual(errors, []);
   });
+  await page.addInitScript(watchWorkers);
   await page.addInitScript(() => {
     window.elapsed = 0;
     Object.defineProperty(performance, 'now', { value: () => 100 + window.elapsed });
@@ -593,9 +723,13 @@ test('First paint streams into a readable title and live stack, and the heading 
   const p = await firstVisit(t);
   const title = () => ink(p, 88, 205, 560, 190);
   const header = await ink(p, 88, 14, 124, 45);
+  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
+  await settle(p);
   const wave = await ink(p, 0, 80, 1360, 790);
   assert.ok(header.dark > 40 && wave.orange > 5000 && wave.dark < 30);
   await advance(p, 920);
+  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 920);
+  await settle(p);
   assert.ok((await title()).dark > 1400);
   await advance(p, 1800);
   const final = await title();
@@ -630,6 +764,8 @@ test('First paint streams into a readable title and live stack, and the heading 
 });
 test('Portrait entrance can be interrupted with the first tap or keystroke', async (t) => {
   const p = await firstVisit(t, 375, 812);
+  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
+  await settle(p);
   assert.ok((await ink(p, 0, 66, 375, 735)).orange > 1500);
   await p.touchscreen.tap(339, 32);
   await settle(p);

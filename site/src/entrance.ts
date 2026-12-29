@@ -28,15 +28,20 @@ function ribbon(u: number, v: number, time: number) {
 }
 
 export class Entrance {
-  private start?: number;
+  static readonly duration = 1680;
   private batches: Batch[] = [];
   private readonly portrait: boolean;
   private readonly scale: number;
-  private readonly duration = 1680;
-  constructor(canvas: HTMLCanvasElement, private width: number, private height: number, private header: number) {
+  constructor(
+    pixels: ImageData | undefined,
+    private width: number,
+    private height: number,
+    private header: number
+  ) {
     this.portrait = width < height;
     this.scale = Math.min(width, height, 960);
-    const field = new ParticleField(canvas, width, height, false);
+    if (!pixels) return;
+    const field = new ParticleField(pixels, width, height, false);
     let seed = 812;
     const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     field.forEachInk((color, size, points) => {
@@ -57,14 +62,13 @@ export class Entrance {
     });
   }
 
-  landing(now: number) {
+  static landing(elapsed: number) {
     // Start the stack's final turn when the leading pixels reach the artwork.
-    return this.start === undefined ? 0 : unit((now - this.start - 1020) / 650);
+    return unit((elapsed - 1020) / 650);
   }
 
-  paint(c: CanvasRenderingContext2D, background: string, now: number) {
-    this.start ??= now;
-    const time = unit((now - this.start) / this.duration);
+  paint(c: CanvasRenderingContext2D, background: string, elapsed: number) {
+    const time = unit(elapsed / Entrance.duration);
     if (time === 1) return false;
     const { width: w, height: h, portrait, scale, header } = this;
     c.save();
@@ -81,7 +85,8 @@ export class Entrance {
     c.fillStyle = mask;
     c.fillRect(0, header, w, h - header);
     const reach = portrait ? 0.9 : 1;
-    const ribbonY = (u: number, v: number) => header + (h - header) * (0.5 + reach * (ribbon(u, v, time) - 0.5));
+    const ribbonY = (u: number, v: number) =>
+      header + (h - header) * (0.5 + reach * (ribbon(u, v, time) - 0.5));
     const fade = unit(1 - time / 0.66);
     if (fade > 0) {
       const ink = c.createLinearGradient(0, 0, w, 0);
