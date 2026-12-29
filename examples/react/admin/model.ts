@@ -1,3 +1,4 @@
+import { catalog, sales, dates, labels, stockStatus } from './data';
 import type { Page } from './scene';
 
 export type Status = 'pending' | 'shipped' | 'delivered' | 'refunded';
@@ -49,8 +50,6 @@ export interface Filter {
   label: string;
   count: number;
 }
-
-import { catalog, sales, dates, labels, stockStatus } from './data';
 
 function summarize(orders: Order[], range: 7 | 30, en: boolean): Overview {
   const n = range * 2;
@@ -108,7 +107,7 @@ const statuses = ['pending', 'shipped', 'delivered', 'refunded'] as const;
 const availability = ['low', 'out', 'healthy'] as const;
 
 function numeric(row: Row, field: Sort): number {
-  if (row.kind === 'order') return field === 'amount' ? row.amount : Number(row.id.slice(4));
+  if (row.kind === 'order') return row.amount;
   return field === 'price' ? row.price : row.stock;
 }
 
@@ -132,11 +131,14 @@ export class Model {
   detail: Row | null = null;
 
   private skus: SKU[];
-  private orders: Order[];
+  private salesRows?: Order[];
   private names: ReturnType<typeof labels>;
   private windows = new Map<number, Overview>();
   private view?: Row[];
-  private facets?: Filter[];
+  // Only validated filters and sort directions are keys. At most two
+  // references per row per sort (whole dataset + its one status bucket).
+  private lists = new Map<string, Row[]>();
+  private facets = new Map<Row[], Filter[]>();
   private searchIndex = new WeakMap<Row, string>();
   private capacity = 1;
   private writes = 0;
@@ -145,7 +147,10 @@ export class Model {
   constructor(public page: Page = 'overview', readonly en = false) {
     this.names = labels(en);
     this.skus = catalog(en);
-    this.orders = sales(en, this.skus);
+  }
+  private get orders() {
+    // Stock can be opened and edited independently of the order ledger.
+    return (this.salesRows ??= sales(this.en, this.skus));
   }
   get overview() {
     let value = this.windows.get(this.range);
@@ -163,23 +168,36 @@ export class Model {
   }
   // Facets describe the whole dataset, independent of search or active tab.
   get filters(): Filter[] {
-    if (!this.facets) {
+    const source = this.source;
+    let facets = this.facets.get(source);
+    if (!facets) {
       const options = this.page === 'inventory' ? availability : statuses;
       const counts: Record<string, number> = {};
-      for (const row of this.source) counts[row.status] = (counts[row.status] ?? 0) + 1;
-      this.facets = [
-        { id: 'all', label: this.names.all, count: this.total },
+      for (const row of source) counts[row.status] = (counts[row.status] ?? 0) + 1;
+      facets = [
+        { id: 'all', label: this.names.all, count: source.length },
         ...options.map((id) => ({ id, label: this.names[id], count: counts[id] ?? 0 })),
       ];
+      this.facets.set(source, facets);
     }
-    return this.facets;
+    return facets;
   }
   get rows(): Row[] {
     if (this.page === 'overview') return this.overview.recent;
     if (this.view) return this.view;
-    let list = this.source;
-    if (this.filter !== 'all') list = list.filter((row) => row.status === this.filter);
+    const field = this.sort;
+    const key = this.page + '/' + this.filter + '/' + field + '/' + this.desc;
+    let list = this.lists.get(key);
     const needle = this.query.trim().toLowerCase();
+    if (list && !needle) return (this.view = list);
+
+    // Reuse a sorted tab for searches. On a cache miss, search before
+    // sorting so a sparse query never requires sorting the entire ledger.
+    const sorted = !!list;
+    if (!list) {
+      list = this.source;
+      if (this.filter !== 'all') list = list.filter((row) => row.status === this.filter);
+    }
     if (needle) {
       list = list.filter((row) => {
         let text = this.searchIndex.get(row);
@@ -190,14 +208,19 @@ export class Model {
         return text.includes(needle);
       });
     }
-    const field = this.sort;
-    if (field) {
-      if (list === this.source) list = list.slice();
-      const dir = this.desc ? -1 : 1;
-      list.sort((a, b) => dir * (numeric(a, field) - numeric(b, field)));
+    if (field && !sorted) {
+      // Orders are generated newest first, with descending ID as the tie breaker.
+      if (field === 'date') {
+        if (!this.desc) list = list.slice().reverse();
+      } else {
+        if (list === this.source) list = list.slice();
+        const dir = this.desc ? -1 : 1;
+        list.sort((a, b) => dir * (numeric(a, field) - numeric(b, field)));
+      }
     }
-    this.view = list;
-    return list;
+    // Never retain a history of free-text queries.
+    if (!needle) this.lists.set(key, list);
+    return (this.view = list);
   }
   private clamp(offset: number) {
     return Math.max(0, Math.min(this.rows.length - this.capacity, offset));
@@ -215,7 +238,9 @@ export class Model {
   private finish(change: [string, string | number]) {
     this.writes++;
     this.lastChange = change;
-    this.facets = this.view = undefined;
+    this.facets.delete(this.source);
+    this.lists.clear();
+    this.view = undefined;
     this.detail = null;
     this.offset = this.clamp(this.offset);
   }
@@ -232,7 +257,6 @@ export class Model {
           this.query = '';
           this.sort = null;
           this.desc = true;
-          this.facets = undefined;
           this.resetView();
         }
         break;

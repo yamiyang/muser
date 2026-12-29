@@ -208,6 +208,13 @@ export function sales(en: boolean, skus: SKU[]): Order[] {
   const channels = en
     ? ['Web store', 'WeChat', 'Tmall', 'Retail']
     : ['品牌官网', '微信小程序', '天猫旗舰店', '线下门店'];
+  // Each generated customer name and time of day can appear many times.
+  // Share their strings instead of concatenating them for each record.
+  const customers = surnames.map((last) => names.map((first) => (en ? first + ' ' + last : last + first)));
+  const times = Array.from(
+    { length: 24 * 60 },
+    (_, minute) => ' ' + digits[Math.floor(minute / 60)] + ':' + digits[minute % 60]
+  );
   const orders = new Array<Order>(orderCount);
   let cursor = 0;
   let total = 0;
@@ -220,11 +227,9 @@ export function sales(en: boolean, skus: SKU[]): Order[] {
     while (cursor < end) {
       const i = cursor++;
       const minute = Math.max(0, 8 * 60 + Math.floor(((end - i - 1) * span) / (end - start)) - pick(3));
-      const date = dates[day] + ' ' + digits[Math.floor(minute / 60)] + ':' + digits[minute % 60];
+      const date = dates[day] + times[minute];
       const sku = skus[pick(skus.length)];
-      const last = surnames[pick(surnames.length)];
-      const first = names[pick(names.length)];
-      const customer = en ? first + ' ' + last : last + first;
+      const customer = customers[pick(surnames.length)][pick(names.length)];
       const source = pick(100);
       const channel = channels[source < 45 ? 0 : source < 72 ? 1 : source < 90 ? 2 : 3];
       const quantity = pick(5) === 0 ? 2 + pick(3) : 1;

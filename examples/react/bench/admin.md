@@ -10,7 +10,8 @@ Use Node 22.12+ and npm 10. Run `npm run setup` once after cloning. Close other 
 
 ```sh
 npm run build --prefix examples/react
-npm run bench:admin --prefix examples/react -- --rounds=8 --steps=8 --out=dist/results.json
+npm run bench:admin --prefix examples/react -- --rounds=12 --steps=6 --out=dist/main.json
+npm run bench:admin --prefix examples/react -- --scroll --rounds=12 --warmup=12 --steps=80 --out=dist/scroll.json
 ```
 
 Paths are relative to `examples/react`. Save the JSON outside `dist` before rebuilding. Use `--page=orders` for one page or `--dist=../previous-build` for a saved build containing the `admin` directory. A smoke test uses `--rounds=1 --steps=1`. Avoid drawing performance conclusions from a smoke test.
@@ -24,6 +25,15 @@ Paths are relative to `examples/react`. Save the JSON outside `dist` before rebu
 Each round opens both versions of each page in fresh browser contexts, one at a time. Page order rotates. The renderer that runs first alternates on each page. Choose an even round count for balance. A loopback server precompresses production HTML and JS with gzip at level 6. Headless Chromium uses a 1440 × 900 viewport at DPR 1, a cold HTTP cache per page and one shared browser process. This measures a local page load. Network distance, browser startup and backend latency are outside the scenario.
 
 Each page runs one unmeasured cycle by default (`--warmup`), then `--steps` measured cycles. The harness dispatches the same application actions, waits for one commit and a rendering opportunity per action and checks matching business snapshots before warmup, after each action of its first cycle and after measurement. A missing commit, failed resource, page exception or state mismatch fails the run. Screenshot comparisons and actual pointer tests run separately.
+
+### What is optimized
+
+- Both apps share an in-memory store, text and box positions, vector paths and a viewport-sized pool of rows. Both generate identical fixtures locally. Inventory loads the order ledger only on demand. Filters and sort orders cache references, and a shipment or receipt invalidates affected data.
+- React DOM uses a production root, ordinary HTML text and boxes, and SVG for charts and icons. Unchanged React elements and style objects survive each update. A row moving through the window keeps its existing labels.
+- Muser retains native `Element` surfaces, reuses row pixels on scroll and sends eligible changes directly to the root. The scrollbar occupies a separate strip. Browsers supply the same invisible keyboard and IME bridge to both front ends.
+- `--scroll` advances through records without wraparound. The commands above give each renderer 12 untimed rows and 80 distinct measured rows per run. Run `npm test --prefix examples/react` to check real input, row reuse, screenshots, the paired viewer and the measurement harness.
+
+Both layouts target desktop use at 1,180 × 768 or larger. The paired viewer scales two live instances and links their actions. Its optional four-round reload uses normal browser caches and a frame-task proxy. It cannot reproduce standalone FCP or CPU timing. The built-in charts record a specific local Chromium run. To update that snapshot after measuring a new production build, run `node bench/admin-report.mjs dist/main.json dist/scroll.json` from `examples/react` and then rebuild. Preserve the raw measurements first.
 
 ## Read the JSON
 
@@ -52,3 +62,10 @@ After each commit, a `requestAnimationFrame` callback posts a `MessageChannel` t
 - `first.taskMs` 是加载到首屏观测结束的主线程任务时间。`updates.taskMs` 是测量循环中单次操作的平均主线程任务时间。计入浏览器主线程渲染和基准自身的少量工作，未计入 GPU 等线程。脚本、编译、布局和样式分项可能重叠。
 - `samples` 记录各业务动作从调用到提交及帧任务的耗时，未计入设备输入等待和命中检测。`first.jsBytes` 与 `first.gzipJSBytes` 分别是脚本原始字节数与压缩传输字节数。
 - `trials` 保留原始轮次，`summary` 按页面和渲染方式汇总。首屏和主线程均值按轮次统计，交互按动作 ID 合并，排序按钮的两个方向计入同一动作。每项包含样本数、中位数和 P95。少于 20 个样本时 P95 等于最大值。
+
+### 两端的优化与复测
+
+- 两端共用模拟数据和布局坐标。独立页面面向桌面，最小工作区 1,180 × 768。站内对比页把两套真实应用缩放到同一视口并联动操作。两边都使用隐藏的键盘与输入法桥接，模拟发货和入库只影响当前会话。
+- 两端都按需加载订单数据，按枚举条件缓存筛选、排序结果，写入后失效。React DOM 复用未变化的 JSX、样式和现有行元素，文字使用 HTML，图标和图表使用 SVG。纯 Muser 复用子图层，未被遮挡时直接写入根画布，滚动条与行分开绘制。
+- 第二条基准命令逐行滚动，预热 12 行，再测 80 条不同的新记录。两种模式都只保留可视行。运行 `npm test --prefix examples/react` 可核验实际点击、输入、行复用、截图、联动和测量流程。
+- 页面内的本机复测交替重载四轮，使用浏览器现有缓存，显示提交后帧任务的时间。独立图表使用上面两条命令测得的特定环境数据。要更新图表，先保留两份原始 JSON，再在 `examples/react` 下运行 `node bench/admin-report.mjs dist/main.json dist/scroll.json` 并重新构建。

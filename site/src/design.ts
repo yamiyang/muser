@@ -159,6 +159,7 @@ export class Pen {
     c.lineCap = 'round';
     c.lineJoin = 'round';
     const paths: Record<string, string> = {
+      store: 'M-9 -4 L-7 -9 H7 L9 -4 V-2 Q6 2 3 -2 Q0 2 -3 -2 Q-6 2 -9 -2 Z M-7 0 V9 H7 V0 M-2 9 V4 H2 V9',
       grid: 'M-10 -10 h7 v7 h-7 Z M3 -10 h7 v7 h-7 Z M-10 3 h7 v7 h-7 Z M3 3 h7 v7 h-7 Z',
       menu: 'M-9 -5 H9 M-9 1 H9 M-9 7 H9',
       close: 'M-7 -7 L7 7 M-7 7 L7 -7',

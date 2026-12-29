@@ -1294,3 +1294,21 @@ test('home opens the three-way rendering comparison with the current language', 
   assert.equal(href.searchParams.get('compare'), '1');
   assert.equal(href.searchParams.get('lang'), 'zh');
 });
+
+test('home opens the linked operations dashboards in the selected language', async (t) => {
+  const p = await open(t);
+  await painted(p, '管理端对比');
+  await p.evaluate(() => {
+    window.open = (href) => { window.opened = href; };
+  });
+  const pos = () => p.evaluate(() => window.labels.get('管理端对比'));
+  const [, y] = await pos();
+  await p.mouse.move(200, 440);
+  await p.mouse.wheel(0, y - 440);
+  await p.waitForFunction(() => window.labels.get('管理端对比')[1] < innerHeight - 10);
+  await settle(p);
+  await click(p, ...await pos());
+  const href = new URL(await p.evaluate(() => window.opened));
+  assert.ok(href.pathname.endsWith('/react/admin/'));
+  assert.equal(href.searchParams.get('lang'), 'zh');
+});

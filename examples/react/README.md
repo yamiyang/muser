@@ -1,6 +1,8 @@
 # React × Muser
 
-[English tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/react) · [中文教程](https://yamiyang.github.io/muser/?lang=zh#/docs/react) · [Live example](https://yamiyang.github.io/muser/react/) · [Three-way comparison](https://yamiyang.github.io/muser/react/?compare=1&lang=en) · [2,400 tiles](https://yamiyang.github.io/muser/react/?compare=1&size=2400&lang=en) · [Benchmarks](bench/README.md)
+[English tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/react) · [中文教程](https://yamiyang.github.io/muser/?lang=zh#/docs/react) · [Live example](https://yamiyang.github.io/muser/react/) · [Three-way comparison](https://yamiyang.github.io/muser/react/?compare=1&lang=en) · [2,400 tiles](https://yamiyang.github.io/muser/react/?compare=1&size=2400&lang=en) · [Store comparison](https://yamiyang.github.io/muser/react/admin/?lang=en) · [Benchmarks](bench/README.md)
+
+[管理端同屏对比](https://yamiyang.github.io/muser/react/admin/?lang=zh) · [独立基准 / Benchmark guide](bench/admin.md)
 
 From the Muser root, use Node 22.12+ and npm 10. This source preview targets React 19.3. The [Vite entry](main.tsx) keeps the surrounding page in React DOM and mounts [the mixer](Track.tsx) inside one Muser canvas. [Counter.tsx](Counter.tsx) is the minimal opt-in example. [NativeGrid.ts](NativeGrid.ts) implements the same board directly in Muser.
 

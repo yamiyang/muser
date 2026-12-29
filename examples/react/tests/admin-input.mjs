@@ -1,0 +1,242 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const remote = process.env.MUSER_REACT_URL;
+
+test(
+  'Production benchmark exercises all three screens and commits each action',
+  { skip: !!remote },
+  async () => {
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      'bench/admin.mjs',
+      '--rounds=1',
+      '--steps=1',
+    ]);
+    for (const page of ['overview', 'orders', 'inventory']) {
+      for (const mode of ['dom', 'muser'])
+        assert.ok(
+          stdout.split('\n').some((line) => line.includes(page) && line.includes(mode)),
+          page + ' ' + mode
+        );
+    }
+  }
+);
+
+for (const mode of ['dom', 'muser'])
+  test('Forma ' + mode + ' handles real pointer, keyboard, wheel and resize events', async (t) => {
+    const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
+    t.after(() => server?.close());
+    const browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(9000);
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    t.after(async () => {
+      await browser.close();
+      assert.deepEqual(errors, []);
+    });
+    await page.goto(
+      new URL('admin/' + mode + '.html?page=overview&lang=zh', remote ?? server.resolvedUrls.local[0]).href
+    );
+    await page.waitForFunction(() => window.admin?.revision > 0);
+    const state = () => page.evaluate(() => window.admin.snapshot());
+    async function point(id) {
+      const box = await page.evaluate((key) => window.admin.hit(key), id);
+      assert.ok(box, 'Missing active target ' + id);
+      return [box.x + box.w / 2, box.y + box.h / 2];
+    }
+    async function update(send) {
+      const previous = await page.evaluate(() => window.admin.revision);
+      await send();
+      await page.waitForFunction((n) => window.admin.revision > n, previous);
+      return state();
+    }
+    const click = async (id) => {
+      const [x, y] = await point(id);
+      return update(() => page.mouse.click(x, y));
+    };
+    const key = (k) => update(() => page.keyboard.press(k));
+    const overview = await state();
+    assert.equal(overview.page, 'overview');
+    assert.equal((await click('range:7')).range, 7);
+    const chart = await point('chart');
+    await update(() => page.mouse.move(...chart));
+    assert.equal(await page.locator('#app').evaluate((el) => el.style.cursor), 'crosshair');
+    await update(() => page.mouse.move(8, 8));
+    assert.deepEqual((await click('range:30')).metrics, overview.metrics);
+
+    const orders = await click('nav:orders');
+    assert.equal(orders.total, 10000);
+    assert.equal(new URL(page.url()).searchParams.get('page'), 'orders');
+    const pending = await click('filter:pending');
+    assert.ok(pending.filtered < orders.total && pending.filtered > 100);
+    assert.ok(pending.visible.every((r) => r[1] === 'pending'));
+    await click('focus');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
+    const matches = await update(() => page.keyboard.insertText('林'));
+    assert.equal(matches.query, '林');
+    assert.ok(matches.filtered > 0 && matches.filtered < pending.filtered);
+    assert.equal((await key('Backspace')).filtered, pending.filtered);
+    await update(() => page.keyboard.insertText('林'));
+    assert.equal((await key('Escape')).query, '');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'app');
+
+    const sorted = await click('sort:amount');
+    assert.ok(sorted.visible.every((r, i, a) => !i || r[2] <= a[i - 1][2]));
+    await page.mouse.move(...(await point('open:1')));
+    assert.equal((await update(() => page.mouse.wheel(0, 240))).offset, 5);
+    const end = await key('End');
+    assert.equal(end.offset + end.visible.length, end.filtered);
+    const top = await key('Home');
+    assert.equal(top.offset, 0);
+    const id = top.visible[0][0];
+    assert.equal((await click('open:0')).detail, id);
+    assert.equal((await key('Escape')).detail, null);
+    await click('open:0');
+    const shipped = await click('ship');
+    assert.equal(shipped.detail, null);
+    assert.deepEqual(shipped.lastChange, [id, 'shipped']);
+    assert.equal(shipped.filtered, pending.filtered - 1);
+
+    const inventory = await click('nav:inventory');
+    assert.equal(inventory.total, 1200);
+    const smaller = await update(() => page.setViewportSize({ width: 1200, height: 780 }));
+    assert.ok(smaller.visible.length < inventory.visible.length);
+    assert.deepEqual(smaller.visible[0], inventory.visible[0]);
+    const low = await click('filter:low');
+    const [sku, status, stock] = low.visible[0];
+    assert.equal(status, 'low');
+    await click('open:0');
+    await click('close');
+    assert.equal((await click('open:0')).detail, sku);
+    const received = await click('restock');
+    assert.deepEqual(received.lastChange, [sku, stock + 50]);
+    assert.equal(received.writes, 2);
+    assert.equal(received.filtered, low.filtered - 1);
+    const exportAt = await point('export');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.mouse.click(...exportAt)]);
+    assert.equal(download.suggestedFilename(), 'Forma-inventory.csv');
+    const csv = await readFile(await download.path(), 'utf8');
+    assert.equal(csv.trim().split(/\r?\n/).length, received.filtered + 1);
+    assert.ok(!csv.includes(sku));
+  });
+
+test('Scrolling one line retains visible DOM labels and repaints only the incoming Muser row', async (t) => {
+  const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    await server?.close();
+  });
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  p.setDefaultTimeout(10000);
+  for (const mode of ['dom', 'muser']) {
+    await p.goto(new URL('admin/' + mode + '.html?page=orders', remote ?? server.resolvedUrls.local[0]).href);
+    await p.waitForFunction(() => window.admin?.revision === 1);
+    const proof = await p.evaluate(async (mode) => {
+      const api = window.admin;
+      const first = api.snapshot().visible;
+      const changed = new Set();
+      const restores = [];
+      if (mode === 'muser') {
+        for (const ctor of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
+          const fill = ctor.prototype.fillText;
+          ctor.prototype.fillText = function (text, ...rest) {
+            if (text.startsWith('#FM-')) changed.add(text);
+            return fill.call(this, text, ...rest);
+          };
+          restores.push(() => (ctor.prototype.fillText = fill));
+        }
+      }
+      const labels = Array.from(document.querySelectorAll('span'))
+        .filter((el) => el.textContent.startsWith('#FM-'))
+        .map((el) => [el, el.textContent]);
+      const done = new Promise((ok) => window.addEventListener('admin:commit', ok, { once: true }));
+      api.act('scroll:1');
+      await done;
+      for (const f of restores) f();
+      return {
+        first,
+        last: api.snapshot().visible,
+        changed: [...changed],
+        kept: labels.filter(([el, text]) => el.isConnected && el.textContent === text).length,
+      };
+    }, mode);
+    assert.ok(proof.first.length > 5);
+    assert.deepEqual(proof.first.slice(1), proof.last.slice(0, -1));
+    if (mode === 'dom') assert.equal(proof.kept, proof.first.length - 1);
+    else assert.deepEqual(proof.changed, [proof.last.at(-1)[0]]);
+  }
+});
+
+test('Live admin lab mirrors both directions, compares visually and reruns real frames', async (t) => {
+  const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
+  const browser = await chromium.launch();
+  const errors = [];
+  t.after(async () => {
+    await browser.close();
+    await server?.close();
+    assert.deepEqual(errors, []);
+  });
+  const p = await browser.newPage({ viewport: { width: 1360, height: 960 }, reducedMotion: 'reduce' });
+  p.setDefaultTimeout(15000);
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(new URL('admin/?lang=zh&page=orders', remote ?? server.resolvedUrls.local[0]).href);
+  await p.waitForSelector('#run:enabled');
+  assert.equal(await p.locator('.metric').count(), 5);
+  async function paired(id, engine, target) {
+    const { x, y } = await p.evaluate(
+      ({ id, engine }) => {
+        const frame = document.getElementById(engine);
+        const box = frame.getBoundingClientRect();
+        const h = frame.contentWindow.admin.hit(id);
+        return {
+          x: box.x + ((h.x + h.w / 2) * box.width) / 1440,
+          y: box.y + ((h.y + h.h / 2) * box.height) / 900,
+        };
+      },
+      { id, engine }
+    );
+    await p.mouse.click(x, y);
+    await p.waitForFunction(
+      (target) =>
+        Array.from(document.querySelectorAll('iframe')).every((f) => {
+          const state = f.contentWindow.admin.snapshot();
+          return Object.entries(target).every(([key, v]) => state[key] === v);
+        }),
+      target
+    );
+    const [a, b] = await p.evaluate(() =>
+      Array.from(document.querySelectorAll('iframe'), (f) => f.contentWindow.admin.snapshot())
+    );
+    assert.deepEqual(a, b);
+  }
+  await paired('filter:pending', 'dom', { filter: 'pending' });
+  await paired('sort:amount', 'muser', { sort: 'amount' });
+  await paired('nav:inventory', 'dom', { page: 'inventory' });
+  await paired('filter:low', 'muser', { filter: 'low' });
+  assert.match(await p.locator('#open-muser').getAttribute('href'), /page=inventory/);
+  await p.click('[data-value=wipe]');
+  await p.locator('#handle').press('ArrowRight');
+  assert.equal(await p.locator('#handle').getAttribute('aria-valuenow'), '53');
+  const sizes = await p.evaluate(() =>
+    Array.from(document.querySelectorAll('iframe'), (f) => f.getBoundingClientRect().toJSON())
+  );
+  assert.deepEqual(sizes[0], sizes[1]);
+  await p.click('[data-value=side]');
+  await p.click('[data-value=overview]');
+  assert.equal(await p.locator('.metric').count(), 4);
+  await p.click('#run');
+  await p.waitForSelector('#local:visible', { timeout: 45000 });
+  assert.match(await p.textContent('#local'), /React DOM [\d.]+ ms.*Muser [\d.]+ ms/);
+  await p.setViewportSize({ width: 375, height: 860 });
+  await p.click('#language');
+  await p.waitForSelector('#run:enabled');
+  assert.equal(await p.locator('html').getAttribute('lang'), 'en');
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});

@@ -458,6 +458,12 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
   if (d.key === 'Slider')
     g.text(String(values.get('Slider')) + '%', x + w - 28, y + 149, 12, p.muted, 500, 'right', mono);
 }
+function compareAdmin() {
+  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/muser/' : location.href;
+  const href = new URL('react/admin/', base);
+  href.searchParams.set('lang', en ? 'en' : 'zh');
+  external(href.href);
+}
 function compareReact() {
   const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/muser/' : location.href;
   const href = new URL('react/', base);
@@ -507,6 +513,14 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   }
   preview(
     next,
+    'store',
+    t('同一个管理端，两种渲染', 'One store, two renderers'),
+    t('同步处理订单，对照 React DOM 和纯 Muser 的首屏与交互耗时。', 'Compare React DOM and pure Muser on the same store.'),
+    t('管理端对比', 'Compare apps'),
+    compareAdmin
+  );
+  preview(
+    next + height + gap,
     'grid',
     t('同一组数据，三种渲染方式', 'One grid, three renderers'),
     t('React DOM、React + Muser、纯 Muser', 'React DOM, React + Muser and pure Muser'),
@@ -514,14 +528,14 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     compareReact
   );
   preview(
-    next + height + gap,
+    next + 2 * (height + gap),
     'layers',
     t('同一张画布，十万行数据', '100,000 rows. One canvas.'),
     t('连续滚动十万行，看看画布实际绘制了几行。', 'Scroll to see how many rows get painted.'),
     t('打开示例', 'Try the table'),
     () => go('examples/table')
   );
-  return next + height * 2 + gap + (mobile ? 30 : 40);
+  return next + height * 3 + gap * 2 + (mobile ? 30 : 40);
 }
 function title(g: Pen, x: number, y: number, w: number, name: string, sub: string, mobile: boolean) {
   g.text(name, x, y + 60, mobile ? 33 : 44, g.p.ink, 690);
@@ -1143,6 +1157,25 @@ new Muser([new Tile({
         end + 28,
         w,
         'npm run bench --prefix examples/react -- --size=2400 --tiles=24 --compare',
+        'Shell'
+      );
+      g.button(x, end + 30, 206, t('管理端对比', 'Compare store apps'), compareAdmin);
+      end = guideText(
+        g,
+        t(
+          '打开订单管理，选择待发货，按实付金额排序，点击第一行确认发货。左右两边同步执行，拖动分界线检查文字与图标是否对齐。独立测试会轮换启动顺序，在空缓存页面测量首次内容绘制和主线程耗时。连续滚动测试每次只显示一条新记录。',
+          'In Orders, filter pending orders, sort by amount and ship the first order. Both views update together. Drag the divider to check labels and icons. The standalone test alternates launch order and measures first contentful paint and main-thread time on pages with empty caches. Each scroll exposes one new row.'
+        ),
+        x,
+        end + 104,
+        w
+      );
+      end = code(
+        g,
+        x,
+        end + 28,
+        w,
+        'npm run build --prefix examples/react\nnpm run bench:admin --prefix examples/react -- --rounds=12 --steps=6\nnpm run bench:admin --prefix examples/react -- --scroll --rounds=12 --warmup=12 --steps=80',
         'Shell'
       );
     } else if (section[1] === 'text') {

@@ -14,6 +14,16 @@ function path(d: string) {
 
 // Match the alphabetic baseline of the DOM's centered line box. Measure each
 // font once, not every label, and keep clipping independent of text scaling.
+const fonts = new Map<number, string>();
+function fontName(size: number, bold = false) {
+  const key = bold ? -size : size;
+  let name = fonts.get(key);
+  if (!name) {
+    name = (bold ? '700 ' : '400 ') + size + 'px ' + family;
+    fonts.set(key, name);
+  }
+  return name;
+}
 const baselines = new Map<string, number>();
 function baseline(ctx: CanvasRenderingContext2D, font: string) {
   let offset = baselines.get(font);
@@ -36,7 +46,7 @@ function paint(ctx: CanvasRenderingContext2D, panel: Panel, ratio: number) {
   for (const item of panel.items) {
     const { x, y } = item;
     if (item.kind === 'text') {
-      const next = (item.bold ? '700 ' : '400 ') + item.size + 'px ' + family;
+      const next = fontName(item.size, item.bold);
       if (next !== font) ctx.font = font = next;
       const align = item.align ?? 'left';
       ctx.textAlign = align;
@@ -115,6 +125,8 @@ export const mount: Mount = (host, width, height, ratio) => {
   host.replaceChildren(canvas);
   const root = new Dashboard({ canvas, width, height, pixelRatio: ratio, backgroundColor: '#f6f7f9' });
   const app = new Muser([root]);
+  // Retain the closed detail surface for the next record, at most one drawer.
+  // It is absent from the root placements while closed and is destroyed with the root.
   let previous: Panel[] | undefined;
   return {
     render(panels, done) {
@@ -129,15 +141,17 @@ export const mount: Mount = (host, width, height, ratio) => {
           if (p === old) continue;
           if (!old || old.key !== p.key || old.x !== p.x || old.y !== p.y || old.w !== p.w || old.h !== p.h)
             layout = true;
-          const layer = root.childMap[p.key];
-          if (layer) void layer.setState({ panel: p });
+          const layer = root.childMap[p.key] as Section | undefined;
+          const oldPaint = layer?.state.panel;
+          if (layer && (oldPaint?.items !== p.items || oldPaint.fill !== p.fill))
+            void layer.setState({ panel: p });
         }
         // An unchanged arrangement lets the core submit eligible updates
         // straight to the root. Recompose on moves, overlays and page changes.
         if (layout) {
           const current = new Set(panels.map((p) => p.key));
           for (const p of previous) {
-            if (current.has(p.key)) continue;
+            if (current.has(p.key) || p.key === 'drawer') continue;
             root.childMap[p.key].destroy();
             delete root.childMap[p.key];
           }

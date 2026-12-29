@@ -1,0 +1,58 @@
+{
+  "rounds": 12,
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "dpr": 1,
+  "browser": "148.0.7778.96",
+  "cpu": "Apple M4 Pro",
+  "values": {
+    "overview": {
+      "dom": {
+        "fcp": 48,
+        "start": 38.123,
+        "update": 0.944,
+        "gzip": 82.6025390625
+      },
+      "muser": {
+        "fcp": 32,
+        "start": 27.948,
+        "update": 0.878,
+        "gzip": 22.880859375
+      }
+    },
+    "orders": {
+      "dom": {
+        "fcp": 44,
+        "start": 38.026,
+        "update": 1.249,
+        "scroll": 0.984,
+        "gzip": 82.6025390625
+      },
+      "muser": {
+        "fcp": 32,
+        "start": 27.813,
+        "update": 1.134,
+        "scroll": 0.925,
+        "gzip": 22.880859375
+      }
+    },
+    "inventory": {
+      "dom": {
+        "fcp": 40,
+        "start": 34.252,
+        "update": 1.365,
+        "scroll": 1.022,
+        "gzip": 82.6025390625
+      },
+      "muser": {
+        "fcp": 28,
+        "start": 23.826,
+        "update": 1.24,
+        "scroll": 1.036,
+        "gzip": 22.880859375
+      }
+    }
+  }
+}

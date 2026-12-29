@@ -40,6 +40,7 @@ const { values } = parseArgs({
     dist: { type: 'string', default: 'dist' },
     out: { type: 'string' },
     page: { type: 'string' },
+    scroll: { type: 'boolean' },
   },
 });
 function positive(key) {
@@ -51,6 +52,12 @@ function positive(key) {
 const rounds = positive('rounds'),
   steps = positive('steps'),
   warmup = positive('warmup');
+if (values.scroll) {
+  // One newly exposed row per commit, with no wraparound or revisited rows.
+  if (values.page === 'overview') throw new Error('--scroll requires an order or stock table');
+  delete actions.overview;
+  actions.orders = actions.inventory = ['scroll:1'];
+}
 const pages = values.page ? [values.page] : Object.keys(actions);
 if (!Object.hasOwn(actions, pages[0])) throw new Error('--page must be overview, orders or inventory');
 const viewport = { width: 1440, height: 900 };
@@ -216,6 +223,7 @@ async function measure(page, url, ids) {
   const samples = await page.evaluate(() => window.adminTrial.samples);
   const updates = work(start, end, samples.length);
   states.push(await page.evaluate(() => window.admin.snapshot()));
+  if (values.scroll) assert.equal(states.at(-1).offset, warmup + steps);
   assert.equal(samples.length, steps * ids.length);
   return {
     first,
@@ -295,6 +303,7 @@ try {
     rounds,
     steps,
     warmup,
+    scroll: !!values.scroll,
     viewport,
     dpr: 1,
     browser: browser.version(),

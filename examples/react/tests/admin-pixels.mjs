@@ -12,8 +12,8 @@ const visual = new URL('../../../test/visual/', import.meta.url);
 const { PNG } = createRequire(new URL('package.json', visual))('pngjs');
 const flows = {
   overview: ['range:7'],
-  orders: ['filter:pending', 'sort:amount', 'scroll:8', 'open:0', 'ship'],
-  inventory: ['filter:low', 'open:0', 'restock'],
+  orders: ['filter:pending', 'sort:amount', 'scroll:8', 'scroll:1', 'scroll:-1', 'open:0', 'ship'],
+  inventory: ['filter:low', 'scroll:1', 'scroll:-1', 'open:0', 'restock'],
 };
 const threshold = 16;
 const percent = (value) => (value * 100).toFixed(3) + '%';

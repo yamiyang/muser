@@ -430,6 +430,7 @@ export default function Compare() {
         </div>
       </div>
       <p className="scope" id="race-scope">
+        <a href={'./admin/?lang=' + (en ? 'en' : 'zh')}>{t('对比真实管理端', 'Compare store apps')} ↗</a>{' · '}
         {t(
           '两种 Muser 都可使用图层缓存。Worker 仅用于 React + Muser。直绘仅用于纯 Muser，需开启缓存。',
           'Layer cache applies to both Muser grids. Worker runs only in React + Muser. Direct rendering is exclusive to Pure Muser and requires caching.'
