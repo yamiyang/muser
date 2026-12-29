@@ -432,7 +432,7 @@ async function ink(p, x, y, w, h) {
     [x, y, w, h]
   );
 }
-test('First paint streams into a readable title and live stack, then pointer ink returns to rest', async (t) => {
+test('First paint streams into a readable title and live stack, and the heading stays still under the pointer', async (t) => {
   const p = await firstVisit(t);
   const title = () => ink(p, 88, 205, 560, 190);
   const header = await ink(p, 88, 14, 124, 45);
@@ -444,6 +444,8 @@ test('First paint streams into a readable title and live stack, then pointer ink
   const final = await title();
   assert.ok(final.dark > 2000 && final.orange > 100);
   assert.ok((await ink(p, 700, 120, 560, 440)).orange > 28000);
+  const heading = () => p.screenshot({ clip: { x: 88, y: 205, width: 560, height: 190 } });
+  const still = await heading();
   const hit = await p.evaluate(() => {
     const pixels = document.querySelector('canvas').getContext('2d').getImageData(160, 225, 330, 64).data;
     for (let i = 0; i < pixels.length; i += 4) {
@@ -453,7 +455,9 @@ test('First paint streams into a readable title and live stack, then pointer ink
   assert.ok(hit);
   await p.mouse.move(...hit);
   await settle(p);
-  assert.notDeepEqual(await title(), final);
+  assert.ok(still.equals(await heading()));
+  await p.mouse.move(576, 328, { steps: 10 });
+  assert.ok(still.equals(await heading()));
   await advance(p, 2500);
   assert.deepEqual(await title(), final);
   // Pause the turntable. Any subsequent displacement now comes from pointer tilt.
@@ -616,30 +620,91 @@ test('Editing keeps the border still and highlights only the selected text', asy
   assert.equal((await ink(p, 144, 405, 256, 6)).orange, 0);
 });
 
-test('Select identifies the exact target immediately and keeps keyboard selection in sync', async (t) => {
+const menuPixels = (p) =>
+  p
+    .locator('canvas')
+    .nth(1)
+    .evaluate((c) => {
+      const ctx = c.getContext('2d');
+      const data = ctx.getImageData(24, 0, 1, c.height).data;
+      const rows = [],
+        fill = [];
+      for (let y = 0; y < c.height; y++) {
+        if (data[y * 4 + 3] < 230) continue;
+        rows.push(y);
+        if (data[y * 4 + 1] < 250 && data[y * 4] > 250) fill.push(y);
+      }
+      return { first: rows[0], last: rows.at(-1), center: (fill[0] + fill.at(-1)) / 2, height: fill.length };
+    });
+
+test('Select opens from the field and glides between rows while the hit targets stay fixed', async (t) => {
   const p = await open(t, 'components', 1360, 900, false, true);
-  await holdClock(p);
+  const advance = await holdClock(p);
   await click(p, 645, 391);
   const popup = p.locator('canvas').nth(1);
-  const highlighted = () =>
-    popup.evaluate((c) => {
-      const ctx = c.getContext('2d');
-      return [0, 1, 2, 3, 4].filter((i) => ctx.getImageData(24, 24 + 36 * i, 1, 1).data[1] < 250);
-    });
-  assert.deepEqual(await highlighted(), [0]);
+  await advance(90);
+  const half = await menuPixels(p);
+  assert.ok(half.first < 3 && half.last > 90 && half.last < 98);
+  await advance(100);
+  const openMenu = await menuPixels(p);
+  assert.ok(openMenu.last >= 189 && Math.abs(openMenu.center - 24) < 1);
   await popup.hover({ position: { x: 115, y: 132 } });
-  assert.deepEqual(await highlighted(), [3]);
+  await advance(65);
+  const moving = await menuPixels(p);
+  assert.ok(moving.center > 45 && moving.center < 112 && moving.height <= 45, JSON.stringify(moving));
   await p.keyboard.press('ArrowUp');
-  assert.deepEqual(await highlighted(), [2]);
-  await p.evaluate(() => (window.painted = []));
-  await p.keyboard.press('Enter');
   await settle(p);
-  await painted(p, '数据分析');
+  assert.deepEqual(await menuPixels(p), moving);
+  await advance(700);
+  assert.ok(Math.abs((await menuPixels(p)).center - 96) < 1);
+  await popup.hover({ position: { x: 115, y: 24 } });
+  await advance(40);
+  assert.ok((await menuPixels(p)).center > 50);
+  await popup.click({ position: { x: 115, y: 24 } });
+  await settle(p);
+  assert.equal(await popup.evaluate((c) => c.style.pointerEvents), 'none');
+  await advance(65);
+  const closing = await menuPixels(p);
+  assert.ok(closing.first < 3 && closing.last > 80 && closing.last < 120);
+  await advance(100);
   assert.equal(await popup.count(), 0);
   await click(p, 645, 391);
-  assert.deepEqual(await highlighted(), [2]);
+  await advance(200);
+  assert.ok(Math.abs((await menuPixels(p)).center - 24) < 1);
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Enter');
+  await settle(p);
+  await advance(150);
+  assert.equal(await popup.count(), 0);
+  await click(p, 645, 391);
+  await advance(200);
+  assert.ok(Math.abs((await menuPixels(p)).center - 60) < 1);
 });
-
+test('Select opens upward in a narrow viewport and reverses a close without duplicate menus', async (t) => {
+  const p = await open(t, 'components', 375, 800, true, true);
+  const advance = await holdClock(p);
+  const tap = async () => {
+    await p.touchscreen.tap(143, 673);
+    await settle(p);
+  };
+  await tap();
+  await advance(90);
+  const half = await menuPixels(p);
+  assert.ok(half.first > 92 && half.first < 100 && half.last >= 189);
+  await advance(110);
+  await tap();
+  await advance(60);
+  const closing = await menuPixels(p);
+  assert.ok(closing.first > 30 && closing.last >= 189);
+  await tap();
+  assert.equal(await p.locator('canvas').count(), 2);
+  assert.deepEqual(await menuPixels(p), closing);
+  await advance(200);
+  assert.ok((await menuPixels(p)).first < 3);
+  await p.keyboard.press('Escape');
+  await advance(160);
+  assert.equal(await p.locator('canvas').count(), 1);
+});
 test('Slider stays straight and shows pointer and keyboard changes without lag', async (t) => {
   const p = await open(t, 'components', 1360, 900, false, true);
   const advance = await holdClock(p);

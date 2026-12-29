@@ -1,4 +1,3 @@
-import { InkBrush } from './ink';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
@@ -76,7 +75,6 @@ function playPreview() {
     previewTimer = window.setTimeout(stopPreview, 680);
   }, 220);
 }
-const inkBrush = new InkBrush();
 let entrance: Entrance | undefined;
 let fan = 0;
 let fanTarget = 0;
@@ -97,7 +95,6 @@ const request = () => {
 const lab = new CanvasLab(canvas, request, () => {
   stopPreview();
   UI.blurUI(canvas);
-  inkBrush.clear();
   fanTarget = fan = 0;
   focus = -1;
   mobileMenu = false;
@@ -111,7 +108,6 @@ const go = (path: string) => {
 function readRoute() {
   stopPreview();
   finishOpening();
-  inkBrush.clear();
   fanTarget = fan = 0;
   if (lab.mode) lab.close(true);
   const [key, sub] = location.hash.replace(/^#\/?/, '').split('/');
@@ -325,13 +321,6 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   g.text(t('构建', 'UIs'), pos, a, font, p.ink, 720);
   const end = x + g.text(t('交互式界面', 'in TypeScript'), x, b, font, p.ink, 720);
   g.circle(end + font * 0.2, b + font * 0.33, font * 0.089, p.accent);
-  if (
-    !opening &&
-    !lab.mode &&
-    !motionPreference.matches &&
-    inkBrush.paint(c, site.PR, p.bg, x, a - font * 0.6, mobile ? w : w * 0.5, b - a + font * 1.2)
-  )
-    request();
   const cy = b + font * 0.58 + 29,
     fs = mobile ? 14 : Math.min(18, w / 62);
   g.text(
@@ -1222,10 +1211,6 @@ canvas.addEventListener('mousemove', (e) => {
   mouse = { x: e.clientX, y: e.clientY };
   const a = hit(mouse.x, mouse.y);
   if (route === 'home' && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
-    if (!a && !insideArt(mouse.x, mouse.y)) {
-      inkBrush.move(mouse.x, mouse.y);
-      request();
-    }
     fanTarget = insideArt(mouse.x, mouse.y) ? ((mouse.x - artBounds.x) / artBounds.w) * 2 - 1 : 0;
   }
   if (a || insideArt(mouse.x, mouse.y) || prev)
@@ -1343,7 +1328,6 @@ motionPreference.addEventListener('change', () => {
   if (motionPreference.matches) {
     playing = false;
     fanTarget = fan = 0;
-    inkBrush.clear();
     request();
   }
 });
