@@ -38,7 +38,7 @@ class Board extends Element<{ radius?: number }> {
 
 export function guideText(g: Pen, text: string, x: number, y: number, w: number, color = g.p.body) {
   const box = g.layout(text, w, 25, 15);
-  for (const line of box.lines) g.text(line.text.trim(), x, y + line.y, 15, color);
+  for (const line of g.visibleLines(box, y)) g.text(line.text.trim(), x, y + line.y, 15, color);
   return y + box.height - box.lineHeight;
 }
 
@@ -140,9 +140,19 @@ export class Tutorial {
     const top = hint + 34;
     const left = narrow ? w : Math.min(438, Math.floor(w * 0.47));
     const cell = Math.min(80, Math.floor((left - 28) / 4));
+    const h = 3 * cell + 133;
+    if (g.visible(top, h)) this.paintBoard(g, x, top, left, h, cell);
+    const end = narrow
+      ? this.explain(g, x, top + h + 12, w, 0)
+      : this.explain(g, x + left + 16, top, w - left - 16, h);
+    return this.walkthrough(g, x, end + 54, w, code, copy);
+  }
+
+  private paintBoard(g: Pen, x: number, top: number, left: number, h: number, cell: number) {
+    const { p } = g;
+    const step = this.step;
     const gx = Math.round(x + (left - cell * 4) / 2);
     const gy = top + 58;
-    const h = 3 * cell + 133;
     g.box(x, top, left, h, 16, p.surface, p.line);
 
     const toggle = t('积木缓存', 'Cache block');
@@ -195,10 +205,6 @@ export class Tutorial {
       g.text(label, u, bottom + 23, 13, p.body, 500, 'center');
       g.text(String(i ? b.tile.paints : b.paints), u, bottom + 48, 23, p.ink, 680, 'center', mono);
     });
-    const end = narrow
-      ? this.explain(g, x, top + h + 12, w, 0)
-      : this.explain(g, x + left + 16, top, w - left - 16, h);
-    return this.walkthrough(g, x, end + 54, w, code, copy);
   }
 
   private explain(g: Pen, x: number, y: number, w: number, minHeight: number) {
@@ -264,6 +270,7 @@ export class Tutorial {
     const stacked = !minHeight;
     const description = stacked ? (inner < 315 ? 147 : inner < 420 ? 123 : 95) : 0;
     const height = stacked ? description + 245 : Math.max(minHeight, inner < 400 ? 385 : 365);
+    if (!g.visible(y, height)) return y + height;
     g.box(x, y, w, height, 16, '#222321');
     g.circle(u + 5, y + 29, 4, accent);
     g.text(title, u + 19, y + 29, 16, '#fff', 600);
@@ -290,6 +297,7 @@ export class Tutorial {
     const place = this.chapter === 2;
     const small = w < 570;
     const height = small ? 152 : 106;
+    if (!g.visible(y, height)) return y + height + 18;
     const label = radius
       ? t('圆角半径', 'Corner radius')
       : place

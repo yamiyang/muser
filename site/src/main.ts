@@ -500,7 +500,7 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
 function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = false) {
   const { p } = g;
   const h = expanded ? 226 : 177;
-  if (y + h < 0 || y > strip.height + 40) return;
+  if (!g.visible(y, h)) return;
   g.box(x, y, w, h, 15, p.surface, p.line);
   const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () =>
     go('components/' + d.key)
@@ -621,9 +621,11 @@ function chips(
       dx = x;
       y += 44;
     }
-    const hot = g.action(dx, y, w, 35, label, () => choose(i));
-    g.box(dx, y, w, 35, 17.5, active === i ? p.ink : hot ? p.soft : p.bg, active === i ? '' : p.line);
-    g.text(label, dx + w / 2, y + 17.5, 14, active === i ? p.bg : p.body, 510, 'center');
+    if (g.visible(y, 35)) {
+      const hot = g.action(dx, y, w, 35, label, () => choose(i));
+      g.box(dx, y, w, 35, 17.5, active === i ? p.ink : hot ? p.soft : p.bg, active === i ? '' : p.line);
+      g.text(label, dx + w / 2, y + 17.5, 14, active === i ? p.bg : p.body, 510, 'center');
+    }
     dx += w + 10;
   });
   return y + 56;
@@ -728,22 +730,27 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     return start + 258;
   }
   const stride = group === 6 ? 244 : 195;
-  list.forEach((d, i) =>
-    item(g, d, x + (i % cols) * (width + gap), start + Math.floor(i / cols) * stride, width, group === 6)
-  );
+  const first = Math.max(0, Math.floor(-start / stride)) * cols;
+  const stop = Math.min(list.length, (Math.floor((g.height + 1 - start) / stride) + 1) * cols);
+  for (let i = first; i < stop; i++) {
+    item(g, list[i], x + (i % cols) * (width + gap), start + Math.floor(i / cols) * stride, width, group === 6);
+  }
   return start + Math.ceil(list.length / cols) * stride + 35;
 }
 function code(g: Pen, x: number, y: number, w: number, source: string, language = 'TypeScript') {
   const size = w < 580 ? 12 : 14;
   const block = g.layout(source, w - 42, 23, size, 420, true);
   const h = block.height + 85;
+  if (!g.visible(y, h)) return y + h;
   g.box(x, y, w, h, 14, '#212220');
-  g.text(language, x + 22, y + 26, 13, '#c5c7bf', 450, 'left', mono);
-  const hot = g.action(x + w - 100, y + 8, 87, 36, t('复制代码', 'Copy code'), () => copy(source));
-  g.icon('copy', x + w - 72, y + 26, hot ? '#ff9865' : '#f5f4ec', 16);
-  g.text(t('复制', 'Copy'), x + w - 52, y + 26, 13, hot ? '#ff9865' : '#f5f4ec');
-  g.line(x, y + 52, x + w, y + 52, '#3e403b');
-  block.lines.forEach(({ text: line, y: offset }) =>
+  if (g.visible(y, 52)) {
+    g.text(language, x + 22, y + 26, 13, '#c5c7bf', 450, 'left', mono);
+    const hot = g.action(x + w - 100, y + 8, 87, 36, t('复制代码', 'Copy code'), () => copy(source));
+    g.icon('copy', x + w - 72, y + 26, hot ? '#ff9865' : '#f5f4ec', 16);
+    g.text(t('复制', 'Copy'), x + w - 52, y + 26, 13, hot ? '#ff9865' : '#f5f4ec');
+    g.line(x, y + 52, x + w, y + 52, '#3e403b');
+  }
+  g.visibleLines(block, y + 78).forEach(({ text: line, y: offset }) =>
     g.text(
       line,
       x + 21,
@@ -953,6 +960,7 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.text(t('开发文档', 'Guides'), x, top, 17, p.ink, 650);
     guides.forEach(([name, target], j) => {
       const sy = top + 32 + j * 49;
+      if (!g.visible(sy, 42)) return;
       const hot = g.action(x, sy, 186, 42, name, () => go('docs/' + target));
       if (j === i || hot) g.box(x, sy, 186, 42, 8, i === j ? p.pale : p.soft);
       g.text(name, x + 15, sy + 21, 15, i === j ? p.accent : p.body, i === j ? 600 : 450);
@@ -992,7 +1000,8 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   } else {
     g.heading(section[2], x, top + 8, w, mobile ? 28 : 36);
     const subtitle = g.layout(section[3], w, 23, 16, 450);
-    for (const line of subtitle.lines) g.text(line.text.trim(), x, top + 60 + line.y, 16, p.body, 450);
+    for (const line of g.visibleLines(subtitle, top + 60))
+      g.text(line.text.trim(), x, top + 60 + line.y, 16, p.body, 450);
     end = guideText(g, section[4], x, top + 86 + subtitle.height, w);
     if (section[1] === 'worker') {
       const top = end + 30,
@@ -1665,7 +1674,7 @@ class Website extends Node<{ version: number }> {
         x = Math.round((w - tw) / 2),
         bar = mobile ? 65 : 78;
       const p = palettes[mode],
-        g = new Pen(c, p, strip.header ? { x: mouse.x, y: strip.localY(mouse.y) } : mouse);
+        g = new Pen(c, p, strip.header ? { x: mouse.x, y: strip.localY(mouse.y) } : mouse, h);
       lab.regions = [];
       if (lab.mode === 'bounds') g.record = (region) => lab.regions.push(region);
       c.scale(this.PR, this.PR);
@@ -1691,7 +1700,7 @@ class Website extends Node<{ version: number }> {
         if (touchScreen && mobile && route !== 'examples') schedule();
       }
       if (pageBackground !== p.bg) document.body.style.background = pageBackground = p.bg;
-      if (footer) {
+      if (footer && g.visible(end, footer)) {
         g.line(x, end, x + tw, end);
         g.text('Muser  /  Canvas 2D', x, end + 40, 12, p.muted, 480, 'left', mono);
         const hot = g.action(x + tw - 104, end + 18, 104, 42, t('回到顶部', 'Back to top'), () =>
@@ -1713,7 +1722,7 @@ class Website extends Node<{ version: number }> {
       const header = strip.header?.getContext('2d');
       if (header) {
         header.setTransform(this.PR, 0, 0, this.PR, 0, 0);
-        const nav = new Pen(header, p, mouse);
+        const nav = new Pen(header, p, mouse, bar);
         navigate(nav, x, bar / 2, tw, mobile);
         navigation = nav.actions;
       } else navigate(g, x, bar / 2, tw, mobile);

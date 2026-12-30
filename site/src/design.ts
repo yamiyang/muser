@@ -1,4 +1,4 @@
-import { metrics, drawText, layoutText } from 'muser-text';
+import { metrics, drawText, ellipsize, layoutText } from 'muser-text';
 import type { Theme } from 'muser-ui';
 export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
 export const mono = '"SFMono-Regular",Menlo,Consolas,monospace';
@@ -68,8 +68,19 @@ export class Pen {
   constructor(
     public c: CanvasRenderingContext2D,
     public p: Palette,
-    public mouse: { x: number; y: number }
+    public mouse: { x: number; y: number },
+    // Logical height of the whole backing strip, including the mobile scroll buffer.
+    readonly height: number
   ) {}
+  visible(y: number, height: number) {
+    return y + height >= -1 && y <= this.height + 1;
+  }
+  // Fixed line height and no paragraph gaps in layout(). Keep a line of bleed at each edge.
+  visibleLines({ lines, lineHeight }: ReturnType<typeof layoutText>, y: number) {
+    const first = Math.max(0, Math.ceil(-y / lineHeight) - 1);
+    const last = Math.max(0, Math.floor((this.height - y) / lineHeight) + 2);
+    return lines.slice(first, last);
+  }
   hot(x: number, y: number, w: number, h: number) {
     return this.mouse.x >= x && this.mouse.x < x + w && this.mouse.y >= y && this.mouse.y < y + h;
   }
@@ -137,6 +148,7 @@ export class Pen {
     return box;
   }
   heading(value: string, x: number, y: number, width: number, size: number) {
+    if (!this.visible(y - size, 2 * size)) return;
     const natural = this.width(value, size, 680);
     const fitted = natural <= width ? size : Math.floor((size * (width - 1)) / natural);
     return this.text(value, x, y, fitted, this.p.ink, 680);
@@ -154,6 +166,11 @@ export class Pen {
   ) {
     const c = this.c;
     this.font(size, weight, family);
+    if (!this.visible(y - size, 2 * size)) {
+      // A few adjacent labels use the painted width for their placement.
+      const measure = (value: string) => metrics(c, value).width;
+      return measure(max === undefined ? text : ellipsize(text, max, measure));
+    }
     c.fillStyle = color;
     c.textAlign = align;
     c.textBaseline = 'middle';
@@ -217,6 +234,7 @@ export class Pen {
     this.text('Muser', x + 43, y + 1, 24, this.p.ink, 730, 'left', 'Arial, sans-serif');
   }
   button(x: number, y: number, w: number, label: string, run: () => void, primary = true, icon = 'arrow') {
+    if (!this.visible(y, 50)) return;
     const p = this.p,
       hot = this.action(x, y, w, 50, label, run);
     const fg = primary ? p.bg : p.ink;

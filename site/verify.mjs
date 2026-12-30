@@ -82,6 +82,17 @@ async function click(p, x, y) {
 async function painted(p, text) {
   await p.waitForFunction((s) => window.painted.includes(s), text);
 }
+// Guides draw only the current strip. Read down the page to reach later examples.
+async function readGuide(p, text) {
+  await settle(p);
+  const [length, step] = await p.evaluate(() => [document.documentElement.scrollHeight, innerHeight - 100]);
+  for (let y = step; y < length; y += step) {
+    if (await p.evaluate((s) => window.painted.includes(s), text)) return;
+    await p.evaluate((y) => scrollTo(0, y), y);
+    await settle(p);
+  }
+  await painted(p, text);
+}
 async function route(p, key) {
   await p.evaluate((k) => {
     window.painted = [];
@@ -275,11 +286,11 @@ test('The ecosystem guide connects submodule setup, controls and the sortable gr
   await route(p, 'docs/form');
   await painted(p, '焦点与输入');
   await route(p, 'docs/table');
-  await painted(p, '只画可见行');
-  await painted(p, "    data: sortRows(rows, sort, 'zh-CN'),");
+  await readGuide(p, '只画可见行');
+  await readGuide(p, "    data: sortRows(rows, sort, 'zh-CN'),");
   await p.goto(url + '?lang=en#/docs/table');
-  await painted(p, 'Paint the viewport');
-  await painted(p, "    data: sortRows(rows, sort, 'en'),");
+  await readGuide(p, 'Paint the viewport');
+  await readGuide(p, "    data: sortRows(rows, sort, 'en'),");
 });
 
 test('a canvas-only homepage, theme, live sculpture controls and routing', async (t) => {
@@ -522,7 +533,7 @@ test('English URLs, language switch, code samples and localized popups', async (
   await route(p, 'docs/start');
   await painted(p, 'Does moving mean repainting?');
   await painted(p, 'Build it yourself');
-  await painted(p, 'Codex Skill');
+  await readGuide(p, 'Codex Skill');
   await p.mouse.click(1079, 39);
   await p.waitForURL(/lang=zh#\/docs\/start/);
   await painted(p, '移动积木，需要重画吗？');
@@ -1275,7 +1286,22 @@ test('React guide renders live JSX in the site canvas, switches threads and rele
   await painted(p,'React on Canvas');
   await painted(p,'Compare renderers');
   await painted(p,'Offscreen');
-  await painted(p,'Counter.tsx');
+  await readGuide(p, 'Counter.tsx');
+  // Reveal only the first few lines. Copy must still include the unpainted tail.
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (text) => { window.copied = text; } },
+    });
+    const [, y] = window.labels.get('Counter.tsx');
+    window.labels.clear();
+    scrollBy(0, y - innerHeight + 150);
+  });
+  await settle(p);
+  const [copyX, copyY] = await p.evaluate(() => window.labels.get('Copy'));
+  assert.ok(await p.evaluate(() => window.labels.has('/* @muser */') && !window.labels.has('    </Canvas>')));
+  await click(p, copyX, copyY);
+  const source = readFileSync(new URL('../examples/react/Counter.tsx', import.meta.url), 'utf8').trim();
+  assert.equal(await p.evaluate(() => window.copied), source);
 });
 
 test('home opens the three-way rendering comparison with the current language', async (t) => {
@@ -1380,6 +1406,31 @@ test('Fractional mobile DPR preserves one-to-one copies of worker and control pi
   const copies = await p.evaluate(() => window.copies);
   assert.ok(copies.some((c) => !c.worker));
   assert.ok(copies.every((c) => c.error < 0.001), JSON.stringify(copies));
+});
+
+test('Phone guide draws the prepaint buffer, skips distant text and restores it on return', async (t) => {
+  const p = await open(t, 'docs/react', 390, 844, true);
+  const sample = () => p.evaluate(() => {
+    const ys = [...window.labels.values()].map(([, y]) => y);
+    const height = document.querySelector('#site').getBoundingClientRect().height;
+    return {
+      length: document.documentElement.scrollHeight,
+      hasTop: window.labels.has('互动教程'),
+      hasBottom: window.labels.has('回到顶部 ↑'),
+      buffer: ys.some((y) => y > innerHeight + 50 && y < height),
+      outside: ys.filter((y) => y < -32 || y > height + 32),
+    };
+  });
+  const first = await sample();
+  assert.deepEqual(first, { length: first.length, hasTop: true, hasBottom: false, buffer: true, outside: [] });
+  for (const y of [first.length, 0]) {
+    await p.evaluate((y) => {
+      window.labels.clear();
+      scrollTo(0, y);
+    }, y);
+    await settle(p);
+    assert.deepEqual(await sample(), { ...first, hasTop: y === 0, hasBottom: y !== 0 });
+  }
 });
 
 test('Phone gestures scroll prepainted pixels and keep the header and content hit targets aligned', async (t) => {
