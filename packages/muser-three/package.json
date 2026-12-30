@@ -1,6 +1,6 @@
 {
   "name": "muser-three",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0-dev.1",
   "description": "State-driven Three.js scenes for Muser component trees",
   "license": "ISC",
   "main": "dist/index.js",
@@ -14,7 +14,7 @@
     "example": "npm run build && node build.mjs",
     "bench:fleet": "node fleet.bench.mjs",
     "test:types": "tsc --noEmit --strict --target ES2022 --module commonjs --types three render.types.ts",
-    "test": "npm run example && npm run test:types && node --test --test-concurrency=1 test.mjs demo.test.mjs nesting.test.mjs batches.test.mjs incremental.test.mjs bulk.test.mjs fleet-page.test.mjs pick-object.test.mjs controls.test.mjs bar-series.test.mjs label.test.mjs components-page.test.mjs && node bench/scenes.mjs --auditOnly",
+    "test": "npm run example && npm run test:types && node --test --test-concurrency=1 test.mjs demo.test.mjs nesting.test.mjs batches.test.mjs incremental.test.mjs bulk.test.mjs fleet-page.test.mjs pick-object.test.mjs controls.test.mjs instruments.test.mjs bar-series.test.mjs label.test.mjs components-page.test.mjs && node bench/scenes.mjs --auditOnly",
     "bench:scenes": "node bench/scenes.mjs"
   },
   "peerDependencies": {

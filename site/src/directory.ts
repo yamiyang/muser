@@ -6,7 +6,7 @@ const companions = [
   {
     name: 'muser-three',
     label: t('3D 组件', '3D Kit'),
-    words: 'three.js threejs webgl 3d 三维 旋钮 开关 按键 标签 柱状图 knob3d switch3d button3d label3d barseries3d',
+    words: 'three.js threejs webgl 3d 三维 旋钮 开关 按键 标签 柱状图 knob3d switch3d button3d label3d barseries3d slider3d segmented3d pad3d indicator3d progress3d 滑杆 分段 触控板 指示灯 进度条 xy',
     path: 'three/components/',
   },
   {

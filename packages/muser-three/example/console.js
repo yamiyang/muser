@@ -18,6 +18,11 @@ import {
   Button3D,
   Label3D,
   BarSeries3D,
+  Slider3D,
+  Segmented3D,
+  Pad3D,
+  Indicator3D,
+  Progress3D,
   bindControls,
 } from '../src/index.ts';
 
@@ -62,7 +67,7 @@ function shade(group, resources, x, y, z, w, h, radius, blur, opacity) {
   group.add(mesh);
 }
 
-function chassis({ group, own, shared }) {
+function chassis({ group, own, shared }, touch = false) {
   function box(x, y, z, w, h, d, r, color) {
     const mesh = new Mesh(
       own(new RoundedBoxGeometry(w, h, d, 4, r)),
@@ -77,6 +82,11 @@ function chassis({ group, own, shared }) {
   box(0, 0, -0.385, 6.36, 4.57, 0.35, 0.16, 0xb5b8be);
   box(0, 0, -0.272, 6.37, 4.58, 0.11, 0.05, 0x50525b);
   box(0, 0, -0.125, 6.4, 4.6, 0.25, 0.125, 0xf0efe9);
+  if (touch) {
+    box(0, 1.49, 0.008, 5.85, 0.87, 0.085, 0.04, 0x151c2a);
+    shade(group, resources, -1.58, -0.53, 0.003, 2.37, 2.37, 0.24, 0.11, 0.44);
+    return;
+  }
   // The inset and the front glass are separate parts of the display.
   box(-0.52, 0.935, 0.003, 4.75, 2.06, 0.087, 0.043, 0xa2a7ae);
   box(-0.52, 0.935, 0.05, 4.68, 1.99, 0.086, 0.043, 0x151c2a);
@@ -201,9 +211,57 @@ class Instrument extends ThreeComponent {
   }
 }
 
+export const modes = ['X', 'Y', 'XY'];
+const mix = ({ point, mode, amount }) => amount * [point.x, point.y, (point.x + point.y) / 2][mode];
+
+class TouchPanel extends ThreeComponent {
+  render(context) {
+    chassis(context, true);
+    function place(node, x, y, scale = 1, z = 0.02) {
+      node.group.position.set(x, y, z);
+      node.group.scale.setScalar(scale);
+    }
+    const label = (key, text, x, y, color = '#182238', size = 0.16, z = 0.01) =>
+      place(this.child(Label3D, key, { text, height: size, color, weight: 700 }), x, y, 1, z);
+    return () => {
+      const { point, mode, amount, enabled, change } = this.props;
+      const value = enabled ? mix(this.props) : 0;
+      place(this.child(Pad3D, 'pad', { value: point, onChange: change.point }), -1.58, -0.53, 1.33);
+      place(
+        this.child(Segmented3D, 'mode', { options: modes, value: mode, onChange: change.mode }),
+        1.34,
+        0.14,
+        1.2
+      );
+      place(this.child(Slider3D, 'amount', { value: amount, onChange: change.amount }), 1.34, -1.23, 1.2);
+      place(this.child(Indicator3D, 'led', { active: enabled, color: 0x55e6aa }), -2.55, 1.49, 1.4, 0.06);
+      place(this.child(Progress3D, 'mix', { value, color: 0x62afff }), 0.37, 1.49, 1.31, 0.06);
+      label('status', enabled ? 'LIVE' : 'OFF', -1.88, 1.49, '#ebf5ff', 0.22, 0.06);
+      label('meter', Math.round(value * 100) + '%', 2.42, 1.49, '#ebf5ff', 0.22, 0.06);
+      label('axes', 'AXIS', 1.34, 0.73);
+      label('depth', 'DEPTH   /   ' + Math.round(amount * 100) + '%', 1.34, -0.68);
+      label('coords', 'X  ' + point.x.toFixed(2) + '     Y  ' + point.y.toFixed(2), -1.58, -1.99);
+    };
+  }
+}
+
 export class ConsoleStage extends ThreeStage {
-  state = { ...initial, ...pose };
+  state = {
+    ...initial,
+    ...pose,
+    touch: false,
+    point: { x: 0.65, y: 0.82 },
+    mode: 2,
+    amount: 0.8,
+    enabled: true,
+  };
+  get output() {
+    return this.state.enabled ? mix(this.state) : 0;
+  }
   change = {
+    point: (point) => this.update({ point }, 'pad'),
+    mode: (mode) => this.update({ mode }, 'mode'),
+    amount: (amount) => this.update({ amount }, 'amount'),
     gain: (value) => this.update({ gain: Math.round(value * 100) / 100 }, 'gain'),
     power: (power) => this.update({ power }, 'power'),
     next: () => this.update({ preset: (this.state.preset + 1) % names.length }, 'next'),
@@ -224,14 +282,17 @@ export class ConsoleStage extends ThreeStage {
     return () => {
       const { yaw, pitch, roll, gain, power, preset, sample, chinese } = this.state;
       camera.position.z = Math.max(6.48, 8.12 / camera.aspect) / (2 * Math.tan((camera.fov * Math.PI) / 360));
-      const machine = this.child(Instrument, 'instrument', {
-        gain,
-        power,
-        preset,
-        sample,
-        chinese,
-        change: this.change,
-      });
+      const { touch, point, mode, amount, enabled } = this.state;
+      const machine = touch
+        ? this.child(TouchPanel, 'touch', { point, mode, amount, enabled, change: this.change })
+        : this.child(Instrument, 'instrument', {
+            gain,
+            power,
+            preset,
+            sample,
+            chinese,
+            change: this.change,
+          });
       machine.group.rotation.set(pitch, yaw, roll, 'YXZ');
       machine.group.position.y = 0.205;
     };

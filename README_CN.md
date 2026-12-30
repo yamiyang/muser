@@ -4,7 +4,7 @@
 
 ## 现代组件式 WebGL 框架
 
-**Muser** 用同一套 TypeScript 组件模型构建 [Canvas 界面](https://yamiyang.github.io/muser/?lang=zh#/2d)与 [3D 场景](https://yamiyang.github.io/muser/three/fleet/)。两者可以独立运行，也可以在同一个应用中组合使用，比如[官网的复古电脑](https://yamiyang.github.io/muser/?lang=zh)。
+**Muser** 用同一套 TypeScript 组件模型构建 [Canvas 界面](https://yamiyang.github.io/muser/?lang=zh#/2d)与 [3D 场景](https://yamiyang.github.io/muser/?lang=zh#/3d)。两者可以独立运行，也可以在同一个应用中组合使用，比如[官网的复古电脑](https://yamiyang.github.io/muser/?lang=zh)。
 
 - **自由绘制**　让波形本身成为滑块，让色谱直接响应指尖。
 - **嵌套复用**　在[千车试验场](packages/muser-three/example/fleet.js)里，1,000 辆车复用同一个车轮组件，4,000 个车轮都能独立转向。

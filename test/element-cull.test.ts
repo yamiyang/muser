@@ -530,3 +530,105 @@ test('a mounted native root cannot be adopted and destroyed by a 2D parent', () 
     stage.destroy();
   }
 });
+
+test('nested siblings share visibility checks only until either level changes its placements', async () => {
+  class Row extends Element<{ order: string }> {
+    render() {
+      return () => {
+        for (const [i, label] of Array.from(this.props.order).entries())
+          useElement(Tile, { key: label, width: 10, height: 10, alpha: true })({ label }).paste({
+            x: 10 * i,
+          });
+      };
+    }
+  }
+  class Scene extends Element<{ order: string; x: number; cover?: boolean }> {
+    render() {
+      return () => {
+        useElement(Row, { key: 'row', width: 20, height: 10, alpha: true })({
+          order: this.props.order,
+        }).paste({ x: this.props.x });
+        if (this.props.cover)
+          useElement(Tile, { key: 'top', width: 10, height: 10 })({
+            label: 'cover',
+          }).paste({ x: this.props.x });
+      };
+    }
+  }
+  const canvas = document.createElement('canvas');
+  const root = new Scene({ canvas, width: 50, height: 20, alpha: true });
+  const app = new Muser([root]);
+  app.render({ order: 'AB', x: 4 });
+  const { A, B } = root.childMap.row.childMap;
+  const ctx = surface(canvas);
+  async function update(n: number, direct = 2) {
+    ctx.copies.length = 0;
+    const done = Promise.all([A.setState({ n }), B.setState({ n })]);
+    expect(app.flush()).toBe(direct);
+    await done;
+    for (const tile of [A, B] as Tile[])
+      expect(tile.log.slice(-3)).toEqual(['before', tile.props.label + n, 'update']);
+  }
+  await update(1);
+  await update(2);
+  expect(ctx.copies).toEqual([
+    [4, 0, 'A2'],
+    [14, 0, 'B2'],
+  ]);
+  app.render({ order: 'BA', x: 13 });
+  expect(root.childMap.row.view['previousPatch']).toBeUndefined();
+  await update(3);
+  expect(ctx.copies).toEqual([
+    [23, 0, 'A3'],
+    [13, 0, 'B3'],
+  ]);
+  app.render({ order: 'BA', x: 13, cover: true });
+  await update(4, 0);
+  expect(ctx.copies[ctx.copies.length - 1]).toEqual([13, 0, 'cover0']);
+  app.destroy();
+});
+
+test('fractional grids keep the per-child bounds decision and ancestor updates', async () => {
+  const hooks: string[] = [];
+  class Row extends Element {
+    updated() {
+      hooks.push('row');
+    }
+    render() {
+      return () => {
+        for (const [i, label] of ['A', 'B'].entries())
+          useElement(Tile, { key: label, width: 8.8, height: 8, alpha: true })({ label }).paste({
+            x: i * 8.8,
+          });
+      };
+    }
+  }
+  class Scene extends Element {
+    updated() {
+      hooks.push('root');
+    }
+    render() {
+      return () => {
+        useElement(Row, { key: 'row', width: 17.6, height: 8, alpha: true })({}).paste({ x: 10.4 });
+      };
+    }
+  }
+  const root = new Scene({
+    canvas: document.createElement('canvas'),
+    width: 28,
+    height: 16,
+    pixelRatio: 1.25,
+    alpha: true,
+  });
+  const app = new Muser([root]);
+  app.render();
+  const { A, B } = root.childMap.row.childMap;
+  // B's right edge rounds just outside the root in logical coordinates.
+  expect(A.view.canRenderDirect()).toBe(true);
+  expect(B.view.canRenderDirect()).toBe(false);
+  const done = Promise.all([A.setState({ n: 1 }), B.setState({ n: 1 })]);
+  expect(app.flush()).toBe(0);
+  await done;
+  expect(hooks.sort()).toEqual(['root', 'row']);
+  app.destroy();
+});

@@ -47,6 +47,7 @@ const emptySlots = new Map<string, Slot>();
 interface DirectPatch {
   view: View;
   placement: Placement;
+  generation?: object;
   x: number;
   y: number;
 }
@@ -803,6 +804,74 @@ export class View {
     return !!this.route();
   }
   private declare previousPatch?: DirectPatch;
+  // A transparent container that can be replaced in its entirety proves
+  // visibility for each disjoint, plain child it encloses. Share that proof
+  // only while planning this batch, before any painter or hook runs.
+  private containerRoute() {
+    // On other pixel grids, adding two integral device offsets can round
+    // differently than the logical-coordinate bounds checks in route().
+    const ratio = this.host.PR;
+    if (ratio !== 1 && ratio !== 2 && ratio !== 4) return;
+    const cfg = this.host.config;
+    if (
+      !this.parent ||
+      this.hidden ||
+      this.rawOutsidePainter ||
+      this.readsPixels ||
+      this.escaped ||
+      !cfg.alpha ||
+      cfg.backgroundColor ||
+      this.opaque ||
+      this.layers.length !== 1 ||
+      this.layers[0].dirty ||
+      this.layers[0].draw instanceof RootRenderer
+    )
+      return;
+    const layer = this.layers[0];
+    const order = (layer.order ??= new OcclusionIndex(layer.placements, layer.barrier));
+    if (!order.independent) return;
+    const route = this.route();
+    if (route && Number.isSafeInteger(route.x) && Number.isSafeInteger(route.y)) return route;
+  }
+
+  private routeWithin(container: DirectPatch, order: OcclusionIndex): DirectPatch | undefined {
+    const host = this.host,
+      cfg = host.config,
+      ratio = host.PR;
+    // A replacement layer has a fresh generation. An obsolete patch
+    // retains neither the old spatial index nor its siblings.
+    const cached = this.previousPatch;
+    const p = cached?.generation === order.generation ? cached.placement : order.locate(host);
+    if (
+      !p ||
+      !this.owned ||
+      this.escaped ||
+      !this.painted ||
+      host.disposed ||
+      !cfg.direct ||
+      !cfg.cache ||
+      (!cfg.alpha && !this.opaque) ||
+      ratio !== container.view.host.PR ||
+      p.w !== cfg.width ||
+      p.h !== cfg.height ||
+      p.w <= 0 ||
+      p.h <= 0 ||
+      p.x < 0 ||
+      p.y < 0 ||
+      p.x + p.w > container.placement.w ||
+      p.y + p.h > container.placement.h ||
+      !Number.isInteger(p.w * ratio) ||
+      !Number.isInteger(p.h * ratio) ||
+      !Number.isInteger(p.x * ratio) ||
+      !Number.isInteger(p.y * ratio)
+    )
+      return this.route();
+    const x = container.x + p.x * ratio,
+      y = container.y + p.y * ratio;
+    if (cached?.generation === order.generation && cached.x === x && cached.y === y) return cached;
+    return (this.previousPatch = { view: this, placement: p, x, y, generation: order.generation });
+  }
+
   private route(): DirectPatch | undefined {
     const target = this.host;
     const { width, height, alpha } = target.config;
@@ -1131,8 +1200,14 @@ export class View {
     let patches: DirectPatch[] = [];
     let blocked: View[] | undefined;
     let group: Placement[] | undefined;
-    for (const view of pending) {
-      const patch = view.route();
+    let parent: Element | undefined, container: DirectPatch | undefined;
+    for (let i = 0; i < pending.length; i++) {
+      const view = pending[i];
+      if (view.parent !== parent) {
+        parent = view.parent;
+        container = parent && pending[i + 1]?.parent === parent ? parent.view.containerRoute() : undefined;
+      }
+      const patch = container ? view.routeWithin(container, container.view.layers[0].order!) : view.route();
       if (patch) patches.push(patch);
       else (blocked ??= []).push(view);
     }
@@ -1948,6 +2023,9 @@ export class View {
       layer.composition = undefined;
       if (component) painter.draw();
       else this.drawSurface(layer, painter, positions, hidden);
+      // A cached patch references its old nested placements. Release those
+      // children even if the next layout never takes another direct route.
+      if (layer.placements.length) this.previousPatch = undefined;
       layer.placements = positions;
       if (!component) {
         layer.order = undefined;

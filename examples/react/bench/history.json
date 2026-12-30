@@ -1643,6 +1643,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "4d88f284c22a3cc133ef0b638c46740b594d77e6",
+      "date": "2026-12-30",
+      "subject": "Verify glyph coverage across platforms and preserve staging on partial commits"
+    },
+    {
+      "id": "4f723b7548",
+      "tree": "4f723b7548999d0168b60ba51c110559f2ec847f",
+      "version": "2.0.0-dev.3",
+      "recordedAt": "2026-12-30T15:53:47.487Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 30.2344,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "953549edc3508ce366d37ac43f08227b757aab3f84a20974ffedd0f4832ce6f8",
+          "gzipBytes": 38204
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.73,
+            "fcpMs": 85.15,
+            "fcpP95Ms": 89.02
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 32.8675,
+            "fcpMs": 119.785,
+            "fcpP95Ms": 131.175,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4875,
+            "p95Ms": 9.585,
+            "cpuMs": 8.0137,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.755,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.2638,
+            "p95Ms": 2.585,
+            "cpuMs": 2.5138,
+            "frameMs": 6.9437,
+            "frameP95Ms": 8.24,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

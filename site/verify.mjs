@@ -527,7 +527,7 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await openTutorial(p);
   await click(p, 160, 230);
   await painted(p, '在父组件中使用子组件');
-  await click(p, 725, 40);
+  await click(p, ...(await p.evaluate(() => window.labels.get('组件库'))));
   await p.waitForURL(/#\/components$/);
   await click(p, ...(await p.evaluate(() => window.labels.get('表单'))));
   await p.waitForURL(/#\/components\/forms$/);
@@ -800,7 +800,7 @@ test('date picker, modal and keyboard cancel', async (t) => {
   await route(p, 'components/Dialog');
   await click(p, 680, 363);
   await painted(p, '保存更改');
-  await click(p, 725, 40);
+  await click(p, ...(await p.evaluate(() => window.labels.get('组件库'))));
   assert.ok(p.url().endsWith('/components/Dialog'));
   assert.equal(await p.locator('canvas').count(), 1);
   await click(p, 680, 363);
@@ -1403,7 +1403,7 @@ async function holdClock(p) {
   };
 }
 // Read the geometry actually drawn on the site canvas, without inspecting the
-// animation state. The logo keeps the pointer outside all five link hit areas.
+// animation state. The logo keeps the pointer outside all seven link hit areas.
 async function watchNavigation(p) {
   await p.evaluate(() => {
     const ctx = document.querySelector('#site').getContext('2d');
@@ -1413,7 +1413,7 @@ async function watchNavigation(p) {
       const cx = x + w / 2;
       if (Math.abs(y + h / 2 - 39) < 0.5) {
         if (Math.abs(cx - innerWidth / 2) < 1 && h >= 47 && w > 400) nav.bar = { x, y, w, h, r };
-        if (cx > 450 && cx < 910 && h === 36) nav.active = { x, y, cx, r };
+        if (cx > 385 && cx < 970 && h === 36) nav.active = { x, y, cx, r };
       }
       return roundRect.call(this, x, y, w, h, r);
     };
@@ -1433,7 +1433,7 @@ test('Navigation expands on scroll and reverses from its current shape and selec
   const read = await watchNavigation(p);
   const tick = await holdClock(p);
   const start = await read();
-  assert.ok(Math.abs(start.bar.w - 418) <= 1 && Math.abs(start.bar.h - 48) <= 1);
+  assert.ok(Math.abs(start.bar.w - 542) <= 1 && Math.abs(start.bar.h - 48) <= 1);
   assert.equal(start.active.r, 18);
   for (const axis of ['x', 'y']) {
     // At the left end the outer and inner arcs must share the same centre.
@@ -2148,4 +2148,85 @@ test('Phone gestures scroll prepainted pixels and keep the header and content hi
   await settle(p);
   await p.touchscreen.tap(354, 32);
   await painted(p, 'GitHub ↗');
+});
+
+test('all seven destinations are reachable and the experimental homepage is opt-in', async (t) => {
+  const p = await open(t, 'home', 1440, 880);
+  const labels = ['首页', 'Muser 2D', 'Muser 3D', '文档', '组件库', '示例', '实验'];
+  const xs = await p.evaluate((names) => names.map((name) => window.labels.get(name)?.[0]), labels);
+  assert.ok(xs.every((x, i) => x && (!i || x > xs[i - 1] + 47)));
+  const choose = async (name) => click(p, ...(await p.evaluate((k) => window.labels.get(k), name)));
+  assert.equal(await p.evaluate(() => window.labels.has('首页预览 · 返回实验')), false);
+  await choose('实验');
+  await painted(p, '预览新首页');
+  await choose('预览新首页');
+  await p.waitForURL(/#\/experiments\/desktop$/);
+  await painted(p, '首页预览 · 返回实验');
+  await choose('首页预览 · 返回实验');
+  await p.waitForURL(/#\/experiments$/);
+  await choose('首页');
+  await p.waitForURL(/#\/home$/);
+  assert.ok(!(await p.title()).includes('预览'));
+});
+
+test('Muser 3D uses real screen and key picks, view controls and component deep links', async (t) => {
+  const p = await open(t, 'experiments', 1440, 880);
+  await p.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (frame, ...args) {
+      if (this.canvas.id === 'site' && args.length === 4 && frame.width * 4 === frame.height * 5) {
+        window.instrument = frame;
+        window.box = args;
+      }
+      return draw.call(this, frame, ...args);
+    };
+    window.open = (href) => {
+      window.opened = href;
+    };
+  });
+  const choose = async (name) => click(p, ...(await p.evaluate((k) => window.labels.get(k), name)));
+  await choose('Muser 3D');
+  await p.waitForURL(/#\/3d$/);
+  await p.waitForFunction(() => window.box);
+  const [x, y, w, h] = await p.evaluate(() => window.box);
+  const read = async () => p.evaluate(() => window.painted.filter((s) => s.includes('%   /   ')).at(-1));
+  const before = await read();
+  await click(p, x + w * 0.365, y + h * 0.292);
+  assert.notEqual(await read(), before);
+  assert.match(await read(), /三角波/);
+  await click(p, x + w * 0.74, y + h * 0.71);
+  assert.match(await read(), /16$/);
+  await choose('正视');
+  await painted(p, '透视');
+  await choose('拆解');
+  await painted(p, '组装');
+  await choose('复位');
+  assert.equal(await read(), before);
+  await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await settle(p);
+  await choose('Pad3D');
+  assert.match(await p.evaluate(() => window.opened), /three\/components\/\?lang=zh#Pad3D$/);
+  await choose('文档');
+  await p.waitForFunction(() => window.instrument.width === 0);
+});
+
+test('touch navigation opens Muser 3D and Labs, with source access when WebGL is unavailable', async (t) => {
+  const p = await open(t, '2d', 390, 844, true);
+  await p.evaluate(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      return kind === 'webgl2' ? null : get.call(this, kind, ...args);
+    };
+    window.open = (href) => {
+      window.opened = href;
+    };
+  });
+  await p.touchscreen.tap(350, 30);
+  await tapLabel(p, 'Muser 3D');
+  await painted(p, '预览合成器需要 WebGL 2');
+  await tapLabel(p, '查看源码');
+  await p.waitForFunction(() => window.opened?.endsWith('/example/studio.js'));
+  await p.touchscreen.tap(350, 30);
+  await tapLabel(p, '实验');
+  await painted(p, '预览新首页');
 });

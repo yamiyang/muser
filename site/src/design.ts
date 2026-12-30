@@ -184,7 +184,7 @@ export class Pen {
     if (primary && !down) this.box(x + 0.6, y + 0.6, w - 1.2, h - 1.2, 9, '', '#ffffff29');
     return primary ? '#fff' : ink ? p.bg : p.ink;
   }
-  box(x: number, y: number, w: number, h: number, r: number, fill: string, edge = '') {
+  box(x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient, edge = '') {
     const c = this.c;
     c.beginPath();
     c.roundRect(x, y, w, h, r);

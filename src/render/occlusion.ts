@@ -52,6 +52,12 @@ export class OcclusionIndex {
         this.large.push(i);
     });
   }
+  readonly generation = {};
+
+  get independent() {
+    return this.disjoint && this.barrier < 0;
+  }
+
   locate(child: Element) {
     const rank = this.rank.get(child);
     return rank === undefined || rank < 0 ? undefined : this.items[rank];

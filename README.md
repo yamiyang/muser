@@ -4,7 +4,7 @@
 
 ## A component-based WebGL framework
 
-**Muser** brings one TypeScript component model to [Canvas UI](https://yamiyang.github.io/muser/?lang=en#/2d) and [3D scenes](https://yamiyang.github.io/muser/three/fleet/). Build either on its own or combine them in a single app like [Muser Classic](https://yamiyang.github.io/muser/?lang=en).
+**Muser** brings one TypeScript component model to [Canvas UI](https://yamiyang.github.io/muser/?lang=en#/2d) and [3D scenes](https://yamiyang.github.io/muser/?lang=en#/3d). Build either on its own or combine them in a single app like [Muser Classic](https://yamiyang.github.io/muser/?lang=en).
 
 - **Draw your own controls.** Make a waveform the slider or let a fingertip pick a color directly from a spectrum.
 - **Nest and reuse 3D components.** Each car in the [1,000-car scene](packages/muser-three/example/fleet.js) uses four instances of the same wheel component. All 4,000 wheels track their own steering and rotation.

@@ -1,6 +1,7 @@
 import { canvasIntro } from './canvas-intro';
 import { poster } from './gallery';
 import { Panorama, StudioFloor } from './panorama';
+import { Studio, experiments } from './spatial';
 import { Showcase } from './showcase';
 import { ReactPreview } from './react';
 import { typography } from './typography';
@@ -51,8 +52,8 @@ const siteDescription = en
   : description.content;
 const repo = 'https://github.com/yamiyang/muser';
 const samples = ['profile', 'table', 'studio'];
-const routes = ['home', '2d', 'docs', 'components', 'examples'];
-const labels = [t('首页', 'Home'), 'Muser 2D', t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples')];
+const routes = ['home', '2d', '3d', 'docs', 'components', 'examples', 'experiments'];
+const labels = [t('首页', 'Home'), 'Muser 2D', 'Muser 3D', t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples'), t('实验', 'Labs')];
 const W = () => document.documentElement.clientWidth;
 let route = 'home',
   detail = '',
@@ -60,6 +61,8 @@ let route = 'home',
   mobileMenu = false,
   query = '',
   group: Group | '' = '';
+const desktopPreview = () => route === 'experiments' && detail === 'desktop';
+const coverPage = () => route === 'home' || desktopPreview();
 let pressed: Action | undefined;
 let mouse = { x: -1, y: -1 },
   actions: Action[] = [],
@@ -73,7 +76,7 @@ function scrolling() {
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 // Each live stack keeps its own controls across navigation.
 const stack = (angle = 0.18) => ({ angle, form: 0, playing: !motionPreference.matches });
-const displays = { home: stack(), canvas: stack(3.23), studio: stack() };
+const displays = { home: stack(), preview: stack(), canvas: stack(3.23), studio: stack() };
 let display = displays.home;
 let density = 38, hue = 18;
 let dragging = false,
@@ -183,6 +186,7 @@ let tutorial: Tutorial | undefined;
 function readRoute() {
   strip.reset();
   showcase.destroy();
+  studio.destroy();
   // Route changes can bypass the overlay (for example, browser Back).
   // Retained inactive demos otherwise keep owning modal focus.
   const drawer = site.childMap['demo-Drawer'];
@@ -204,9 +208,9 @@ function readRoute() {
   if (lab.mode) lab.close(true);
   const [key, sub] = location.hash.replace(/^#\/?/, '').split('/');
   route = routes.includes(key) ? key : 'home';
-  dragging = false;
-  display = route === '2d' ? displays.canvas : route === 'home' ? displays.home : displays.studio;
   detail = sub ?? '';
+  dragging = false;
+  display = route === '2d' ? displays.canvas : desktopPreview() ? displays.preview : route === 'home' ? displays.home : displays.studio;
   if (route === 'components') {
     group = groups.find((id) => id === detail) ?? '';
     if (group === 'canvas' && !new URL(location.href).searchParams.has('lab')) playPreview();
@@ -217,7 +221,9 @@ function readRoute() {
   mobileMenu = false;
   focus = -1;
   scrollTo(0, 0);
-  description.content = route === '2d'
+  description.content = route === '3d'
+    ? t('用 Muser 组件构建交互式三维场景。拆开合成器，试试旋钮、按键和 Canvas 波形屏。','Build interactive 3D scenes with Muser components. Explore a sampler with working knobs, keys and a Canvas display.')
+    : route === '2d'
     ? t('用 TypeScript 和 Muser 的 Canvas 2D 组件搭建表单、数据表格和可视化应用。',
         'Build forms, virtual tables and visualizations with reusable Canvas 2D components in TypeScript.')
     : siteDescription;
@@ -226,6 +232,10 @@ function readRoute() {
       ? 'Muser · ' + homeHeadline
       : route === '2d'
       ? t('Muser 2D · 用 Canvas 构建交互式界面', 'Muser 2D · Build Canvas UIs in TypeScript')
+      : desktopPreview()
+      ? t('桌面播放器 · 首页预览 · Muser', 'Desktop player · Homepage preview · Muser')
+      : route === '3d'
+      ? t('Muser 3D · 用组件构建三维场景', 'Muser 3D · Compose interactive scenes')
       : labels[routes.indexOf(route)] + ' · Muser';
   request();
 }
@@ -303,16 +313,17 @@ function coverEdge() {
 }
 const navPainter = new UI.NavigationBarPainter();
 const navOptions = routes.map((value, i) => ({ value, label: labels[i] }));
-const navWidths = en ? [76, 108, 72, 126, 104] : [72, 100, 68, 90, 76];
+const navWidths = en ? [70, 100, 100, 62, 118, 94, 66] : [64, 100, 100, 62, 80, 62, 62];
 const navSpan = navWidths.reduce((sum, width) => sum + width);
 function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
-  const poster = route === 'home' && w >= 690;
+  const poster = coverPage() && w >= 690;
+  const symbol = coverPage() || (!mobile && w < (en ? 1118 : 1000));
   const cover = poster && scrollY <= 2;
   const languageX = x + w - (mobile ? 109 : 191);
   const labX =
-    x + (route === 'home' ? (mobile ? 54 : Math.round((w + 24) / 12)) : mobile ? (w < 301 ? 114 : 126) : 139);
-  const iconOnly = route === 'home' ? w < 337 : mobile || w < (en ? 980 : 900);
+    x + (symbol ? (mobile ? 54 : Math.round((w + 24) / 12)) : mobile ? (w < 301 ? 114 : 126) : 139);
+  const iconOnly = mobile ? !symbol || w < 337 : w < (en ? 1020 : 950);
   const labW = iconOnly ? 29 : 119;
   // Let the capsule expand over the poster. The side actions are painted
   // last and never move with the highlight or the outer edge.
@@ -339,7 +350,7 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       g.record?.({ x: item.x, y: item.y, w: item.w, h: item.h, label: item.label });
     }
   }
-  if (route !== 'home') g.logo(x, y);
+  if (!symbol) g.logo(x, y);
   else {
     for (let i = 0; i < 3; i++) {
       const start = x + 12 * i;
@@ -353,7 +364,7 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       c.fill();
     }
   }
-  g.action(x, y - 22, route === 'home' ? 48 : 123, 44, 'Muser', () => go('home'));
+  g.action(x, y - 22, symbol ? 48 : 123, 44, 'Muser', () => go('home'));
   const labHot = g.action(labX, y - 17, labW, 34, 'Canvas Lab', () => lab.open());
 
   g.box(
@@ -388,13 +399,19 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       request();
     });
     if (mobileMenu) {
-      g.surface(8, 2 * y, W() - 16, 9 + (labels.length + 1) * 49, 16, p.surface, p.line, 3);
+      // All destinations stay in reach in short landscape viewports.
+      const columns = innerHeight < 2 * y + 9 + (labels.length + 1) * 49 ? 2 : 1;
+      const rows = Math.ceil((labels.length + 1) / columns);
+      const width = w / columns;
+      const step = Math.max(32, Math.min(49, (innerHeight - 2 * y - 9) / rows));
+      g.surface(8, 2 * y, W() - 16, 9 + rows * step, 16, p.surface, p.line, 3);
       [...labels, 'GitHub ↗'].forEach((l, i) => {
-        const ty = y * 2 + 27 + i * 49;
-        if (g.hot(x, ty - 22, w, 44) || routes[i] === route)
-          g.box(x, ty - 21, w, 42, 9, routes[i] === route ? p.pale : p.soft);
-        g.text(l, x + 12, ty, 16, routes[i] === route ? p.accent : p.ink, 550);
-        g.action(x, ty - 22, w, 44, l, () => (i === routes.length ? external() : go(routes[i])));
+        const left = x + (i % columns) * width;
+        const top = y * 2 + 4 + Math.floor(i / columns) * step;
+        if (g.hot(left, top, width, step) || routes[i] === route)
+          g.box(left, top + 3, width - 4, step - 6, 9, routes[i] === route ? p.pale : p.soft);
+        g.text(l, left + 12, top + step / 2, 16, routes[i] === route ? p.accent : p.ink, 550);
+        g.action(left, top, width, step, l, () => (i === routes.length ? external() : go(routes[i])));
       });
     }
   } else {
@@ -413,7 +430,7 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
   const { angle, form, playing } = display;
   const props = {
     angle, form, dark: !!mode, density: route === '2d' ? 38 : density,
-    hue: route === 'home' ? 230 : route === '2d' ? 18 : hue, fan, landing,
+    hue: coverPage() ? 230 : route === '2d' ? 18 : hue, fan, landing,
   };
   const renderer = localPreview ? 'local' : sculptureLayer.paint(g.c, x, y, w, h - 43, site.PR, props);
   // First paint must be complete before sampling the page for the opening particles.
@@ -455,7 +472,11 @@ const showcase = new Showcase(
   canvas,
   request,
   (y) => strip.localY(y),
-  (y) => route !== 'home' || !!lab.mode || header(y)
+  (y) => !coverPage() || !!lab.mode || header(y)
+);
+const studio = new Studio(
+  canvas, request, (y) => strip.localY(y),
+  (y) => route !== '3d' || !!lab.mode || header(y)
 );
 function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p, c } = g;
@@ -481,7 +502,8 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const buttons = paragraph + copy.height - copy.lineHeight / 2 + (narrow ? 18 : fs);
   const group = buttons + bh;
   const origin = y - (mobile ? 65 : 78);
-  const top = narrow ? y + 17 : origin + Math.round((viewport - group) / 2);
+  const centered = origin + Math.round((viewport - group) / 2);
+  const top = narrow ? y + (desktopPreview() ? 64 : 17) : desktopPreview() ? Math.max(y + 57, centered) : centered;
   const by = top + buttons;
   const posterTop = narrow ? by + bh + 18 : origin;
   // The poster ends at the fold, including all device controls. Keep enough
@@ -492,8 +514,17 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     showcase.hide();
     return end;
   }
-  const weather = showcase.prepare(site.PR * (narrow ? 1 : 1.45));
+  const weather = showcase.prepare(site.PR * (narrow ? 1 : 1.45), desktopPreview());
   if (g.visible(top, (narrow ? by + bh : posterTop + area) - top)) {
+    if (desktopPreview()) {
+      const text = t('首页预览 · 返回实验', 'Home preview · Back to Labs');
+      const width = g.width(text, 13, 570) + 48;
+      const row = top - 36;
+      const hot = g.action(x, row - 18, width, 36, text, () => go('experiments'));
+      g.box(x, row - 15, width, 30, 15, hot ? p.surface : p.pale);
+      g.arrow(x+18, row, Math.PI, p.accent, 5);
+      g.text(text,x+33,row,13,p.accent,570);
+    }
     // Fit the ink bounds, not the em box. The outside stems align with the columns.
     c.save();
     c.textAlign = 'left';
@@ -747,6 +778,16 @@ class Cover extends Node<{ idx: number }> {
     };
   }
 }
+function spatialIntro(g: Pen, x: number, y: number, w: number) {
+  return studio.paint(g, x, y, w, site.PR, stageLink, external);
+}
+
+function experimentIndex(g: Pen, x: number, y: number, w: number) {
+  return experiments(g, x, y, w, () => go('experiments/desktop'), [
+    () => lab.open(), () => stageLink('three/fleet/'), () => stageLink('react/trends/'), compareAdmin, compareReact,
+  ]);
+}
+
 function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const canvasOnly = route === '2d';
   if (canvasOnly) {
@@ -2063,6 +2104,10 @@ class Website extends Node<{ version: number }> {
           ? docs
           : route === 'examples'
           ? examples
+          : route === '3d'
+          ? spatialIntro
+          : route === 'experiments' && !desktopPreview()
+          ? experimentIndex
           : home;
       const footer = route === 'examples' && sample === 1 ? 0 : 85;
       const previousMedia = mediaPreview;
@@ -2079,7 +2124,7 @@ class Website extends Node<{ version: number }> {
       if (pageBackground !== p.bg) document.body.style.background = pageBackground = p.bg;
       if (footer && g.visible(end, footer)) {
         g.line(x, end, x + tw, end);
-        g.text(route === '2d' ? 'Muser  /  Canvas 2D' : 'Muser  /  Canvas + WebGL', x, end + 40, 12, p.muted, 480, 'left', mono);
+        g.text(route === '2d' ? 'Muser  /  Canvas 2D' : route === '3d' ? 'Muser  /  WebGL' : 'Muser  /  Canvas + WebGL', x, end + 40, 12, p.muted, 480, 'left', mono);
         const hot = g.action(x + tw - 104, end + 18, 104, 42, t('回到顶部', 'Back to top'), () =>
           scrollTo(0, 0)
         );
@@ -2275,10 +2320,10 @@ canvas.addEventListener('mousemove', (e) => {
   const prev = hit(mouse.x, mouse.y);
   mouse = { x: e.clientX, y: e.clientY };
   const a = hit(mouse.x, mouse.y);
-  if ((route === 'home' || route === '2d') && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
+  if ((coverPage() || route === '2d') && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
     fanTarget = insideArt(mouse.x, mouse.y) ? ((mouse.x - artBounds.x) / artBounds.w) * 2 - 1 : 0;
   }
-  const surface = a?.cursor ?? showcase.cursor(mouse.x, mouse.y);
+  const surface = a?.cursor ?? studio.cursor(mouse.x, mouse.y) ?? showcase.cursor(mouse.x, mouse.y);
   const target = surface ? undefined : pickAt(site, mouse.x, strip.localY(mouse.y))?.target;
   canvas.style.cursor =
     surface ??
@@ -2405,6 +2450,7 @@ window.addEventListener('pagehide', () => {
   finishOpening();
   mediaPreview?.player.pause();
   showcase.destroy();
+  studio.destroy();
   sculptureLayer.clear();
   if (lab.mode) lab.close(true);
 });
@@ -2413,7 +2459,7 @@ window.addEventListener('pageshow', (event) => {
 });
 document.addEventListener('visibilitychange', () => {
   pauseHiddenMedia();
-  if (document.hidden) showcase.pause();
+  if (document.hidden) { showcase.pause(); studio.cancel(); }
 });
 window.addEventListener('hashchange', readRoute);
 window.addEventListener(

@@ -1,6 +1,16 @@
 import { Element, Muser } from 'muser';
-import { Knob3D, Switch3D, Button3D, BarSeries3D } from '../src/index.ts';
-import { ConsoleStage, pose } from './console.js';
+import {
+  Knob3D,
+  Switch3D,
+  Button3D,
+  BarSeries3D,
+  Slider3D,
+  Segmented3D,
+  Pad3D,
+  Indicator3D,
+  Progress3D,
+} from '../src/index.ts';
+import { ConsoleStage, pose, modes } from './console.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -23,8 +33,17 @@ const entries = [
   ['next', t('按键', 'Button'), 'Button3D', 'controls'],
   ['spectrum', t('柱状图', 'Bars'), 'BarSeries3D', 'bar-series'],
   ['gainLabel', t('标签', 'Label'), 'Label3D', 'label'],
+  ['pad', t('触控板', 'Pad'), 'Pad3D', 'instruments'],
+  ['mode', t('分段', 'Tabs'), 'Segmented3D', 'instruments'],
+  ['amount', t('滑杆', 'Slider'), 'Slider3D', 'instruments'],
+  ['led', t('指示灯', 'Light'), 'Indicator3D', 'instruments'],
+  ['mix', t('进度条', 'Meter'), 'Progress3D', 'instruments'],
 ];
-let selected = 'gain';
+function selection() {
+  return entries.find(([, , name]) => name === location.hash.slice(1))?.[0] ?? 'gain';
+}
+let selected = selection();
+const bank = (key) => entries.findIndex(([k]) => k === key) >= 5;
 const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
 
 // Canvas paints all visible UI. Transparent native hit targets keep links,
@@ -58,7 +77,7 @@ function layout() {
   const header = small ? 34 : 42;
   const stageWidth = Math.round(fieldWidth);
   const stageHeight = Math.round(fieldHeight - header * 2);
-  const height = Math.max(innerHeight, top + fieldHeight + (small ? 473 : 44));
+  const height = Math.max(innerHeight, top + fieldHeight + (small ? 529 : 44));
   return {
     width,
     height,
@@ -82,17 +101,74 @@ function sceneSize() {
   return { width, height, pixelRatio: Math.min(ratio, 3, Math.sqrt(4e6 / (width * height))) };
 }
 const stage = new ConsoleStage({ canvas, ...sceneSize() });
+stage.state.touch = bank(selected);
 const sans = 'system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
 const mono = '"SFMono-Regular", Menlo, Consolas, monospace';
 const blue = '#173fff',
   ink = '#14151a',
   muted = '#626979';
 function detail() {
-  const { gain, power, sample, preset, chinese } = stage.state;
+  const { gain, power, sample, preset, chinese, point, mode, amount, enabled } = stage.state;
   const { change } = stage;
   const label = chinese ? '增益' : 'GAIN';
   const next = () => change.sample((sample + 1) % 32);
   return {
+    pad: [
+      point.x.toFixed(2) + ' / ' + point.y.toFixed(2),
+      t('拖动圆点，用两个坐标控制输出。', 'Drag the dot to set two axes at once.'),
+      [
+        "this.child(Pad3D, 'pad', {",
+        '  value: this.state.point,',
+        '  onChange: point => this.setState({ point })',
+        '})',
+      ],
+      t('回到中心', 'Center pad'),
+      () => change.point({ x: 0.5, y: 0.5 }),
+    ],
+    mode: [
+      modes[mode],
+      t('选择横轴、纵轴或两轴的平均值。', 'Use X, Y or the mean of both axes.'),
+      [
+        "this.child(Segmented3D, 'mode', {",
+        "  options: ['X', 'Y', 'XY'],",
+        '  value: this.state.mode,',
+        '  onChange: mode => this.setState({ mode })',
+        '})',
+      ],
+      t('切换通道', 'Next axis'),
+      () => change.mode((mode + 1) % 3),
+    ],
+    amount: [
+      Math.round(amount * 100) + '%',
+      t('拖动滑杆，改变触控板对输出的影响。', 'Drag to scale the output of the pad.'),
+      [
+        "this.child(Slider3D, 'amount', {",
+        '  value: this.state.amount,',
+        '  onChange: amount =>',
+        '    this.setState({ amount })',
+        '})',
+      ],
+      amount >= 1 ? t('归零', 'Zero depth') : t('深度 +10%', 'Depth +10%'),
+      () => change.amount(amount >= 1 ? 0 : Math.min(1, Math.round(amount * 100 + 10) / 100)),
+    ],
+    led: [
+      enabled ? 'LIVE' : 'OFF',
+      t('切换输出，观察指示灯和电平变化。', 'Toggle output to change the light and meter.'),
+      ["this.child(Indicator3D, 'led', {", '  active: this.state.enabled,', '  color: 0x55e6aa', '})'],
+      enabled ? t('关闭输出', 'Mute output') : t('开启输出', 'Enable output'),
+      () => stage.update({ enabled: !enabled }, 'led'),
+    ],
+    mix: [
+      Math.round(stage.output * 100) + '%',
+      t('电平由触控板、通道和深度共同决定。', 'The meter follows the pad, axis and depth.'),
+      ["this.child(Progress3D, 'mix', {", '  value: this.output,', '  color: 0x62afff', '})'],
+      t('切换电平', 'Change level'),
+      () =>
+        stage.update(
+          { enabled: true, amount: 1, point: stage.output > 0.7 ? { x: 0.25, y: 0.25 } : { x: 1, y: 1 } },
+          'mix'
+        ),
+    ],
     gain: [
       Math.round(gain * 100) + '%',
       t('上下拖动蓝色旋钮，调节信号增益。', 'Drag the blue knob vertically to set the gain.'),
@@ -201,6 +277,7 @@ class Guide extends Element {
       const language = t('EN', '中');
       box(width - m - 40, cy - 17, 40, 34, 9, '#e9eaed');
       text(language, width - m - 20, cy, 14, ink, 640, 'center');
+      alternate.hash = entries.find(([key]) => key === selected)[2];
       target('lang', language, alternate.href, width - m - 40, cy - 17, 40, 34);
       const bg = c.createLinearGradient(m, top, m + fw * 0.5, top + fh);
       bg.addColorStop(0, '#eef2fb');
@@ -208,7 +285,16 @@ class Guide extends Element {
       box(m, top, fw, fh, small ? 18 : 26, bg);
       const inset = small ? 16 : 26;
       const my = top + (small ? 23 : 32);
-      text('MX–05', m + inset, my, small ? 12 : 14, '#35425b', 650, 'left', mono);
+      text(
+        bank(selected) ? 'MX–05  /  XY' : 'MX–05',
+        m + inset,
+        my,
+        small ? 12 : 14,
+        '#35425b',
+        650,
+        'left',
+        mono
+      );
       const reset = t('重置视角', 'Reset view');
       text('↺  ' + reset, m + fw - inset, my, small ? 12 : 14, '#35425b', 560, 'right');
       target('reset', reset, () => stage.setState(pose), m + fw - inset - 100, my - 17, 107, 34);
@@ -223,27 +309,28 @@ class Guide extends Element {
       );
 
       const x = width - m - side,
-        y = small ? top + fh + 36 : top + fh / 2 - 217;
+        y = small ? top + fh + 36 : top + fh / 2 - 242;
       text(t('3D 组件库', '3D Kit'), x, y, small ? 27 : 40, ink, 690);
       const repo = t('示例源码', 'Demo source');
       text(repo + ' ↗', x + side, y + 2, 14, blue, 580, 'right');
       target('repo', repo, source + 'example/console.js', x + side - 116, y - 18, 116, 40);
       const barY = y + (small ? 30 : 48);
-      box(x, barY, side, 46, 12, '#e8e9ec');
+      box(x, barY, side, 90, 12, '#e8e9ec');
       entries.forEach(([key, label, name], i) => {
         const slot = (side - 8) / 5,
-          left = x + 4 + i * slot;
+          left = x + 4 + (i % 5) * slot,
+          tabY = barY + Math.floor(i / 5) * 44;
         if (key === selected) {
           c.shadowColor = '#16183528';
           c.shadowBlur = 4 * this.PR;
           c.shadowOffsetY = 1 * this.PR;
-          box(left, barY + 4, slot, 38, 9, 'white');
+          box(left, tabY + 4, slot, 38, 9, 'white');
           c.shadowColor = 'transparent';
         }
         text(
           label,
           left + slot / 2,
-          barY + 23,
+          tabY + 23,
           side < 325 ? 12 : 14,
           key === selected ? blue : muted,
           610,
@@ -251,11 +338,11 @@ class Guide extends Element {
           sans,
           slot - 4
         );
-        target(key, name, () => select(key), left, barY + 4, slot, 38, key === selected);
+        target(key, name, () => select(key), left, tabY + 4, slot, 38, key === selected);
       });
       const [, , name, file] = entries.find(([key]) => key === selected);
       const [value, help, lines, action, run] = detail();
-      const rowY = barY + (small ? 81 : 92);
+      const rowY = barY + (small ? 125 : 136);
       text(name, x, rowY, small ? 23 : 27, ink, 650);
       text(value, x + side, rowY, 18, blue, 580, 'right', mono);
       text(help, x, rowY + 36, 15, muted, 440, 'left', sans, side);
@@ -298,9 +385,15 @@ const guide = new Guide({
 });
 const app = new Muser([guide, stage]);
 function select(key) {
+  if (bank(selected) !== bank(key) && !canvas.hidden) void stage.setState({ touch: bank(key) });
+  if (selected !== key && location.protocol !== 'file:') {
+    const hash = '#' + entries.find(([id]) => id === key)[2];
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
+  }
   selected = key;
   void guide.view.requestPaint();
 }
+window.addEventListener('hashchange', () => select(selection()));
 stage.notify = select;
 function pick(e) {
   const rect = canvas.getBoundingClientRect();
@@ -311,6 +404,11 @@ const kinds = new Map([
   [Switch3D, 'power'],
   [Button3D, 'next'],
   [BarSeries3D, 'spectrum'],
+  [Pad3D, 'pad'],
+  [Segmented3D, 'mode'],
+  [Slider3D, 'amount'],
+  [Progress3D, 'mix'],
+  [Indicator3D, 'led'],
 ]);
 let drag;
 canvas.addEventListener('pointerdown', (e) => {
@@ -351,7 +449,15 @@ for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 }
 canvas.addEventListener('keydown', (e) => {
   if (e.key === 'Home') void stage.setState(pose);
-  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+  else if (bank(selected) && e.key.startsWith('Arrow')) {
+    const delta = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.05 : -0.05;
+    if (selected === 'mode') stage.change.mode((stage.state.mode + (delta > 0 ? 1 : 2)) % 3);
+    else if (selected === 'pad') {
+      const axis = e.key === 'ArrowLeft' || e.key === 'ArrowRight' ? 'x' : 'y';
+      const point = stage.state.point;
+      stage.change.point({ ...point, [axis]: clamp(point[axis] + delta, 0, 1) });
+    } else stage.change.amount(clamp(stage.state.amount + delta, 0, 1));
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown')
     stage.change.gain(clamp(stage.state.gain + (e.key === 'ArrowUp' ? 0.05 : -0.05), 0, 1));
   else if (e.key === 'Enter' || e.key === ' ') detail()[4]();
   else return;

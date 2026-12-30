@@ -1,10 +1,16 @@
+import type { Sampler } from './spatial';
 import { Pen, sans } from './design';
 import { en, t } from './locale';
 
 type Pose = { yaw: number; pitch: number; roll: number; split: number };
 type State = Pose & { city?: number; time?: number; track?: number; playing?: boolean; level?: number };
 type Hit = { x: number; y: number; dispatch(event: Event): void };
+type Accessory = {
+  props: { value?: number; onChange?(value: number): void; onPress?(): void };
+  press?(down: boolean): void;
+};
 type Device = {
+  accessory?(x: number, y: number): Accessory | undefined;
   frame: HTMLCanvasElement;
   spatial: boolean;
   panel: {
@@ -18,15 +24,19 @@ type Device = {
   destroy(): void;
 };
 type Factory = (en: boolean, ratio: number, notify: () => void) => Device;
-declare function loadDevices(): { createPhone: Factory; createClassic: Factory };
+declare function loadDevices(): {
+  createPhone: Factory;
+  createClassic: Factory;
+  createDesktop: Factory;
+  createStudio(en: boolean, ratio: number, notify: () => void): Sampler | undefined;
+};
 let api: ReturnType<typeof loadDevices> | undefined;
-const classic = new URL(location.href).searchParams.get('demo') !== 'phone';
-const home = classic
-  ? { split: 0, yaw: -0.39, pitch: 0.2, roll: 0 }
-  : { split: 0, yaw: -0.29, pitch: 0.055, roll: -0.105 };
-const rear = classic
-  ? { ...home, yaw: Math.PI - 0.39 }
-  : { split: 0, yaw: Math.PI - 0.28, pitch: -0.06, roll: 0.085 };
+export const devices = () => (api ??= loadDevices());
+const preferPhone = new URL(location.href).searchParams.get('demo') === 'phone';
+const classicFront = { split: 0, yaw: -0.39, pitch: 0.2, roll: 0 };
+const classicBack = { ...classicFront, yaw: Math.PI - 0.39 };
+const phoneFront = { split: 0, yaw: -0.29, pitch: 0.055, roll: -0.105 };
+const phoneBack = { split: 0, yaw: Math.PI - 0.28, pitch: -0.06, roll: 0.085 };
 const tau = Math.PI * 2;
 const clamp = (v: number, l: number, h: number) => Math.max(l, Math.min(h, v));
 type Rect = { x: number; y: number; w: number; h: number };
@@ -40,6 +50,8 @@ type Drag = Pose & {
   moving: boolean;
   adjust: boolean;
   control?: number;
+  hardware?: Accessory;
+  speed?: number;
 };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -49,7 +61,20 @@ export class Showcase {
   private bounds?: Rect & { clipLeft: number; clipBottom: number };
   private drag?: Drag;
   private raf = 0;
-  private previous?: State;
+  private previous: Partial<Record<'desktop' | 'home', State>> = {};
+  private preview = false;
+  private get scene() {
+    return this.preview ? 'desktop' : 'home';
+  }
+  private get classic() {
+    return this.preview || !preferPhone;
+  }
+  private get home() {
+    return this.classic ? classicFront : phoneFront;
+  }
+  private get rear() {
+    return this.classic ? classicBack : phoneBack;
+  }
   private destination?: Pose;
   private suppressClick = false;
   constructor(
@@ -63,6 +88,7 @@ export class Showcase {
     canvas.addEventListener('pointerup', this.up);
     canvas.addEventListener('pointercancel', this.cancel);
     canvas.addEventListener('lostpointercapture', this.cancel);
+    window.addEventListener('blur', () => this.cancel());
     // A drag may end over a navigation link or a device action.
     canvas.addEventListener(
       'click',
@@ -88,8 +114,9 @@ export class Showcase {
   destroy() {
     this.hide();
     if (this.device) {
-      this.previous = { ...this.device.state, ...this.destination };
-      if (classic) this.previous.playing = false;
+      const state = { ...this.device.state, ...this.destination };
+      if (this.classic) state.playing = false;
+      this.previous[this.scene] = state;
       this.destination = undefined;
       this.device.destroy();
       this.device = undefined;
@@ -100,13 +127,17 @@ export class Showcase {
     if (!b || this.blocked(y)) return;
     y = this.localY(y);
     if (x < b.clipLeft || x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h || y >= b.clipBottom) return;
-    const hit = this.device?.pick((x - b.x) / b.w, (y - b.y) / b.h);
+    const u = (x - b.x) / b.w,
+      v = (y - b.y) / b.h;
+    const hardware = this.device?.accessory?.(u, v);
+    const hit = hardware ? undefined : this.device?.pick(u, v);
     const control = hit && this.device?.panel.controlAt?.(hit.x, hit.y);
-    return { hit, control };
+    return { hit, control, hardware };
   }
   cursor(x: number, y: number) {
     const point = this.sample(x, y);
     if (!point) return;
+    if (point.hardware) return point.hardware.press ? 'pointer' : 'ew-resize';
     return this.drag?.moving && !this.drag.adjust
       ? 'grabbing'
       : point.hit && point.control !== -1
@@ -135,9 +166,12 @@ export class Showcase {
       start: point.hit,
       moving: false,
       control: point.control,
-      adjust: classic ? point.control === 4 : !!point.hit && point.hit.y >= 595 && point.hit.y < 715,
+      hardware: point.hardware,
+      speed: point.hardware?.props.value,
+      adjust: this.classic ? point.control === 4 : !!point.hit && point.hit.y >= 595 && point.hit.y < 715,
     };
-    if (point.hit && (classic || point.hit.y >= 591)) point.hit.dispatch(new MouseEvent('mousedown'));
+    point.hardware?.press?.(true);
+    if (point.hit && (this.classic || point.hit.y >= 591)) point.hit.dispatch(new MouseEvent('mousedown'));
     this.canvas.setPointerCapture(e.pointerId);
   };
   private move = (e: PointerEvent) => {
@@ -152,13 +186,19 @@ export class Showcase {
       dy = e.clientY - d.y;
     if (!d.moving && Math.hypot(dx, dy) < 5) return;
     if (!d.moving && e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) return;
-    if (!d.moving && d.start && (classic ? !d.adjust : d.start.y >= 591)) {
+    if (d.hardware) {
+      d.moving = this.suppressClick = true;
+      if (d.speed !== undefined)
+        d.hardware.props.onChange?.(clamp(d.speed + (dx - dy) / Math.min(180, d.w * 0.36), 0, 1));
+      return;
+    }
+    if (!d.moving && d.start && (this.classic ? !d.adjust : d.start.y >= 591)) {
       d.start.dispatch(new MouseEvent('mouseup'));
     }
     d.moving = this.suppressClick = true;
     if (d.adjust) {
       const hit = this.sample(e.clientX, e.clientY)?.hit;
-      if (hit && classic) hit.dispatch(new MouseEvent('mousemove'));
+      if (hit && this.classic) hit.dispatch(new MouseEvent('mousemove'));
       else if (hit && hit.y >= 595 && hit.y < 715) hit.dispatch(new MouseEvent('click'));
     } else if (p.spatial && !d.split) {
       p.change({
@@ -174,27 +214,33 @@ export class Showcase {
     if (!d || !p || e.pointerId !== d.id) return;
     this.cancel();
     if (this.blocked(e.clientY)) return;
+    if (d.hardware) {
+      if (!d.moving && this.sample(e.clientX, e.clientY)?.hardware === d.hardware)
+        d.hardware.props.onPress?.();
+      return;
+    }
     if (!d.moving) {
       const point = this.sample(e.clientX, e.clientY);
       const hit = point?.hit;
       if (hit && d.start && point?.control === d.control) {
         hit.dispatch(new MouseEvent('click'));
-      } else if (Math.cos(p.state.yaw) < 0) this.turn(home);
+      } else if (Math.cos(p.state.yaw) < 0) this.turn(this.home);
     } else if (!d.split && !d.adjust && Math.abs(Math.cos(p.state.yaw)) < 0.32) {
-      this.turn(Math.cos(p.state.yaw) < 0 ? rear : home);
+      this.turn(Math.cos(p.state.yaw) < 0 ? this.rear : this.home);
     }
   };
   private cancel = (e?: PointerEvent) => {
     if (e && e.pointerId !== this.drag?.id) return;
     const d = this.drag;
     this.drag = undefined;
-    if (d?.start && (classic ? !d.moving || d.adjust : !d.moving && d.start.y >= 591))
+    d?.hardware?.press?.(false);
+    if (d?.start && (this.classic ? !d.moving || d.adjust : !d.moving && d.start.y >= 591))
       d.start.dispatch(new MouseEvent('mouseup'));
     if (d && this.canvas.hasPointerCapture(d.id)) this.canvas.releasePointerCapture(d.id);
   };
   private turn(to: Pose) {
     const p = this.device;
-    if (!p || (!p.spatial && !classic)) return;
+    if (!p || (!p.spatial && !this.classic)) return;
     cancelAnimationFrame(this.raf);
     this.destination = to;
     const start = performance.now();
@@ -216,13 +262,20 @@ export class Showcase {
     };
     frame(start);
   }
-  prepare(dpr: number) {
+  prepare(dpr: number, preview: boolean) {
+    this.preview = preview;
     if (this.device && dpr !== this.ratio) this.destroy();
     if (!this.device) {
-      api ??= loadDevices();
+      const factory = devices();
       this.ratio = dpr;
-      this.device = (classic ? api.createClassic : api.createPhone)(en, dpr, this.render);
-      if (this.previous) this.device.change(this.previous);
+      const create = preview
+        ? factory.createDesktop
+        : this.classic
+        ? factory.createClassic
+        : factory.createPhone;
+      this.device = create(en, dpr, this.render);
+      const previous = this.previous[this.scene];
+      if (previous) this.device.change(previous);
     }
     // Complete interrupted turns on re-entry. Hidden scenes never tick.
     if (this.destination && !this.raf) {
@@ -238,15 +291,15 @@ export class Showcase {
     // The navigation and the two actions have fixed touch targets. Fit the
     // device in the remaining space, accounting for its transparent 3D frame.
     const top = y + (stacked ? 10 : 79);
-    const bottom = row - 33;
+    const bottom = row - (this.preview ? 59 : 33);
     const cy = (top + bottom) / 2;
-    const full = classic
+    const full = this.classic
       ? Math.min((bottom - top) / 0.87, w * 1.155)
       : Math.min((bottom - top) / 0.91, w * 1.74);
-    const pair = classic ? Math.min((bottom - top) / 0.72, w * 1.02) : Math.min(full, w * 1.22);
+    const pair = this.classic ? Math.min((bottom - top) / 0.72, w * 1.02) : Math.min(full, w * 1.22);
     const height = full + (pair - full) * p.state.split;
-    const width = classic ? height : (height * 490) / 620;
-    const face = classic && p.spatial ? 1 - p.state.split : 0;
+    const width = this.classic ? height : (height * 490) / 620;
+    const face = this.classic && p.spatial ? 1 - p.state.split : 0;
     const b = (this.bounds = {
       clipLeft: x,
       clipBottom: row - 22,
@@ -261,7 +314,7 @@ export class Showcase {
     g.c.beginPath();
     g.c.rect(x, y, w, h);
     g.c.clip();
-    if (classic && p.state.split < 1) {
+    if (this.classic && p.state.split < 1) {
       const c = g.c;
       c.save();
       c.globalAlpha = 1 - p.state.split;
@@ -274,14 +327,14 @@ export class Showcase {
       c.fillRect(-1, -1, 2, 2);
       c.restore();
     }
-    g.c.shadowColor = classic ? '#04105066' : '#06143b31';
+    g.c.shadowColor = this.classic ? '#04105066' : '#06143b31';
     g.c.shadowOffsetX = height * 0.013 * g.c.getTransform().a;
     g.c.shadowOffsetY = height * 0.022 * g.c.getTransform().a;
     g.c.shadowBlur = height * 0.03 * g.c.getTransform().a;
     g.c.drawImage(p.frame, b.x, b.y, b.w, b.h);
     g.c.restore();
-    g.record?.({ ...b, label: classic ? 'ThreeStage / ClassicApp' : 'ThreeStage / WeatherApp' });
-    if (!p.spatial && !classic) {
+    g.record?.({ ...b, label: this.classic ? 'ThreeStage / ClassicApp' : 'ThreeStage / WeatherApp' });
+    if (!p.spatial && !this.classic) {
       const hint = t('轻触屏幕，切换地点与时段', 'Tap the screen to explore the forecast');
       const size = Math.min(w - 16, g.width(hint, 13, 500) + 32);
       g.surface(cx - size / 2, row - 18, size, 36, 18, g.p.surface, g.p.line);
@@ -290,6 +343,11 @@ export class Showcase {
     }
     const back = Math.cos(p.state.yaw) < 0,
       split = p.state.split > 0.5;
+    if (this.preview && p.spatial && !split && !back) {
+      const tip = t('按键切换场景，拖动旋钮调速', 'Press a key or drag the speed dial');
+      const py = row - 39;
+      g.text(tip, cx, py, 13, '#ffffff', 530, 'center', sans, w - 12);
+    }
     const button = (x: number, label: string, detach: boolean, run: () => void) => {
       const bw = 114;
       const hot = g.action(x - bw / 2, row - 21, bw, 42, label, run);
@@ -317,24 +375,24 @@ export class Showcase {
       g.text(label, x + 11, row, 13, ink, 540, 'center');
     };
     if (split) {
-      button(cx, t('装回屏幕', 'Reattach'), true, () => this.turn(home));
-      if (classic) return;
+      button(cx, t('装回屏幕', 'Reattach'), true, () => this.turn(this.home));
+      if (this.classic) return;
       const labelY = cy + height * 0.427;
       for (const dx of [-1, 1]) g.box(cx + dx * width * 0.242 - 41, labelY - 11, 82, 22, 0, '#101010');
       g.text('Canvas 2D', cx - width * 0.242, labelY, 12, '#fff', 580, 'center');
       g.text('Three.js', cx + width * 0.242, labelY, 12, '#fff', 580, 'center');
     } else if (back) {
-      button(cx, t('回到正面', 'Front'), false, () => this.turn(home));
+      button(cx, t('回到正面', 'Front'), false, () => this.turn(this.home));
     } else {
       button(
         cx - (p.spatial ? 62 : 0),
-        classic ? t('展开屏幕', 'Expand') : t('分离屏幕', 'Detach'),
+        this.classic ? t('展开屏幕', 'Expand') : t('分离屏幕', 'Detach'),
         true,
-        () => this.turn({ ...home, split: 1 })
+        () => this.turn({ ...this.home, split: 1 })
       );
       if (p.spatial)
-        button(cx + 62, classic ? t('查看背面', 'Rotate') : t('翻转手机', 'Flip'), false, () =>
-          this.turn(rear)
+        button(cx + 62, this.classic ? t('查看背面', 'Rotate') : t('翻转手机', 'Flip'), false, () =>
+          this.turn(this.rear)
         );
     }
   }

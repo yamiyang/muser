@@ -1,49 +1,16 @@
 import {
   BoxGeometry,
   CylinderGeometry,
-  ExtrudeGeometry,
   Group,
   Mesh,
   MeshStandardMaterial,
-  Shape,
   type ColorRepresentation,
 } from 'three';
 import { ThreeComponent, type ObjectContext } from './components';
 import { Label3D } from './label';
 import type { ThreeStage } from './index';
-
-const blue = 0x244bff;
-const plastic = (color: ColorRepresentation) => new MeshStandardMaterial({ color, roughness: 0.49 });
-const white = () => plastic(0xfafbf8);
-const dark = () => plastic(0x1b2230);
-const accent = () => plastic(blue);
-const motion = () => !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const unit = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(n, 1)) : 0);
-
-// Front faces point along +Z. Geometry factories stay stable across controls
-// so the scene can pool them and batch repeated parts without sharing state.
-function cap(width: number, height: number, radius: number, depth: number) {
-  const x = width / 2 - radius,
-    y = height / 2 - radius;
-  const profile = new Shape();
-  for (let i = 0; i < 4; i++) {
-    profile.absarc(
-      i === 0 || i === 3 ? x : -x,
-      i < 2 ? y : -y,
-      radius,
-      (i * Math.PI) / 2,
-      ((i + 1) * Math.PI) / 2,
-      false
-    );
-  }
-  return new ExtrudeGeometry(profile, {
-    depth,
-    curveSegments: 6,
-    bevelThickness: 0.018,
-    bevelSize: 0.018,
-    bevelSegments: 3,
-  });
-}
+import { Pad3D, Segmented3D, Slider3D, isGrip, padReach, segmentWidth, sliderReach } from './instruments';
+import { accent, cap, dark, motion, plastic, unit, white } from './control-parts';
 
 const ring = () => new CylinderGeometry(0.43, 0.45, 0.065, 64).rotateX(Math.PI / 2);
 const dial = () => new CylinderGeometry(0.373, 0.391, 0.31, 80).rotateX(Math.PI / 2);
@@ -191,42 +158,111 @@ export class Button3D extends ThreeComponent<Button3DProps> {
   }
 }
 
-type Control = Knob3D | Button3D | Switch3D;
+type Control = Knob3D | Button3D | Switch3D | Slider3D | Pad3D | Segmented3D;
+interface Gesture {
+  control: Control;
+  pointer: number;
+  move?: (event: PointerEvent) => void;
+  segment?: { index: number; label: string };
+}
+
+function snap(value: number, step?: number) {
+  if (value <= 0 || value >= 1 || !step || !Number.isFinite(step) || step <= 0 || step > 1) return value;
+  const multiple = Math.round(value / step);
+  if (!Number.isFinite(multiple)) return value;
+  const snapped = unit(Number((multiple * step).toPrecision(14)));
+  return 1 - value < Math.abs(value - snapped) ? 1 : snapped;
+}
+
+function segmentAt(control: Segmented3D, x: number) {
+  const count = control.props.options.length;
+  return Math.min(count - 1, Math.floor(unit(x / segmentWidth + 0.5) * count));
+}
 
 /** Bind once per canvas with own(bindControls(stage, canvas)). Use touch-action:
  * none on drag surfaces. Pointer positions are CSS pixels, independent of DPR. */
 export function bindControls(stage: ThreeStage, canvas: HTMLCanvasElement) {
-  const hit = (e: PointerEvent) => {
+  const point = (e: PointerEvent) => {
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const x = ((e.clientX - r.left) * stage.config.width) / r.width;
     const y = ((e.clientY - r.top) * stage.config.height) / r.height;
-    return stage.pickObject(x, y)?.component;
+    return { x, y };
   };
-  let active: { control: Control; pointer: number; x: number; y: number; value: number } | undefined;
+  const hit = (e: PointerEvent) => {
+    const p = point(e);
+    if (p) return stage.pickObject(p.x, p.y);
+  };
+  let active: Gesture | undefined;
   function down(e: PointerEvent) {
     if (active || e.button !== 0 || !e.isPrimary) return;
     // Commit a previous discrete input before reading controlled props. A
     // second tap can arrive before the frame requested by the first tap.
     stage.view.frames.flush();
-    const control = hit(e);
-    if (!(control instanceof Knob3D || control instanceof Switch3D || control instanceof Button3D)) return;
+    const pick = hit(e);
+    const control = pick?.component;
+    if (
+      !pick ||
+      !(
+        control instanceof Knob3D ||
+        control instanceof Switch3D ||
+        control instanceof Button3D ||
+        control instanceof Slider3D ||
+        control instanceof Pad3D ||
+        control instanceof Segmented3D
+      )
+    )
+      return;
+    if (control instanceof Segmented3D && !control.props.options.length) return;
     canvas.setPointerCapture(e.pointerId);
-    active = {
-      control,
-      pointer: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      value: control instanceof Knob3D ? unit(control.props.value) : 0,
-    };
+    active = { control, pointer: e.pointerId };
     if (control instanceof Button3D) control.press(true);
+    else if (control instanceof Knob3D) {
+      const value = unit(control.props.value);
+      active.move = (next) => {
+        control.props.onChange?.(unit(value + (next.clientX - e.clientX + e.clientY - next.clientY) / 160));
+      };
+    } else if (control instanceof Segmented3D) {
+      const index = segmentAt(control, control.group.worldToLocal(pick.hit.point.clone()).x);
+      active.segment = { index, label: control.props.options[index] };
+    } else if (control instanceof Slider3D || control instanceof Pad3D) {
+      const start = control.group.worldToLocal(pick.hit.point.clone());
+      const slider = control instanceof Slider3D;
+      const reach = slider ? sliderReach : padReach;
+      // Grabbing a handle off-center must not make it jump. A press on
+      // the rail or bed, by contrast, seeks to the absolute pointer value.
+      const grabbed = isGrip(pick.mesh);
+      let lastX = unit(slider ? control.props.value : control.props.value.x);
+      let lastY = slider ? 0 : unit(control.props.value.y);
+      const dx = grabbed ? start.x - (lastX * 2 - 1) * reach : 0;
+      const dy = grabbed ? start.y - (lastY * 2 - 1) * reach : 0;
+      const seek = (x: number, y: number) => {
+        const u = unit((x - dx) / (2 * reach) + 0.5);
+        if (control instanceof Slider3D) {
+          const value = snap(u, control.props.step);
+          if (Math.abs(value - lastX) < 1e-9) return;
+          lastX = value;
+          control.props.onChange?.(value);
+        } else {
+          const v = unit((y - dy) / (2 * reach) + 0.5);
+          if (Math.abs(u - lastX) < 1e-9 && Math.abs(v - lastY) < 1e-9) return;
+          lastX = u;
+          lastY = v;
+          control.props.onChange?.({ x: u, y: v });
+        }
+      };
+      active.move = (event) => {
+        const p = point(event);
+        if (!p) return;
+        const local = stage.controlPoint(p.x, p.y, control.group, start.z);
+        if (local) seek(local.x, local.y);
+      };
+      if (!grabbed) seek(start.x, start.y);
+    }
   }
   function move(e: PointerEvent) {
-    if (active?.pointer !== e.pointerId) return;
-    const { control, x, y, value } = active;
-    if (!control.disposed && control instanceof Knob3D) {
-      control.props.onChange?.(unit(value + (e.clientX - x + y - e.clientY) / 160));
-    }
+    if (active?.pointer !== e.pointerId || active.control.disposed) return;
+    active.move?.(e);
   }
   function reset() {
     if (!active) return;
@@ -237,12 +273,23 @@ export function bindControls(stage: ThreeStage, canvas: HTMLCanvasElement) {
   }
   function end(e: PointerEvent) {
     if (active?.pointer !== e.pointerId) return;
-    const { control } = active;
-    if (e.type === 'pointerup' && !(control instanceof Knob3D)) stage.view.frames.flush();
+    const { control, move, segment } = active;
+    if (e.type === 'pointerup' && !move) stage.view.frames.flush();
     reset();
-    if (e.type !== 'pointerup' || control.disposed || control instanceof Knob3D || hit(e) !== control) return;
+    if (e.type !== 'pointerup' || control.disposed || move) return;
+    const pick = hit(e);
+    if (!pick || pick.component !== control) return;
     if (control instanceof Switch3D) control.props.onChange?.(!control.props.checked);
-    else control.props.onPress?.();
+    else if (control instanceof Button3D) control.props.onPress?.();
+    else if (control instanceof Segmented3D && segment) {
+      const index = segmentAt(control, control.group.worldToLocal(pick.hit.point.clone()).x);
+      if (
+        index === segment.index &&
+        control.props.options[index] === segment.label &&
+        index !== control.props.value
+      )
+        control.props.onChange?.(index);
+    }
   }
   const events = new AbortController();
   const options = { signal: events.signal };

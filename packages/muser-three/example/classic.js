@@ -2,7 +2,7 @@ import { mountDevice } from './device.js';
 import { buildClassic } from './classic-model.js';
 import { ClassicApp } from './classic-app.js';
 
-const classic = {
+export const classic = {
   width: 720,
   height: 720,
   size: { width: 480, height: 360, pixelRatio: 2, alpha: false },

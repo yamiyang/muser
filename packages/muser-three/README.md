@@ -19,12 +19,44 @@ Open `packages/muser-three/dist/index.html` directly in a browser. It works offl
 
 ## 3D components
 
-Open the [3D Kit](https://yamiyang.github.io/muser/three/components/?lang=en). Drag the blue knob, select a bar or press the black key. Rotate the case and try again. The [instrument source](example/console.js) combines five components. The offline build is at `dist/components/index.html`.
+Try the [Muser 3D sampler](https://yamiyang.github.io/muser/?lang=en#/3d). Press any of its 16 keys, turn a dial or take the case apart. See how the [component tree](example/studio-model.js) drives the [Canvas waveform display](example/studio.js). The demo is visual only and produces no audio.
+
+Open the [3D Kit](https://yamiyang.github.io/muser/three/components/?lang=en). Drag the blue knob, select a bar or press the black key. Rotate the case and try again. See the [instrument source](example/console.js) or open `dist/components/index.html` offline.
 
 - `Knob3D` takes a normalized `value`. `Switch3D` takes a boolean `checked`. Write the new value back to state in `onChange`.
 - `Button3D` takes an optional `label`. Press and release on the same key to trigger `onPress`. Dragging off the key and releasing cancels the action.
 - `Label3D` draws one line of text. Changing its color or height reuses the texture. Picks pass through the label.
 - `BarSeries3D` takes normalized `values` and an optional `highlight` index. Pass a new array when editing. The series draws in one call and can upload a single changed height.
+
+### Faders, pads and readouts
+
+| Component | Size in local units | Controlled props |
+| --- | --- | --- |
+| `Slider3D` | 2.4 × 0.44 | `value` from 0 on the left to 1 on the right, optional `step` and `onChange(value)` |
+| `Segmented3D` | 2.4 × 0.56 | `options` as a list of short strings, zero-based `value` and `onChange(index)` |
+| `Pad3D` | 1.8 × 1.8 | `value: { x, y }` and `onChange(point)`. Both axes run from 0 to 1, starting at the lower left. |
+| `Progress3D` | 2.4 × 0.18 | Read-only `value` from 0 to 1, filling from the left |
+| `Indicator3D` | Diameter 0.24 | A lit lens when `active` is true |
+
+All five components are centered on their local XY plane. Move, rotate or scale the component's `group` or its parent. A track press seeks directly to the pointer. Grabbing the handle preserves the point of contact, even on a tilted panel. Segments activate on release over the original option and respect reduced motion.
+
+Write changes back to the parent state. Replace the point or options array when editing. An empty array clears the selection. The five components accept a `ControlTheme3D` with optional `surface`, `track`, `ink` and `accent` colors. Use `color` to override one component's accent. The scene shares default materials and geometry. Each component owns its custom tints.
+
+For example, place these siblings in the update function of a stage with `bindControls` and a numeric `level` state field.
+
+```ts
+const value = this.state.level
+const theme = { surface: 0x1b2230, accent: '#245bff' }
+this.child(Slider3D, 'level', {
+  value, theme, step: 0.05,
+  onChange: level => this.setState({ level }),
+}).group.position.y = 0.3
+this.child(Progress3D, 'meter', { value, theme }).group.position.y = -0.2
+this.child(Indicator3D, 'limit', { active: value >= 0.9, color: 0xff4422 })
+  .group.position.set(1.46, 0.3, 0)
+```
+
+### A complete panel
 
 Save this as `example/panel.js` and bundle it like the cube example below. The front faces point along local +Z. The controls and bars need a light. Bind pointers once per stage and call `app.destroy()` on teardown to release listeners and resources.
 

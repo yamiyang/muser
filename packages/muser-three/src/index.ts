@@ -9,6 +9,7 @@ import {
 } from 'muser';
 import {
   CanvasTexture,
+  Matrix4,
   SRGBColorSpace,
   PerspectiveCamera,
   Scene,
@@ -29,6 +30,20 @@ export type { DrawStats } from './batches';
 export { ThreeComponent, type ObjectContext, type Resources } from './components';
 export { BarSeries3D, type BarSeries3DProps } from './bar-series';
 export { Label3D, type Label3DProps } from './label';
+export {
+  Indicator3D,
+  Pad3D,
+  Progress3D,
+  Segmented3D,
+  Slider3D,
+  type ControlTheme3D,
+  type Indicator3DProps,
+  type Pad3DProps,
+  type PadValue3D,
+  type Progress3DProps,
+  type Segmented3DProps,
+  type Slider3DProps,
+} from './instruments';
 export {
   bindControls,
   Button3D,
@@ -73,6 +88,9 @@ function acquire(root: Element, client: Element, target?: Canvas) {
       target ??
       (typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas'));
     const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
+    // A pre-bound WebGL2 context keeps its original viewport when Muser
+    // resizes the canvas, even if Three already sees the new buffer size.
+    renderer.setViewport(0, 0, canvas.width, canvas.height);
     const clients = new Set<Element>();
     const restored = () => {
       for (const element of clients) void element.view.requestPaint().catch(console.error);
@@ -235,6 +253,26 @@ export abstract class ThreeStage<P extends object = object> extends ThreeElement
 
   private readonly targets = new WeakMap<Texture, Element>();
   private readonly ray = new Raycaster();
+  private readonly pointer = new Vector2();
+  private controlInverse?: Matrix4;
+
+  /** @internal Captured drags can leave the viewport. Intersect the local
+   * XY plane at the original pickup depth, including parent transforms. */
+  controlPoint(x: number, y: number, group: Group, z: number) {
+    const { width, height } = this.config;
+    if (!this.projection || this.disposed || !width || !height) return;
+    const inverse = (this.controlInverse ??= new Matrix4()).copy(group.matrixWorld);
+    if (!inverse.determinant()) return;
+    this.ray.setFromCamera(
+      this.pointer.set((2 * x) / width - 1, 1 - (2 * y) / height),
+      this.projection.camera
+    );
+    const { origin, direction } = this.ray.ray.applyMatrix4(inverse.invert());
+    if (Math.abs(direction.z) < 1e-8) return;
+    const distance = (z - origin.z) / direction.z;
+    if (distance >= 0 && Number.isFinite(distance))
+      return { x: origin.x + direction.x * distance, y: origin.y + direction.y * distance };
+  }
 
   private pickMesh(x: number, y: number, scope?: Object3D) {
     const { width, height } = this.config;
@@ -242,7 +280,7 @@ export abstract class ThreeStage<P extends object = object> extends ThreeElement
     const { camera, scene } = this.projection;
     const ray = this.ray;
     ray.layers.mask = camera.layers.mask;
-    ray.setFromCamera(new Vector2((2 * x) / width - 1, 1 - (2 * y) / height), camera);
+    ray.setFromCamera(this.pointer.set((2 * x) / width - 1, 1 - (2 * y) / height), camera);
     const depth = -ray.ray.direction.clone().transformDirection(camera.matrixWorldInverse).z;
     ray.near = camera.near / depth;
     ray.far = camera.far / depth;

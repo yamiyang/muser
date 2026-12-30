@@ -44,7 +44,7 @@ const demo = await build({
 // Keeping the bundle inside its factory also supports the single-file site.
 const devices = await build({
   stdin: {
-    contents: `export { createClassic } from './classic.js'; export { createPhone } from './phone.js';`,
+    contents: `export { createClassic } from './classic.js'; export { createPhone } from './phone.js'; export { createDesktop } from './desktop.js'; export { createStudio } from './studio.js';`,
     resolveDir: fileURLToPath(new URL('../packages/muser-three/example/', import.meta.url)),
   },
   bundle: true,

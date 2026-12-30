@@ -104,3 +104,44 @@ test('without WebGL 2 the kit still offers code and links to the component sourc
   await displayed(p, 'BarSeries3D');
   assert.match(await p.locator('#api').getAttribute('href'), /bar-series\.ts$/);
 });
+
+test('the XY panel shares a meter, keeps settings across panels, and releases old controls', async (t) => {
+  const p = await open(t);
+  await p.locator('#pad').click();
+  await displayed(p, 'Pad3D · 0.65 / 0.82');
+  await p.locator('#try').click();
+  await displayed(p, 'Pad3D · 0.50 / 0.50');
+  await p.locator('#mix').click();
+  await displayed(p, 'Progress3D · 40%');
+  await p.locator('#led').click();
+  await p.locator('#try').click();
+  await displayed(p, 'Indicator3D · OFF');
+  await p.locator('#mix').click();
+  await displayed(p, 'Progress3D · 0%');
+  await p.locator('#mode').click();
+  await p.locator('#try').click();
+  await displayed(p, 'Segmented3D · X');
+  await p.locator('#amount').click();
+  await p.locator('#try').click();
+  await displayed(p, 'Slider3D · 90%');
+  await p.locator('#gain').click();
+  await displayed(p, 'Knob3D · 72%');
+  await p.locator('#pad').click();
+  await displayed(p, 'Pad3D · 0.50 / 0.50');
+  await p.locator('#amount').click();
+  await displayed(p, 'Slider3D · 90%');
+});
+
+test('component deep links mount the right panel with touch and a working source link', async (t) => {
+  const page = await open(t, true);
+  const target = new URL(page.url());
+  target.hash = 'Slider3D';
+  await page.goto(target.href);
+  await displayed(page, 'Slider3D · 80%');
+  assert.match(await page.locator('#lang').getAttribute('href'), /lang=zh#Slider3D$/);
+  await page.reload();
+  await displayed(page, 'Slider3D · 80%');
+  assert.match(await page.locator('#api').getAttribute('href'), /instruments\.ts$/);
+  await page.locator('#scene').press('ArrowLeft');
+  await displayed(page, 'Slider3D · 75%');
+});

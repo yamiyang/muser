@@ -19,12 +19,44 @@ npm run example --prefix packages/muser-three
 
 ## 三维组件
 
-打开 [3D 组件库](https://yamiyang.github.io/muser/three/components/?lang=zh)，拖动蓝色旋钮，点选屏幕上的柱子，或按下黑色按键。旋转机身后也能直接操作。[完整示例](example/console.js)把五种组件组合成一台仪表。离线版位于 `dist/components/index.html`。
+在 [Muser 3D](https://yamiyang.github.io/muser/?lang=zh#/3d) 中，按下采样器的任意按键、拖动旋钮或拆开机身。查看[组件树](example/studio-model.js)和 [Canvas 波形屏](example/studio.js)如何协作。采样器只演示图形与交互，不输出声音。
+
+打开 [3D 组件库](https://yamiyang.github.io/muser/three/components/?lang=zh)，拖动蓝色旋钮，点选屏幕上的柱子，或按下黑色按键。旋转机身后也能直接操作。可以查看[仪表源码](example/console.js)，或直接打开离线版 `dist/components/index.html`。
 
 - `Knob3D` 和 `Switch3D` 分别接收 `value`（0 到 1）和 `checked`。在 `onChange` 中把新值写回状态。
 - `Button3D` 支持 `label` 和 `onPress`。按下并在同一按键内松开才会触发，移出松开或取消不会触发。
 - `Label3D` 显示单行文字。改变颜色或高度时复用文字纹理，标签不拦截点击。
 - `BarSeries3D` 接收归一化的 `values` 和可选的 `highlight` 索引。更新时传入新数组。一次绘制可以显示整组柱子，单个数值变化只需更新对应的实例数据。
+
+### 滑杆、触控板与读数
+
+| 组件 | 局部尺寸 | 受控属性 |
+| --- | --- | --- |
+| `Slider3D` | 2.4 × 0.44 | `value` 从左侧的 0 到右侧的 1，可选步长 `step`，通过 `onChange(value)` 接收新值 |
+| `Segmented3D` | 2.4 × 0.56 | `options` 是短文字数组，`value` 是从 0 开始的下标，选择时触发 `onChange(index)` |
+| `Pad3D` | 1.8 × 1.8 | `value: { x, y }` 和 `onChange(point)`。左下角为原点，两轴分别向右、向上从 0 增至 1 |
+| `Progress3D` | 2.4 × 0.18 | 只读的 `value` 取值从 0 到 1，进度从左侧开始填充 |
+| `Indicator3D` | 直径 0.24 | 当 `active` 为真时点亮灯芯 |
+
+五个组件都以局部 XY 平面的原点为中心。可以平移、旋转、缩放组件的 `group` 或其父级。点按轨道会直接定位，抓住滑块拖动则保留原来的接触点，面板倾斜时也一样。分段选项需要在原选项内松开才会触发，系统启用减少动态效果时直接切换。
+
+在回调中把新值写回父组件状态。修改坐标或选项时传入新对象或新数组，空数组表示清除选项。五个组件都支持 `ControlTheme3D`，可按需指定 `surface`、`track`、`ink` 和 `accent`。单个组件可以通过 `color` 覆盖强调色。默认材质和几何体在场景内共享，自定义颜色由各组件独立管理。
+
+例如，在舞台上绑定 `bindControls` 并初始化数值状态 `level`，在更新函数中声明三个共享该状态的组件。
+
+```ts
+const value = this.state.level
+const theme = { surface: 0x1b2230, accent: '#245bff' }
+this.child(Slider3D, 'level', {
+  value, theme, step: 0.05,
+  onChange: level => this.setState({ level }),
+}).group.position.y = 0.3
+this.child(Progress3D, 'meter', { value, theme }).group.position.y = -0.2
+this.child(Indicator3D, 'limit', { active: value >= 0.9, color: 0xff4422 })
+  .group.position.set(1.46, 0.3, 0)
+```
+
+### 完整面板示例
 
 将下面的代码保存为 `example/panel.js`，按下文立方体示例的方式打包。控件正面朝向局部 +Z 轴，旋钮、开关、按键和柱状图都需要光源。每个舞台绑定一次指针事件，退出时调用 `app.destroy()` 释放监听器和资源。
 

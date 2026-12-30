@@ -20,7 +20,7 @@ export function mountDevice(definition, en, ratio, notify) {
     render(context) {
       const texture = this.panel(Panel, { ...size, key: 'display' }, () => props(this.state, en, change));
       texture.anisotropy = 8;
-      const update = build(context, texture);
+      const update = build(context, texture, this);
       return () => update(this.state);
     }
     rendered() {
@@ -60,6 +60,8 @@ export function mountDevice(definition, en, ratio, notify) {
       return device.state;
     },
     change,
+    accessory: definition.accessory && ((x, y) =>
+      definition.accessory(device.pickObject(x * width, y * height)?.component)),
     pick(x, y) {
       return device.pickPanel(x * width, y * height);
     },

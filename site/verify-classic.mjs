@@ -100,7 +100,7 @@ function project({ x, y, size }, u, v, flat, expanded = false, yaw = frontYaw) {
   return [x + size / 2 + a * k, y + size / 2 - b * k];
 }
 
-async function open(t, { touch = false, flat = false } = {}) {
+async function open(t, { touch = false, flat = false, preview = false } = {}) {
   const viewport = touch ? { width: 390, height: 844 } : { width: 1360, height: 900 };
   const page = await browser.newPage({
     viewport,
@@ -118,7 +118,9 @@ async function open(t, { touch = false, flat = false } = {}) {
   });
   page.setDefaultTimeout(10000);
   await page.addInitScript(observe, flat);
-  await page.goto(url.href);
+  const target = new URL(url);
+  if (preview) target.hash = '/experiments/desktop';
+  await page.goto(target.href);
   await page.waitForFunction(() => window.classic.frame && window.classic.scene && window.classic.screen);
   const read = async () => {
     await page.evaluate(
@@ -214,3 +216,31 @@ for (const flat of [false, true]) {
     }
   );
 }
+
+test('Labs transport controls the CRT but never changes the public home scene', async (t) => {
+  const { page, read, tap, initial } = await open(t, { preview: true });
+  const { x, y, size } = initial.rect;
+  const key = (u) => [x + size * u, y + size * 0.799];
+  const next = await tap(key(0.52));
+  assert.equal(next.scene, '漓江风帆');
+  assert.notEqual(next.image, initial.image);
+  await page.mouse.move(...key(0.666));
+  await page.mouse.down();
+  await page.mouse.move(...key(0.725), { steps: 4 });
+  await page.mouse.up();
+  const faster = await read();
+  assert.ok(faster.speed > 1);
+  // A release on another control does not activate either one.
+  await page.mouse.move(...key(0.52));
+  await page.mouse.down();
+  await page.mouse.move(...key(0.22));
+  await page.mouse.up();
+  assert.equal((await read()).scene, next.scene);
+  await page.evaluate(() => (location.hash = '/home'));
+  await page.waitForFunction(() => window.classic.scene === '你好，世界' && window.classic.speed === 1);
+  const home = await read();
+  assert.notEqual(home.image, initial.image);
+  await page.goBack();
+  await page.waitForFunction(() => window.classic.scene === '漓江风帆');
+  assert.equal((await read()).speed, faster.speed);
+});
