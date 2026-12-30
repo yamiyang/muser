@@ -27,11 +27,11 @@ canvas.setAttribute(
 const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')!;
 const homeHeadline = t('现代组件式 WebGL 框架', 'A component-based WebGL framework');
 const homeSummary = t(
-  '把可交互的 Canvas 界面带进三维空间。',
-  'Bring interactive Canvas UI into 3D.'
+  '用同一套组件模型，构建 Canvas 界面与 3D 场景。',
+  'One component model for Canvas UI and 3D scenes.'
 );
 const siteDescription = en
-  ? 'Muser is a component-based WebGL framework. Build reusable Canvas UI in TypeScript and interact with buttons and sliders on curved surfaces in 3D.'
+  ? 'Muser is a component-based WebGL framework. Build Canvas UI and 3D scenes with the same TypeScript component model. Nest and reuse components, each with its own state and lifecycle.'
   : description.content;
 const repo = 'https://github.com/yamiyang/muser';
 const samples = ['profile', 'table', 'studio'];
@@ -446,7 +446,10 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const markWidth = narrow ? Math.min(span, height * 3.5) : span - unit * 0.18;
   const fs = narrow ? Math.min(30, Math.max(22, span / 19)) : Math.min(43, span / 10.8);
   const body = narrow ? Math.min(16, Math.max(14, span / 35)) : Math.min(18, span / 22);
-  const copy = g.layout(homeSummary, span, body * 1.44, body, 400);
+  const summary = g.width(homeSummary, body) <= span
+    ? homeSummary
+    : t('用组件构建 Canvas 界面与 3D 场景。', 'Compose Canvas UI and 3D scenes.');
+  const copy = g.layout(summary, span, body * 1.44, body, 400);
   // Centre the complete text and action group, even when a translation wraps.
   const bh = narrow ? 40 : 51;
   const headline = height + (narrow ? 18 : fs) + fs / 2;
@@ -666,8 +669,8 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   g.heading(t('真实场景', 'In practice'), x, start + 53, w, mobile ? 23 : 30);
   const examples = [
     [
-      t('千车同场', 'A thousand cars'),
-      t('转动车轮，观察 4,000 个独立组件的自动合批。', 'Steer 4,000 wheels with automatic batching.'),
+      t('用组件搭建千车场景', '1,000 cars from components'),
+      t('4,000 个车轮独立转向，Muser 自动合批绘制。', '4,000 wheels steer independently. Muser batches the draws.'),
       t('进入车场', 'Explore 3D'),
       () => stageLink('three/fleet/'),
     ],

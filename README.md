@@ -4,9 +4,10 @@
 
 ## A component-based WebGL framework
 
-With **Muser**, you can build a [Canvas 2D](https://yamiyang.github.io/muser/?lang=en#/2d) interface in TypeScript and put it on a curved surface in WebGL. Try the [Muser Classic](https://yamiyang.github.io/muser/?lang=en). Press play on its screen, drag the speed slider, then turn the computer and try the controls from a different angle.
+**Muser** brings one TypeScript component model to [Canvas UI](https://yamiyang.github.io/muser/?lang=en#/2d) and [3D scenes](https://yamiyang.github.io/muser/three/fleet/). Build either on its own or combine them in a single app like [Muser Classic](https://yamiyang.github.io/muser/?lang=en).
 
 - **Draw your own controls.** Make a waveform the slider or let a fingertip pick a color directly from a spectrum.
+- **Nest and reuse 3D components.** Each car in the [1,000-car scene](packages/muser-three/example/fleet.js) uses four instances of the same wheel component. All 4,000 wheels track their own steering and rotation.
 - **Reuse what you paint.** Move a component using its cached image. When data changes, repaint the layers that read it.
 - **Test the pixels.** Render in a real browser and compare the result against an approved image.
 
@@ -15,7 +16,7 @@ With **Muser**, you can build a [Canvas 2D](https://yamiyang.github.io/muser/?la
 | Project | What it does |
 | --- | --- |
 | [Muser](src) | Components, events, animation and layer compositing |
-| [Muser Three](packages/muser-three) | Drive Three.js scenes with component state and place controls on a [3D instrument panel](https://yamiyang.github.io/muser/three/) · [1,000 cars with automatic batching](https://yamiyang.github.io/muser/three/fleet/) |
+| [Muser Three](packages/muser-three) | Build Three.js scenes with nested components and automatic batching · [1,000 cars](https://yamiyang.github.io/muser/three/fleet/) · [Interactive panel](https://yamiyang.github.io/muser/three/) |
 | [Muser React](packages/muser-react) | [Render a React subtree](https://yamiyang.github.io/muser/?lang=en#/docs/react) with retained layers and an optional worker · [Compare renderers](https://yamiyang.github.io/muser/react/?compare=1&lang=en) |
 | [Muser Layout](packages/muser-layout) | Nested flex rows and columns, text measurement and positioned layers |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | Convert selected JSX into Canvas components in a [running React app](https://yamiyang.github.io/muser/react/?lang=en) |

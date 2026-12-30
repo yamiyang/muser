@@ -470,8 +470,8 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     };
   });
   for (const [lang, title, summary, section, catalog] of [
-    ['zh', '现代组件式 WebGL 框架', '把可交互的 Canvas 界面带进三维空间。', '组件交互', '组件库'],
-    ['en', 'A component-based WebGL framework', 'Bring interactive Canvas UI into 3D.', 'Try the controls', 'Components'],
+    ['zh', '现代组件式 WebGL 框架', '用同一套组件模型，构建 Canvas 界面与 3D 场景。', '组件交互', '组件库'],
+    ['en', 'A component-based WebGL framework', 'One component model for Canvas UI and 3D scenes.', 'Try the controls', 'Components'],
   ]) {
     const home = new URL(url);
     home.searchParams.set('lang', lang);
@@ -482,7 +482,7 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     await painted(p, summary);
     const description = await p.locator('meta[name="description"]').getAttribute('content');
     assert.match(description, /WebGL/);
-    assert.match(description, /Canvas/);
+    assert.match(description, /Canvas.*3D (场景|scenes)/);
     await p.evaluate(() => scrollTo(0, 480));
     await painted(p, section);
     const { faces, markTop, actionCenter } = await p.evaluate(() => ({
@@ -513,6 +513,9 @@ test('The WebGL headline fits the mobile content column in both languages', asyn
       if (this.canvas.id === 'site' && /WebGL.*(框架|framework)/.test(text)) {
         window.headlineBounds = { left: x, right: x + this.measureText(text).width };
       }
+      if (this.canvas.id === 'site' && /Canvas.*3D (场景|scenes)/.test(text)) {
+        window.summaryBounds = { left: x, right: x + this.measureText(text).width };
+      }
       return fill.call(this, text, x, ...args);
     };
   });
@@ -520,9 +523,11 @@ test('The WebGL headline fits the mobile content column in both languages', asyn
     const home = new URL(url);
     home.searchParams.set('lang', lang);
     await p.goto(home.href);
-    await p.waitForFunction(() => window.headlineBounds);
-    const { left, right } = await p.evaluate(() => window.headlineBounds);
-    assert.ok(left > 0 && right <= p.viewportSize().width - left, JSON.stringify({ lang, left, right }));
+    await p.waitForFunction(() => window.headlineBounds && window.summaryBounds);
+    const bounds = await p.evaluate(() => [window.headlineBounds, window.summaryBounds]);
+    for (const { left, right } of bounds) {
+      assert.ok(left > 0 && right <= p.viewportSize().width - left, JSON.stringify({ lang, left, right }));
+    }
   }
 });
 

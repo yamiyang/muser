@@ -2,7 +2,9 @@
 
 [English](README.md) · **简体中文** · [示例源码](example/main.js) · [API](src/index.ts)
 
-把 Three.js 场景和 Canvas 控件放进同一棵 Muser 组件树。在 [Signal Deck](https://yamiyang.github.io/muser/three/) 里拖动视角，3D 帧数会增加，面板重绘和纹理上传次数保持不变。调节频率或关闭电源，再看这两个计数如何变化。
+用 Muser 组件搭建 Three.js 场景。在[千车试验场](https://yamiyang.github.io/muser/three/fleet/)，`Fleet` 复用 1,000 个 `Car` 实例，每辆车又包含四个 `Wheel` 实例。每个组件都有独立的状态和生命周期，Muser 会自动合批绘制满足条件的网格。
+
+场景中也可以加入 Canvas 控件。在 [Signal Deck](https://yamiyang.github.io/muser/three/) 里拖动视角，3D 帧数会增加，面板重绘和纹理上传次数保持不变。调节频率或关闭电源，再看这两个计数如何变化。
 
 ## 运行示例
 

@@ -2,7 +2,9 @@
 
 **English** · [简体中文](README_CN.md) · [Example source](example/main.js) · [API](src/index.ts)
 
-Put a Three.js scene and its Canvas controls in one Muser component tree. In [Signal Deck](https://yamiyang.github.io/muser/three/), drag to orbit the camera and watch the 3D frame count rise. The panel redraw and texture upload counts stay constant. Adjust the frequency or switch the device off to see both counts rise.
+Build Three.js scenes from Muser components. In the [1,000-car playground](https://yamiyang.github.io/muser/three/fleet/), `Fleet` contains 1,000 instances of `Car`, each with four instances of `Wheel`. Every component has its own state and lifecycle. Muser automatically batches compatible meshes across components.
+
+You can also add Canvas controls to a scene. In [Signal Deck](https://yamiyang.github.io/muser/three/), drag to orbit the camera and watch the 3D frame count rise. The panel redraw and texture upload counts stay constant. Adjust the frequency or switch the device off to see both counts rise.
 
 ## Run the demo
 

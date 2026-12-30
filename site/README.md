@@ -6,6 +6,8 @@ Every visible site element is painted on canvas. The HTML shell owns scrolling a
 
 ## A component-based WebGL framework
 
+[Muser 2D](https://yamiyang.github.io/muser/?lang=en#/2d) builds Canvas UI with the same component model that powers the [1,000-car scene](https://yamiyang.github.io/muser/three/fleet/). The [scene source](../packages/muser-three/example/fleet.js) shows how `Fleet`, `Car` and `Wheel` nest inside one another.
+
 The [homepage](https://yamiyang.github.io/muser/?lang=en) runs **Pixel Studio** on a 3D computer called Muser Classic. Press play to make the little computer wave. Switch to a sailboat on the Li River or a rocket in orbit. Drag the slider to change speed, or tap the gauge to reset it. Drag the case to rotate it. Choose **Expand** for a larger display and **Reattach** to put it back without interrupting playback.
 
 The [computer](../packages/muser-three/example/classic.js) uses `ThreeStage.panel` to bind a [Canvas app](../packages/muser-three/example/classic-app.js) to the [curved glass](../packages/muser-three/example/classic-model.js). The [input layer](src/showcase.ts) uses `pickPanel` to map hits on that surface back to the controls. The rear case blocks clicks. Turning the computer reuses the display texture. Playing an animation reuses the window and control layer.
