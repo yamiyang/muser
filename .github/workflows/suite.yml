@@ -42,6 +42,7 @@ jobs:
             muser/package-lock.json
             muser/packages/package-lock.json
             muser/packages/muser-react/package-lock.json
+            muser/packages/muser-three/package-lock.json
             muser/packages/vite-plugin-muser/package-lock.json
             muser/examples/react/package-lock.json
             muser/site/package-lock.json
@@ -70,7 +71,8 @@ jobs:
       - name: Package only the tested site and its revisions
         if: inputs.publish
         run: |
-          mkdir -p public/blocks
+          mkdir -p public/blocks public/three
+          cp muser/packages/muser-three/dist/index.html public/three/
           cp muser/examples/blocks/index.html public/blocks/
           cp muser/site/index.html public/
           cp -R muser/examples/react/dist public/react

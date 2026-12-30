@@ -4,7 +4,7 @@
 
 ## Turn what you draw into interactive components.
 
-**Muser** is a TypeScript component framework for Canvas 2D. Compose a dial, a grid of 100,000 rows or the entire [Muser website](https://yamiyang.github.io/muser/?lang=en) with the same building blocks.
+**Muser** is a TypeScript framework for Canvas 2D and WebGL. Build a control panel and its 3D scene in one component tree. Move the camera without repainting the controls.
 
 - **Draw your own controls.** Make a waveform the slider or let a fingertip pick a color directly from a spectrum.
 - **Reuse what you paint.** Move a component using its cached image. When data changes, repaint the layers that read it.
@@ -15,6 +15,7 @@
 | Project | What it does |
 | --- | --- |
 | [Muser](src) | Components, events, animation and layer compositing |
+| [Muser Three](packages/muser-three) | Drive Three.js scenes with component state and place controls on a [3D instrument panel](https://yamiyang.github.io/muser/three/) |
 | [Muser React](packages/muser-react) | [Render a React subtree](https://yamiyang.github.io/muser/?lang=en#/docs/react) with retained layers and an optional worker · [Compare renderers](https://yamiyang.github.io/muser/react/?compare=1&lang=en) |
 | [Muser Layout](packages/muser-layout) | Nested flex rows and columns, text measurement and positioned layers |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | Convert selected JSX into Canvas components in a [running React app](https://yamiyang.github.io/muser/react/?lang=en) |

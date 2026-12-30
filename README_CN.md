@@ -4,7 +4,7 @@
 
 ## 把你能画出来的，变成可交互的组件。
 
-**Muser** 是一个用 TypeScript 构建复杂界面的 Canvas 2D 组件框架。从一枚旋钮到十万行表格，再到整个 [Muser 官网](https://yamiyang.github.io/muser/?lang=zh)，都能用同一套组件组合出来。
+**Muser** 用同一棵 TypeScript 组件树驱动 Canvas 2D 界面和 WebGL 场景。把一枚旋钮放到三维设备上，转动视角时复用面板，调节旋钮时再更新它。
 
 - **自由绘制**　让波形本身成为滑块，让色谱直接响应指尖。
 - **按需重画**　移动组件时可以复用画面，绘制依赖的数据变化时才更新相应图层。
@@ -15,6 +15,7 @@
 | 项目 | 用途 |
 | --- | --- |
 | [Muser](src) | 组件、事件、动画和图层合成 |
+| [Muser Three](packages/muser-three/README_CN.md) | 用组件状态驱动 Three.js 场景，把现有控件放进 [WebGL 设备面板](https://yamiyang.github.io/muser/three/) |
 | [Muser React](packages/muser-react) | [接入 React](https://yamiyang.github.io/muser/?lang=zh#/docs/react)，复用图层，支持 Worker 绘制 · [三种渲染方式同屏对比](https://yamiyang.github.io/muser/react/?compare=1&lang=zh) |
 | [Muser Layout](packages/muser-layout) | 弹性行列布局、文字测量与图层定位 |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | 在[现有 React 应用](https://yamiyang.github.io/muser/react/?lang=zh)中按需转换 JSX |

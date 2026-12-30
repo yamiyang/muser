@@ -30,7 +30,7 @@ for (const dir of modules) npm(dir, 'run', 'build');
 npm(react, 'ci');
 npm(react, 'run', 'build');
 npm(vite, 'ci');
-for (const dir of ['examples/react', 'site', 'lab']) {
+for (const dir of ['packages/muser-three', 'examples/react', 'site', 'lab']) {
   npm(dir, 'ci');
   npm(dir, 'run', 'build');
 }

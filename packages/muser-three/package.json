@@ -1,0 +1,29 @@
+{
+  "name": "muser-three",
+  "version": "0.1.0-dev.0",
+  "description": "State-driven Three.js scenes for Muser component trees",
+  "license": "ISC",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "example": "npm run build && node build.mjs",
+    "test": "npm run example && node --test --test-concurrency=1 test.mjs demo.test.mjs"
+  },
+  "peerDependencies": {
+    "muser": "^2.0.0-dev.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "muser": "file:../..",
+    "three": "0.188.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.60.0",
+    "typescript": "5.9.3",
+    "@types/three": "0.188.0"
+  }
+}
