@@ -51,10 +51,12 @@ await update;
 - Keep the runtime's `state` object. Top-level assignments and deletions also check dependencies. Use `setState` to await completion and handle errors. Mutating a nested object or array in place preserves its reference and can leave the screen stale.
 - Changing a field after reading it during paint schedules another frame. Avoid continuous writes from a painter. With `regions`, the content token must account for every input that affects the result.
 - Failed frames reject the batch. A manual `app.flush()` also throws synchronously. State stays current. Retry with the same values once the cause is resolved. Business data and external effects are never rolled back automatically.
-- Direct updates finish child painters before copying to the root. A plain parent composing private surfaces can also defer its copies. Raw contexts, early pixel reads, mixed brush commands and backend copy failures can leave partial pixels. There is no cross-root transaction.
+- Direct updates finish child painters before copying to the root. A plain parent composing private surfaces can also defer its copies. Raw contexts, early pixel reads, mixed brush commands and backend copy failures can leave partial pixels. Each root commits independently. Both `app.render()` and `app.flush()` attempt the remaining roots before rethrowing the first error. A successful root stays committed.
 - `destroy()` cancels outstanding frames and settles their promises without painting. Cleanup proceeds after a failing hook and rethrows the first error at the end.
 
 Run `npm run check` for [commit timing](test/runtime.test.ts) and frame-by-frame comparisons against native Canvas for [recovery](test/visual/scenes/recovery.ts) and [ordered lists](test/visual/scenes/ordered.ts).
+
+The checks also cover worker errors in Chromium. After the visual test setup, install Firefox and WebKit with `./test/visual/node_modules/.bin/playwright install firefox webkit` and run `npm run test:cross` for all three engines. The [browser cases](test/visual/cross/scene.ts) compare pixels and hit targets at fractional pixel ratios. [Group tests](test/visual/cross/groups.ts) also cover overlap chains, interrupted frames and canvas references retained between frames.
 
 ## Sizing and cost
 
@@ -66,6 +68,10 @@ Run `npm run check` for [commit timing](test/runtime.test.ts) and frame-by-frame
 | `cache: false` | Repaint every time the child is placed. |
 | `direct: true` | Enabled by default. Muser checks occlusion, transparency, coordinates and paint order along the ancestor chain, falling back to parent composition when needed. Set to `false` to disable direct rendering. |
 
+Private canvases are allocated on demand. Simple repeated labels on transparent leaves can share a bounded bitmap cache from the first frame. Reading a child's `canvas` materializes private pixels and can rule out later fast paths. Avoid reading it just to measure a child.
+
+When only part of a batch is covered, Muser can replay the overlapping children in paint order and copy the independent updates directly. This requires a stable single-layer root with plain, pixel-aligned placements. A transform, a custom drawing command or a dependency on another canvas can force normal composition. Keep painters free of side effects as a new dependency can cause a replay.
+
 A full-size transparent layer costs about `width × height × pixelRatio² × 4` bytes for an RGBA buffer, before browser overhead. Split layers when the redraw work saved justifies this memory.
 
 ## Lifecycle and motion
@@ -75,6 +81,8 @@ A full-size transparent layer costs about `width × height × pixelRatio² × 4`
 Register a plugin with `app.use(plugin)`. A plugin may return a cleanup function. `app.destroy()` runs cleanups in reverse registration order and destroys the roots. Clear external timers and listeners in `destroyed`.
 
 ## Workers
+
+Use `bridge.onerror` and `bridge.onmessageerror` for native errors and deserialization failures. `bridge.on.error` is a separate application message. `bridge.render()` posts a message without waiting for a frame. If you need acknowledgement, send one after a successful render. The bridge does not restart failed workers automatically.
 
 Before getting a rendering context, pass a canvas to `new WorkerBridge(url, { tile: canvas })`. In the worker create a root with `canvas: 'tile'` and pass it to `new Muser([root])`. Call `bridge.render(props)` on the main thread. Transfer only cloneable data. DOM input events need their own forwarding. Call `bridge.destroy()` to terminate the worker. The [browser test](lab/verify.mjs) demonstrates a complete round trip.
 
