@@ -21,7 +21,7 @@
 | [Muser Layout](packages/muser-layout) | 弹性行列布局、文字测量与图层定位 |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | 在[现有 React 应用](https://yamiyang.github.io/muser/react/?lang=zh)中按需转换 JSX |
 | [Muser Text](packages/muser-text) | [画布文字排版](https://yamiyang.github.io/muser/?lang=zh#/docs/text)，统一换行、省略和光标定位 |
-| [Muser UI](packages/muser-ui) | [60 个画布控件](https://yamiyang.github.io/muser/?lang=zh#/components/overview)，涵盖表单、[图片与视频](https://yamiyang.github.io/muser/?lang=zh#/components/media)和 Canvas 动效 |
+| [Muser UI](packages/muser-ui) | [66 个画布控件](https://yamiyang.github.io/muser/?lang=zh#/components/overview)，涵盖表单、[图片与视频](https://yamiyang.github.io/muser/?lang=zh#/components/media)和 Canvas 动效 |
 | [Muser Table](packages/muser-table) | [虚拟表格](https://yamiyang.github.io/muser/?lang=zh#/examples/table)，只绘制可见行 |
 | [Canvas Lab](https://yamiyang.github.io/muser/?lang=zh&lab=bounds) | 在官网查看组件边界、放大像素、体验粒子效果 |
 | [Muser Skill](.agents/skills/muser) | 让 Codex 协助开发组件和测试渲染结果 |

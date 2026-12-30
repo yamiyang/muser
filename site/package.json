@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
-    "test": "npm run build && node verify.mjs && node --test --test-concurrency=1 verify-media.mjs verify-foundations.mjs verify-entry.mjs verify-actions.mjs verify-data.mjs && node verify-classic.mjs && node verify-phone.mjs && node --test verify-landscape.mjs",
+    "test": "npm run build && node verify.mjs && node --test --test-concurrency=1 verify-media.mjs verify-foundations.mjs verify-entry.mjs verify-actions.mjs verify-data.mjs verify-presentation.mjs verify-drawer.mjs verify-transfer.mjs && node verify-classic.mjs && node verify-phone.mjs && node --test verify-landscape.mjs",
     "setup": "npm --prefix .. run setup"
   },
   "devDependencies": {

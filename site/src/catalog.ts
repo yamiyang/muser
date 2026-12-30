@@ -31,6 +31,11 @@ const aliases: Partial<Record<keyof typeof ui, string>> = {
   Dialog: 'modal 模态框 弹窗',
   Switch: 'toggle 切换',
   Spinner: 'spin loading 加载中',
+  Drawer: 'sheet 侧边面板',
+  Message: 'toast snackbar 消息提示',
+  Carousel: 'slideshow 走马灯',
+  Container: 'box 容器',
+  Transfer: 'transfer list 穿梭',
   Stack: 'space 间距',
   Splitter: 'split pane 分栏',
   Badge: '徽章',
@@ -887,10 +892,123 @@ export const demos: Example[] = [
       'Report an outcome with success, warning, error or info status.'
     ),
   },
+  {
+    key: 'Container',
+    ...name('布局容器', 'Container'),
+    group: 'layout',
+    w: 280,
+    h: 80,
+    initial: null,
+    props: { padding: 16, maxWidth: 168 },
+    description: t(
+      '在容器里放入按钮。内容始终居中，窄屏时会缩到两侧留白以内。',
+      'A nested button stays centered and shrinks to fit the padded container.'
+    ),
+  },
+  {
+    key: 'Message',
+    ...name('短消息', 'Message'),
+    group: 'feedback',
+    w: 148,
+    h: 42,
+    initial: null,
+    props: { text: t('更改已保存', 'Changes saved'), type: 'success', duration: 2200 },
+    description: t(
+      '点击显示短消息。使用 Message.show 返回的 close() 提前关闭，或等待自动消失。',
+      'Show a temporary message. Use the returned close() to dismiss it early.'
+    ),
+  },
+  {
+    key: 'Drawer',
+    ...name('抽屉', 'Drawer'),
+    group: 'feedback',
+    w: 148,
+    h: 42,
+    initial: null,
+    props: {
+      trigger: t('查看详情', 'View details'),
+      title: t('漓江晨光', 'Morning on the Li River'),
+      text: t(
+        '桂林 · 漓江\n\n这组画面由山峦、雾气与水面三个图层组成。调整任意一层，其他图层依然可以复用。',
+        'Guilin · Li River\n\nMountains, mist and water live on separate layers. Change one layer and reuse the rest.'
+      ),
+      placement: 'right',
+    },
+    description: t(
+      '从侧边查看详细内容。点击遮罩或按 Esc 关闭并返回原控件。',
+      'Open the side panel. Dismiss it with Escape or the backdrop to return to the trigger.'
+    ),
+  },
+  {
+    key: 'Carousel',
+    ...name('轮播', 'Carousel'),
+    group: 'data',
+    w: 276,
+    h: 110,
+    initial: 0,
+    props: {
+      items: [
+        t('桂林 · 漓江', 'Guilin · Li River'),
+        t('杭州 · 西湖', 'Hangzhou · West Lake'),
+        t('苏州 · 拙政园', 'Suzhou · Humble Administrator’s Garden'),
+      ],
+    },
+    description: t(
+      '用方向键、两侧箭头或圆点切换。用 renderItem 放入自己的内容。',
+      'Use arrow keys, controls or dots to switch slides. Supply renderItem to place your own content.'
+    ),
+  },
+  {
+    key: 'Calendar',
+    ...name('日历', 'Calendar'),
+    group: 'data',
+    w: 280,
+    h: 258,
+    initial: '2026-05-18',
+    props: {},
+    description: t(
+      '翻月浏览，按方向键定位日期，回车或点击后提交选择。',
+      'Browse months and move with arrow keys. Press Enter or click to choose a date.'
+    ),
+  },
+  {
+    key: 'Transfer',
+    ...name('穿梭框', 'Transfer'),
+    group: 'forms',
+    w: 284,
+    h: 214,
+    initial: [t('画布', 'Canvas'), t('图层', 'Layers')],
+    props: {
+      options: [
+        t('画布', 'Canvas'),
+        t('图层', 'Layers'),
+        t('相机', 'Camera'),
+        t('灯光', 'Lights'),
+        t('材质', 'Material'),
+        t('纹理', 'Texture'),
+      ],
+    },
+    description: t(
+      '勾选后点击中间箭头。方向键定位，空格勾选，回车移动。',
+      'Check items and use the center arrows. Navigate with arrows, check with Space and move with Enter.'
+    ),
+  },
 ];
 export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => Element<any>;
 export function snippet(d: Example) {
   const { key, w, h, initial, props, event } = d;
+  if (key === 'Message') {
+    return [
+      "import { Button, Message } from 'muser-ui';",
+      '',
+      "const canvas = document.querySelector('canvas')!;",
+      'const button = new Button({ canvas, width: 148, height: 42 });',
+      'button.init({',
+      '  text: ' + JSON.stringify(t('显示消息', 'Show message')) + ',',
+      '  action: () => Message.show(' + JSON.stringify(props) + '),',
+      '});',
+    ].join('\n');
+  }
   // Keep copied examples runnable outside the website's media directory.
   const config = Object.entries(props).map(([k, v]) => {
     const asset = d.group === 'media' && (k === 'src' || k === 'poster');
@@ -916,6 +1034,16 @@ export function snippet(d: Example) {
     ].includes(key)
   )
     config.push("  theme: { appearance: 'web' },");
+  if (key === 'Container')
+    config.push(
+      "  background: '#ebefff',",
+      '  renderContent: ({x, y, width, height}) => {',
+      "    const child = useElement(Button, {key: 'action', width, height});",
+      '    child({text: ' +
+        JSON.stringify(t('居中按钮', 'Centered button')) +
+        ', action: () => console.log("ok")}).paste({x, y});',
+      '  },'
+    );
   if (key === 'NavigationBar') config.push('  expanded: value !== ' + JSON.stringify(initial) + ',');
   const controlled = initial !== null && !event && key !== 'Progress';
   if (
@@ -926,6 +1054,9 @@ export function snippet(d: Example) {
       'TimePicker',
       'DatePicker',
       'Dialog',
+      'Calendar',
+      'Drawer',
+      'Transfer',
       'Image',
       'Video',
       'Popconfirm',
@@ -953,7 +1084,9 @@ export function snippet(d: Example) {
     );
   if (controlled) config.push('  onChange: update,');
   return [
-    'import { ' + key + " } from 'muser-ui';",
+    ...(key === 'Container'
+      ? ["import { useElement } from 'muser';", "import { Button, Container } from 'muser-ui';"]
+      : ['import { ' + key + " } from 'muser-ui';"]),
     '',
     "const canvas = document.querySelector('canvas')!;",
     'const field = new ' + key + '({ canvas, width: ' + w + ', height: ' + h + ' });',

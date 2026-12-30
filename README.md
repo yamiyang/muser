@@ -21,7 +21,7 @@
 | [Muser Layout](packages/muser-layout) | Nested flex rows and columns, text measurement and positioned layers |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | Convert selected JSX into Canvas components in a [running React app](https://yamiyang.github.io/muser/react/?lang=en) |
 | [Muser Text](packages/muser-text) | [Canvas typography](https://yamiyang.github.io/muser/?lang=en#/docs/text) for wrapping, truncation and caret placement |
-| [Muser UI](packages/muser-ui) | [60 Canvas components](https://yamiyang.github.io/muser/?lang=en#/components/overview), including forms, [images and video](https://yamiyang.github.io/muser/?lang=en#/components/media), and animated controls |
+| [Muser UI](packages/muser-ui) | [66 Canvas components](https://yamiyang.github.io/muser/?lang=en#/components/overview), including forms, [images and video](https://yamiyang.github.io/muser/?lang=en#/components/media), and animated controls |
 | [Muser Table](packages/muser-table) | A [virtual grid](https://yamiyang.github.io/muser/?lang=en#/examples/table) that paints only visible rows |
 | [Canvas Lab](https://yamiyang.github.io/muser/?lang=en&lab=bounds) | Inspect component bounds, magnify pixels and turn the site into particles |
 | [Muser Skill](.agents/skills/muser) | Build components and test rendering with Codex |

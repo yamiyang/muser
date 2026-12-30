@@ -81,7 +81,7 @@
 | [main.ts](src/main.ts) | 导航、组件组合、指南、表单和虚拟表格 |
 | [locale.ts](src/locale.ts) | 依次读取 ?lang=zh 或 ?lang=en、已保存设置、浏览器语言 |
 | [directory.ts](src/directory.ts) | [分类索引](https://yamiyang.github.io/muser/?lang=zh#/components/overview)、中英文检索和生态包入口 |
-| [catalog.ts](src/catalog.ts) | 60 个组件的演示参数和 TypeScript 代码 |
+| [catalog.ts](src/catalog.ts) | 66 个组件的演示参数和 TypeScript 代码 |
 | [design.ts](src/design.ts) 与 [art.ts](src/art.ts) | 字体、主题和首页交互动效，支持减少动态效果 |
 | [verify.mjs](verify.mjs) | 示例类型检查、路由、交互与 PNG 对比 |
 

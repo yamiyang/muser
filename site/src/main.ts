@@ -168,6 +168,13 @@ let tutorial: Tutorial | undefined;
 function readRoute() {
   strip.reset();
   showcase.destroy();
+  // Route changes can bypass the overlay (for example, browser Back).
+  // Retained inactive demos otherwise keep owning modal focus.
+  const drawer = site.childMap['demo-Drawer'];
+  if (drawer) {
+    drawer.destroy();
+    delete site.childMap['demo-Drawer'];
+  }
   mediaPreview?.player.pause();
   pageLength = 0;
   sculptureLayer.clear();
@@ -650,6 +657,32 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   if (id === 'Dialog' || id === 'Popconfirm') props.onConfirm = () => toast(t('已确认', 'Confirmed'));
   const width = Math.min(d.w, w);
   const dx = x + (w - width) / 2;
+  if (id === 'Container') {
+    props.background = p.pale;
+    props.renderContent = ({ x, y, width, height }: UI.Cell) => {
+      useElement(UI.Button, { key: 'action', width, height })({
+        text: t('居中按钮', 'Centered button'),
+        theme: tokens(p),
+        action: () => toast(t('已点击子组件', 'Child button clicked')),
+      }).paste({ x, y });
+    };
+  }
+  if (id === 'Message') {
+    draw(
+      UI.Button,
+      'demo-Message',
+      {
+        text: t('显示消息', 'Show message'),
+        theme: tokens(p),
+        action: () => UI.Message.show({ ...d.props, text: String(d.props.text), theme: tokens(p) }),
+      },
+      dx,
+      y - d.h / 2,
+      width,
+      d.h
+    );
+    return;
+  }
   if (d.group === 'media') {
     for (const name of ['src', 'poster']) {
       const path = props[name];
@@ -660,9 +693,8 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   const node = draw(ctor(d), 'demo-' + id, props, dx, y - d.h / 2, width, d.h);
   if (node instanceof UI.Video) mediaPreview = { player: node, y: y - d.h / 2, h: d.h };
 }
-function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = false) {
+function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = false, h = 177) {
   const { p } = g;
-  const h = expanded ? 226 : 177;
   if (!g.visible(y, h)) return;
   const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () =>
     go('components/' + d.key)
@@ -672,7 +704,7 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
   const l = g.text(d.label, x + 23, y + 31, 16, ink, 610);
   if (!en) g.text(d.key, x + l + 33, y + 32, 12, p.muted, 450, 'left', mono);
   g.arrow(x + w - 30, y + 31, -Math.PI / 4, hot ? p.accent : p.muted, 6);
-  renderExample(g, d, x + 21, y + (expanded ? 119 : 106), w - 42);
+  renderExample(g, d, x + 21, y + (expanded ? 119 : 106 + (h - 177) / 2), w - 42);
   if (expanded && d.hint) g.text(d.hint, x + w / 2, y + 200, 13, p.muted, 450, 'center', sans, w - 30);
   if (d.key === 'Slider')
     g.text(String(values.get('Slider')) + '%', x + w - 28, y + 149, 12, p.muted, 500, 'right', mono);
@@ -868,9 +900,10 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       const demo = mediaPanel(g, example, x, back + 155, w, false);
       return code(g, x, demo.bottom + 24, w, snippet(demo.example)) + 32;
     }
-    g.box(x, back + 155, w, 175, 15, p.surface, p.line);
-    renderExample(g, example, x + 21, back + 242, w - 42);
-    return code(g, x, back + 362, w, snippet(example)) + 32;
+    const extra = Math.max(0, example.h - 125);
+    g.box(x, back + 155, w, 175 + extra, 15, p.surface, p.line);
+    renderExample(g, example, x + 21, back + 242 + extra / 2, w - 42);
+    return code(g, x, back + 362 + extra, w, snippet(example)) + 32;
   }
   const overview = detail === 'overview';
   const all = demos.filter((d) => !group || d.group === group);
@@ -994,20 +1027,22 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     }
     return next + 35;
   }
-  const stride = group === 'canvas' ? 244 : 195;
-  const first = Math.max(0, Math.floor(-start / stride)) * cols;
-  const stop = Math.min(list.length, (Math.floor((g.height + 1 - start) / stride) + 1) * cols);
-  for (let i = first; i < stop; i++) {
-    item(
-      g,
-      list[i],
-      x + (i % cols) * (width + gap),
-      start + Math.floor(i / cols) * stride,
-      width,
-      group === 'canvas'
-    );
+  // Measure rows in logical pixels. Tall widgets share their space with adjacent
+  // previews, and off-screen rows never mount controls just to measure them.
+  let bottom = start;
+  const expanded = group === 'canvas';
+  for (let i = 0; i < list.length; i += cols) {
+    const end = Math.min(list.length, i + cols);
+    let height = expanded ? 226 : 177;
+    for (let j = i; j < end; j++) {
+      if (list[j].h > 120) height = Math.max(height, list[j].h + 78);
+    }
+    if (g.visible(bottom, height)) {
+      for (let j = i; j < end; j++)
+        item(g, list[j], x + (j - i) * (width + gap), bottom, width, expanded, height);
+    }
+    bottom += height + gap;
   }
-  const bottom = start + Math.ceil(list.length / cols) * stride;
   if (query.trim() && !group) return companionLinks(g, x, bottom, w, go, query) + 35;
   return bottom + 35;
 }
@@ -2023,9 +2058,16 @@ class Website extends Node<{ version: number }> {
         navigation = nav.actions;
       } else navigate(g, x, bar / 2, tw, mobile);
       if (notice) {
-        const ww = Math.min(w - 18, g.width(notice, 14) + 44);
-        g.box((w - ww) / 2, h - 79, ww, 46, 12, p.ink);
-        g.text(notice, w / 2, h - 56, 14, p.bg, 520, 'center', sans, ww - 20);
+        const ww = Math.min(w - 18, g.width(notice, 14) + 68);
+        draw(
+          UI.Message,
+          'notice',
+          { text: notice, theme: { ...tokens(p), surface: p.ink, text: p.bg, border: p.ink } },
+          (w - ww) / 2,
+          h - 79,
+          ww,
+          46
+        );
       }
       if (opening) {
         // The entrance covers the visible screen, never the extra scroll area.

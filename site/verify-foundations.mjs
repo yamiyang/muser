@@ -8,7 +8,7 @@ let browser, bundle;
 before(async () => {
   const result = await build({
     stdin: {
-      contents: `export { Typography, Icon, Button, ButtonGroup, Grid, Stack, Splitter } from 'muser-ui';
+      contents: `export { Typography, Icon, Button, ButtonGroup, Grid, Stack, Splitter, Message, Container } from 'muser-ui';
                  export { useElement, pickAt } from 'muser';`,
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },
@@ -415,4 +415,92 @@ test('Splitter maps scaled touches, ignores other fingers and releases capture o
     return { outside, grabbed, log };
   });
   assert.deepEqual(actual, { outside: false, grabbed: true, log: [40] });
+});
+
+test('Container centers keyed children, shrinks with its parent and skips empty bounds', async (t) => {
+  const p = await mount(t, 'Container', 280, 90);
+  const actual = await p.evaluate(() => {
+    window.props = {
+      padding: 12,
+      maxWidth: 150,
+      renderContent: (rect) => {
+        const { x, y, width, height } = rect;
+        window.rect = rect;
+        UI.useElement(UI.Button, { key: 'left', width, height })({
+          text: 'Play',
+          action: () => log.push('click'),
+        }).paste({ x, y });
+      },
+    };
+    view.init(props);
+    window.first = view.childMap.left;
+    return [
+      rect,
+      UI.pickAt(view, 20, 45).target === view,
+      UI.pickAt(view, 130, 45).target === first,
+      pixel(50, 30)[3],
+    ];
+  });
+  assert.deepEqual(actual, [{ x: 65, y: 12, width: 150, height: 66 }, true, true, 0]);
+  await p.mouse.click(120, 35);
+  assert.deepEqual(await actions(p), ['click']);
+  assert.deepEqual(
+    await p.evaluate(() => {
+      view.resize(140, 90);
+      const result = [rect, first === view.childMap.left];
+      view.init({ ...props, padding: 100 });
+      return [...result, view.view.placements.length, clear()];
+    }),
+    [{ x: 12, y: 12, width: 116, height: 66 }, true, 0, true]
+  );
+});
+
+test('Message supports inline drawing and dismisses an overlay once without stealing focus', async (t) => {
+  const p = await mount(t, 'Message', 260, 50);
+  const value = await p.evaluate(() => {
+    view.init({ text: 'Saved', type: 'success' });
+    const hasPixels = !clear();
+    canvas.tabIndex = 0;
+    canvas.focus();
+    window.handle = UI.Message.show({
+      text: 'Saved',
+      type: 'success',
+      duration: 0,
+      onClose: () => log.push('saved'),
+    });
+    const overlay = document.querySelector('canvas[role=status]');
+    return [
+      hasPixels,
+      overlay.getAttribute('aria-label'),
+      overlay.width,
+      overlay.getBoundingClientRect().width,
+      document.activeElement === canvas,
+    ];
+  });
+  assert.deepEqual(value, [true, 'Saved', 696, 348, true]);
+  await p.locator('canvas[role=status]').click();
+  await p.evaluate(() => handle.close());
+  assert.equal(await p.locator('canvas[role=status]').count(), 0);
+  assert.deepEqual(await actions(p), ['saved']);
+});
+
+test('Message stacks at most three notices, adapts to narrow screens and releases timers on pagehide', async (t) => {
+  const p = await mount(t, 'Message', 140, 50);
+  await p.evaluate(() => {
+    for (let i = 0; i < 4; i++) UI.Message.show({ text: String(i), duration: 0, onClose: () => log.push(i) });
+  });
+  const notices = p.locator('canvas[role=status]');
+  assert.deepEqual(await actions(p), [0]);
+  assert.deepEqual(
+    await notices.evaluateAll((items) => items.map((c) => c.getBoundingClientRect().top)),
+    [16, 70, 124]
+  );
+  await p.setViewportSize({ width: 310, height: 440 });
+  await p.waitForFunction(() => document.querySelector('canvas[role=status]').width === 572);
+  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  assert.deepEqual(await actions(p), [0, 1, 2, 3]);
+  assert.equal(await notices.count(), 0);
+  await p.evaluate(() => UI.Message.show({ text: 'Done', duration: 35, onClose: () => log.push(4) }));
+  await p.waitForFunction(() => log.length === 5);
+  assert.equal(await notices.count(), 0);
 });

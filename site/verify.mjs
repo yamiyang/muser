@@ -639,6 +639,21 @@ test('The WebGL headline fits the mobile content column in both languages', asyn
   }
 });
 
+test('the gallery releases a drawer on navigation and invokes the public message API', async (t) => {
+  const p = await open(t, 'components/Drawer');
+  await click(p, 680, 363);
+  await p.waitForSelector('canvas[role=dialog]');
+  await route(p, 'components/Message');
+  assert.equal(await p.locator('canvas[role=dialog]').count(), 0);
+  await click(p, 680, 363);
+  const notice = p.locator('canvas[role=status]');
+  assert.equal(await notice.getAttribute('aria-label'), '更改已保存');
+  await notice.click();
+  assert.equal(await notice.count(), 0);
+  await route(p, 'components/Container');
+  await click(p, 680, 363);
+  await painted(p, '已点击子组件');
+});
 test('each live component page renders its preview and code', async (t) => {
   const p = await open(t);
   for (const d of demos) {
@@ -1910,18 +1925,15 @@ test('Mobile table resamples retained children when only the pixel ratio changes
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   t.after(async () => { await p.close(); assert.deepEqual(errors, []); });
+  // Message now owns a retained layer. Observe its paint as well as the root blit.
+  await p.addInitScript(watchLabels, false);
   await p.addInitScript(() => {
     const ctx = CanvasRenderingContext2D.prototype;
-    const image = ctx.drawImage, text = ctx.fillText;
-    window.painted = [];
+    const image = ctx.drawImage;
     ctx.drawImage = function (src, x, y, ...args) {
       if (this.canvas.id === 'site' && src.height > 300)
         window.rows = { x, y, width: src.width, height: src.height };
       return image.call(this, src, x, y, ...args);
-    };
-    ctx.fillText = function (label, ...args) {
-      window.painted.push(label);
-      return text.call(this, label, ...args);
     };
   });
   await p.goto(url + '?lang=zh#/examples/table');
@@ -1939,6 +1951,12 @@ test('Mobile table resamples retained children when only the pixel ratio changes
   const y = await p.evaluate(() => window.rows.y / devicePixelRatio);
   await p.touchscreen.tap(70, y + 20);
   await painted(p, '商品编号 11 · 机械键盘');
+  // Sample the solid background above the label on the composited root.
+  const background = await p.evaluate(() => {
+    const c = document.querySelector('#site');
+    return [...c.getContext('2d').getImageData(c.width / 2, c.height - 70 * devicePixelRatio, 1, 1).data];
+  });
+  assert.deepEqual(background, [16, 16, 16, 255]);
 });
 
 test('Fractional mobile DPR preserves one-to-one copies of worker and control pixels', async (t) => {
