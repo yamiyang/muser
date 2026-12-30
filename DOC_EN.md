@@ -63,7 +63,8 @@ The checks also cover worker errors in Chromium. After the visual test setup, in
 | Option | Use |
 | --- | --- |
 | `width`, `height` | Logical units. Use `resize(width, height)` when the host changes size. |
-| `pixelRatio` | Defaults to device pixel ratio. A `14pr` font scales with this ratio. Native context coordinates use physical pixels. |
+| `pixelRatio` | Defaults to the device pixel ratio at creation. Call `root.resize(width, height, devicePixelRatio)` on screen changes. Descendants inheriting their scale via `useElement` update together. Explicit child ratios stay fixed. A `14pr` font scales with this ratio. Native context coordinates use physical pixels. |
+| `passiveWheel: true` | Allow the browser to scroll without waiting for wheel handlers. Keep the default if a Muser wheel handler calls `preventDefault()`. |
 | `alpha` | Allow a child surface to retain transparency. |
 | `cache: false` | Repaint every time the child is placed. |
 | `direct: true` | Enabled by default. Muser checks occlusion, transparency, coordinates and paint order along the ancestor chain, falling back to parent composition when needed. Set to `false` to disable direct rendering. |

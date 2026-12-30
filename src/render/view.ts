@@ -51,6 +51,7 @@ export class View {
     return (this.frameQueue ??= new Frames(() => this.paint()));
   }
   parent?: Element;
+  declare inheritsRatio?: boolean;
   placements: Placement[] = [];
   private layers: Layer[] = [];
   private barrier = -1;

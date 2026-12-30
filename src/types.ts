@@ -14,6 +14,8 @@ export interface ElementConfig {
   /** Auto-detect exposed state updates. Set false to disable for this subtree. */
   direct?: boolean;
   pixelRatio?: number;
+  /** Allow native scrolling without waiting for wheel handlers on this root. */
+  passiveWheel?: boolean;
 }
 export interface Offset {
   x?: number;

@@ -452,3 +452,54 @@ test('a direct update stops listening to fields from a previous branch', async (
   expect(timer.frames.size).toBe(0);
   await ignored;
 });
+
+test('a DPR-only resize repaints inherited surfaces together and preserves explicit scales', () => {
+  const inner = surface(),
+    pinned = surface(),
+    middle = surface();
+  let paints = 0;
+  class Group extends Element {
+    render() {
+      const item = useElement(Meter, { key: 'item', canvas: inner.canvas, width: 5, height: 6 });
+      const fixed = useElement(Meter, {
+        key: 'fixed',
+        canvas: pinned.canvas,
+        width: 5,
+        height: 6,
+        pixelRatio: 2,
+      });
+      return () => {
+        item({}).paste();
+        fixed({}).paste({ x: 5 });
+      };
+    }
+  }
+  class Root extends Element {
+    render() {
+      const group = useElement(Group, { key: 'group', canvas: middle.canvas, width: 10, height: 6 });
+      return () => {
+        paints++;
+        group({}).paste();
+      };
+    }
+  }
+  const root = new Root({ ...surface(), width: 10, height: 6, pixelRatio: 2 });
+  root.init({});
+  const item = root.childMap.group.childMap.item;
+  root.resize(10, 6, 3);
+  expect(root.childMap.group.childMap.item).toBe(item);
+  expect([root.canvas.width, middle.canvas.width, inner.canvas.width, pinned.canvas.width]).toEqual([
+    30, 30, 15, 10,
+  ]);
+  expect(inner.canvas.style.width).toBe('5px');
+  root.resize(10, 6, 3);
+  expect(paints).toBe(2);
+  expect(() => root.resize(11, 7, 0)).toThrow(RangeError);
+  expect([root.PR, root.config.width, item.PR]).toEqual([3, 10, 3]);
+  root.resize(10, 6, 1.5);
+  expect([root.canvas.height, middle.canvas.height, inner.canvas.height, pinned.canvas.height]).toEqual([
+    9, 9, 9, 12,
+  ]);
+  expect(paints).toBe(3);
+  root.destroy();
+});

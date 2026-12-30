@@ -70,7 +70,8 @@ export function connect(root: Element) {
     previous = hits;
   };
   const names = ['click', 'dblclick', 'mousedown', 'mouseup', 'mousemove', 'mouseleave', 'wheel'] as const;
-  for (const name of names) canvas.addEventListener(name, handle, { passive: false });
+  for (const name of names)
+    canvas.addEventListener(name, handle, { passive: name === 'wheel' && !!root.config.passiveWheel });
   return () => {
     for (const name of names) canvas.removeEventListener(name, handle);
     previous.clear();

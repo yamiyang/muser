@@ -2,6 +2,7 @@ import type { RegionPainter } from './render/regions';
 import { createBrush, Brush } from './brush';
 import { Factory, factory } from './children';
 import { connect, Events, Listener } from './events';
+import { checkSize } from './surface';
 import { View } from './render/view';
 import { Motion } from './render/frames';
 import { Canvas, Dispose, ElementConfig, isDOM, Painter, Values } from './types';
@@ -134,11 +135,24 @@ export abstract class Element<P extends object = object> {
     while (root.view.parent) root = root.view.parent;
     if (isDOM(root.canvas)) root.canvas.style.cursor = cursor;
   }
-  resize(width: number, height: number) {
-    if (this.config.width === width && this.config.height === height) return;
-    Object.assign(this.config, { width, height });
-    this.view.resize();
+  /** Logical size and optional backing resolution. Resize all inherited
+   * surfaces before repainting so a frame cannot mix old and new scales. */
+  resize(width: number, height: number, pixelRatio = this.PR) {
+    if (this.config.width === width && this.config.height === height && this.PR === pixelRatio) return;
+    checkSize(width, height, pixelRatio);
+    this.resizeTree(width, height, pixelRatio);
     this.view.refresh();
+  }
+  private resizeTree(width: number, height: number, pixelRatio: number) {
+    const previous = this.PR;
+    Object.assign(this.config, { width, height, pixelRatio });
+    this.view.resize();
+    if (previous !== pixelRatio) {
+      for (const child of Object.values(this.childMap)) {
+        if (!child.disposed && child.view.inheritsRatio && child.PR === previous)
+          child.resizeTree(child.config.width, child.config.height, pixelRatio);
+      }
+    }
   }
   destroy() {
     if (this.disposed) return;

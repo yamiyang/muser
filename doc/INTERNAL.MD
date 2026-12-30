@@ -63,7 +63,8 @@ await update;
 | 配置 | 行为 |
 | --- | --- |
 | `width`、`height` | 逻辑尺寸。宿主大小变化后调用 `resize(width, height)`。 |
-| `pixelRatio` | 默认使用设备像素比。`14pr` 字号随像素比缩放，原生上下文使用物理像素。 |
+| `pixelRatio` | 创建时默认使用设备像素比。宿主可以调用 `root.resize(width, height, devicePixelRatio)` 同步屏幕变化。由 `useElement` 继承分辨率的子树会一起更新，显式指定比例的子层保持原值。`14pr` 字号随像素比缩放，原生上下文使用物理像素。 |
+| `passiveWheel: true` | 允许浏览器直接滚动页面。需要在 Muser 滚轮事件中调用 `preventDefault()` 时保留默认值。 |
 | `alpha` | 保留画布透明度。 |
 | `cache: false` | 每次贴图都重绘。 |
 | `direct: true` | 默认开启。内核检查整条父链上的遮挡、透明度、坐标与绘制顺序。判定不安全时沿父链重新合成。设为 `false` 可以禁用直绘。 |

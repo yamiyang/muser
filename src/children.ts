@@ -80,6 +80,7 @@ export function useElement<P extends object>(
     delete parent.childMap[key];
   }
   const child = (parent.childMap[key] ??= new Component({ pixelRatio: parent.PR, ...config })) as Element<P>;
+  if (previous !== child && config.pixelRatio === undefined) child.view.inheritsRatio = true;
   if (previous === child && (config.width !== undefined || config.height !== undefined))
     child.resize(config.width ?? child.config.width, config.height ?? child.config.height);
   return factory(parent, child);

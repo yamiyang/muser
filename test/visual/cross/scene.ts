@@ -241,7 +241,36 @@ async function teardown() {
   return rounds;
 }
 
+async function changingResolution() {
+  const canvas = paper();
+  const root = new Stage({ canvas, width: 88, height: 40, alpha: true, pixelRatio: 1 });
+  const app = new Muser([root]);
+  app.render();
+  const tile = root.childMap.group.childMap.tile;
+  let color = 0;
+  for (const ratio of [3, 1.25, 2, 1.5, 3]) {
+    color = (color + 1) % 4;
+    // Include an in-flight state change. Updating only the backing scale
+    // must keep the mounted tree, the frame promise and the newest state.
+    const updated = tile.setState({ color });
+    root.resize(88, 40, ratio);
+    app.flush();
+    await updated;
+    const expected = reference(ratio)(4, 4, color, 12);
+    const actual = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (
+      tile !== root.childMap.group.childMap.tile ||
+      tile.PR !== ratio ||
+      expected.length !== actual.length ||
+      actual.some((v, i) => v !== expected[i])
+    )
+      throw Error('Stale child pixels after resolution change to ' + ratio);
+  }
+  app.destroy();
+}
+
 export async function run() {
+  await changingResolution();
   await groups();
   await changedSources();
   await aliasedSurfaces();
