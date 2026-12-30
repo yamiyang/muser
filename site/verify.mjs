@@ -1399,12 +1399,20 @@ test('Phone gestures scroll prepainted pixels and keep the header and content hi
     };
     return document.documentElement.scrollHeight - innerHeight;
   });
-  await session.send('Input.synthesizeScrollGesture', {
-    x: 10, y: 715, yDistance: -320, speed: 800, gestureSourceType: 'touch', preventFling: true,
-  });
+  // Send the finger path explicitly across platforms. Measure while the
+  // finger is down so post-release momentum cannot leave the first slice.
+  const touch = (type, y) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: y === undefined ? [] : [{ x: 26, y }],
+    });
+  await touch('touchStart', 715);
+  for (let y = 683; y >= 395; y -= 32) await touch('touchMove', y);
+  await p.waitForFunction(() => scrollY > 200);
   await settle(p);
   assert.ok(await p.evaluate(() => scrollY > 200));
   assert.equal(await p.evaluate(() => window.clears), 0);
+  await touch('touchCancel');
   for (const y of [limit, 1250, 820, 1100]) {
     await p.evaluate((y) => scrollTo(0, y), y);
     await settle(p);
