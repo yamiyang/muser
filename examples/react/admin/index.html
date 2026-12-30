@@ -49,7 +49,6 @@
       .tabs,
       button,
       .intro,
-      .title,
       .quick,
       .summary,
       .numbers {
@@ -59,7 +58,6 @@
       header,
       .intro,
       .control,
-      .title,
       .summary,
       .numbers,
       .quick {
@@ -179,11 +177,19 @@
         gap: 26px;
       }
       .title {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        align-content: start;
         padding: 8px 1px 12px;
-        gap: 10px;
+        gap: 3px 10px;
       }
-      .title a {
+      .title a,
+      .title p {
         font-size: 13px;
+      }
+      .title p {
+        grid-column: 1 / -1;
       }
       h2 {
         display: flex;
@@ -416,10 +422,11 @@
           gap: 6px;
         }
         .title {
-          display: block;
+          grid-template-columns: 1fr;
           padding: 3px 0 8px;
         }
-        .title a {
+        .title a,
+        .title p {
           font-size: 12px;
         }
         h2 {
@@ -480,10 +487,12 @@
       <div class="title dom">
         <h2>React DOM</h2>
         <a id="open-dom" target="_blank" rel="noopener"></a>
+        <p id="dom-optimization"></p>
       </div>
       <div class="title muser">
         <h2 id="pure">Muser</h2>
         <a id="open-muser" target="_blank" rel="noopener"></a>
+        <p id="muser-optimization"></p>
       </div>
     </div>
     <div id="boards" class="two" data-busy>
@@ -503,6 +512,7 @@
       <div id="report"></div>
       <details>
         <summary id="more"></summary>
+        <p id="optimizations"></p>
         <p id="description"></p>
         <p id="method"></p>
         <a id="source" href="https://github.com/yamiyang/muser/tree/master/examples/react/bench/admin.md"></a>

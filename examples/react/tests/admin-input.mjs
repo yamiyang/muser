@@ -255,6 +255,20 @@ test('Live admin lab mirrors both directions, compares visually and reruns real 
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(new URL('admin/?lang=zh&page=orders', remote ?? server.resolvedUrls.local[0]).href);
   await p.waitForSelector('#run:enabled');
+  async function checkOptimizations(react, muser, shared) {
+    for (const [id, pattern] of [
+      ['dom-optimization', react],
+      ['muser-optimization', muser],
+    ]) {
+      const note = p.locator('#' + id);
+      assert.ok(await note.isVisible());
+      assert.match(await note.innerText(), pattern);
+    }
+    await p.click('#more');
+    assert.match(await p.innerText('#optimizations'), shared);
+    await p.click('#more');
+  }
+  await checkOptimizations(/React 元素.*样式.*行节点/, /画布图层/, /虚拟列表.*筛选和排序/);
   assert.equal(await p.locator('.metric').count(), 5);
   async function paired(id, engine, target) {
     const { x, y } = await p.evaluate(
@@ -305,6 +319,11 @@ test('Live admin lab mirrors both directions, compares visually and reruns real 
   await p.click('#language');
   await p.waitForSelector('#run:enabled');
   assert.equal(await p.locator('html').getAttribute('lang'), 'en');
+  await checkOptimizations(
+    /React elements.*style objects.*DOM nodes/,
+    /canvas layers/,
+    /virtualized.*filter and sort/
+  );
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });
 

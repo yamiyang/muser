@@ -528,10 +528,12 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     next,
     'store',
     t('同一个管理端，两种渲染', 'One store, two renderers'),
-    t(
-      '同步处理订单，对照 React DOM 和纯 Muser 的首屏与交互耗时。',
-      'Compare React DOM and pure Muser on the same store.'
-    ),
+    mobile
+      ? t('React DOM 和纯 Muser 均已优化', 'React DOM and Muser, both optimized')
+      : t(
+          'React DOM 和纯 Muser 均已优化。对比两版的首屏加载与交互耗时。',
+          'Compare load and interaction times for optimized React DOM and pure Muser apps.'
+        ),
     t('管理端对比', 'Compare apps'),
     compareAdmin
   );

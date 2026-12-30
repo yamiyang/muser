@@ -65,12 +65,26 @@ document.querySelector('h1')!.innerHTML = t(
 text(
   'dek',
   t(
-    '10,000 笔订单，1,200 个 SKU。两边共用数据和业务逻辑，点击任意一侧同步操作。',
-    '10,000 orders and 1,200 SKUs. Both apps share data and logic. Work in either one to update both.'
+    'React DOM 版和纯 Muser 版均已优化。两边共用 10,000 笔订单和 1,200 个 SKU，操作实时同步。',
+    'Both the React DOM and pure Muser apps are optimized. They share 10,000 orders and 1,200 SKUs. Actions sync both ways.'
   )
 );
 text('hint', t('切换页面，或拖动分界线检查画面对齐', 'Switch pages or use the divider to compare pixels.'));
 text('pure', t('纯 Muser', 'Pure Muser'));
+text(
+  'dom-optimization',
+  t(
+    '复用未变的 React 元素和样式对象，滚动时保留可见行节点。',
+    'Reuses unchanged React elements, style objects and DOM nodes for visible rows.'
+  )
+);
+text(
+  'muser-optimization',
+  t(
+    '复用未变的画布图层，滚动时可一次移动多行内容。',
+    'Reuses canvas layers and can move a block of rows in a single copy.'
+  )
+);
 text(
   'context',
   sample.cpu +
@@ -83,7 +97,14 @@ text(
     ' · DPR ' +
     sample.dpr
 );
-text('more', t('如何测量与复现？', 'Method and reproduction'));
+text('more', t('优化方式与测试方法', 'Optimizations and test methodology'));
+text(
+  'optimizations',
+  t(
+    '两边共用业务逻辑和虚拟列表，只渲染可见行，并缓存筛选和排序结果。React DOM 版还用 CSS 的 contain: strict 隔离各面板的布局和绘制。布局稳定、图层互不遮挡等条件满足时，纯 Muser 版可以将变化的图层直接绘制到根画布。',
+    'Both apps share the same business logic and virtualized tables. They render only visible rows and cache filter and sort results. The React DOM app also uses CSS contain: strict to isolate layout and painting within each panel. With a stable layout and no overlap, Muser can draw eligible updates directly onto the root canvas.'
+  )
+);
 text(
   'description',
   t(
