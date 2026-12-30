@@ -1,8 +1,8 @@
-import { Sprites, type Fill, type Label, fillBox, roundPath } from './sprites';
+import { Sprites, type Fill, type Label, type Sprite, drawLabel, fillBox, roundPath } from './sprites';
 import { findMove, copyMove } from './moves';
 import { RegionPainter, type RegionFrame } from './regions';
 import type { Element } from '../element';
-import { createSurface, context, resize, saved } from '../surface';
+import { checkSize, createSurface, context, resize, saved } from '../surface';
 import { getCurrentRenderElement, withOwner } from '../store/global';
 import { Canvas, Painter, Values } from '../types';
 import { Inputs, Reads } from './inputs';
@@ -76,11 +76,13 @@ export class View {
   private declare queuedBy?: View;
   revision = 0;
   private declare pool?: Sprites;
+  private declare mounting?: Sprites | null;
+  private declare fresh?: boolean;
   private declare batch?: Sprites;
   private escaped = false;
   private declare fill?: Fill;
   private declare untraced?: Fill;
-  private declare sprite?: OffscreenCanvas;
+  private declare sprite?: Sprite;
   private declare mounted?: Canvas;
   private declare mountedContext?: CanvasRenderingContext2D;
 
@@ -98,8 +100,8 @@ export class View {
       !this.staging ||
       this.barrier !== -1 ||
       this.staging.length ||
-      box.width !== this.mounted!.width ||
-      box.height !== this.mounted!.height ||
+      box.width !== this.pixelWidth ||
+      box.height !== this.pixelHeight ||
       (box.radius !== null && !Number.isFinite(box.radius)) ||
       !/^#[a-f0-9]{6}$/i.test(box.color)
     )
@@ -122,9 +124,9 @@ export class View {
       !/^#[a-f0-9]{6}$/i.test(label.color)
     )
       return;
-    const image = this.batch.get(this.fill, label);
+    const image = this.batch.get(this.fill, label, !this.mounted);
     if (!image) return;
-    this.sprite = image.canvas;
+    this.sprite = image;
     if (this.fill.radius !== null) this.untraced = this.fill;
     return image.width;
   }
@@ -134,7 +136,7 @@ export class View {
   private restorePath() {
     const path = this.untraced;
     if (!path) return;
-    const ctx = this.mountedContext!;
+    const ctx = this.ensureContext();
     ctx.beginPath();
     roundPath(ctx, 0, 0, path.width, path.height, path.radius!);
     ctx.closePath();
@@ -143,30 +145,51 @@ export class View {
   private realize() {
     const fill = this.fill;
     if (!fill) return;
-    this.fill = undefined;
     const sprite = this.sprite;
-    this.sprite = undefined;
-    const ctx = this.mountedContext!;
+    const ctx = this.ensureContext();
     saved(ctx, () => {
-      if (sprite) ctx.drawImage(sprite, 0, 0);
+      if (sprite && !sprite.context.isContextLost?.()) ctx.drawImage(sprite.canvas, 0, 0);
       else {
         if (fill.radius !== null) this.untraced = undefined;
         fillBox(ctx, fill);
+        if (sprite) drawLabel(ctx, sprite.label);
       }
     });
+    this.fill = this.sprite = undefined;
   }
 
-  get canvas() {
-    this.realize();
+  private get pixelWidth() {
+    return this.mounted?.width ?? Math.round(this.host.config.width * this.host.PR);
+  }
+  private get pixelHeight() {
+    return this.mounted?.height ?? Math.round(this.host.config.height * this.host.PR);
+  }
+  private surface() {
+    if (!this.mounted && this.owned)
+      this.mounted = createSurface(this.host.config.width, this.host.config.height, this.host.PR);
     const canvas = this.active ?? this.mounted;
     if (!canvas) throw new Error('Attach the worker canvas before rendering');
     return canvas;
   }
+  // Internal blits can consume immutable pixels. Public canvas/context
+  // access first materializes a private copy, preserving identity and paths.
+  get source() {
+    if (this.sprite && !this.sprite.context.isContextLost?.()) return this.sprite.canvas;
+    return this.canvas;
+  }
+  get canvas() {
+    this.realize();
+    return this.surface();
+  }
   get ctx() {
     this.realize();
     if (this.active) return context(this.active, true);
+    return this.ensureContext();
+  }
+  private ensureContext() {
     if (!this.mountedContext) {
-      const ctx = context(this.canvas, this.host.config.alpha);
+      const ctx = context(this.surface(), this.host.config.alpha);
+      if (this.fresh) ctx.save();
       // An earlier getContext() may have chosen a different alpha mode.
       this.opaque = !(ctx.getContextAttributes?.().alpha ?? this.host.config.alpha);
       this.mountedContext = ctx;
@@ -197,7 +220,8 @@ export class View {
     this.opaque = false;
     this.owned = !canvas;
     if (!canvas) {
-      this.mounted = createSurface(this.host.config.width, this.host.config.height, this.host.PR);
+      checkSize(this.host.config.width, this.host.config.height, this.host.PR);
+      this.mounted = undefined;
       return;
     }
     this.mounted = canvas;
@@ -209,7 +233,8 @@ export class View {
     this.retained = undefined;
     this.revision++;
     const { width, height } = this.host.config;
-    resize(this.canvas, width, height, this.host.PR);
+    if (!this.mounted && this.owned) checkSize(width, height, this.host.PR);
+    else resize(this.canvas, width, height, this.host.PR);
     for (const layer of this.layers) {
       layer.dirty = true;
       layer.frame = undefined;
@@ -312,6 +337,7 @@ export class View {
   // A raw context can be clipped, transformed, or painted anywhere. A normal
   // brush command instead forms a barrier for previously placed children.
   expose() {
+    if (this.fresh) this.ensureContext();
     this.escaped = true;
     this.batch = undefined;
     this.realize();
@@ -447,9 +473,9 @@ export class View {
           !view.placements.length &&
           cfg.alpha &&
           !cfg.backgroundColor &&
-          view.mounted!.width * view.mounted!.height <= 16384 &&
+          view.pixelWidth * view.pixelHeight <= 16384 &&
           typeof OffscreenCanvas !== 'undefined' &&
-          view.mounted instanceof OffscreenCanvas
+          (!view.mounted || view.mounted instanceof OffscreenCanvas)
         )
           view.batch = pool;
         try {
@@ -466,7 +492,7 @@ export class View {
         // rebuilds each stale intermediate surface from its current children.
         for (let parent = view.parent; parent && parent.view !== this; parent = parent.view.parent)
           parent.view.stale = true;
-        const source = view.sprite ?? view.canvas;
+        const source = view.source;
         if (view.host.config.alpha) ctx.clearRect(x, y, source.width, source.height);
         ctx.drawImage(source, x, y);
       }
@@ -560,8 +586,8 @@ export class View {
         const y = Math.max(p.y, cover.y) * scale;
         const w = Math.min(p.x + p.w, cover.x + cover.w) * scale - x;
         const h = Math.min(p.y + p.h, cover.y + cover.h) * scale - y;
-        ctx.drawImage(p.child.view.canvas, x - p.x * scale, y - p.y * scale, w, h, x, y, w, h);
-      } else ctx.drawImage(p.child.view.canvas, p.x * scale, p.y * scale);
+        ctx.drawImage(p.child.view.source, x - p.x * scale, y - p.y * scale, w, h, x, y, w, h);
+      } else ctx.drawImage(p.child.view.source, p.x * scale, p.y * scale);
     }
   }
   private release() {
@@ -572,7 +598,7 @@ export class View {
       const entries = this.staging!;
       for (const p of entries) p.child.view.queuedBy = undefined;
       this.reset(ctx, this.host.config.backgroundColor);
-      for (const p of entries) ctx.drawImage(p.child.view.canvas, p.x * ratio, p.y * ratio);
+      for (const p of entries) ctx.drawImage(p.child.view.source, p.x * ratio, p.y * ratio);
       return;
     }
     if (!this.reusing) return;
@@ -639,8 +665,8 @@ export class View {
         !view.escaped &&
         w > 0 &&
         h > 0 &&
-        view.mounted!.width === w * this.host.PR &&
-        view.mounted!.height === h * this.host.PR
+        view.pixelWidth === w * this.host.PR &&
+        view.pixelHeight === h * this.host.PR
       ) {
         view.queuedBy = this;
         return true;
@@ -750,6 +776,52 @@ export class View {
     }
   }
 
+  // On first use, share a root's bounded label cache across all new
+  // leaves. Unsupported commands materialize the normal private surface.
+  private drawFresh(layer: Layer) {
+    const cfg = this.host.config;
+    if (
+      !this.parent ||
+      !this.owned ||
+      this.escaped ||
+      this.rawOutsidePainter ||
+      !cfg.cache ||
+      !cfg.direct ||
+      !cfg.alpha ||
+      cfg.backgroundColor ||
+      this.layers.length !== 1 ||
+      typeof layer.draw !== 'function' ||
+      this.pixelWidth * this.pixelHeight > 16384 ||
+      !this.pixelWidth ||
+      !this.pixelHeight ||
+      typeof OffscreenCanvas !== 'function'
+    )
+      return false;
+    if (!this.batch) {
+      if (this.painted) return false;
+      const root = this.root();
+      if (!root.host.config.cache || !root.host.config.direct) return false;
+      // Drop the temporary index after mounting so initial pictures
+      // cannot evict the working set of later frames.
+      if (root.mounting === undefined) root.mounting = new Sprites().beginBatch() ?? null;
+      if (!root.mounting) return false;
+      this.batch = root.mounting;
+    }
+    this.fresh = true;
+    try {
+      layer.draw(this.host.brush);
+      if (!this.sprite) this.realize();
+      return true;
+    } catch (error) {
+      this.sprite = this.fill = undefined;
+      throw error;
+    } finally {
+      this.fresh = false;
+      this.batch = undefined;
+      this.mountedContext?.restore();
+    }
+  }
+
   private drawLayer(layer: Layer, index: number) {
     this.fill = this.sprite = undefined;
     // A child can have different dependencies at each placement. Keep
@@ -780,64 +852,66 @@ export class View {
     this.state.collect(reads);
     layer.dirty = false;
     try {
-      const ctx = this.ctx;
-      saved(ctx, () => {
-        if (layer.draw instanceof RegionPainter) {
-          const config = this.host.config;
-          // Never reuse partially written pixels after an exception.
-          const previous = this.rawOutsidePainter ? undefined : layer.frame;
-          layer.frame = undefined;
-          const frame = layer.draw.composite(
-            ctx,
-            this.host.PR,
-            config.backgroundColor,
-            () => this.reset(ctx, config.backgroundColor),
-            config.cache ? previous : undefined
-          );
-          if (config.cache && !this.rawOutsidePainter) layer.frame = frame;
-          return;
-        }
-        const { backgroundColor, cache, direct } = this.host.config;
-        const previous = this.retained;
-        this.retained = undefined;
-        this.reusing =
-          !!previous &&
-          cache &&
-          direct &&
-          !this.rawOutsidePainter &&
-          this.host.PR === previous.ratio &&
-          backgroundColor === previous.background &&
-          this.plainSurface(ctx);
-        if (this.reusing) {
-          if (backgroundColor) ctx.fillStyle = backgroundColor;
-        } else if (layer.buffer || this.layers.length === 1) {
-          // A plain parent can stage its copies without a second full-size
-          // canvas. A brush, raw access or repeated source flushes the prefix.
-          this.deferredReset =
-            !layer.buffer &&
-            layer.placements.length > 0 &&
-            layer.barrier === -1 &&
+      if (this.mounted || !this.drawFresh(layer)) {
+        const ctx = this.ctx;
+        saved(ctx, () => {
+          if (layer.draw instanceof RegionPainter) {
+            const config = this.host.config;
+            // Never reuse partially written pixels after an exception.
+            const previous = this.rawOutsidePainter ? undefined : layer.frame;
+            layer.frame = undefined;
+            const frame = layer.draw.composite(
+              ctx,
+              this.host.PR,
+              config.backgroundColor,
+              () => this.reset(ctx, config.backgroundColor),
+              config.cache ? previous : undefined
+            );
+            if (config.cache && !this.rawOutsidePainter) layer.frame = frame;
+            return;
+          }
+          const { backgroundColor, cache, direct } = this.host.config;
+          const previous = this.retained;
+          this.retained = undefined;
+          this.reusing =
+            !!previous &&
+            cache &&
+            direct &&
             !this.rawOutsidePainter &&
-            !this.escaped &&
+            this.host.PR === previous.ratio &&
+            backgroundColor === previous.background &&
             this.plainSurface(ctx);
-          if (!this.deferredReset) this.reset(ctx, layer.buffer ? undefined : backgroundColor);
-        }
-        layer.draw(this.host.brush);
-        if (this.reusing && positions.length === this.placements.length) {
-          this.reusing = false;
-          this.applyPending();
-          this.retained = previous;
-        } else {
-          this.release();
-          if (this.retainable(positions))
-            this.retained = { ratio: this.host.PR, background: backgroundColor };
-        }
-      });
+          if (this.reusing) {
+            if (backgroundColor) ctx.fillStyle = backgroundColor;
+          } else if (layer.buffer || this.layers.length === 1) {
+            // A plain parent can stage its copies without a second full-size
+            // canvas. A brush, raw access or repeated source flushes the prefix.
+            this.deferredReset =
+              !layer.buffer &&
+              layer.placements.length > 0 &&
+              layer.barrier === -1 &&
+              !this.rawOutsidePainter &&
+              !this.escaped &&
+              this.plainSurface(ctx);
+            if (!this.deferredReset) this.reset(ctx, layer.buffer ? undefined : backgroundColor);
+          }
+          layer.draw(this.host.brush);
+          if (this.reusing && positions.length === this.placements.length) {
+            this.reusing = false;
+            this.applyPending();
+            this.retained = previous;
+          } else {
+            this.release();
+            if (this.retainable(positions))
+              this.retained = { ratio: this.host.PR, background: backgroundColor };
+          }
+        });
+      }
       layer.placements = positions;
       layer.order = undefined;
       layer.barrier = this.barrier;
     } catch (error) {
-      this.realize();
+      this.fill = this.sprite = undefined;
       this.retained = undefined;
       layer.dirty = true;
       throw error;
@@ -910,6 +984,7 @@ export class View {
       }
       throw error;
     } finally {
+      if (!this.parent) this.mounting = undefined;
       this.drawing = false;
     }
   }

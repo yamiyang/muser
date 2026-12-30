@@ -84,8 +84,8 @@ export default function draw(canvas: HTMLCanvasElement) {
         for (const root of [stage, ref])
           for (const tile of Object.values(root.childMap)) void tile.setState({ step });
         if (fast.flush() !== 64 || full.flush() !== 0) throw Error('Unexpected direct update count');
-        if (step === 1 && sources.size !== 4)
-          throw Error('Expected two private first drawings and two shared bitmaps, received ' + sources.size);
+        if (step === 1 && sources.size !== 2)
+          throw Error('Expected two shared bitmaps including first sightings, received ' + sources.size);
         const expected = pixels(control);
         const byte = pixels(canvas).findIndex((v, i) => v !== expected[i]);
         if (byte !== -1) throw Error('Different RGBA byte ' + byte + ' at step ' + step + ', DPR ' + ratio);

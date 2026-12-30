@@ -77,7 +77,7 @@ export abstract class Element<P extends object = object> {
     this.brush = createBrush(this);
     if (typeof canvas !== 'string') {
       this.view.attach(provided);
-      this.disconnect = connect(this);
+      if (provided || typeof OffscreenCanvas !== 'function') this.disconnect = connect(this);
     }
   }
 

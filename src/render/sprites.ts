@@ -42,7 +42,8 @@ export function drawLabel(ctx: Context, label: Label) {
   if (label.value) ctx.fillText(label.value, label.x, label.y);
   return ctx.measureText(label.value).width;
 }
-interface Sprite {
+export interface Sprite {
+  label: Label;
   canvas: OffscreenCanvas;
   context: OffscreenCanvasRenderingContext2D & { isContextLost?(): boolean };
   width: number;
@@ -101,7 +102,7 @@ export class Sprites {
     return this;
   }
 
-  get(box: Fill, label: Label) {
+  get(box: Fill, label: Label, unbacked = false) {
     this.attempts++;
     const { width: w, height: h } = box;
     // Colors have fixed syntax. Prefix the arbitrary font string by its
@@ -118,9 +119,9 @@ export class Sprites {
       this.items.delete(key);
       this.area -= w * h;
     }
-    // First sightings draw normally. Repeated complete pictures are admitted
-    // only when they fit both the entry and physical pixel budgets.
-    if (!this.seen.has(key)) {
+    // A new leaf needs a surface either way. Share the first one directly.
+    // Existing private surfaces only admit repeat sightings.
+    if (!unbacked && !this.seen.has(key)) {
       if (this.seen.size >= 1024) this.seen.clear();
       this.seen.add(key);
       return;
@@ -139,8 +140,13 @@ export class Sprites {
 
     if (!ctx || (ctx as Sprite['context']).isContextLost?.()) return;
     fillBox(ctx, box);
-    const image = { canvas, context: ctx, width: drawLabel(ctx, label) };
-    this.hits++;
+    const image: Sprite = { canvas, context: ctx, width: drawLabel(ctx, label), label: { ...label } };
+    // A leaf can keep using this immutable picture after the index expires.
+    canvas.addEventListener?.('contextrestored', () => {
+      fillBox(image.context, box);
+      drawLabel(image.context, image.label);
+    });
+    if (!unbacked) this.hits++;
     this.items.set(key, image);
     this.area += w * h;
     return image;

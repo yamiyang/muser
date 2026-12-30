@@ -6,7 +6,7 @@ export function allocate(): Canvas {
   throw new Error('Rendering requires a canvas or OffscreenCanvas');
 }
 
-function checkSize(width: number, height: number, scale: number) {
+export function checkSize(width: number, height: number, scale: number) {
   if (![width, height, scale].every(Number.isFinite) || width < 0 || height < 0 || scale <= 0)
     throw new RangeError('Invalid canvas dimensions or pixel ratio');
 }

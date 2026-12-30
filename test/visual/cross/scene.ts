@@ -1,3 +1,4 @@
+import { lazy } from './lazy';
 import { failures } from './failures';
 import { Element, Muser, useElement, type Brush } from '../../../src';
 import ordered from '../scenes/ordered';
@@ -232,5 +233,5 @@ export async function run() {
   ordered(paper());
   const cases = [];
   for (const ratio of [1.25, 1.5]) cases.push(await composition(ratio));
-  return { cases, teardowns: await teardown() };
+  return { cases, initialSurfaces: await lazy(), teardowns: await teardown() };
 }
