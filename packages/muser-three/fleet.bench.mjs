@@ -278,7 +278,13 @@ try {
     assert.equal(report.audit.automatic[name].triangles, frame.triangles, name + ' triangle count');
   }
   assert.equal(report.audit.automatic.camera.arrayBufferSubDataBytes, 0);
-  assert.equal(report.audit.automatic.oneWheel.arrayBufferSubDataBytes, 64);
+  for (const name of ['oneWheel', 'focusedWheel']) {
+    const frame = report.audit.automatic[name];
+    assert.equal(frame.incremental, true);
+    assert.equal(frame.visitedNodes, 2);
+    assert.equal(frame.updatedInstances, 1);
+    assert.equal(frame.arrayBufferSubDataBytes, 64);
+  }
 } finally {
   await browser.close();
 }

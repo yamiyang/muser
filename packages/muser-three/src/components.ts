@@ -14,6 +14,12 @@ export interface ObjectContext extends Resources {
   group: Group;
 }
 
+declare module 'muser' {
+  interface RenderContexts {
+    threeObject: ObjectContext;
+  }
+}
+
 function finish<T>(items: Iterable<T>, dispose: (item: T) => void) {
   let failed = false;
   let first: unknown;
@@ -32,6 +38,9 @@ function finish<T>(items: Iterable<T>, dispose: (item: T) => void) {
 // the same resource. Count the actual owners of that resource only once.
 class Pool {
   frame?: SceneOwner<object>[];
+  changes?: Group[];
+  visiting = false;
+  structureChanged = false;
   readonly entries = new Map<Factory, Resource>();
   private readonly refs = new Map<Resource, { count: number; factories?: Set<Factory> }>();
 
@@ -108,9 +117,30 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
       this.childMap[key] = node;
     }
     next.set(key, node);
-    if (node !== previous) this.container.add(node.group);
+    if (node !== previous) {
+      if (this.pool!.changes) this.pool!.structureChanged = true;
+      this.container.add(node.group);
+    }
     this.view.compose(node, props);
     return node as C;
+  }
+
+  protected didSubmit() {
+    if (this.pool) this.pool.structureChanged = false;
+  }
+
+  // The root only calls this for a set of independently scheduled children.
+  // Publish the shallowest changed groups after the whole transaction commits.
+  protected refreshObjects(refresh: () => void) {
+    const pool = this.pool!;
+    const changes: Group[] = [];
+    pool.changes = changes;
+    try {
+      this.reconcile(undefined, refresh);
+      return pool.structureChanged ? undefined : changes;
+    } finally {
+      pool.changes = undefined;
+    }
   }
 
   protected reconcile(container: Object3D | undefined, update: () => void) {
@@ -119,6 +149,12 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
     const pool = this.pool!;
     const root = !pool.frame;
     const frame = (pool.frame ??= []);
+    const changes = pool.changes;
+    const branch = changes && !pool.visiting && container instanceof Group;
+    if (branch) {
+      changes.push(container);
+      pool.visiting = true;
+    }
     this.container = container;
     let ok = false;
     try {
@@ -127,6 +163,7 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
         throw TypeError('3D updates must be synchronous');
       ok = true;
     } finally {
+      if (branch) pool.visiting = false;
       this.container = undefined;
       if (container && (this.nodes || this.next)) frame.push(this);
       if (root) {
@@ -170,6 +207,7 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
 
   destroy() {
     if (this.disposed) return;
+    if (this.pool) this.pool.structureChanged = true;
     try {
       super.destroy();
     } finally {
@@ -193,12 +231,18 @@ export abstract class ThreeComponent<P extends object = object> extends SceneOwn
     super(config, false);
   }
 
-  protected abstract createObject(context: ObjectContext): () => void;
+  /** @deprecated Implement render(context) in new components. */
+  protected createObject?(context: ObjectContext): () => void;
 
-  render() {
-    const update = this.createObject({ group: this.group, ...this.resources() });
-    if (typeof update !== 'function')
-      throw TypeError('createObject must return a synchronous update function');
+  render(context: ObjectContext): () => void {
+    if (!this.createObject) throw TypeError('ThreeComponent requires render(context)');
+    return this.createObject(context);
+  }
+
+  /** @internal */
+  buildRenderer() {
+    const update = this.render({ group: this.group, ...this.resources() });
+    if (typeof update !== 'function') throw TypeError('render must return a synchronous update function');
     return new ComponentRenderer(() => this.reconcile(this.group, update));
   }
 

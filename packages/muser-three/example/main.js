@@ -187,7 +187,7 @@ const initialYaw = () => (stage.clientWidth < 600 ? 0.29 : 0.52);
 // drives both the perspective camera and the offscreen Muser controls.
 class Device extends ThreeStage {
   state = { yaw: initialYaw(), pitch: 0.235, hz: 72, on: true };
-  createScene({ scene, camera, own }) {
+  render({ scene, camera, own }) {
     this.viewer = camera;
     camera.fov = 30;
     camera.near = 0.1;

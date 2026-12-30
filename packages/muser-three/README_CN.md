@@ -21,10 +21,15 @@ npm run example --prefix packages/muser-three
 | --- | --- | --- |
 | `ThreeStage` | 3D 场景独占根画布 | WebGL 直接渲染到可见画布。 |
 | `ThreeElement` | 3D 视图与普通 Canvas 2D 组件混排 | 同一个 2D 根节点下的组件共享 WebGL 渲染器。每次生成新的 3D 画面，都要拷贝到 2D 图层。 |
+| `ThreeComponent` | 嵌套复用的 3D 对象，也可以继续声明子组件 | 对象加入父级场景，共用一次场景绘制。 |
+
+三种组件都用 Muser 的 `render(context)` 初始化。使用 TypeScript 时，场景和视图的参数类型为 `SceneContext`，提供 `scene` 和 `camera`。嵌套组件使用 `ObjectContext`，获得自己的 `group`。两种上下文都提供 `own` 和 `shared` 来管理资源。
+
+旧版 `createScene` 和 `createObject` 仍可使用。迁移时将方法改成公开的 `render`，保留原参数和返回值。同时定义新旧方法时，优先调用 `render`。
 
 ## 点击旋转立方体
 
-将下面的代码保存为 `packages/muser-three/example/cube.js`。在 `createScene` 中创建一次场景，在它返回的同步函数中读取 props 和 state。读取过的值发生变化时，Muser 会自动调度下一帧。
+将下面的代码保存为 `packages/muser-three/example/cube.js`。在 `render` 中创建一次场景，在它返回的同步函数中读取 props 和 state。读取过的值发生变化时，Muser 会自动调度下一帧。
 
 ```js
 import { Muser } from 'muser'
@@ -34,7 +39,7 @@ import { ThreeStage } from '../src/index.ts'
 class Cube extends ThreeStage {
   state = { yaw: 0.4 }
 
-  createScene({ scene, camera, own }) {
+  render({ scene, camera, own }) {
     const box = own(new BoxGeometry(1.6, 1.6, 1.6))
     const cube = new Mesh(box, own(new MeshNormalMaterial()))
     scene.add(cube)
@@ -62,7 +67,7 @@ printf '<!doctype html><body><script src="cube.js"></script>' > dist/cube.html
 
 在[千车试验场](https://yamiyang.github.io/muser/three/fleet/)选择一辆车，转动左前轮，切换到另一辆车再回来。每辆车都保有自己的转向角和车漆。切换逐个绘制和自动合批，会沿用同一棵组件树。[完整场景](example/fleet.js)由 1,000 辆车和 4,000 个独立的轮子组成。
 
-最小示例如下。用上面的挂载方式创建 `Garage`。每个 `ThreeComponent` 有自己的 `group`、`props` 和 `state`，在 `createObject` 中构建模型，在返回的同步函数中声明子组件并读取会变化的数据。
+最小示例如下。用上面的挂载方式创建 `Garage`。每个 `ThreeComponent` 有自己的 `group`、`props` 和 `state`，在 `render` 中构建模型，在返回的同步函数中声明子组件并读取会变化的数据。
 
 ```js
 import { Mesh, MeshBasicMaterial, TorusGeometry } from 'three'
@@ -74,7 +79,7 @@ const rubber = () => new MeshBasicMaterial({ color: 0xe85622 })
 class Wheel extends ThreeComponent {
   state = { steer: 0 }
 
-  createObject({ group, shared }) {
+  render({ group, shared }) {
     group.add(new Mesh(shared(tire), shared(rubber)))
     return () => {
       group.position.set(this.props.x, 0, this.props.z)
@@ -84,7 +89,7 @@ class Wheel extends ThreeComponent {
 }
 
 class Car extends ThreeComponent {
-  createObject({ group }) {
+  render({ group }) {
     return () => {
       group.position.x = this.props.x
       this.child(Wheel, 'FL', { x: -0.6, z:  0.4 })
@@ -96,7 +101,7 @@ class Car extends ThreeComponent {
 }
 
 class Garage extends ThreeStage {
-  createScene({ camera }) {
+  render({ camera }) {
     camera.position.set(0, 3, 6)
     camera.lookAt(0, 0, 0)
     return () => {
@@ -113,6 +118,14 @@ class Garage extends ThreeStage {
 - **卸载**时让父组件停止声明对应 key。声明成功后，缺席或被换型的实例及其子树会销毁。重新声明会创建新状态。若外层声明抛错，已有实例得以保留，新挂载的替代实例会被清理。状态写入仍然有效，修复后可重试。用户回调的任意外部副作用不在回滚范围内。
 - **共享资源**使用稳定的工厂函数，例如 `shared(tire)`。同一场景中的最后一个持有者销毁时释放资源。共享材质的修改会影响所有引用它的网格。需要独立颜色时可以切换到另一种材质，示例使用五种车漆。
 - **自动合批**默认开启。可见的普通不透明叶子网格若引用同一几何体和同一兼容材质，就能跨父组件合批。分别创建的同值对象保持独立。透明材质、骨骼动画、自定义绘制钩子、投射或接收阴影、镜像或剪切等情况保留常规绘制。GPU 槽位会变化，应用应始终通过组件 key 定位对象。
+
+### 增量场景更新
+
+原生 `ThreeStage` 会为上次成功绘制的场景建立索引。独立子组件变化时，内核先检查受影响子树的变换、可见性和合批条件，确认实例位置有效后再写入矩阵。组件状态独立于实例槽位，换批或压缩槽位时仍按 key 保留身份。千车场景中，单轮转向只需检查车轮的组和网格，上传一个 64 字节矩阵。
+
+在 `render` 返回的函数中更新组件自己的子树。如果从外部修改原生 Three.js 对象或直接改动其他分支，请调用 `await stage.invalidate()` 让内核重新检查整个场景。相机或根组件更新、可见集合变动、失败重试、特殊绘制等情况可能需要遍历整棵树。自定义绘制钩子、有绘制顺序要求或透明的对象保留 Three.js 常规绘制。嵌入 2D 树的 `ThreeElement` 继续沿用 Canvas 合成路径。
+
+`stage.stats.incremental` 表示本帧是否复用绘制列表。与收集场景和尝试局部更新相关的节点访问次数记录在 `visitedNodes` 中，回退时包含额外遍历，不计场景根、祖先验证、共享资源检查及 Three.js 内部操作。实际重新写入的实例矩阵数量记录在 `updatedInstances` 中。
 
 ### 复测千车场景
 

@@ -15,7 +15,7 @@ const fixture = `
     draws = 0;
     disposedResources = [];
 
-    createScene({ scene, camera, own }) {
+    render({ scene, camera, own }) {
       const geometry = own(new THREE.PlaneGeometry(2, 2));
       const material = own(new THREE.MeshBasicMaterial({ toneMapped: false }));
       geometry.addEventListener('dispose', () => this.disposedResources.push('geometry'));
@@ -69,7 +69,7 @@ const fixture = `
 
   class Screen extends ThreeStage {
     state = { z: 5 };
-    createScene({ scene, camera, own }) {
+    render({ scene, camera, own }) {
       const config = { key: 'panel', width: 64, height: 64, alpha: false, pixelRatio: 1 };
       this.map = this.panel(Panel, config, () => ({}));
       const material = own(new THREE.MeshBasicMaterial({ map: this.map, toneMapped: false }));

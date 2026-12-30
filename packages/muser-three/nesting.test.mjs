@@ -42,7 +42,7 @@ const fixture = `
 
   class Wheel extends Part {
     state = { color: 0 };
-    createObject({ group, own, shared }) {
+    render({ group, own, shared }) {
       this.track(own);
       const palette = materials.map(factory => shared(factory));
       this.mesh = new Mesh(shared(geometry), palette[0]);
@@ -65,7 +65,7 @@ const fixture = `
 
   class Car extends Part {
     state = { forced: null, spare: false, duplicate: false, linked: false };
-    createObject({ own }) {
+    render({ own }) {
       this.track(own);
       return () => {
         // Omit optional props entirely when the corresponding source is absent.
@@ -84,7 +84,7 @@ const fixture = `
   class Fleet extends ThreeStage {
     state = { ids: ['a', 'b'] };
     samples = [];
-    createScene({ scene, camera }) {
+    render({ scene, camera }) {
       this.scene = scene;
       camera.position.z = 1 / Math.tan(camera.fov * Math.PI / 360);
       return () => {
@@ -115,7 +115,7 @@ const fixture = `
   const allocate = () => (last = resource(new PlaneGeometry()));
   const alias = () => last;
   class SharedPair extends ThreeComponent {
-    createObject({ shared }) {
+    render({ shared }) {
       this.first = shared(allocate);
       this.second = shared(alias);
       return () => {};
@@ -124,15 +124,45 @@ const fixture = `
 
   class AliasStage extends ThreeStage {
     state = { show: true };
-    createScene() {
+    render() {
       return () => {
         if (this.state.show) this.child(SharedPair, 'pair', {});
       };
     }
   }
 
+  export function renderAPI(legacy) {
+    const log = [];
+    class Part extends ThreeComponent {
+      state = { angle: 0 };
+      createObject({ group, own }) {
+        log.push('part setup');
+        own({ dispose: () => log.push('part release') });
+        return () => { group.rotation.y = this.state.angle; };
+      }
+    }
+    class Stage extends ThreeStage {
+      createScene({ scene, camera, own }) {
+        log.push('stage setup');
+        own({ dispose: () => log.push('stage release') });
+        return () => {
+          const part = this.child(Part, 'part', {});
+          if (part.group.parent !== scene || !camera.isPerspectiveCamera) throw Error('wrong context');
+        };
+      }
+    }
+    if (!legacy) {
+      // New and legacy names can coexist during a migration.
+      Part.prototype.render = Part.prototype.createObject;
+      Stage.prototype.render = Stage.prototype.createScene;
+      Part.prototype.createObject = Stage.prototype.createScene = () => { throw Error('extra setup'); };
+    }
+    const { app, stage } = mount([], Stage);
+    return { app, stage, log };
+  }
+
   class Preview extends ThreeElement {
-    createScene({ camera }) {
+    render({ camera }) {
       camera.position.z = 1 / Math.tan(camera.fov * Math.PI / 360);
       return () => this.child(Car, 'car', {});
     }
@@ -187,6 +217,24 @@ async function run(t, check) {
 
 const mounted = ['create', 'before', 'mount'];
 const unmounted = [...mounted, 'destroy'];
+
+test('render and legacy setup names initialize once and dispose exactly once', async (t) => {
+  const result = await run(t, async () => {
+    const runs = [];
+    for (const legacy of [false, true]) {
+      const { app, stage, log } = nesting.renderAPI(legacy);
+      const part = stage.childMap.part;
+      await part.setState({ angle: 0.75 });
+      await stage.invalidate();
+      runs.push([log, stage.childMap.part === part, part.group.rotation.y]);
+      app.destroy();
+      app.destroy();
+    }
+    return runs;
+  });
+  const expected = [['stage setup', 'part setup', 'part release', 'stage release'], true, 0.75];
+  assert.deepEqual(result, [expected, expected]);
+});
 
 test('equal keys in different parents have independent state, groups, hooks and pixel output', async (t) => {
   const result = await run(t, async () => {

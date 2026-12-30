@@ -14,7 +14,7 @@ const fixture = `
   class Part extends ThreeComponent {
     state={scale:1};
     renders=0;
-    createObject({group,shared}){
+    render({group,shared}){
       this.mesh=new Mesh(shared(quad),shared(red));
       group.add(this.mesh);
       return ()=>{
@@ -26,7 +26,7 @@ const fixture = `
 
   class Assembly extends ThreeComponent {
     renders=0;
-    createObject(){
+    render(){
       return ()=>{
         this.renders++;
         this.child(Part,'part',{});
@@ -37,7 +37,7 @@ const fixture = `
   class World extends ThreeStage {
     state={count:4, layer:0, height:0};
     renders=0;
-    createScene({camera,scene}){
+    render({camera,scene}){
       this.scene=scene;
       camera.position.z=1/Math.tan(camera.fov*Math.PI/360);
       return ()=>{

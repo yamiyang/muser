@@ -268,7 +268,7 @@ function wheelShape() {
 
 export class Wheel extends ThreeComponent {
   state = { steer: 0, angle: 0 };
-  createObject({ group, shared }) {
+  render({ group, shared }) {
     group.add(new Mesh(shared(wheelShape), shared(trim)));
     return () => {
       const { side, axle } = this.props;
@@ -280,7 +280,7 @@ export class Wheel extends ThreeComponent {
 
 export class Car extends ThreeComponent {
   state = { paint: null };
-  createObject({ group, shared }) {
+  render({ group, shared }) {
     const shell = new Mesh(shared(body), shared(paints[0]));
     group.add(shell, new Mesh(shared(details), shared(trim)));
     return () => {
@@ -337,7 +337,7 @@ export class Fleet extends ThreeStage {
     return this.car(index).childMap[key];
   }
 
-  createScene({ scene, camera }) {
+  render({ scene, camera }) {
     this.camera = camera;
     scene.background = new Color(0xeae8e2);
     this.columns = this.config.width / this.config.height < 1.56 ? 25 : 40;

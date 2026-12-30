@@ -21,10 +21,15 @@ Open `packages/muser-three/dist/index.html` directly in a browser. It works offl
 | --- | --- | --- |
 | `ThreeStage` | A 3D scene that owns the root canvas | WebGL renders directly to the visible canvas. |
 | `ThreeElement` | A 3D view alongside ordinary Canvas 2D elements | Components under one 2D root share a WebGL renderer. Each new 3D frame is copied into a 2D layer. |
+| `ThreeComponent` | A reusable object nested in any of these components | Children contribute objects to their parent scene and share its draw. |
+
+All three use Muser's `render(context)` setup method. In TypeScript use `SceneContext` for a stage or view and `ObjectContext` for a nested object. The former exposes `scene` and `camera`, the latter a local `group`. Both provide `own` and `shared` to manage resources.
+
+Existing `createScene` and `createObject` implementations still work. To migrate, rename the method to public `render` and keep its arguments and return value. If both methods are present, `render` takes precedence.
 
 ## Click to turn a cube
 
-Save this as `packages/muser-three/example/cube.js`. Build the scene once in `createScene`. Read reactive props and state in the synchronous function it returns. Muser schedules a frame when a value it reads changes.
+Save this as `packages/muser-three/example/cube.js`. Build the scene once in `render`. Read reactive props and state in the synchronous function it returns. Muser schedules a frame when a value it reads changes.
 
 ```js
 import { Muser } from 'muser'
@@ -34,7 +39,7 @@ import { ThreeStage } from '../src/index.ts'
 class Cube extends ThreeStage {
   state = { yaw: 0.4 }
 
-  createScene({ scene, camera, own }) {
+  render({ scene, camera, own }) {
     const box = own(new BoxGeometry(1.6, 1.6, 1.6))
     const cube = new Mesh(box, own(new MeshNormalMaterial()))
     scene.add(cube)
@@ -62,7 +67,7 @@ printf '<!doctype html><body><script src="cube.js"></script>' > dist/cube.html
 
 In the [1,000-car playground](https://yamiyang.github.io/muser/three/fleet/), select a car, steer its front left wheel, switch cars and come back. Each car retains its paint and steering angle. Switch between individual draws and automatic batching without replacing the scene. The [full example](example/fleet.js) uses 1,000 cars and 4,000 independent wheels.
 
-Mount `Garage` like the cube above. Every `ThreeComponent` has its own `group`, `props` and `state`. Build the model once in `createObject`. Read changing inputs and declare children in the synchronous function it returns.
+Mount `Garage` like the cube above. Every `ThreeComponent` has its own `group`, `props` and `state`. Build the model once in `render`. Read changing inputs and declare children in the synchronous function it returns.
 
 ```js
 import { Mesh, MeshBasicMaterial, TorusGeometry } from 'three'
@@ -74,7 +79,7 @@ const rubber = () => new MeshBasicMaterial({ color: 0xe85622 })
 class Wheel extends ThreeComponent {
   state = { steer: 0 }
 
-  createObject({ group, shared }) {
+  render({ group, shared }) {
     group.add(new Mesh(shared(tire), shared(rubber)))
     return () => {
       group.position.set(this.props.x, 0, this.props.z)
@@ -84,7 +89,7 @@ class Wheel extends ThreeComponent {
 }
 
 class Car extends ThreeComponent {
-  createObject({ group }) {
+  render({ group }) {
     return () => {
       group.position.x = this.props.x
       this.child(Wheel, 'FL', { x: -0.6, z:  0.4 })
@@ -96,7 +101,7 @@ class Car extends ThreeComponent {
 }
 
 class Garage extends ThreeStage {
-  createScene({ camera }) {
+  render({ camera }) {
     camera.position.set(0, 3, 6)
     camera.lookAt(0, 0, 0)
     return () => {
@@ -113,6 +118,14 @@ After mounting, call `await garage.childMap.left.childMap.FL.setState({ steer: 0
 - **Unmount** by omitting a key on the next update. Once the scene declaration succeeds, removed and replaced subtrees are destroyed. Reintroducing a key creates fresh state. If an ancestor declaration throws, the previous identities survive and tentative replacements are disposed. State writes persist for retry. Application side effects in callbacks cannot be rolled back.
 - **Share assets** with stable factories such as `shared(tire)`. A resource is released with its last owner in the scene. Mutating shared material affects every consumer. The fleet selects from five different paint materials for independent colours.
 - **Automatic batching** groups eligible visible opaque leaf meshes across parents when they reference the same geometry and compatible material objects. Separately created assets retain separate identities. Transparent, skinned, custom-drawn, shadow-casting or receiving, mirrored and sheared meshes keep their normal draw path. Buffer slots may change. Always address a component by key.
+
+### Incremental updates
+
+On a native `ThreeStage`, Muser indexes the last successful draw list. When independent children change, it checks their group transforms, visibility and batch membership before writing the affected matrix ranges. The index holds no component state. Keyed children keep their identity across slot changes. In the fleet, turning one wheel visits its group and mesh and uploads a single 64-byte matrix.
+
+Declare updates inside the returned function and mutate the component’s own subtree. After changing raw Three.js objects elsewhere, call `await stage.invalidate()` to rescan the scene. A camera or root update, membership change, failed update, or unsupported scene may require a full traversal. Custom draw hooks and ordered or transparent objects retain ordinary Three.js drawing. Embedded `ThreeElement` views keep their normal Canvas composition path.
+
+Inspect `stage.stats.incremental` to see whether the previous draw list was reused. `visitedNodes` counts groups and objects in collection and patch attempts, including any subsequent fallback. It excludes the scene itself, ancestor validation, shared resource checks and Three.js internals. `updatedInstances` counts packed matrices that changed.
 
 ### Benchmark the fleet
 

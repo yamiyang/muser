@@ -15,6 +15,7 @@ import {
   Vector2,
   WebGLRenderer,
   Raycaster,
+  type Group,
   type Mesh,
   type Object3D,
   type Texture,
@@ -28,6 +29,12 @@ export { ThreeComponent, type ObjectContext, type Resources } from './components
 export interface SceneContext extends Resources {
   scene: Scene;
   camera: PerspectiveCamera;
+}
+
+declare module 'muser' {
+  interface RenderContexts {
+    threeScene: SceneContext;
+  }
 }
 
 interface Device {
@@ -95,9 +102,22 @@ export abstract class ThreeElement<P extends object = object> extends SceneOwner
     return this.frames;
   }
 
-  protected abstract createScene(context: SceneContext): () => void;
+  /** @deprecated Implement render(context) in new scenes. */
+  protected createScene?(context: SceneContext): () => void;
 
-  private submit(scene: Scene, camera: PerspectiveCamera, width: number, height: number, target?: Canvas) {
+  render(context: SceneContext): () => void {
+    if (!this.createScene) throw TypeError('ThreeElement requires render(context)');
+    return this.createScene(context);
+  }
+
+  private submit(
+    scene: Scene,
+    camera: PerspectiveCamera,
+    width: number,
+    height: number,
+    target?: Canvas,
+    changes?: Group[]
+  ) {
     if (!width || !height || this.disposed) return;
     if (this.device && target && target !== this.device.renderer.domElement) {
       release(this.owner!, this, this.device);
@@ -116,21 +136,22 @@ export abstract class ThreeElement<P extends object = object> extends SceneOwner
     if (size.x !== width || size.y !== height) {
       renderer.setSize(width, height, false);
     }
-    this.compositor.render(renderer, scene, camera, this.batching && this.hasObjects);
+    this.compositor.render(renderer, scene, camera, this.batching && this.hasObjects, changes);
+    this.didSubmit();
     this.frames++;
     return renderer.domElement;
   }
 
-  render(): Painter | RootRenderer {
+  /** @internal */
+  buildRenderer(): Painter | RootRenderer {
     const scene = new Scene();
     const camera = new PerspectiveCamera(45, 1, 0.1, 1000);
     camera.position.z = 5;
     if (this.nativeRoot) this.projection = { scene, camera };
     let update: () => void;
     try {
-      update = this.createScene({ scene, camera, ...this.resources() });
-      if (typeof update !== 'function')
-        throw TypeError('createScene must return a synchronous update function');
+      update = this.render({ scene, camera, ...this.resources() });
+      if (typeof update !== 'function') throw TypeError('render must return a synchronous update function');
     } catch (error) {
       this.cleanup();
       throw error;
@@ -151,8 +172,8 @@ export abstract class ThreeElement<P extends object = object> extends SceneOwner
         this.panels.size
           ? undefined
           : (canvas, refresh) => {
-              this.reconcile(undefined, refresh);
-              this.submit(scene, camera, canvas.width, canvas.height, canvas);
+              const changes = this.refreshObjects(refresh);
+              this.submit(scene, camera, canvas.width, canvas.height, canvas, changes);
             }
       );
     return () => {

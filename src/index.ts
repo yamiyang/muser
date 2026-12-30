@@ -1,4 +1,4 @@
-export { Element } from './element';
+export { Element, type RenderContexts } from './element';
 export { useElement, Child } from './children';
 export type { Brush, Style } from './brush';
 export type { Canvas, ElementConfig, Painter, Dispose } from './types';

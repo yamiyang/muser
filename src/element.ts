@@ -24,18 +24,24 @@ export function disposeAll(tasks: Dispose[]) {
   if (failed) throw first;
 }
 
+/** Renderer packages register their setup context by declaration merging. */
+export interface RenderContexts {}
+
 export abstract class Element<P extends object = object> {
   readonly view: View = new View(this);
-  readonly events = new Events();
+  private declare eventBus?: Events;
+  get events() {
+    return (this.eventBus ??= new Events());
+  }
   readonly props = this.view.props.proxy as P;
   state: Values = {};
   get data() {
     return this.state;
   }
   readonly childMap: Record<string, Element> = Object.create(null);
-  readonly childs: Record<string, Factory<Values>> = new Proxy<Record<string, Factory<Values>>>(
-    Object.create(null),
-    {
+  private declare factories?: Record<string, Factory<Values>>;
+  get childs(): Record<string, Factory<Values>> {
+    return (this.factories ??= new Proxy<Record<string, Factory<Values>>>(Object.create(null), {
       get: (_, key: string) => {
         const child = this.childMap[key] ?? Reflect.get(this, key);
         if (!(child instanceof Element)) throw new Error('Unknown child: ' + key);
@@ -43,8 +49,8 @@ export abstract class Element<P extends object = object> {
         this.childMap[key] = child;
         return make;
       },
-    }
-  );
+    }));
+  }
   readonly config: ElementConfig & {
     width: number;
     height: number;
@@ -87,7 +93,13 @@ export abstract class Element<P extends object = object> {
     }
   }
 
-  abstract render(element: this): Painter | Painter[] | RegionPainter | RootRenderer | ComponentRenderer;
+  abstract render(
+    element: this | RenderContexts[keyof RenderContexts]
+  ): Painter | Painter[] | RegionPainter | RootRenderer | ComponentRenderer;
+  /** @internal Adapters wrap the user's setup function in a retained renderer here. */
+  buildRenderer(): Painter | Painter[] | RegionPainter | RootRenderer | ComponentRenderer {
+    return this.render(this);
+  }
   created?(): void;
   beforeRender?(): void;
   rendered?(): void;
@@ -166,7 +178,7 @@ export abstract class Element<P extends object = object> {
     disposeAll([
       () => this.animation?.stop(),
       () => this.disconnect?.(),
-      () => this.events.clear(),
+      () => this.eventBus?.clear(),
       () => this.view.dispose(),
       ...Object.values(this.childMap).map((child) => () => child.destroy()),
       () => this.destroyed?.(),

@@ -1,4 +1,4 @@
-import { Element, Muser } from '../src';
+import { ComponentRenderer, Element, Muser, RootRenderer } from '../src';
 
 function surface() {
   const canvas = document.createElement('canvas');
@@ -242,4 +242,175 @@ test('a failed layout keeps its last hit targets until retry while a sibling com
   click(left.canvas, 44);
   expect(hits).toEqual(['first-20', 'second-4', 'first-4']);
   app.destroy();
+});
+
+test('a proxy patch enumerates exactly once, interleaving each value with its descriptor', async () => {
+  const root = new Counter(surface());
+  const app = new Muser([root]);
+  app.render();
+  const calls: string[] = [];
+  const patch = new Proxy(
+    { count: 1, ignored: 9 },
+    {
+      ownKeys(target) {
+        calls.push('keys');
+        return Reflect.ownKeys(target);
+      },
+      getOwnPropertyDescriptor(target, key) {
+        calls.push('descriptor ' + String(key));
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+      get(target, key) {
+        calls.push('get ' + String(key));
+        if (key === 'count') Reflect.deleteProperty(target, 'ignored');
+        return Reflect.get(target, key);
+      },
+    }
+  );
+  const frame = root.setState(patch);
+  expect(calls).toEqual(['keys', 'descriptor count', 'get count', 'descriptor ignored']);
+  expect(root.state).not.toHaveProperty('ignored');
+  app.flush();
+  await frame;
+  expect(root.painted).toEqual([0, 1]);
+  app.destroy();
+});
+
+test('small and large read sets switch inputs without confusing equal prop and state keys', async () => {
+  class Selector extends Element<{ value: number }> {
+    state = { value: 1, local: false, bonus: 2, '': 3 };
+    history: number[] = [];
+    render() {
+      return () => {
+        const { state, props } = this;
+        this.history.push(state.local ? state.value + state.bonus + state[''] : props.value);
+      };
+    }
+  }
+  const root = new Selector(surface());
+  const app = new Muser([root]);
+  app.render({ value: 9 });
+  await root.setState({ value: 2 });
+  expect(jest.getTimerCount()).toBe(0);
+  const first = root.setState({ local: true });
+  app.flush();
+  await first;
+  app.render({ value: 11 });
+  const last = root.setState({ '': 4 });
+  app.flush();
+  await last;
+  const back = root.setState({ local: false });
+  app.flush();
+  await back;
+  await root.setState({ bonus: 4, '': 5 });
+  expect(jest.getTimerCount()).toBe(0);
+  expect(root.history).toEqual([9, 7, 8, 11]);
+  app.destroy();
+});
+
+test('two symbols with the same description remain separate state dependencies', () => {
+  const first = Symbol('value'),
+    other = Symbol('value');
+  class Reader extends Element {
+    history: unknown[] = [];
+    render() {
+      return () => {
+        this.history.push(Reflect.get(this.state, first));
+      };
+    }
+  }
+  const root = new Reader(surface());
+  const app = new Muser([root]);
+  app.render();
+  Reflect.set(root.state, other, 1);
+  expect(jest.getTimerCount()).toBe(0);
+  Reflect.set(root.state, first, 2);
+  app.flush();
+  Reflect.deleteProperty(root.state, other);
+  expect(jest.getTimerCount()).toBe(0);
+  Reflect.deleteProperty(root.state, first);
+  app.flush();
+  expect(root.history).toEqual([undefined, 2, undefined]);
+  app.destroy();
+});
+
+test('retained siblings keep separate lifecycle and frame promises for a write after a read', async () => {
+  class Piece extends Element {
+    state = { value: 0 };
+    hooks: string[] = [];
+    next?: Promise<void>;
+    created() {
+      this.hooks.push('created');
+    }
+    beforeRender() {
+      this.hooks.push('before');
+    }
+    rendered() {
+      this.hooks.push('mounted');
+    }
+    updated() {
+      this.hooks.push('updated');
+    }
+    destroyed() {
+      this.hooks.push('destroyed');
+    }
+    render() {
+      return new ComponentRenderer(() => {
+        const value = this.state.value;
+        this.hooks.push('draw ' + value);
+        if (value === 1) this.next = this.setState({ value: 2 });
+      });
+    }
+  }
+  class Stage extends Element {
+    left = new Piece();
+    right = new Piece();
+    draws = 0;
+    refreshes = 0;
+    render() {
+      const parts = { left: this.left, right: this.right };
+      for (const [id, part] of Object.entries(parts)) {
+        this.childMap[id] = part;
+        part.view.bindParent(this);
+      }
+      return new RootRenderer(
+        () => {
+          this.draws++;
+          for (const part of Object.values(parts)) this.view.compose(part, {});
+        },
+        (_canvas, refresh) => {
+          this.refreshes++;
+          refresh();
+        }
+      );
+    }
+  }
+  const stage = new Stage(surface());
+  const app = new Muser([stage]);
+  app.render();
+  const { left, right } = stage;
+  const pending = left.setState({ value: 1 });
+  expect(right.setState({ value: 3 })).toBe(pending);
+  app.flush();
+  await pending;
+  expect(left.next).toBeDefined();
+  expect(left.next).not.toBe(pending);
+  expect(left.setState({ value: 2 })).toBe(left.next);
+  app.flush();
+  await left.next;
+  app.destroy();
+  const initial = ['created', 'before', 'draw 0', 'mounted'];
+  expect(left.hooks).toEqual([
+    ...initial,
+    'before',
+    'draw 1',
+    'updated',
+    'before',
+    'draw 2',
+    'updated',
+    'destroyed',
+  ]);
+  expect(right.hooks).toEqual([...initial, 'before', 'draw 3', 'updated', 'destroyed']);
+  expect([stage.draws, stage.refreshes]).toEqual([1, 2]);
+  expect(jest.getTimerCount()).toBe(0);
 });
