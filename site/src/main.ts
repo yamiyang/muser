@@ -474,6 +474,9 @@ const showcase = new Showcase(
   (y) => strip.localY(y),
   (y) => !coverPage() || !!lab.mode || header(y)
 );
+function syncPlayback() {
+  showcase.syncPlayback(!opening && !lab.mode);
+}
 const studio = new Studio(
   canvas, request, (y) => strip.localY(y),
   (y) => route !== '3d' || !!lab.mode || header(y)
@@ -576,6 +579,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   if (weather) draw(Panorama, 'panorama', weather, right, posterTop, artW, area);
   else draw(StudioFloor, 'studio-floor', {}, right, posterTop, artW, area);
   showcase.paint(g, right, posterTop, artW, area, narrow);
+  syncPlayback();
   return end;
 }
 
@@ -2459,13 +2463,17 @@ window.addEventListener('pageshow', (event) => {
 });
 document.addEventListener('visibilitychange', () => {
   pauseHiddenMedia();
-  if (document.hidden) { showcase.pause(); studio.cancel(); }
+  syncPlayback();
+  if (document.hidden) studio.cancel();
 });
 window.addEventListener('hashchange', readRoute);
 window.addEventListener(
   'scroll',
   () => {
-    if (strip.header) pauseHiddenMedia();
+    if (strip.header) {
+      pauseHiddenMedia();
+      syncPlayback();
+    }
     lastScroll = performance.now();
     focus = -1;
     dragging = false;
@@ -2511,6 +2519,7 @@ motionPreference.addEventListener('change', () => {
   stopPreview();
   finishOpening();
   if (motionPreference.matches) {
+    showcase.reduceMotion();
     for (const item of Object.values(displays)) item.playing = false;
     fanTarget = fan = 0;
     request();

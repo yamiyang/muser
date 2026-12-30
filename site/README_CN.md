@@ -8,7 +8,7 @@
 
 [Muser 2D](https://yamiyang.github.io/muser/?lang=zh#/2d) 用组件构建 Canvas 界面，[千车试验场](https://yamiyang.github.io/muser/three/fleet/)用同一套组件模型搭建 3D 场景。打开[场景源码](../packages/muser-three/example/fleet.js)，可以看到车队、汽车和车轮三层组件如何嵌套。
 
-[首页](https://yamiyang.github.io/muser/?lang=zh)的复古一体机 **Muser Classic** 运行着 Pixel Studio。点屏幕里的播放键，让小电脑挥手。用左右键切换到漓江风帆或银河漫游，拖动滑块调速，点仪表恢复原速。拖动机身可以转动视角。点「展开屏幕」放大操作，再点「装回屏幕」，播放进度和速度都会保留。
+[首页](https://yamiyang.github.io/muser/?lang=zh)的复古一体机 **Muser Classic** 运行着 Pixel Studio。开屏后，小电脑会自动挥手。点击画面或播放键可暂停和继续。开启系统的「减少动态效果」时，首次进入需要手动播放。用左右键切换到漓江风帆或银河漫游，拖动滑块调速，点仪表恢复原速。拖动机身可以转动视角。点「展开屏幕」放大操作，再点「装回屏幕」，播放进度和速度都会保留。
 
 [一体机](../packages/muser-three/example/classic.js)用 `ThreeStage.panel` 把 [Canvas 应用](../packages/muser-three/example/classic-app.js)画到[弧形玻璃](../packages/muser-three/example/classic-model.js)上。[交互层](src/showcase.ts)用 `pickPanel` 把屏幕上的点击映射回控件。背壳会挡住点击。转动机身时可以复用屏幕纹理，播放动画时可以复用窗口和控件图层。
 

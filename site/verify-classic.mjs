@@ -100,7 +100,7 @@ function project({ x, y, size }, u, v, flat, expanded = false, yaw = frontYaw) {
   return [x + size / 2 + a * k, y + size / 2 - b * k];
 }
 
-async function open(t, { touch = false, flat = false, preview = false } = {}) {
+async function open(t, { touch = false, flat = false, preview = false, motion = false } = {}) {
   const viewport = touch ? { width: 390, height: 844 } : { width: 1360, height: 900 };
   const page = await browser.newPage({
     viewport,
@@ -108,7 +108,7 @@ async function open(t, { touch = false, flat = false, preview = false } = {}) {
     hasTouch: touch,
     deviceScaleFactor: touch ? 2 : 1,
     locale: 'zh-CN',
-    reducedMotion: 'reduce',
+    reducedMotion: motion ? 'no-preference' : 'reduce',
   });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -146,6 +146,55 @@ async function open(t, { touch = false, flat = false, preview = false } = {}) {
   assert.equal(initial.screen.label, '展开屏幕');
   assert.equal(initial.turn?.label, flat ? undefined : '查看背面');
   return { page, read, tap, initial };
+}
+
+// Sample just the waving glove on the rendered glass. The rest of the
+// page (including the particles and the playback icon) can't affect this.
+function gloveChanged([u, v]) {
+  const { frame } = window.classic;
+  const r = Math.floor(frame.width * 0.038);
+  const pixels = frame
+    .getContext('2d')
+    .getImageData(Math.round(u * frame.width) - r, Math.round(v * frame.height) - r, 2 * r, 2 * r).data;
+  const hash = new Uint32Array(pixels.buffer).reduce((n, value) => Math.imul(n, 31) + value, 0);
+  window.firstGlove ??= hash;
+  return window.firstGlove !== hash;
+}
+
+for (const flat of [false, true]) {
+  test('Classic waves automatically ' + (flat ? 'on touch without WebGL' : 'in 3D'), async (t) => {
+    const { page, initial, tap, read } = await open(t, { motion: true, flat, touch: flat });
+    const glove = project({ x: 0, y: 0, size: 1 }, 344, 100, flat);
+    await page.waitForFunction(gloveChanged, glove, { polling: 100 });
+    const scroll = (y) => page.evaluate((top) => scrollTo(0, top), y);
+    const awayAndBack = async () => {
+      await scroll(1200);
+      await page.waitForFunction(() => scrollY > innerHeight);
+      const away = await read();
+      await page.waitForTimeout(300);
+      assert.equal((await read()).copies, away.copies);
+      await scroll(0);
+      await page.waitForFunction(() => scrollY === 0);
+      await read();
+    };
+    if (!flat) {
+      await awayAndBack();
+      const resumed = await read();
+      await page.waitForFunction((n) => window.classic.copies > n, resumed.copies);
+    }
+    const play = project(initial.rect, 157, 258, flat);
+    const paused = await tap(play);
+    await awayAndBack();
+    await page.waitForTimeout(350);
+    const still = await read();
+    assert.equal(still.image, paused.image);
+    assert.equal(still.copies, paused.copies);
+    await tap(play);
+    await page.evaluate(() => {
+      delete window.firstGlove;
+    });
+    await page.waitForFunction(gloveChanged, glove, { polling: 100 });
+  });
 }
 
 test('Classic speed drag, rotation, rear occlusion and playback stay independent', async (t) => {

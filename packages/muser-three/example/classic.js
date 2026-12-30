@@ -70,6 +70,7 @@ export const classic = {
     return { x, y, w, h };
   },
 };
-export function createClassic(en, ratio, notify) {
-  return mountDevice(classic, en, ratio, notify);
+export function createClassic(en, ratio, notify, playing = false) {
+  const initial = { ...classic.initial, playing };
+  return mountDevice({ ...classic, initial }, en, ratio, notify);
 }

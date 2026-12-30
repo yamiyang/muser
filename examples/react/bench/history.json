@@ -1750,6 +1750,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "eaaf920dcf91068b0ca292a18d7793909d7b0857",
+      "date": "2026-12-30",
+      "subject": "Introduce Muser 3D and ten spatial controls, preview Classic in Labs, and share sibling visibility checks"
+    },
+    {
+      "id": "f618de8b13",
+      "tree": "f618de8b13502d54a4b3820c919ad687fd325ca6",
+      "version": "2.0.0-dev.3",
+      "recordedAt": "2026-12-30T16:05:59.169Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 29.0967,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "953549edc3508ce366d37ac43f08227b757aab3f84a20974ffedd0f4832ce6f8",
+          "gzipBytes": 38204
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.7925,
+            "fcpMs": 81.015,
+            "fcpP95Ms": 99.89
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 30.585,
+            "fcpMs": 113.34,
+            "fcpP95Ms": 124.43,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.3675,
+            "p95Ms": 9.2475,
+            "cpuMs": 7.8151,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.66,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.1437,
+            "p95Ms": 2.4175,
+            "cpuMs": 2.3895,
+            "frameMs": 6.945,
+            "frameP95Ms": 8.13,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

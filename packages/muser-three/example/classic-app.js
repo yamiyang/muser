@@ -284,11 +284,32 @@ export class ClassicApp extends Element {
     if (this.state.pressed !== -1) void this.setState({ pressed: -1 });
   }
 
+  // Visibility controls the clock. Only a playback command changes the
+  // button, so scrolling cannot restart a scene the visitor has paused.
+  active = true;
+  setActive(active) {
+    if (active === this.active) return;
+    this.active = active;
+    this.scheduleFrame();
+  }
+
   finish() {
-    clearTimeout(this.timer);
-    this.timer = 0;
+    this.setActive(false);
     this.release();
-    if (this.props.playing) this.props.act({ playing: false });
+  }
+
+  scheduleFrame() {
+    clearTimeout(this.timer);
+    if (!this.active || !this.props.playing) return;
+    const interval = 1000 / ((reduce.matches ? 6 : 15) * rate(this.props.level));
+    const due = performance.now() + interval;
+    const advance = () => {
+      if (this.disposed || !this.active || !this.props.playing) return;
+      const remaining = due - performance.now();
+      if (remaining > 0) this.timer = setTimeout(advance, Math.ceil(remaining));
+      else void this.setState({ frame: this.state.frame + 1 });
+    };
+    this.timer = setTimeout(advance, Math.ceil(interval));
   }
 
   destroyed() {
@@ -310,15 +331,7 @@ export class ClassicApp extends Element {
       c.clip();
       scenes[track](c, frame);
       c.restore();
-      clearTimeout(this.timer);
-      if (playing) {
-        // Play only on request. Muser propagates each cel to the retained
-        // texture. No refresh loop when paused or after the panel is removed.
-        const framesPerSecond = (reduce.matches ? 6 : 15) * rate(level);
-        this.timer = setTimeout(() => {
-          if (!this.disposed && this.props.playing) void this.setState({ frame: frame + 1 });
-        }, 1000 / framesPerSecond);
-      }
+      this.scheduleFrame();
     };
   }
 }

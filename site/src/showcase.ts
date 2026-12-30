@@ -17,6 +17,7 @@ type Device = {
     position?: { city: number; time: number };
     controlAt?(x: number, y: number): number;
     finish(): void;
+    setActive?(active: boolean): void;
   };
   state: State;
   change(patch: Partial<State>): void;
@@ -26,7 +27,7 @@ type Device = {
 type Factory = (en: boolean, ratio: number, notify: () => void) => Device;
 declare function loadDevices(): {
   createPhone: Factory;
-  createClassic: Factory;
+  createClassic(en: boolean, ratio: number, notify: () => void, playing: boolean): Device;
   createDesktop: Factory;
   createStudio(en: boolean, ratio: number, notify: () => void): Sampler | undefined;
 };
@@ -101,8 +102,18 @@ export class Showcase {
       true
     );
   }
-  pause() {
-    if (this.device?.state.playing) this.device.panel.finish();
+  syncPlayback(visible: boolean) {
+    const b = this.bounds;
+    const device = this.device;
+    if (!b || !device?.panel.setActive) return;
+    device.panel.setActive(
+      visible && !document.hidden && b.y + b.h > this.localY(0) && b.y < this.localY(innerHeight) &&
+      (device.state.split > 0 || Math.cos(device.state.yaw) > 0)
+    );
+  }
+  reduceMotion() {
+    if (this.device?.state.playing) this.device.change({ playing: false });
+    if (this.previous.home) this.previous.home.playing = false;
   }
   hide() {
     this.bounds = undefined;
@@ -115,7 +126,7 @@ export class Showcase {
     this.hide();
     if (this.device) {
       const state = { ...this.device.state, ...this.destination };
-      if (this.classic) state.playing = false;
+      if (this.preview) state.playing = false;
       this.previous[this.scene] = state;
       this.destination = undefined;
       this.device.destroy();
@@ -268,13 +279,12 @@ export class Showcase {
     if (!this.device) {
       const factory = devices();
       this.ratio = dpr;
-      const create = preview
-        ? factory.createDesktop
-        : this.classic
-        ? factory.createClassic
-        : factory.createPhone;
-      this.device = create(en, dpr, this.render);
       const previous = this.previous[this.scene];
+      this.device = preview
+        ? factory.createDesktop(en, dpr, this.render)
+        : this.classic
+        ? factory.createClassic(en, dpr, this.render, previous?.playing ?? !reduce.matches)
+        : factory.createPhone(en, dpr, this.render);
       if (previous) this.device.change(previous);
     }
     // Complete interrupted turns on re-entry. Hidden scenes never tick.
@@ -309,7 +319,6 @@ export class Showcase {
       h: height,
     });
 
-    if (b.y + b.h < this.localY(0)) this.pause();
     g.c.save();
     g.c.beginPath();
     g.c.rect(x, y, w, h);
