@@ -214,7 +214,33 @@ export function createBrush(target: Target) {
       if (target.view.recordingFill && defer(a, b, w, h, r, style)) return;
       shape(style, (ctx) => roundPath(ctx, a, b, w, h, r));
     },
-    // muser-text can submit a fully specified, unconstrained run in backing pixels.
+    // Primitive arguments need no property-descriptor probes. Keep the
+    // object overload for arbitrary application labels, including getters.
+    paintTextRun(
+      value: string,
+      x: number,
+      y: number,
+      font: string,
+      color: string,
+      align: CanvasTextAlign,
+      baseline: CanvasTextBaseline,
+      epoch: number
+    ) {
+      const label = { value, x, y, font, color, align, baseline, epoch };
+      if (target.view.recording) {
+        const measured = target.view.measureLabel(label);
+        if (measured !== undefined) {
+          target.view.record((ctx) => saved(ctx, () => drawLabel(ctx, label)));
+          return measured;
+        }
+      }
+      if (target.view.recordingFill) {
+        const width = target.view.tryLabel(label);
+        if (width !== undefined) return width;
+      }
+      const ctx = target.view.brushContext();
+      return saved(ctx, () => drawLabel(ctx, label));
+    },
     paintLabel(label: Label) {
       // Accessors may subscribe to state. Let drawLabel read them in its
       // normal order, and never enumerate unrelated fields on the label.
@@ -294,4 +320,6 @@ export function createBrush(target: Target) {
     },
   };
 }
-export type Brush = ReturnType<typeof createBrush>;
+type CoreBrush = ReturnType<typeof createBrush>;
+// Adapters that implement the original Brush interface remain assignable.
+export type Brush = Omit<CoreBrush, 'paintTextRun'> & Partial<Pick<CoreBrush, 'paintTextRun'>>;

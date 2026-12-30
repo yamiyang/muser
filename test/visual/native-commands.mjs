@@ -71,7 +71,8 @@ async function exercise(scenario) {
   }
   const heterogeneous = scenario === 'materialize';
   const multi = scenario === 'multi';
-  const tiled = multi || heterogeneous || scenario === 'labels' || scenario === 'upload';
+  const textRun = scenario === 'text-run';
+  const tiled = multi || heterogeneous || textRun || scenario === 'labels' || scenario === 'upload';
   const colors = ['#0102fd', '#ff8043', '#2a6b10', '#1f242d', '#ff00a1'];
   const reference = [];
   async function run(mode) {
@@ -108,6 +109,25 @@ async function exercise(scenario) {
             scenario === 'upload' && this.state.value === 3 ? '#198785' : colors[value % colors.length];
           if (heterogeneous && this.props.index % 2) b.rect([0, 0, 28, 24], { fillStyle });
           else b.circleRect([0, 0, 28, 24, 3], { fillStyle });
+          if (textRun) {
+            // Use the object API as the reference for both returned advances
+            // and rasterization. Revisit the same runs across a font epoch.
+            const [align, baseline, x, y] = [
+              ['left', 'top', 3, 2],
+              ['center', 'middle', 14, 12],
+              ['right', 'alphabetic', 25, 18],
+            ][value % 3];
+            const text = ['i', 'W', '12', 'Ab'][value % 4];
+            const font = value % 2 ? '400 12px sans-serif' : '600 11px monospace';
+            const color = value % 2 ? '#ffffff' : '#ffedca';
+            const epoch = this.state.value >= 3 ? 1 : 0;
+            const width =
+              mode === 'canvas'
+                ? b.paintLabel({ value: text, x, y, font, color, align, baseline, epoch })
+                : b.paintTextRun(text, x, y, font, color, align, baseline, epoch);
+            reads.push(width);
+            return;
+          }
           b.text(String(value % 100).padStart(2, '0'), [14, 12], {
             font: '400 12pr monospace',
             fillStyle: '#ffffff',
@@ -347,6 +367,11 @@ async function compare(t, scenario) {
   }
   const submitted = native.results.slice(1, 5).filter((s) => s.commands > 0 && s.draws > 0);
   assert.ok(submitted.length > 0, JSON.stringify(native.results));
+  if (scenario === 'text-run') {
+    assert.ok(native.reads.every((width) => Number.isFinite(width) && width > 0));
+    assert.ok(new Set(native.reads).size > 1, 'expected distinct text advances');
+    assert.ok(native.results[3].commands > 0, 'updated font epoch must still batch');
+  }
   if (scenario === 'rect' || scenario === 'offscreen') {
     assert.equal(canvas.results[1].fills, 512);
     for (const frame of native.results.slice(0, -1)) {
@@ -396,6 +421,8 @@ test('400 independent alpha leaves submit ordered partial rectangles and clears 
   compare(t, 'multi'));
 test('400 ordinary rounded labels publish GPU commands with unchanged per-cell hooks', (t) =>
   compare(t, 'labels'));
+test('paintTextRun matches paintLabel advances, alignment, pixels and hooks across updates', (t) =>
+  compare(t, 'text-run'));
 test('mixed alpha and opaque tiles retain exact pixels and paths across raw context access', (t) =>
   compare(t, 'materialize'));
 test('a GL error after a successful command frame replays the solid stream exactly once', (t) =>
@@ -469,4 +496,46 @@ test('auto preserves reads, writes and antialiased clips on an app-supplied root
     assert.deepEqual(result.center, Array(12).fill([0, 0, 255, 255]));
     assert.deepEqual(result.diffs, Array(12).fill(-1));
   }
+});
+
+test('automatic startup waits for sustained updates and retries when the UI recovers', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.addScriptTag({ content: source });
+  const actual = await page.evaluate(() => {
+    const { Element, Muser } = window.muser;
+    let now = 0,
+      requests = 0;
+    Object.defineProperty(performance, 'now', { value: () => now });
+    const get = OffscreenCanvas.prototype.getContext;
+    OffscreenCanvas.prototype.getContext = function (type, ...args) {
+      if (type === 'webgl2') {
+        requests++;
+        return null;
+      }
+      return get.call(this, type, ...args);
+    };
+    class Board extends Element {
+      render() {
+        return (b) => {
+          const fillStyle = this.props.frame % 2 ? '#f05020' : '#010203';
+          for (let i = 0; i < 512; i++) b.rect([i % 32, i >> 5, 1, 1], { fillStyle });
+        };
+      }
+    }
+    const app = new Muser([new Board({ width: 32, height: 16, pixelRatio: 1, alpha: true })]);
+    let frame = 0;
+    for (let i = 0; i < 16; i++) {
+      now += 100;
+      app.render({ frame: frame++ });
+    }
+    const slow = requests;
+    for (let i = 0; i < 12; i++) {
+      now += 10;
+      app.render({ frame: frame++ });
+    }
+    app.destroy();
+    return { slow, requests };
+  });
+  assert.deepEqual(actual, { slow: 0, requests: 1 });
 });

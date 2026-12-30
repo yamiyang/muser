@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+
+test('restoring an atlas cannot revive a borrowed text strip from an older generation', async (t) => {
+  const bundle = await build({
+    entryPoints: [fileURLToPath(new URL('../../src/render/sprites.ts', import.meta.url))],
+    bundle: true,
+    write: false,
+    globalName: 'images',
+  });
+  const args = process.env.MUSER_ANGLE
+    ? ['--enable-gpu', '--use-angle=' + process.env.MUSER_ANGLE]
+    : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'];
+  const browser = await chromium.launch({ args });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const result = await page.evaluate(() => {
+    const { Paints, Sprites, ready, readyPaint } = window.images;
+    const box = { width: 48, height: 24, radius: 3, color: '#474849' };
+    const pool = new Sprites().beginBatch(true);
+    let source;
+    for (let i = 0; i < 32 && !source?.region; i++) {
+      const label = {
+        value: String(i),
+        font: '12px monospace',
+        color: '#ffffff',
+        align: 'center',
+        baseline: 'middle',
+        x: 24,
+        y: 12,
+      };
+      source = pool.get(box, label, true, false);
+    }
+    if (!source?.region) throw Error('expected a packed glyph run');
+    const paints = new Paints().beginBatch(true, pool);
+    const get = () => paints.get(box, source.label, false);
+    const original = get();
+    if (original?.strip?.canvas !== source.canvas) throw Error('expected a borrowed strip');
+    const status = () => [ready(source), readyPaint(original)];
+    const initial = status();
+
+    // A restored canvas is blank. Fail scratch allocation on the first attempt.
+    const canvas = source.canvas;
+    canvas.width = canvas.width;
+    source.region.sheet.tile = undefined;
+    const allocate = OffscreenCanvas.prototype.getContext;
+    try {
+      OffscreenCanvas.prototype.getContext = () => null;
+      canvas.dispatchEvent(new Event('contextrestored'));
+    } finally {
+      OffscreenCanvas.prototype.getContext = allocate;
+    }
+    const failed = status();
+    canvas.dispatchEvent(new Event('contextrestored'));
+    const recovered = status();
+    const fresh = get();
+    return { initial, failed, recovered, replaced: fresh !== original && readyPaint(fresh) };
+  });
+  assert.deepEqual(result.initial, [true, true]);
+  assert.deepEqual(result.failed, [false, false]);
+  assert.deepEqual(result.recovered, [true, false]);
+  assert.ok(result.replaced, 'the next lookup must discard the stale paint');
+});

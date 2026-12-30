@@ -272,7 +272,10 @@ class Atlas {
     d[offset++] = box.width;
     d[offset++] = box.height;
     if (paint.corners && !this.sample(offset, paint.corners)) return false;
-    if (paint.strip && !this.sample(offset + 2, paint.strip)) return false;
+    if (paint.strip) {
+      if (!this.sample(offset + 2, paint.strip)) return false;
+      if (paint.borrowed !== undefined) d[offset + 2] += paint.left;
+    }
     offset += 4;
     d[offset++] = paint.left;
     d[offset++] = paint.right;
@@ -451,6 +454,7 @@ export class Batch2D {
   private atlas?: Atlas;
   private failed = false;
   private passes = 0;
+  private lastPass = 0;
   private policy = policy;
   private stats: BatchStats;
   constructor(canvas: Canvas) {
@@ -511,7 +515,14 @@ export class Batch2D {
       return false;
     // Short-lived bursts do not amortize device startup. Keep the first
     // few paints on Canvas while the browser drains initial raster work.
-    if (this.policy === 'auto' && this.passes++ < 8) return false;
+    if (this.policy === 'auto' && this.passes < 8) {
+      // A busy UI or occasional invalidations do not amortize startup.
+      // Require a sustained burst. Retry naturally when the cadence recovers.
+      const now = performance.now();
+      this.passes = now - this.lastPass > 50 ? 1 : this.passes + 1;
+      this.lastPass = now;
+      return false;
+    }
     const { width, height } = ctx.canvas;
     if (!width || !height || width > 8192 || height > 8192 || width * height > 8 * 1024 * 1024) return false;
     try {

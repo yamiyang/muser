@@ -375,6 +375,9 @@ export interface Paint {
   rgb: number;
   corners?: Sprite;
   strip?: Sprite;
+  // During warmup the text may still reside inside a complete sprite.
+  // Invalidate that subrange after *any* re-rasterization of the source.
+  borrowed?: number;
   /** A full-height run in the half-open backing-pixel interval [left, right). */
   left: number;
   right: number;
@@ -384,7 +387,11 @@ export interface Paint {
 }
 
 export function readyPaint(paint: Paint) {
-  return (!paint.corners || ready(paint.corners)) && (!paint.strip || ready(paint.strip));
+  return (
+    (!paint.corners || ready(paint.corners)) &&
+    (!paint.strip || ready(paint.strip)) &&
+    (paint.borrowed === undefined || paint.strip?.revision === paint.borrowed)
+  );
 }
 
 const noText: Label = {
@@ -418,7 +425,11 @@ export class Paints extends Pictures<Paint> {
   protected valid(image: Paint) {
     // Check the actual contexts together, after *all* painters have run.
     // Restores invalidate the corresponding entries in the meantime.
-    return image.corners?.revision !== 0 && image.strip?.revision !== 0;
+    return (
+      image.corners?.revision !== 0 &&
+      image.strip?.revision !== 0 &&
+      (image.borrowed === undefined || image.strip?.revision === image.borrowed)
+    );
   }
 
   protected create(box: Fill, label: Label, opaque: boolean): Paint | undefined {
@@ -465,16 +476,16 @@ export class Paints extends Pictures<Paint> {
       const left = Math.max(0, previous.left),
         right = Math.min(w, previous.right);
       if (left >= safe && right <= w - safe && left < right) {
-        const region = previous.region;
-        const generation = previous.revision;
-        const strip = {
-          ...previous,
-          region: { ...region, x: region.x + left, width: right - left },
-          get revision() {
-            return previous.revision === generation ? generation : 0;
-          },
+        return {
+          rgb: color,
+          corners,
+          strip: previous,
+          borrowed: previous.revision,
+          left,
+          right,
+          width: previous.width,
+          label,
         };
-        return { rgb: color, corners, strip, left, right, width: previous.width, label };
       }
     }
     try {
