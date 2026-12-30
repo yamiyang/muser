@@ -15,7 +15,7 @@ main:has(.compare-shell) {
   margin: auto;
   padding: 26px 0 46px;
   color: var(--ink);
-  font: 15px/1.48 system-ui, sans-serif;
+  font: 15px/1.48 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
@@ -87,7 +87,7 @@ main:has(.compare-shell) {
   gap: 7px;
 }
 .compare-shell button {
-  font: 600 14px system-ui;
+  font: 600 14px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   cursor: pointer;
   color: var(--ink);
   background: transparent;

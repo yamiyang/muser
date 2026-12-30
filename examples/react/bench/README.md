@@ -44,7 +44,7 @@ node ../../test/visual/grid-first.mjs --rounds=10 --out=visible.json --screens=f
 ```
 
 - **Independent load** uses the same two-digit labels and geometry as the live arena. The script rotates execution order. The viewport is 600 × 312 or 1,800 × 1,040. `fcpMs` is navigation to browser-reported first contentful paint. `mountMs` starts at the application entry and ends at the first commit, before the browser necessarily paints. `frameMs` waits for a rendering opportunity and FCP. Compare FCP across renderers. Browser clocks can round small differences.
-- **Shared page** mounts React DOM, React + Muser and Pure Muser in order. The UI separates queue time from each initial commit and displays one frame estimate after all three commits. Changing settings starts a new measurement. Updates are tracked separately. The page FCP can be its heading.
+- **Shared page** starts React DOM and fetches the React + Muser adapter in parallel. Pure Muser draws after DOM commits, without waiting for the adapter. If the DOM work has already taken a 60 Hz frame, the page yields to the browser before drawing Pure Muser. React + Muser mounts last. The browser can present more than one grid in the same frame. Use the independent test for renderer comparisons. The UI separates queue time from each initial commit and displays one frame estimate after all three commits. Changing settings starts a new measurement. Updates are tracked separately. The page FCP can be its heading.
 - **Capture** requires the repository's visual test dependencies. It uses a 1,600 × 1,100 viewport and reduced motion to freeze the grids. The first captured frame whose full grid crop matches the final screenshot gives `visible` in milliseconds since navigation. Capture may miss a frame or affect timing. Use `--no-cast` to check the marks alone. These timings do not establish when a physical screen refreshed.
 
 ### Measure the actual arena tiles
@@ -98,7 +98,7 @@ In the three-way viewer, the median of four runs of at least 48 steps each chang
 
 **首屏与更新分开测。** 在 `examples/react` 运行 `npm run bench:first -- --rounds=24 --out=first.json`，每次用独立浏览器上下文只画一张网格。用 `fcpMs` 比较导航到网格首次内容绘制。`mountMs` 只计应用入口到首次提交。可按下方方法保存旧版，用 `--baseline=../before.js` 加入测试。
 
-同屏页第一次依次绘制 React DOM、React + Muser 和纯 Muser。面板列出各图的排队等待、首次提交和三图完成后的首帧估计。网页 FCP 可能只代表标题。完成仓库的像素测试环境安装并构建示例后，可用上方 `grid-first.mjs` 命令采集完整网格首次出现的时间。脚本以每张网格的最终截图逐像素匹配浏览器捕获帧。采集可能漏帧或影响性能，也无法测量物理屏幕刷新。
+同屏页启动 React DOM，同时加载 React + Muser 适配器。DOM 提交后就可以绘制纯 Muser，无需等待适配器。如果 DOM 已经用完 60 Hz 的一帧时间，先让浏览器有机会处理输入和绘制。最后运行 React + Muser。浏览器可能在同一帧显示多张图，比较渲染器自身首屏请看独立测试。面板列出各图的排队等待、首次提交和三图完成后的首帧估计。网页 FCP 可能只代表标题。完成仓库的像素测试环境安装并构建示例后，可用上方 `grid-first.mjs` 命令采集完整网格首次出现的时间。脚本以每张网格的最终截图逐像素匹配浏览器捕获帧。采集可能漏帧或影响性能，也无法测量物理屏幕刷新。
 
 在 `examples/react` 下使用上方的 `arena.mjs` 命令。在旧版保存受信任的本地脚本，重新构建待测包后指定 `--baseline`。它调用同屏页原有的纯 Muser 组件，使用 28 × 24 圆角格和两位数字。每轮交替先跑新旧版本，预热 12 步后测 40 步，计时结束才比对整张画布。上表取八轮中位数，主线程耗时按每轮动作数取平均后再取中位数。
 

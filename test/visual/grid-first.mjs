@@ -1,4 +1,4 @@
-// Audit the real, serial /?compare=1 page. No timing code is injected.
+// Audit the production /?compare=1 page. No timing code is injected.
 // node grid-first.mjs [--dist=... --rounds=8 --sizes=240,2400 --out=live.json --screens=shots]
 // Use --allow-unmarked only for an older bundle without User Timing marks.
 import assert from 'node:assert/strict';

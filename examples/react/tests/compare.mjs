@@ -6,7 +6,7 @@ import { preview } from 'vite';
 const small = { cols: 20, rows: 12 };
 const large = { cols: 60, rows: 40 };
 
-async function open(t, { mobile = false, dpr = 1, lang = 'zh', size, load } = {}) {
+async function open(t, { mobile = false, dpr = 1, lang = 'zh', size, load, navigate } = {}) {
   const remote = process.env.MUSER_REACT_URL;
   const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
@@ -32,7 +32,8 @@ async function open(t, { mobile = false, dpr = 1, lang = 'zh', size, load } = {}
   url.searchParams.set('lang', lang);
   if (size) url.searchParams.set('size', String(size));
   if (load) url.searchParams.set('load', String(load));
-  await page.goto(url.href);
+  if (navigate) await navigate(page, url.href);
+  else await page.goto(url.href);
   await page.waitForSelector('#race-play[aria-pressed=false]');
   await ready(page, 0);
   return page;
@@ -138,11 +139,57 @@ async function counters(page, paints, directCells = 0, { cols, rows } = small) {
   assert.ok(times.every((ms) => Number.isFinite(ms) && ms >= 0));
 }
 
-test('First commits and serial waits are distinct from the rolling update samples', async (t) => {
+test('Delayed adapter never blocks the first DOM or pure grid, even across reset', async (t) => {
+  async function navigate(page, href) {
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    const chunk = /\/CanvasAdapter-[^/]+\.js$/;
+    const requested = page.waitForRequest(chunk);
+    await page.route(chunk, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    try {
+      await Promise.all([page.goto(href, { waitUntil: 'domcontentloaded' }), requested]);
+      await page.waitForFunction(() => performance.getEntriesByName('race:pure:commit').length);
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const canvas = document.querySelector('[data-race=pure]');
+          const alpha = canvas.getContext('2d').getImageData(5, 5, 1, 1).data[3];
+          return [
+            document.querySelectorAll('[data-race=dom] span').length,
+            alpha,
+            performance.getEntriesByName('race:canvas:start').length,
+            document.querySelector('#race-step').disabled,
+          ];
+        }),
+        [2400, 255, 0, true]
+      );
+      // Retire this run with the adapter still in flight.
+      const first = await page.evaluate(() => performance.getEntriesByName('race:pure:commit')[0].startTime);
+      await page.locator('#race-reset').click();
+      await page.waitForFunction(
+        (time) => performance.getEntriesByName('race:pure:commit')[0]?.startTime > time,
+        first
+      );
+    } finally {
+      release();
+    }
+  }
+  const page = await open(t, { size: 2400, navigate });
+  await grid(page, large);
+  assert.equal(await page.evaluate(() => performance.getEntriesByName('race:canvas:commit').length), 1);
+});
+
+test('First commits and queue waits are distinct from the rolling update samples', async (t) => {
   const page = await open(t, { size: 2400 });
+  assert.deepEqual(
+    await page.locator('[data-race]').evaluateAll((nodes) => nodes.map((node) => node.dataset.race)),
+    ['dom', 'pure', 'muser']
+  );
   const read = () =>
     page.evaluate(() => {
-      const timings = ['dom', 'muser', 'pure'].map((id) => {
+      const timings = ['dom', 'pure', 'muser'].map((id) => {
         const text = (field) => document.querySelector('#race-' + id + '-' + field).textContent;
         return { mount: text('mount'), wait: text('wait') };
       });
@@ -162,10 +209,10 @@ test('First commits and serial waits are distinct from the rolling update sample
       [
         'race:dom:start',
         'race:dom:commit',
-        'race:canvas:start',
-        'race:canvas:commit',
         'race:pure:start',
         'race:pure:commit',
+        'race:canvas:start',
+        'race:canvas:commit',
       ]
     );
     for (let i = 0; i < timings.length; i++) {
