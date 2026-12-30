@@ -469,9 +469,9 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
       return fill.call(this, text, ...args);
     };
   });
-  for (const [lang, title, section, catalog] of [
-    ['zh', '数据驱动的现代 UI 框架', '组件交互', '组件库'],
-    ['en', 'A data-driven UI framework', 'Try the controls', 'Components'],
+  for (const [lang, title, summary, section, catalog] of [
+    ['zh', '现代组件式 WebGL 框架', '把可交互的 Canvas 界面带进三维空间。', '组件交互', '组件库'],
+    ['en', 'A component-based WebGL framework', 'Bring interactive Canvas UI into 3D.', 'Try the controls', 'Components'],
   ]) {
     const home = new URL(url);
     home.searchParams.set('lang', lang);
@@ -479,8 +479,10 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     await p.goto(home.href);
     await painted(p, title);
     assert.equal(await p.title(), 'Muser · ' + title);
-    const summary = await p.evaluate(() => [...window.labels.keys()].find((s) => /组件树|component tree/.test(s)));
-    assert.match(summary, /Canvas.*WebGL/);
+    await painted(p, summary);
+    const description = await p.locator('meta[name="description"]').getAttribute('content');
+    assert.match(description, /WebGL/);
+    assert.match(description, /Canvas/);
     await p.evaluate(() => scrollTo(0, 480));
     await painted(p, section);
     const { faces, markTop, actionCenter } = await p.evaluate(() => ({
@@ -500,6 +502,27 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     const nav = await p.evaluate(() => window.faces);
     assert.match(nav.Muser, /italic.*Georgia/i);
     assert.match(nav[catalog], /sans-serif$/i);
+  }
+});
+
+test('The WebGL headline fits the mobile content column in both languages', async (t) => {
+  const p = await open(t, '', 320, 640, true);
+  await p.addInitScript(() => {
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, ...args) {
+      if (this.canvas.id === 'site' && /WebGL.*(框架|framework)/.test(text)) {
+        window.headlineBounds = { left: x, right: x + this.measureText(text).width };
+      }
+      return fill.call(this, text, x, ...args);
+    };
+  });
+  for (const lang of ['zh', 'en']) {
+    const home = new URL(url);
+    home.searchParams.set('lang', lang);
+    await p.goto(home.href);
+    await p.waitForFunction(() => window.headlineBounds);
+    const { left, right } = await p.evaluate(() => window.headlineBounds);
+    assert.ok(left > 0 && right <= p.viewportSize().width - left, JSON.stringify({ lang, left, right }));
   }
 });
 

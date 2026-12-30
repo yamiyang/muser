@@ -25,13 +25,13 @@ canvas.setAttribute(
   t('Muser 官网，按 Tab 切换控件，回车确认', 'Muser. Press Tab to move between controls and Enter to select.')
 );
 const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')!;
-const homeHeadline = t('数据驱动的现代 UI 框架', 'A data-driven UI framework');
+const homeHeadline = t('现代组件式 WebGL 框架', 'A component-based WebGL framework');
 const homeSummary = t(
-  '用一棵组件树构建 Canvas 界面与 WebGL 场景。',
-  'One component tree for Canvas UI and WebGL scenes.'
+  '把可交互的 Canvas 界面带进三维空间。',
+  'Bring interactive Canvas UI into 3D.'
 );
 const siteDescription = en
-  ? 'Muser is a data-driven framework for modern UI. Build Canvas interfaces and WebGL scenes in a single tree of TypeScript components.'
+  ? 'Muser is a component-based WebGL framework. Build reusable Canvas UI in TypeScript and interact with buttons and sliders on curved surfaces in 3D.'
   : description.content;
 const repo = 'https://github.com/yamiyang/muser';
 const samples = ['profile', 'table', 'studio'];
@@ -446,10 +446,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const markWidth = narrow ? Math.min(span, height * 3.5) : span - unit * 0.18;
   const fs = narrow ? Math.min(30, Math.max(22, span / 19)) : Math.min(43, span / 10.8);
   const body = narrow ? Math.min(16, Math.max(14, span / 35)) : Math.min(18, span / 22);
-  const summary = g.width(homeSummary, body) <= span
-    ? homeSummary
-    : t('一棵组件树，连接 Canvas 与 WebGL。', 'Canvas and WebGL in one component tree.');
-  const copy = g.layout(summary, span, body * 1.44, body, 400);
+  const copy = g.layout(homeSummary, span, body * 1.44, body, 400);
   // Centre the complete text and action group, even when a translation wraps.
   const bh = narrow ? 40 : 51;
   const headline = height + (narrow ? 18 : fs) + fs / 2;

@@ -238,7 +238,12 @@ export class Pen {
   heading(value: string, x: number, y: number, width: number, size: number) {
     if (!this.visible(y - size, 2 * size)) return;
     const natural = this.width(value, size, 680);
-    const fitted = natural <= width ? size : Math.floor((size * (width - 1)) / natural);
+    let fitted = size;
+    if (natural > width) {
+      fitted = Math.max(1, Math.floor((size * (width - 1)) / natural));
+      // Optical sizing can make the smaller face wider than the linear estimate.
+      while (fitted > 1 && this.width(value, fitted, 680) > width) fitted--;
+    }
     return this.text(value, x, y, fitted, this.p.ink, 680);
   }
   text(

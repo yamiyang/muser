@@ -2,9 +2,9 @@
 
 [English](README.md) · **简体中文**　 [官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [文档](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [贡献](CONTRIBUTING_CN.md)
 
-## 数据驱动的现代 UI 框架
+## 现代组件式 WebGL 框架
 
-**Muser** 用一棵 TypeScript 组件树驱动 [Canvas 2D](https://yamiyang.github.io/muser/?lang=zh#/2d) 界面和 WebGL 场景。在[官网](https://yamiyang.github.io/muser/?lang=zh)点一下复古电脑屏幕里的播放键，再展开屏幕、切换动画。装回屏幕后，画面继续播放。
+**Muser** 让你用 TypeScript 组件构建 [Canvas 2D](https://yamiyang.github.io/muser/?lang=zh#/2d) 界面，把它放到 WebGL 场景中的曲面上。试试[官网上的复古电脑](https://yamiyang.github.io/muser/?lang=zh)，点一下屏幕里的播放键，转动机身，换个角度照样能拖动滑块调速。
 
 - **自由绘制**　让波形本身成为滑块，让色谱直接响应指尖。
 - **按需重画**　移动组件时可以复用画面，绘制依赖的数据变化时才更新相应图层。

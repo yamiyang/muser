@@ -4,7 +4,7 @@
 
 Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
 
-## A data-driven UI framework
+## A component-based WebGL framework
 
 The [homepage](https://yamiyang.github.io/muser/?lang=en) runs **Pixel Studio** on a 3D computer called Muser Classic. Press play to make the little computer wave. Switch to a sailboat on the Li River or a rocket in orbit. Drag the slider to change speed, or tap the gauge to reset it. Drag the case to rotate it. Choose **Expand** for a larger display and **Reattach** to put it back without interrupting playback.
 

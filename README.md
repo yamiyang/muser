@@ -2,9 +2,9 @@
 
 **English** · [简体中文](README_CN.md)　 [Website](https://yamiyang.github.io/muser/?lang=en) · [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start) · [Docs](https://yamiyang.github.io/muser/?lang=en#/docs/ecosystem) · [Contribute](CONTRIBUTING.md)
 
-## A data-driven UI framework
+## A component-based WebGL framework
 
-**Muser** brings [Canvas 2D](https://yamiyang.github.io/muser/?lang=en#/2d) and WebGL into one TypeScript component tree. Press play on the [Muser Classic](https://yamiyang.github.io/muser/?lang=en), expand its display and change scenes. The animation keeps playing as you slide the screen back into the computer.
+With **Muser**, you can build a [Canvas 2D](https://yamiyang.github.io/muser/?lang=en#/2d) interface in TypeScript and put it on a curved surface in WebGL. Try the [Muser Classic](https://yamiyang.github.io/muser/?lang=en). Press play on its screen, drag the speed slider, then turn the computer and try the controls from a different angle.
 
 - **Draw your own controls.** Make a waveform the slider or let a fingertip pick a color directly from a spectrum.
 - **Reuse what you paint.** Move a component using its cached image. When data changes, repaint the layers that read it.
