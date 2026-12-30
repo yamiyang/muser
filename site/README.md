@@ -80,7 +80,8 @@ Follow the [workspace setup](../CONTRIBUTING.md) and run `npm test --prefix site
 | --- | --- |
 | [main.ts](src/main.ts) | Navigation, composition, guide pages, forms and a virtual table |
 | [locale.ts](src/locale.ts) | Resolve ?lang=en or ?lang=zh, then a saved choice, then browser language |
-| [catalog.ts](src/catalog.ts) | Demo props and the TypeScript samples for all 41 controls |
+| [directory.ts](src/directory.ts) | [Directory](https://yamiyang.github.io/muser/?lang=en#/components/overview), bilingual lookup and companion packages |
+| [catalog.ts](src/catalog.ts) | Demo props and the TypeScript samples for all 60 controls |
 | [design.ts](src/design.ts) and [art.ts](src/art.ts) | Typography, themes and the animated hero with reduced motion support |
 | [verify.mjs](verify.mjs) | Example type checks, route and interaction tests, and PNG comparisons |
 

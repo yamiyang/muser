@@ -16,7 +16,8 @@ import * as UI from 'muser-ui';
 import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'muser-table';
 import { Pen, Action, mono, palettes, canvasPalettes, tokens, sans, wordmark } from './design';
 import { Sculpture, forms } from './art';
-import { categories, colors, ctor, demos, Example, snippet } from './catalog';
+import { companionLinks, directory } from './directory';
+import { categories, colors, ctor, demos, Example, Group, groups, groupPath, matches, sections, snippet } from './catalog';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#site')!;
 document.documentElement.lang = locale;
@@ -43,7 +44,7 @@ let route = 'home',
   mode = 0,
   mobileMenu = false,
   query = '',
-  group = 0;
+  group: Group | '' = '';
 let pressed: Action | undefined;
 let mouse = { x: -1, y: -1 },
   actions: Action[] = [],
@@ -136,7 +137,7 @@ function schedule() {
       !mobileMenu &&
       !notice &&
       focus < 0 &&
-      !(document.activeElement instanceof HTMLTextAreaElement)
+      !(document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement)
     ) {
       if (strip.follow(W(), devicePixelRatio || 1, pageLength) && !update) return;
     } else strip.reset();
@@ -184,9 +185,9 @@ function readRoute() {
   dragging = false;
   display = route === '2d' ? displays.canvas : route === 'home' ? displays.home : displays.studio;
   detail = sub ?? '';
-  if (route === 'components' && (!detail || detail === 'canvas' || detail === 'media')) {
-    group = detail === 'canvas' ? 6 : detail === 'media' ? 7 : 0;
-    if (group === 6 && !new URL(location.href).searchParams.has('lab')) playPreview();
+  if (route === 'components') {
+    group = groups.find((id) => id === detail) ?? '';
+    if (group === 'canvas' && !new URL(location.href).searchParams.has('lab')) playPreview();
     query = '';
   }
   if (route === 'examples') sample = Math.max(0, samples.indexOf(detail));
@@ -635,7 +636,8 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
     values.set(id, v);
     request();
   };
-  const props: Record<string, unknown> = { ...d.props, theme: tokens(p), onChange: change, value: val };
+  const props: Record<string, unknown> = { ...d.props, theme: tokens(p), onChange: change };
+  if (d.initial !== null) props.value = val;
   if (id === 'NavigationBar') props.expanded = val !== d.initial;
   if (id === 'Button') {
     props.text = val ? (en ? 'Clicks · ' + val : '已点击 ' + val + ' 次') : t('点击试用', 'Click me');
@@ -643,10 +645,12 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   }
   if (id === 'Collapse') props.open = val;
   if (en) props.locale = locale;
-  if (id === 'Dialog') props.onConfirm = () => toast(t('已确认', 'Confirmed'));
+  if (id === 'Dropdown') props.onSelect = toast;
+  if (id === 'ButtonGroup') props.onAction = toast;
+  if (id === 'Dialog' || id === 'Popconfirm') props.onConfirm = () => toast(t('已确认', 'Confirmed'));
   const width = Math.min(d.w, w);
   const dx = x + (w - width) / 2;
-  if (d.group === 7) {
+  if (d.group === 'media') {
     for (const name of ['src', 'poster']) {
       const path = props[name];
       if (typeof path === 'string') props[name] = SITE_MEDIA[path] ?? path;
@@ -789,8 +793,19 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   });
   return start + 96 + Math.ceil(featured.length / columns) * (height + gap) + (mobile ? 12 : 22);
 }
-function title(g: Pen, x: number, y: number, w: number, name: string, sub: string, mobile: boolean) {
-  g.text(name, x, y + 60, mobile ? 33 : 44, g.p.ink, 690);
+function title(
+  g: Pen,
+  x: number,
+  y: number,
+  w: number,
+  name: string,
+  sub: string,
+  mobile: boolean,
+  reserve = 0
+) {
+  const size = mobile ? 33 : 44;
+  const scale = reserve ? Math.min(1, (w - reserve) / g.width(name, size, 690)) : 1;
+  g.text(name, x, y + 60, Math.floor(size * scale), g.p.ink, 690);
   g.text(sub, x, y + 111, mobile ? 14 : 16, g.p.body, 400, 'left', sans, w);
   return y + 162;
 }
@@ -801,12 +816,13 @@ function chips(
   width: number,
   list: string[],
   active: number,
-  choose: (n: number) => void
+  choose: (n: number) => void,
+  compact = false
 ) {
   const { p } = g;
   let dx = x;
   list.forEach((label, i) => {
-    const w = g.width(label, 14, 530) + 30;
+    const w = g.width(label, 14, 530) + (compact ? 19 : 30);
     if (dx + w > x + width + 1) {
       dx = x;
       y += 44;
@@ -816,7 +832,7 @@ function chips(
       g.face(dx, y, w, 35, label, hot, active === i ? 'ink' : 'secondary');
       g.text(label, dx + w / 2, y + 17.5, 14, active === i ? p.bg : p.body, 510, 'center');
     }
-    dx += w + 10;
+    dx += w + (compact ? 7 : 10);
   });
   return y + 56;
 }
@@ -826,10 +842,14 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   if (example) {
     let back = y + 44;
     const hot = g.action(x, back - 17, 130, 34, t('返回组件库', 'All controls'), () =>
-      go(example.group === 7 ? 'components/media' : example.group === 6 ? 'components/canvas' : 'components')
+      go(groupPath(example.group))
     );
     g.arrow(x + 8, back, Math.PI, hot ? p.accent : p.body);
     g.text(t('返回组件库', 'All controls'), x + 27, back, 14, hot ? p.accent : p.body);
+    const index = t('分类索引', 'Directory');
+    const indexHot = g.action(x + w - 100, back - 18, 100, 36, index, () => go('components/overview'));
+    g.text(index, x + w - 21, back, 14, indexHot ? p.ink : p.accent, 570, 'right');
+    g.arrow(x + w - 6, back, -Math.PI / 4, indexHot ? p.ink : p.accent, 5);
     const len = g.text(en ? example.key : example.label, x, back + 70, mobile ? 29 : 38, p.ink, 650);
     if (!en)
       g.text(
@@ -844,7 +864,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         w - len - 15
       );
     back = guideText(g, example.description, x, back + 118, w) - 118;
-    if (example.group === 7) {
+    if (example.group === 'media') {
       const demo = mediaPanel(g, example, x, back + 155, w, false);
       return code(g, x, demo.bottom + 24, w, snippet(demo.example)) + 32;
     }
@@ -852,24 +872,57 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     renderExample(g, example, x + 21, back + 242, w - 42);
     return code(g, x, back + 362, w, snippet(example)) + 32;
   }
+  const overview = detail === 'overview';
+  const all = demos.filter((d) => !group || d.group === group);
+  const list = all.filter((d) => matches(d, query));
   const yy = title(
     g,
     x,
     y,
     w,
-    group === 7 ? t('媒体组件', 'Media') : group === 6 ? t('Canvas 动效', 'Canvas Motion') : t('组件库', 'Components'),
-    group === 7
+    overview
+      ? t('分类索引', 'Directory')
+      : group === 'media'
+      ? t('媒体组件', 'Media')
+      : group
+      ? sections[group]
+      : t('组件库', 'Components'),
+    overview
+      ? t(
+          groups.length + ' 个分类，' + demos.length + ' 个组件。点击名称查看用法。',
+          demos.length + ' components in ' + groups.length + ' groups.'
+        )
+      : w < 400 && en
+      ? 'Pick a title for sample code.'
+      : group === 'media'
       ? t('切换图片适配方式，或点击画面播放视频。', 'Change image fit or play a video.')
-      : group === 6
+      : group === 'canvas'
       ? t(
           '在画布上直接拖动、旋转或点按。点击名称查看源码示例。',
           'Drag, turn or tap a control. Open its title for code.'
         )
       : en
-      ? 'Try all ' + demos.length + ' controls. Open a title for code.'
-      : '试用 ' + demos.length + ' 个组件，点击名称查看代码。',
-    mobile
+      ? 'Try ' + all.length + ' controls. Open a title for code.'
+      : '试用 ' + all.length + ' 个组件，点击名称查看代码。',
+    mobile,
+    mobile ? 116 : 407
   );
+  const toggle = overview ? t('交互预览', 'Previews') : t('分类索引', 'Directory');
+  const tx = x + w - (mobile ? 103 : 391),
+    ty = y + (mobile ? 40 : 48);
+  const tw = mobile ? 103 : 117;
+  if (g.visible(ty, 42)) {
+    const hot = g.action(tx, ty, tw, 42, toggle, () => go(overview ? 'components' : 'components/overview'));
+    g.face(tx, ty, tw, 42, toggle, hot, 'secondary');
+    const ink = hot ? p.accent : p.ink;
+    for (let i = 0; i < 3; i++) {
+      const u = tx + (mobile ? 13 : 19),
+        v = ty + 16 + i * 5;
+      g.circle(u, v, 1.3, ink);
+      g.line(u + 4, v, u + 14, v, ink, 1.45);
+    }
+    g.text(toggle, tx + tw / 2 + 11, ty + 21, 14, ink, 560, 'center');
+  }
   const sy = mobile ? yy - 18 : y + 48,
     sw = mobile ? w : 260;
   if (sy + 43 > 0)
@@ -890,25 +943,32 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       sw,
       43
     );
-  const start = chips(g, x, mobile ? sy + 60 : yy - 10, w, categories, group, (i) => {
-    if (i === 6) return go('components/canvas');
-    if (i === 7) return go('components/media');
-    if (detail === 'canvas' || detail === 'media') {
-      detail = '';
-      history.replaceState(null, '', '#/components');
-    }
-    group = i;
-    request();
-  });
-  if (group === 6 && !motionPreference.matches && !mobile) {
+  const top = mobile ? sy + 60 : yy - 10;
+  const start = overview
+    ? top
+    : chips(
+        g,
+        x,
+        top,
+        w,
+        categories,
+        group ? groups.indexOf(group) + 1 : 0,
+        (i) => go(groupPath(groups[i - 1] ?? '')),
+        mobile || w < 1040
+      );
+  if (group === 'canvas' && !motionPreference.matches && !mobile) {
     const replay = t('重播动效', 'Replay motion');
     const hot = g.action(x + w - 155, start - 56, 155, 35, replay, playPreview);
     g.text('↻  ' + replay, x + w - 4, start - 38, 14, hot ? p.accent : p.body, 550, 'right');
   }
-  const list = demos.filter(
-    (d) =>
-      (!group || d.group === group) && (d.key + d.label).toLowerCase().includes(query.toLowerCase().trim())
-  );
+  if (overview && list.length) {
+    const bottom = directory(g, x, start, w, list, go);
+    return companionLinks(g, x, bottom + 12, w, go, query) + 36;
+  }
+  if (!list.length && query.trim()) {
+    const bottom = companionLinks(g, x, start, w, go, query);
+    if (bottom > start) return bottom + 36;
+  }
   const cols = w > 970 ? 3 : w > 600 ? 2 : 1,
     gap = 18,
     width = (w - (cols - 1) * gap) / cols;
@@ -919,14 +979,12 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       start + 120,
       140,
       t('重置筛选', 'Reset filters'),
-      () => {
-        go('components');
-      },
+      () => go(overview ? 'components/overview' : 'components'),
       false
     );
     return start + 258;
   }
-  if (group === 7) {
+  if (group === 'media') {
     const sideBySide = w >= 720 && list.length > 1;
     const span = sideBySide ? (w - gap) / 2 : w;
     let next = start;
@@ -936,7 +994,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     }
     return next + 35;
   }
-  const stride = group === 6 ? 244 : 195;
+  const stride = group === 'canvas' ? 244 : 195;
   const first = Math.max(0, Math.floor(-start / stride)) * cols;
   const stop = Math.min(list.length, (Math.floor((g.height + 1 - start) / stride) + 1) * cols);
   for (let i = first; i < stop; i++) {
@@ -946,10 +1004,12 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       x + (i % cols) * (width + gap),
       start + Math.floor(i / cols) * stride,
       width,
-      group === 6
+      group === 'canvas'
     );
   }
-  return start + Math.ceil(list.length / cols) * stride + 35;
+  const bottom = start + Math.ceil(list.length / cols) * stride;
+  if (query.trim() && !group) return companionLinks(g, x, bottom, w, go, query) + 35;
+  return bottom + 35;
 }
 function code(g: Pen, x: number, y: number, w: number, source: string, language = 'TypeScript') {
   const size = w < 580 ? 12 : 14;
@@ -2219,7 +2279,19 @@ canvas.addEventListener('blur', () => {
   }
 });
 window.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || e.target instanceof HTMLTextAreaElement) return;
+  if (e.defaultPrevented || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+  if (route === 'components' && (!detail || group || detail === 'overview') &&
+      !lab.mode && !mobileMenu && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    focus = -1;
+    scrollTo(0, 0);
+    request();
+    requestAnimationFrame(() => {
+      const search = site.childMap.search;
+      if (search instanceof UI.Input && site.view.placements.some((p) => p.child === search)) search.focus();
+    });
+    return;
+  }
   if (e.key === 'Escape') {
     mobileMenu = false;
     focus = -1;

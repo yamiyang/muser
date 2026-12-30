@@ -2,16 +2,54 @@ import { t, en } from './locale';
 import * as ui from 'muser-ui';
 import { ElementConfig, Element } from 'muser';
 
-export const categories = [
-  t('全部', 'All'),
-  t('表单', 'Forms'),
-  t('基础', 'Basics'),
-  t('导航', 'Navigation'),
-  t('展示', 'Display'),
-  t('反馈', 'Feedback'),
-  t('Canvas 动效', 'Canvas Motion'),
-  t('媒体', 'Media'),
-];
+export const sections = {
+  basic: t('基础', 'Basics'),
+  layout: t('布局', 'Layout'),
+  navigation: t('导航', 'Navigation'),
+  forms: t('表单', 'Forms'),
+  data: t('展示', 'Display'),
+  feedback: t('反馈', 'Feedback'),
+  media: t('媒体', 'Media'),
+  canvas: t('Canvas 动效', 'Canvas Motion'),
+};
+export type Group = keyof typeof sections;
+export const groups = Object.keys(sections) as Group[];
+export const categories = [t('全部', 'All'), ...Object.values(sections)];
+export const groupPath = (group: Group | '') => (group ? 'components/' + group : 'components');
+
+function name(zh: string, english: string) {
+  return { label: t(zh, english), names: [zh, english] };
+}
+const aliases: Partial<Record<keyof typeof ui, string>> = {
+  Input: 'text input 文本框',
+  AutoComplete: 'combobox 联想输入',
+  InputOTP: 'otp 验证码',
+  InputTag: 'tags input 标签框',
+  ButtonGroup: '按钮组合',
+  RadioGroup: '单选按钮',
+  Collapse: 'accordion 手风琴',
+  Dialog: 'modal 模态框 弹窗',
+  Switch: 'toggle 切换',
+  Spinner: 'spin loading 加载中',
+  Stack: 'space 间距',
+  Splitter: 'split pane 分栏',
+  Badge: '徽章',
+  Steps: 'stepper',
+  Tag: 'chip',
+  Dropdown: '下拉操作',
+  Popconfirm: '确认框',
+  Tree: 'tree view 树形控件',
+  Segmented: 'segmented control 分段选择',
+  Divider: '分隔线',
+};
+const normalize = (text: string) => text.toLowerCase().replace(/[\s_-]/g, '');
+export function matches(d: Example, term: string) {
+  const query = normalize(term);
+  return (
+    !query ||
+    [d.key, ...d.names, ...(aliases[d.key] ?? '').split(' ')].some((word) => normalize(word).includes(query))
+  );
+}
 export const colors = ['#f35b21', '#f0a424', '#1c976d', '#3682ed', '#7950db', '#de5181'];
 export const choices = [
   t('产品设计', 'Design'),
@@ -23,7 +61,8 @@ export const choices = [
 export type Example = {
   key: keyof typeof ui;
   label: string;
-  group: number;
+  names: string[];
+  group: Group;
   w: number;
   h: number;
   initial: any;
@@ -35,8 +74,8 @@ export type Example = {
 export const demos: Example[] = [
   {
     key: 'Input',
-    label: t('输入框', 'Text field'),
-    group: 1,
+    ...name('输入框', 'Text field'),
+    group: 'forms',
     w: 284,
     h: 44,
     initial: '',
@@ -48,8 +87,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Select',
-    label: t('选择器', 'Select'),
-    group: 1,
+    ...name('选择器', 'Select'),
+    group: 'forms',
     w: 284,
     h: 44,
     initial: '',
@@ -61,8 +100,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Slider',
-    label: t('滑块', 'Slider'),
-    group: 1,
+    ...name('滑块', 'Slider'),
+    group: 'forms',
     w: 266,
     h: 36,
     initial: 64,
@@ -74,8 +113,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Button',
-    label: t('按钮', 'Button'),
-    group: 2,
+    ...name('按钮', 'Button'),
+    group: 'basic',
     w: 128,
     h: 42,
     initial: 0,
@@ -88,8 +127,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Switch',
-    label: t('开关', 'Switch'),
-    group: 1,
+    ...name('开关', 'Switch'),
+    group: 'forms',
     w: 50,
     h: 28,
     initial: true,
@@ -98,8 +137,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Checkbox',
-    label: t('复选框', 'Checkbox'),
-    group: 1,
+    ...name('复选框', 'Checkbox'),
+    group: 'forms',
     w: 24,
     h: 24,
     initial: true,
@@ -108,8 +147,8 @@ export const demos: Example[] = [
   },
   {
     key: 'WaveSlider',
-    label: t('波形滑杆', 'Wave slider'),
-    group: 6,
+    ...name('波形滑杆', 'Wave slider'),
+    group: 'canvas',
     w: 295,
     h: 96,
     initial: 62,
@@ -122,8 +161,8 @@ export const demos: Example[] = [
   },
   {
     key: 'OrbitDial',
-    label: t('轨道旋钮', 'Orbit dial'),
-    group: 6,
+    ...name('轨道旋钮', 'Orbit dial'),
+    group: 'canvas',
     w: 152,
     h: 120,
     initial: 72,
@@ -136,8 +175,8 @@ export const demos: Example[] = [
   },
   {
     key: 'FieldPad',
-    label: t('引力场', 'Field pad'),
-    group: 6,
+    ...name('引力场', 'Field pad'),
+    group: 'canvas',
     w: 290,
     h: 114,
     initial: { x: 0.39, y: 0.46 },
@@ -150,8 +189,8 @@ export const demos: Example[] = [
   },
   {
     key: 'SpectrumPicker',
-    label: t('色相光谱', 'Spectrum picker'),
-    group: 6,
+    ...name('色相光谱', 'Spectrum picker'),
+    group: 'canvas',
     w: 290,
     h: 92,
     initial: 221,
@@ -164,8 +203,8 @@ export const demos: Example[] = [
   },
   {
     key: 'LiquidGauge',
-    label: t('液位球', 'Liquid gauge'),
-    group: 6,
+    ...name('液位球', 'Liquid gauge'),
+    group: 'canvas',
     w: 142,
     h: 120,
     initial: 68,
@@ -178,8 +217,8 @@ export const demos: Example[] = [
   },
   {
     key: 'MagneticTabs',
-    label: t('磁吸选项', 'Magnetic tabs'),
-    group: 6,
+    ...name('磁吸选项', 'Magnetic tabs'),
+    group: 'canvas',
     w: 288,
     h: 48,
     initial: t('柔和', 'Soft'),
@@ -192,8 +231,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Textarea',
-    label: t('多行文本', 'Text area'),
-    group: 1,
+    ...name('多行文本', 'Text area'),
+    group: 'forms',
     w: 284,
     h: 82,
     initial: '',
@@ -205,8 +244,8 @@ export const demos: Example[] = [
   },
   {
     key: 'MultiSelect',
-    label: t('多选框', 'Multi-select'),
-    group: 1,
+    ...name('多选框', 'Multi-select'),
+    group: 'forms',
     w: 284,
     h: 44,
     initial: [t('产品设计', 'Design')],
@@ -218,8 +257,8 @@ export const demos: Example[] = [
   },
   {
     key: 'InputNumber',
-    label: t('数字步进器', 'Number input'),
-    group: 1,
+    ...name('数字步进器', 'Number input'),
+    group: 'forms',
     w: 186,
     h: 42,
     initial: 3,
@@ -231,8 +270,8 @@ export const demos: Example[] = [
   },
   {
     key: 'DatePicker',
-    label: t('日期选择器', 'Date picker'),
-    group: 1,
+    ...name('日期选择器', 'Date picker'),
+    group: 'forms',
     w: 256,
     h: 44,
     initial: '',
@@ -244,8 +283,8 @@ export const demos: Example[] = [
   },
   {
     key: 'RadioGroup',
-    label: t('单选组', 'Radio group'),
-    group: 1,
+    ...name('单选组', 'Radio group'),
+    group: 'forms',
     w: 268,
     h: 38,
     initial: t('居中', 'Center'),
@@ -254,8 +293,8 @@ export const demos: Example[] = [
   },
   {
     key: 'ColorPicker',
-    label: t('颜色选择器', 'Color picker'),
-    group: 1,
+    ...name('颜色选择器', 'Color picker'),
+    group: 'forms',
     w: 264,
     h: 36,
     initial: colors[0],
@@ -264,8 +303,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Rate',
-    label: t('评分', 'Rating'),
-    group: 1,
+    ...name('评分', 'Rating'),
+    group: 'forms',
     w: 183,
     h: 37,
     initial: 4,
@@ -277,8 +316,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Segmented',
-    label: t('分段控制器', 'Segments'),
-    group: 3,
+    ...name('分段控制器', 'Segments'),
+    group: 'navigation',
     w: 258,
     h: 42,
     initial: t('月', 'Month'),
@@ -287,28 +326,34 @@ export const demos: Example[] = [
   },
   {
     key: 'Tabs',
-    label: t('标签页', 'Tabs'),
-    group: 3,
+    ...name('标签页', 'Tabs'),
+    group: 'navigation',
     w: 270,
     h: 44,
     initial: t('概览', 'Overview'),
     props: { options: [t('概览', 'Overview'), t('活动', 'Activity'), t('设置', 'Settings')] },
-    description: t('用 value 绑定当前标签对应的内容。', 'Use value to connect the active tab to its content.'),
+    description: t(
+      '用 value 绑定当前标签对应的内容。',
+      'Use value to connect the active tab to its content.'
+    ),
   },
   {
     key: 'Steps',
-    label: t('步骤条', 'Steps'),
-    group: 3,
+    ...name('步骤条', 'Steps'),
+    group: 'navigation',
     w: 274,
     h: 58,
     initial: 1,
     props: { items: [t('创建', 'Create'), t('配置', 'Setup'), t('完成', 'Done')] },
-    description: t('选中某一步，展示当前进度。序号从 0 开始。', 'Show progress using a zero-based step index.'),
+    description: t(
+      '选中某一步，展示当前进度。序号从 0 开始。',
+      'Show progress using a zero-based step index.'
+    ),
   },
   {
     key: 'Pagination',
-    label: t('分页', 'Pagination'),
-    group: 3,
+    ...name('分页', 'Pagination'),
+    group: 'navigation',
     w: 274,
     h: 37,
     initial: 2,
@@ -320,8 +365,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Breadcrumb',
-    label: t('面包屑', 'Breadcrumb'),
-    group: 3,
+    ...name('面包屑', 'Breadcrumb'),
+    group: 'navigation',
     w: 278,
     h: 38,
     initial: 2,
@@ -330,8 +375,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Link',
-    label: t('链接', 'Link'),
-    group: 2,
+    ...name('链接', 'Link'),
+    group: 'basic',
     w: 142,
     h: 34,
     initial: null,
@@ -340,8 +385,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Divider',
-    label: t('分割线', 'Divider'),
-    group: 2,
+    ...name('分割线', 'Divider'),
+    group: 'layout',
     w: 276,
     h: 32,
     initial: null,
@@ -350,8 +395,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Badge',
-    label: t('徽标', 'Badge'),
-    group: 4,
+    ...name('徽标', 'Badge'),
+    group: 'data',
     w: 80,
     h: 29,
     initial: null,
@@ -360,8 +405,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Avatar',
-    label: t('头像', 'Avatar'),
-    group: 4,
+    ...name('头像', 'Avatar'),
+    group: 'data',
     w: 58,
     h: 58,
     initial: null,
@@ -370,8 +415,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Progress',
-    label: t('进度条', 'Progress'),
-    group: 4,
+    ...name('进度条', 'Progress'),
+    group: 'feedback',
     w: 254,
     h: 12,
     initial: 72,
@@ -380,8 +425,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Collapse',
-    label: t('折叠面板', 'Disclosure'),
-    group: 4,
+    ...name('折叠面板', 'Disclosure'),
+    group: 'data',
     w: 278,
     h: 70,
     initial: false,
@@ -393,8 +438,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Alert',
-    label: t('提示信息', 'Alert'),
-    group: 5,
+    ...name('提示信息', 'Alert'),
+    group: 'feedback',
     w: 268,
     h: 48,
     initial: null,
@@ -403,8 +448,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Skeleton',
-    label: t('骨架屏', 'Skeleton'),
-    group: 5,
+    ...name('骨架屏', 'Skeleton'),
+    group: 'feedback',
     w: 240,
     h: 68,
     initial: null,
@@ -413,8 +458,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Dialog',
-    label: t('对话框', 'Dialog'),
-    group: 5,
+    ...name('对话框', 'Dialog'),
+    group: 'feedback',
     w: 148,
     h: 42,
     initial: null,
@@ -424,12 +469,15 @@ export const demos: Example[] = [
       text: t('将当前设置保存为默认配置？', 'Use these settings as defaults?'),
     },
     event: 'onConfirm',
-    description: t('点击触发器打开对话框，回车确认或 Esc 取消。', 'Press Enter to confirm or Escape to cancel.'),
+    description: t(
+      '点击触发器打开对话框，回车确认或 Esc 取消。',
+      'Press Enter to confirm or Escape to cancel.'
+    ),
   },
   {
     key: 'TimePicker',
-    label: t('时间选择器', 'Time picker'),
-    group: 1,
+    ...name('时间选择器', 'Time picker'),
+    group: 'forms',
     w: 246,
     h: 44,
     initial: '09:30',
@@ -441,8 +489,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Tag',
-    label: t('可选标签', 'Tag'),
-    group: 4,
+    ...name('可选标签', 'Tag'),
+    group: 'data',
     w: 124,
     h: 34,
     initial: true,
@@ -451,8 +499,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Tooltip',
-    label: t('文字提示', 'Tooltip'),
-    group: 5,
+    ...name('文字提示', 'Tooltip'),
+    group: 'feedback',
     w: 254,
     h: 76,
     initial: null,
@@ -461,8 +509,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Spinner',
-    label: t('加载指示器', 'Spinner'),
-    group: 5,
+    ...name('加载指示器', 'Spinner'),
+    group: 'feedback',
     w: 44,
     h: 44,
     initial: null,
@@ -474,8 +522,8 @@ export const demos: Example[] = [
   },
   {
     key: 'Tree',
-    label: t('树形列表', 'Tree'),
-    group: 4,
+    ...name('树形列表', 'Tree'),
+    group: 'data',
     w: 209,
     h: 81,
     initial: 'input',
@@ -498,8 +546,8 @@ export const demos: Example[] = [
   },
   {
     key: 'NavigationBar',
-    label: t('导航栏', 'Navigation bar'),
-    group: 3,
+    ...name('导航栏', 'Navigation bar'),
+    group: 'navigation',
     w: 300,
     h: 68,
     initial: t('首页', 'Home'),
@@ -511,12 +559,17 @@ export const demos: Example[] = [
   },
   {
     key: 'Image',
-    label: t('图片', 'Image'),
-    group: 7,
+    ...name('图片', 'Image'),
+    group: 'media',
     w: 276,
     h: 120,
     initial: null,
-    props: { src: 'media/peaks.webp', fit: 'cover', radius: 12, alt: t('漓江晨光', 'Morning on the Li River') },
+    props: {
+      src: 'media/peaks.webp',
+      fit: 'cover',
+      radius: 12,
+      alt: t('漓江晨光', 'Morning on the Li River'),
+    },
     description: t(
       '切换适配方式，观察同一张图片如何裁切或缩放。src 也可以传入 Canvas 或 ImageBitmap。',
       'Change how the image fits its frame. You can also pass a canvas or ImageBitmap as src.'
@@ -524,15 +577,314 @@ export const demos: Example[] = [
   },
   {
     key: 'Video',
-    label: t('视频', 'Video'),
-    group: 7,
+    ...name('视频', 'Video'),
+    group: 'media',
     w: 276,
     h: 120,
     initial: null,
-    props: { src: 'media/river.webm', poster: 'media/river-poster.webp', muted: true, showMute: false, radius: 12, playbackRate: 1 },
+    props: {
+      src: 'media/river.webm',
+      poster: 'media/river-poster.webp',
+      muted: true,
+      showMute: false,
+      radius: 12,
+      playbackRate: 1,
+    },
     description: t(
       '点击画面播放或暂停，拖动进度条定位。也可以用空格控制播放，用左右方向键快进或后退。',
       'Click or press Space to play and pause. Drag the timeline or use the arrow keys to seek.'
+    ),
+  },
+  {
+    key: 'Icon',
+    ...name('图标', 'Icon'),
+    group: 'basic',
+    w: 48,
+    h: 48,
+    initial: null,
+    props: { name: 'compass', strokeWidth: 1.5 },
+    description: t(
+      '用名称选取内置图标，也可以传入 24 × 24 坐标系的 SVG 路径 path。',
+      'Use a built-in name or supply an SVG path in a 24 × 24 view box.'
+    ),
+  },
+  {
+    key: 'Typography',
+    ...name('排版', 'Typography'),
+    group: 'basic',
+    w: 244,
+    h: 64,
+    initial: null,
+    props: {
+      text: t(
+        '江流天地外，山色有无中。\n王维 · 汉江临泛',
+        'River beyond the horizon.\nMountains fading into mist.'
+      ),
+      font: '500 16pr system-ui',
+      lineHeight: 28,
+      maxLines: 2,
+      align: 'center',
+    },
+    description: t(
+      '由 muser-text 计算中英文换行和省略位置。通过 maxLines 限制行数。',
+      'Wrap and truncate paragraphs with muser-text. Set maxLines to limit the number of lines.'
+    ),
+  },
+  {
+    key: 'ButtonGroup',
+    ...name('按钮组', 'Button group'),
+    group: 'basic',
+    w: 276,
+    h: 42,
+    initial: null,
+    props: { options: [t('撤销', 'Undo'), t('重做', 'Redo'), t('保存', 'Save')] },
+    event: 'onAction',
+    description: t(
+      '每个按钮独立响应点击和键盘操作。可为某一项设置 disabled。',
+      'Each button handles clicks and keyboard input independently. Disable individual options as needed.'
+    ),
+  },
+  {
+    key: 'Stack',
+    ...name('堆叠布局', 'Stack'),
+    group: 'layout',
+    w: 276,
+    h: 54,
+    initial: null,
+    props: { items: [t('侧栏', 'Aside'), t('正文', 'Content')], weights: [1, 2], gap: 8 },
+    description: t(
+      '按权重分配一行或一列。renderItem 收到每项的坐标与尺寸，可以在其中放入子组件。',
+      'Divide a row or column by weight. Place children using the bounds passed to renderItem.'
+    ),
+  },
+  {
+    key: 'Grid',
+    ...name('网格布局', 'Grid'),
+    group: 'layout',
+    w: 276,
+    h: 86,
+    initial: null,
+    props: { items: ['01', '02', '03', '04', '05', '06'], columns: 3, gap: 6 },
+    description: t(
+      '指定列数，按行排列等宽单元格。用 renderItem 为每个单元格放置组件。',
+      'Choose the column count. Use renderItem to place a component in each equal-sized cell.'
+    ),
+  },
+  {
+    key: 'Splitter',
+    ...name('分割面板', 'Splitter'),
+    group: 'layout',
+    w: 280,
+    h: 84,
+    initial: 38,
+    props: { items: [t('图层', 'Layers'), t('画布', 'Canvas')], min: 20, max: 80 },
+    description: t(
+      '拖动分隔条或按左右方向键调整两栏比例。Home 和 End 可直接移到范围边界。',
+      'Drag the divider or press the arrow keys to resize panes. Home and End jump to the limits.'
+    ),
+  },
+  {
+    key: 'AutoComplete',
+    ...name('自动补全', 'Autocomplete'),
+    group: 'forms',
+    w: 276,
+    h: 46,
+    initial: '',
+    props: {
+      placeholder: t('输入城市名称', 'Find a city'),
+      options: [
+        t('杭州', 'Hangzhou'),
+        t('苏州', 'Suzhou'),
+        t('广州', 'Guangzhou'),
+        t('桂林', 'Guilin'),
+        t('成都', 'Chengdu'),
+      ],
+    },
+    description: t(
+      '输入文字筛选城市，用方向键定位并回车选择，也可以保留自己输入的内容。',
+      'Filter cities, then choose with the arrow keys and Enter, or keep your own text.'
+    ),
+  },
+  {
+    key: 'InputOTP',
+    ...name('验证码输入', 'One-time code'),
+    group: 'forms',
+    w: 276,
+    h: 50,
+    initial: '36',
+    props: { length: 6 },
+    description: t(
+      '输入数字，或一次粘贴整段验证码。输入完整后可用 onComplete 接收结果。',
+      'Type digits or paste the whole code. Use onComplete to receive a full code.'
+    ),
+  },
+  {
+    key: 'InputTag',
+    ...name('标签输入', 'Tag input'),
+    group: 'forms',
+    w: 276,
+    h: 90,
+    initial: ['Canvas', 'WebGL'],
+    props: { placeholder: t('新标签', 'New tag'), maxTags: 5 },
+    description: t(
+      '回车或逗号添加标签，输入为空时按退格键移除末项。',
+      'Press Enter or comma to add a tag. Backspace removes the last tag when the field is empty.'
+    ),
+  },
+  {
+    key: 'Menu',
+    ...name('菜单', 'Menu'),
+    group: 'navigation',
+    w: 280,
+    h: 42,
+    initial: t('概览', 'Overview'),
+    props: { options: [t('概览', 'Overview'), t('成员', 'Team'), t('设置', 'Settings')] },
+    description: t(
+      '点击菜单项切换栏目，方向键会跳过禁用项。',
+      'Select a section. Arrow keys skip disabled items.'
+    ),
+  },
+  {
+    key: 'Dropdown',
+    ...name('下拉菜单', 'Dropdown menu'),
+    group: 'navigation',
+    w: 148,
+    h: 42,
+    initial: null,
+    props: { text: t('导出格式', 'Export as'), options: ['PNG', 'SVG', 'PDF'] },
+    event: 'onSelect',
+    description: t(
+      '选择一项触发命令。与 Select 不同，下拉菜单本身不保存选中值。',
+      'Choose an action. Unlike Select, this menu does not retain a selected value.'
+    ),
+  },
+  {
+    key: 'Popconfirm',
+    ...name('气泡确认', 'Popconfirm'),
+    group: 'feedback',
+    w: 148,
+    h: 42,
+    initial: null,
+    props: { text: t('移除图层', 'Remove layer'), title: t('确认移除这个图层？', 'Remove this layer?') },
+    event: 'onConfirm',
+    description: t(
+      '在操作位置确认或取消，按 Esc 可关闭。',
+      'Confirm or cancel beside the trigger. Press Escape to dismiss.'
+    ),
+  },
+  {
+    key: 'Popover',
+    ...name('气泡卡片', 'Popover'),
+    group: 'data',
+    w: 146,
+    h: 42,
+    initial: null,
+    props: {
+      text: t('画布信息', 'Canvas info'),
+      title: t('画布尺寸', 'Canvas size'),
+      content: t('1920 × 1080 像素，宽高比 16:9。', '1920 × 1080 pixels at 16:9.'),
+    },
+    description: t(
+      '点击打开补充说明，点击外部或按 Esc 关闭。',
+      'Click for context. Click outside or press Escape to close.'
+    ),
+  },
+  {
+    key: 'Card',
+    ...name('卡片', 'Card'),
+    group: 'data',
+    w: 280,
+    h: 96,
+    initial: null,
+    props: {
+      title: t('漓江晨光', 'Morning on the Li River'),
+      description: t('山水系列 · 桂林', 'Landscapes · Guilin'),
+      extra: '01 / 06',
+    },
+    description: t(
+      '组合标题、辅助信息和描述。使用默认插槽和 bodyBounds 放置自定义内容。',
+      'Group a title, metadata and a description. Place custom content in the default slot using bodyBounds.'
+    ),
+  },
+  {
+    key: 'Statistic',
+    ...name('统计数值', 'Statistic'),
+    group: 'data',
+    w: 280,
+    h: 90,
+    initial: null,
+    props: { title: t('本周访问量', 'Visits this week'), value: 12840, trend: 12.8 },
+    description: t(
+      '用数值、单位和变化幅度呈现指标。传入 precision 指定小数位。',
+      'Show a value with units and a trend. Set precision to control decimal places.'
+    ),
+  },
+  {
+    key: 'Empty',
+    ...name('空状态', 'Empty state'),
+    group: 'data',
+    w: 280,
+    h: 100,
+    initial: null,
+    props: {
+      title: t('没有匹配的图层', 'No matching layers'),
+      description: t('试试其他关键词', 'Try another keyword'),
+    },
+    description: t('结果为空时说明原因并给出操作建议。', 'Explain an empty result and suggest a next step.'),
+  },
+  {
+    key: 'Descriptions',
+    ...name('描述列表', 'Descriptions'),
+    group: 'data',
+    w: 280,
+    h: 102,
+    initial: null,
+    props: {
+      items: [
+        { label: t('文件名', 'File'), value: 'guilin.png' },
+        { label: t('尺寸', 'Size'), value: '1920 × 1080' },
+        { label: t('色彩空间', 'Color space'), value: 'sRGB' },
+      ],
+    },
+    description: t(
+      '按行对齐属性名和值，适合展示对象详情。',
+      'Align labels and values in rows to show object details.'
+    ),
+  },
+  {
+    key: 'Timeline',
+    ...name('时间线', 'Timeline'),
+    group: 'data',
+    w: 280,
+    h: 102,
+    initial: null,
+    props: {
+      items: [
+        { label: t('建立项目', 'Project created'), time: '09:00', status: 'done' },
+        { label: t('审核中', 'In review'), time: '10:30', status: 'active' },
+        { label: t('发布', 'Publish'), status: 'pending' },
+      ],
+    },
+    description: t(
+      '按时间排列事件，标记已完成、进行中和待处理的节点。',
+      'Show completed, active and pending events in order.'
+    ),
+  },
+  {
+    key: 'Result',
+    ...name('结果页', 'Result'),
+    group: 'feedback',
+    w: 280,
+    h: 100,
+    initial: null,
+    props: {
+      title: t('导出完成', 'Export complete'),
+      description: t('已生成 6 张图片', '6 images created'),
+      status: 'success',
+    },
+    description: t(
+      '展示任务结果，支持成功、警告、失败和信息四种状态。',
+      'Report an outcome with success, warning, error or info status.'
     ),
   },
 ];
@@ -541,22 +893,56 @@ export function snippet(d: Example) {
   const { key, w, h, initial, props, event } = d;
   // Keep copied examples runnable outside the website's media directory.
   const config = Object.entries(props).map(([k, v]) => {
-    const asset = d.group === 7 && (k === 'src' || k === 'poster');
+    const asset = d.group === 'media' && (k === 'src' || k === 'poster');
     return '  ' + k + ': ' + JSON.stringify(asset ? 'https://yamiyang.github.io/muser/' + v : v) + ',';
   });
-  if (d.group === 7) config.push("  crossOrigin: 'anonymous',");
+  if (d.group === 'media') config.push("  crossOrigin: 'anonymous',");
   if (
     [
-      'Input', 'Textarea', 'Select', 'MultiSelect', 'Slider', 'Switch',
-      'Button', 'Checkbox', 'InputNumber', 'DatePicker', 'TimePicker',
+      'Input',
+      'Textarea',
+      'Select',
+      'MultiSelect',
+      'Slider',
+      'Switch',
+      'Button',
+      'Checkbox',
+      'InputNumber',
+      'DatePicker',
+      'TimePicker',
+      'AutoComplete',
+      'InputTag',
+      'ButtonGroup',
     ].includes(key)
   )
     config.push("  theme: { appearance: 'web' },");
   if (key === 'NavigationBar') config.push('  expanded: value !== ' + JSON.stringify(initial) + ',');
   const controlled = initial !== null && !event && key !== 'Progress';
-  if (en && ['Select', 'MultiSelect', 'TimePicker', 'DatePicker', 'Dialog', 'Image', 'Video'].includes(key))
+  if (
+    en &&
+    [
+      'Select',
+      'MultiSelect',
+      'TimePicker',
+      'DatePicker',
+      'Dialog',
+      'Image',
+      'Video',
+      'Popconfirm',
+      'InputOTP',
+      'InputTag',
+      'Empty',
+      'Result',
+    ].includes(key)
+  )
     config.push("  locale: 'en',");
-  if (event) config.push('  ' + event + ': () => console.log("ok"),');
+  if (event) {
+    const handler =
+      event === 'onAction' || event === 'onSelect'
+        ? '(value) => console.log(value)'
+        : '() => console.log("ok")';
+    config.push('  ' + event + ': ' + handler + ',');
+  }
   if (initial !== null && !event)
     config.unshift(
       '  ' +

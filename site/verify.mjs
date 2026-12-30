@@ -23,12 +23,14 @@ const catalogCode = await build({
 });
 function catalog(lang) {
   const library = {};
+  const endpoint = new URL(url);
+  endpoint.searchParams.set('lang', lang);
   new Function('exports', 'module', 'require', 'window', 'location', catalogCode.outputFiles[0].text)(
     library,
     library,
     req,
     {},
-    { href: url + '?lang=' + lang }
+    { href: endpoint.href }
   );
   return library.exports;
 }
@@ -109,6 +111,106 @@ async function route(p, key) {
   }, key);
   await settle(p);
 }
+test('the directory covers each concrete UI export once, with bilingual names and category links', () => {
+  const ui = req('muser-ui');
+  const { Element } = req('muser');
+  const publicNames = Object.keys(ui).filter(
+    (key) => !['Interactive', 'RangeControl'].includes(key) && ui[key]?.prototype instanceof Element
+  );
+  for (const language of ['zh', 'en']) {
+    const { demos, groups, groupPath, matches } = catalog(language);
+    assert.deepEqual(demos.map((d) => d.key).sort(), publicNames.sort());
+    assert.deepEqual([...new Set(demos.map((d) => d.group))].sort(), [...groups].sort());
+    for (const demo of demos) {
+      assert.equal(groupPath(demo.group), 'components/' + demo.group);
+      assert.ok([demo.key, ...demo.names].every((name) => matches(demo, name)));
+    }
+    for (const [alias, key] of [
+      ['Modal', 'Dialog'],
+      ['one-time code', 'InputOTP'],
+      ['Accordion', 'Collapse'],
+      ['分栏', 'Splitter'],
+      ['ComboBox', 'AutoComplete'],
+    ]) {
+      assert.ok(
+        demos.some((d) => d.key === key && matches(d, alias)),
+        alias
+      );
+    }
+  }
+});
+test('the component directory links every group and supports keyboard search across languages', async (t) => {
+  const p = await open(t, 'components');
+  const clickText = async (word) => {
+    const [x, y] = await p.evaluate((word) => window.labels.get(word), word);
+    await click(p, x, y);
+  };
+  await clickText('分类索引');
+  await p.waitForURL(/#\/components\/overview$/);
+  await readGuide(p, '生态包');
+  const missing = await p.evaluate(
+    (names) => names.filter((name) => !window.painted.includes(name)),
+    [...demos.map((d) => d.key), ...Object.values(catalog('zh').sections)]
+  );
+  assert.deepEqual(missing, []);
+  await p.keyboard.press('Control+k');
+  await p.waitForSelector('textarea', { state: 'attached' });
+  await p.keyboard.insertText('one time code');
+  await settle(p);
+  await clickText('验证码输入');
+  await p.waitForURL(/#\/components\/InputOTP$/);
+  await clickText('返回组件库');
+  await p.waitForURL(/#\/components\/forms$/);
+  await p.reload();
+  await painted(p, '选择器');
+  await clickText('布局');
+  await p.waitForURL(/#\/components\/layout$/);
+  await painted(p, '分割面板');
+  await clickText('全部');
+  await p.waitForURL(/#\/components$/);
+  await p.keyboard.press('Control+k');
+  await p.waitForSelector('textarea', { state: 'attached' });
+  await p.keyboard.insertText('表格');
+  await painted(p, '虚拟表格');
+  await clickText('虚拟表格');
+  await p.waitForURL(/#\/examples\/table$/);
+});
+test('the narrow directory keeps headings clear of navigation and opens detail by touch', async (t) => {
+  const p = await open(t, 'components/overview', 320, 720, true);
+  await tapLabel(p, '按钮组');
+  await p.waitForURL(/#\/components\/ButtonGroup$/);
+  await painted(p, '返回组件库');
+  await tapLabel(p, '分类索引');
+  await p.waitForURL(/#\/components\/overview$/);
+  await p.addInitScript(() => {
+    const proto = CanvasRenderingContext2D.prototype,
+      fill = proto.fillText;
+    window.positions = {};
+    proto.fillText = function (text, x, y, ...rest) {
+      if (this.canvas.id === 'site' && ['Canvas Motion', 'Directory'].includes(text) && y < 160) {
+        const width = this.measureText(text).width;
+        window.positions[text] = this.textAlign === 'center' ? x - width / 2 : x + width;
+      }
+      return fill.call(this, text, x, y, ...rest);
+    };
+  });
+  const english = new URL(url);
+  english.searchParams.set('lang', 'en');
+  english.hash = '/components/canvas';
+  await p.goto(english.href);
+  await painted(p, 'Directory');
+  const pos = await p.evaluate(() => window.positions);
+  assert.ok(pos['Canvas Motion'] + 30 < pos.Directory, JSON.stringify(pos));
+  await tapLabel(p, 'Directory');
+  await p.waitForURL(/#\/components\/overview$/);
+  await painted(p, 'Previews');
+  await p.keyboard.press('Control+k');
+  await p.waitForSelector('textarea', { state: 'attached' });
+  await p.keyboard.insertText('对话框');
+  await painted(p, 'Dialog');
+  await tapLabel(p, 'Dialog');
+  await p.waitForURL(/#\/components\/Dialog$/);
+});
 test('all published TypeScript snippets typecheck against the actual package declarations', () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
   const files = new Map();
@@ -118,6 +220,12 @@ test('all published TypeScript snippets typecheck against the actual package dec
   }
   assert.equal(files.size, demos.length * 2);
   const root = path.resolve(dir, '..');
+  for (const file of ['composition.md', 'composition.zh.md']) {
+    const doc = readFileSync(path.join(root, 'packages/muser-ui/docs', file), 'utf8');
+    const source = doc.match(/```ts\n([\s\S]+?)```/);
+    assert.ok(source, file);
+    files.set(path.join(dir, file + '.ts'), source[1]);
+  }
   for (const name of ['blocks', 'table', 'text']) {
     const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
     files.set(path.join(dir, name + '.ts'), source);
