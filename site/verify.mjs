@@ -306,7 +306,7 @@ test('The ecosystem guide connects submodule setup, controls and the sortable gr
 // both the image comparison and the controls to the visible caption.
 async function revealSculpture(p) {
   await readGuide(p, '01 / 03');
-  // The phone above the gallery changes height with the viewport. Keep the
+  // The device above the gallery changes height with the viewport. Keep the
   // entire sculpture below the fixed navigation for the pixel comparisons.
   await p.evaluate(() => scrollBy(0, window.labels.get('01 / 03')[1] - innerHeight * 0.68));
   await settle(p);
@@ -939,9 +939,10 @@ test('Worker startup failure falls back without losing the visible canvas', asyn
 
 // Advance the animation clock without sleeping. Chromium still schedules real
 // paints so these assertions exercise the published canvas, including its pixels.
-async function firstVisit(t, width = 1360, height = 900, source = url) {
+async function firstVisit(t, width = 1360, height = 900, source = url, deviceScaleFactor = 1) {
   const page = await browser.newPage({
     viewport: { width, height },
+    deviceScaleFactor,
     locale: 'zh-CN',
     isMobile: width < 600,
     hasTouch: width < 600,
@@ -1069,7 +1070,7 @@ async function assertParticleAssembly(p, worker) {
   assert.equal(stats.mismatch, 0, 'The assembled frame must already equal the live UI before handoff');
 }
 
-test('First paint reveals the title and phone, then only the sculpture tilts under the pointer', async (t) => {
+test('First paint assembles the title and computer, then only the sculpture tilts under the pointer', async (t) => {
   const p = await firstVisit(t);
   const header = await ink(p, 88, 14, 50, 45);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
@@ -1079,8 +1080,8 @@ test('First paint reveals the title and phone, then only the sculpture tilts und
   await assertParticleAssembly(p, true);
   const final = await readWordmark(p);
   assertWordmark(final);
-  const phone = await ink(p, 627, 82, 733, 818);
-  assert.ok(phone.white > 30000 && phone.black > 4000 && phone.blue > 175000, JSON.stringify(phone));
+  const computer = await ink(p, 627, 82, 733, 818);
+  assert.ok(computer.white > 30000 && computer.black > 4000 && computer.blue > 175000, JSON.stringify(computer));
   const heading = () => p.screenshot({ clip: wordmark });
   const still = await heading();
   const hit = await p.evaluate(({ x, y, width, height }) => {
@@ -1123,6 +1124,16 @@ test('Without a worker the opening particles still appear and settle into the pa
   await assertParticleEntrance(p);
   await assertParticleAssembly(p, false);
   assertWordmark(await readWordmark(p));
+});
+test('Particle assembly matches the live touch page down to the last device pixel', async (t) => {
+  const p = await firstVisit(t, 375, 812, url, 1.25);
+  await advance(p, 1620);
+  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 1620);
+  await settle(p);
+  const assembled = await p.screenshot();
+  await advance(p, 1800);
+  await p.waitForFunction(() => !document.querySelector('#site').dataset.workers?.includes('entrance'));
+  assert.ok(assembled.equals(await p.screenshot()));
 });
 test('Portrait entrance can be interrupted with the first tap or keystroke', async (t) => {
   const p = await firstVisit(t, 375, 812);

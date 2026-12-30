@@ -75,3 +75,35 @@ export class Panorama extends Element<{ city: number; time: number }> {
     };
   }
 }
+
+// A static perspective grid anchors the cabinet. Reuse this layer while
+// the user rotates the model or plays an animation on its display.
+export class StudioFloor extends Element {
+  render() {
+    return ({ ctx: c }: Brush) => {
+      const { width: w, height: h } = this.config;
+      c.scale(this.PR, this.PR);
+      c.fillStyle = blue;
+      c.fillRect(0, 0, w, h);
+      const horizon = h * 0.62;
+      const floor = h - horizon;
+      const grid = c.createLinearGradient(0, horizon, 0, h);
+      grid.addColorStop(0, '#ffffff00');
+      grid.addColorStop(0.42, '#ffffff54');
+      grid.addColorStop(1, '#ffffff96');
+      c.strokeStyle = grid;
+      c.lineWidth = Math.max(0.9, Math.min(w, h) / 710);
+      c.beginPath();
+      for (let i = -16; i <= 16; i++) {
+        c.moveTo(w * (0.5 + i * 0.034), horizon);
+        c.lineTo(w * (0.5 + i * 0.154), h);
+      }
+      for (let i = 0; i < 13; i++) {
+        const y = horizon + floor * ((1 / (1 + i * 0.27) - 0.22) / 0.78);
+        c.moveTo(0, y);
+        c.lineTo(w, y);
+      }
+      c.stroke();
+    };
+  }
+}

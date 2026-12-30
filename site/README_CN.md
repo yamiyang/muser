@@ -6,13 +6,13 @@
 
 ## 数据驱动的现代 UI 框架
 
-[首页](https://yamiyang.github.io/muser/?lang=zh)在钴蓝色背景上完整展示 3D 手机。点一下手机里的天空，或在时间栏上滑动。选中黄山的 22 时，手机内外的风景一起入夜。天气采用演示数据。拖动可以转动机身，首屏就能点「翻转手机」和「分离屏幕」。分离后仍可操作左侧的天气应用。
+[首页](https://yamiyang.github.io/muser/?lang=zh)的复古一体机 **Muser Classic** 运行着 Pixel Studio。点屏幕里的播放键，让小电脑挥手。用左右键切换到漓江风帆或银河漫游，拖动滑块调速，点仪表恢复原速。拖动机身可以转动视角。点「展开屏幕」放大操作，再点「装回屏幕」，播放进度和速度都会保留。
 
-[手机](../packages/muser-three/example/phone.js)用 `ThreeStage.panel` 把[天气组件](../packages/muser-three/example/phone-app.js)绑定到屏幕材质。[交互层](src/phone.ts)用 `pickPanel` 把三维表面的命中位置送回二维组件。分离时移动的是同一块网格。旋转只更新机身和屏幕的姿态，切换地点或时间才更新预报和[海报](src/panorama.ts)。
+[一体机](../packages/muser-three/example/classic.js)用 `ThreeStage.panel` 把 [Canvas 应用](../packages/muser-three/example/classic-app.js)画到[弧形玻璃](../packages/muser-three/example/classic-model.js)上。[交互层](src/showcase.ts)用 `pickPanel` 把屏幕上的点击映射回控件。背壳会挡住点击。转动机身时可以复用屏幕纹理，播放动画时可以复用窗口和控件图层。
 
-切换地点时，两幅青蓝山水横向交接。切换时段时，天色渐变。选中块和气温在 280 毫秒内移动，快速改选会从当前画面接续。山水由独立的 Muser 子组件缓存，过渡期间复用已画好的风景。开启系统的「减少动态效果」后直接显示最终状态。
+浏览器不支持 WebGL 2 时，放映机和控件仍可在二维机身里运行。[浏览器测试](verify-classic.mjs)覆盖鼠标、触屏、曲面点击、背面遮挡、暂停和二维降级。
 
-浏览器不支持 WebGL 2 时，页面直接显示同一款 Canvas 应用，仍能切换地点和时段。[自动化测试](verify-phone.mjs)覆盖桌面、触屏、背面遮挡、分离与装回、背景同步和二维降级。
+[手机天气演示](https://yamiyang.github.io/muser/?lang=zh&demo=phone)仍可独立打开。选中黄山的 22 时，手机内外的风景一起入夜。点「分离屏幕」后，仍能操作天气应用。天气采用演示数据。
 
 ## [Muser 2D](https://yamiyang.github.io/muser/?lang=zh#/2d)
 

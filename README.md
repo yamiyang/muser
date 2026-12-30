@@ -4,7 +4,7 @@
 
 ## A data-driven UI framework
 
-**Muser** brings [Canvas 2D](https://yamiyang.github.io/muser/?lang=en#/2d) and WebGL into one TypeScript component tree. [Detach the phone screen](https://yamiyang.github.io/muser/?lang=en) and switch cities. The app remembers the city and time when you reattach it.
+**Muser** brings [Canvas 2D](https://yamiyang.github.io/muser/?lang=en#/2d) and WebGL into one TypeScript component tree. Press play on the [Muser Classic](https://yamiyang.github.io/muser/?lang=en), expand its display and change scenes. The animation keeps playing as you slide the screen back into the computer.
 
 - **Draw your own controls.** Make a waveform the slider or let a fingertip pick a color directly from a spectrum.
 - **Reuse what you paint.** Move a component using its cached image. When data changes, repaint the layers that read it.

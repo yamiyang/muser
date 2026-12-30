@@ -6,13 +6,13 @@ Every visible site element is painted on canvas. The HTML shell owns scrolling a
 
 ## A data-driven UI framework
 
-The [homepage](https://yamiyang.github.io/muser/?lang=en) opens with the full 3D phone on a cobalt background. Tap the sky or slide along the hourly forecast. Choose Huangshan at 22:00 to watch night fall inside and outside the phone. The forecast uses sample data. Drag the phone to rotate it, or try **Flip** and **Detach** without scrolling. The app still works beside the phone.
+The [homepage](https://yamiyang.github.io/muser/?lang=en) runs **Pixel Studio** on a 3D computer called Muser Classic. Press play to make the little computer wave. Switch to a sailboat on the Li River or a rocket in orbit. Drag the slider to change speed, or tap the gauge to reset it. Drag the case to rotate it. Choose **Expand** for a larger display and **Reattach** to put it back without interrupting playback.
 
-The [phone](../packages/muser-three/example/phone.js) binds a [weather component](../packages/muser-three/example/phone-app.js) to a mesh with `ThreeStage.panel`. The [input layer](src/phone.ts) uses `pickPanel` to map a hit on the visible surface back to the 2D component. Detaching moves the same mesh. Rotating the device reuses the texture. A change of place or time updates both the forecast and the [poster](src/panorama.ts).
+The [computer](../packages/muser-three/example/classic.js) uses `ThreeStage.panel` to bind a [Canvas app](../packages/muser-three/example/classic-app.js) to the [curved glass](../packages/muser-three/example/classic-model.js). The [input layer](src/showcase.ts) uses `pickPanel` to map hits on that surface back to the controls. The rear case blocks clicks. Turning the computer reuses the display texture. Playing an animation reuses the window and control layer.
 
-Choosing a location slides the next landscape into view. Changing the hour fades the light. The temperature and selection move over 280 ms, starting from the visible frame if you change direction. A Muser child caches the landscape throughout the transition. Reduced motion switches straight to the new forecast.
+Without WebGL 2, the same player runs inside a 2D case. [Browser tests](verify-classic.mjs) cover mouse and touch input, curved glass, rear occlusion, paused playback and the 2D fallback.
 
-Without WebGL 2, the same Canvas app accepts place and time changes in 2D. [Browser tests](verify-phone.mjs) cover touch and mouse input, rear occlusion, detaching and reattaching the screen, scenery updates and the 2D fallback.
+The [weather phone demo](https://yamiyang.github.io/muser/?lang=en&demo=phone) remains available separately. Choose Huangshan at 22:00 to watch night fall inside and outside the phone. Detach the display and the app keeps working. The forecast uses sample data.
 
 ## [Muser 2D](https://yamiyang.github.io/muser/?lang=en#/2d)
 

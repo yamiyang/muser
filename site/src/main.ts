@@ -1,7 +1,7 @@
 import { canvasIntro } from './canvas-intro';
 import { poster } from './gallery';
-import { Panorama } from './panorama';
-import { PhoneDemo } from './phone';
+import { Panorama, StudioFloor } from './panorama';
+import { Showcase } from './showcase';
 import { ReactPreview } from './react';
 import { typography } from './typography';
 import { ParticleField } from './particles';
@@ -166,7 +166,7 @@ let reactPreview: ReactPreview | undefined;
 let tutorial: Tutorial | undefined;
 function readRoute() {
   strip.reset();
-  phone.destroy();
+  showcase.destroy();
   pageLength = 0;
   sculptureLayer.clear();
   localPreview = false;
@@ -427,7 +427,7 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
   });
   return renderer;
 }
-const phone = new PhoneDemo(
+const showcase = new Showcase(
   canvas,
   request,
   (y) => strip.localY(y),
@@ -450,8 +450,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     ? homeSummary
     : t('一棵组件树，连接 Canvas 与 WebGL。', 'Canvas and WebGL in one component tree.');
   const copy = g.layout(summary, span, body * 1.44, body, 400);
-  // Centre the complete text and action group in the visible viewport, even
-  // when the bottom of the device extends past it or a translation wraps.
+  // Centre the complete text and action group, even when a translation wraps.
   const bh = narrow ? 40 : 51;
   const headline = height + (narrow ? 18 : fs) + fs / 2;
   const paragraph = headline + fs * 0.85 + body * 0.65;
@@ -466,10 +465,10 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const area = Math.round(Math.max(315, viewport - (posterTop - origin)));
   const end = posterTop + area + (narrow ? 16 : 33);
   if (!g.visible(y, end - y)) {
-    phone.hide();
+    showcase.hide();
     return end;
   }
-  const { city, time } = phone.prepare(site.PR * (narrow ? 1 : 1.45));
+  const weather = showcase.prepare(site.PR * (narrow ? 1 : 1.45));
   if (g.visible(top, (narrow ? by + bh : posterTop + area) - top)) {
     // Fit the ink bounds, not the em box. The outside stems align with the columns.
     c.save();
@@ -519,8 +518,9 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       if (span > 380) g.text('Canvas 2D  +  WebGL', x + span, footer, 13, p.body, 500, 'right', mono);
     }
   }
-  draw(Panorama, 'panorama', { city, time }, right, posterTop, artW, area);
-  phone.paint(g, right, posterTop, artW, area, narrow);
+  if (weather) draw(Panorama, 'panorama', weather, right, posterTop, artW, area);
+  else draw(StudioFloor, 'studio-floor', {}, right, posterTop, artW, area);
+  showcase.paint(g, right, posterTop, artW, area, narrow);
   return end;
 }
 
@@ -2033,7 +2033,7 @@ canvas.addEventListener('mousemove', (e) => {
   if ((route === 'home' || route === '2d') && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
     fanTarget = insideArt(mouse.x, mouse.y) ? ((mouse.x - artBounds.x) / artBounds.w) * 2 - 1 : 0;
   }
-  const surface = a?.cursor ?? phone.cursor(mouse.x, mouse.y);
+  const surface = a?.cursor ?? showcase.cursor(mouse.x, mouse.y);
   const target = surface ? undefined : pickAt(site, mouse.x, strip.localY(mouse.y))?.target;
   canvas.style.cursor =
     surface ??
@@ -2146,12 +2146,15 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('pagehide', () => {
   finishOpening();
-  phone.destroy();
+  showcase.destroy();
   sculptureLayer.clear();
   if (lab.mode) lab.close(true);
 });
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) request();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) showcase.pause();
 });
 window.addEventListener('hashchange', readRoute);
 window.addEventListener(
@@ -2207,6 +2210,12 @@ motionPreference.addEventListener('change', () => {
     request();
   }
 });
+// Capture the first frame at the same backing size as the live touch page.
+// Changing canvas height mid-entrance can alter WebKit's edge rasterization.
+if (opening && touchScreen && W() < 920) {
+  strip.follow(W(), site.PR, Infinity);
+  site.resize(W(), strip.height);
+}
 app.render({ version: 0 });
 lab.fromURL();
 let last = 0;

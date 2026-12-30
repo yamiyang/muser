@@ -4,7 +4,7 @@
 
 ## 数据驱动的现代 UI 框架
 
-**Muser** 用一棵 TypeScript 组件树驱动 [Canvas 2D](https://yamiyang.github.io/muser/?lang=zh#/2d) 界面和 WebGL 场景。在[官网](https://yamiyang.github.io/muser/?lang=zh)拆下 3D 手机的屏幕，切换城市。装回屏幕后，刚选的城市和时段都还在。
+**Muser** 用一棵 TypeScript 组件树驱动 [Canvas 2D](https://yamiyang.github.io/muser/?lang=zh#/2d) 界面和 WebGL 场景。在[官网](https://yamiyang.github.io/muser/?lang=zh)点一下复古电脑屏幕里的播放键，再展开屏幕、切换动画。装回屏幕后，画面继续播放。
 
 - **自由绘制**　让波形本身成为滑块，让色谱直接响应指尖。
 - **按需重画**　移动组件时可以复用画面，绘制依赖的数据变化时才更新相应图层。

@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 
 const url = new URL(process.env.MUSER_SITE_URL ?? new URL('./index.html', import.meta.url));
 url.searchParams.set('lang', 'zh');
+url.searchParams.set('demo', 'phone');
 url.hash = '/';
 let browser;
 before(async () => {
@@ -147,7 +148,7 @@ async function open(t, { touch = false, flat = false, viewport, deviceScaleFacto
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (message) => {
     if (message.location().url?.endsWith('/favicon.ico')) return;
-    if (message.type() === 'error' || /Using the 2D weather view/.test(message.text()))
+    if (message.type() === 'error' || /Using the 2D display/.test(message.text()))
       errors.push(message.text());
   });
   t.after(async () => {

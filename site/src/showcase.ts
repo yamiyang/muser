@@ -2,20 +2,31 @@ import { Pen, sans } from './design';
 import { en, t } from './locale';
 
 type Pose = { yaw: number; pitch: number; roll: number; split: number };
-type State = Pose & { city: number; time: number };
+type State = Pose & { city?: number; time?: number; track?: number; playing?: boolean; level?: number };
 type Hit = { x: number; y: number; dispatch(event: Event): void };
-type Phone = {
+type Device = {
   frame: HTMLCanvasElement;
   spatial: boolean;
-  weather: { position: { city: number; time: number }; finish(): void };
+  panel: {
+    position?: { city: number; time: number };
+    controlAt?(x: number, y: number): number;
+    finish(): void;
+  };
   state: State;
   change(patch: Partial<State>): void;
   pick(x: number, y: number): Hit | undefined;
   destroy(): void;
 };
-declare function loadPhone(): { createPhone(en: boolean, ratio: number, notify: () => void): Phone };
-let api: ReturnType<typeof loadPhone> | undefined;
-const home = { split: 0, yaw: -0.29, pitch: 0.055, roll: -0.105 };
+type Factory = (en: boolean, ratio: number, notify: () => void) => Device;
+declare function loadDevices(): { createPhone: Factory; createClassic: Factory };
+let api: ReturnType<typeof loadDevices> | undefined;
+const classic = new URL(location.href).searchParams.get('demo') !== 'phone';
+const home = classic
+  ? { split: 0, yaw: -0.39, pitch: 0.2, roll: 0 }
+  : { split: 0, yaw: -0.29, pitch: 0.055, roll: -0.105 };
+const rear = classic
+  ? { ...home, yaw: Math.PI - 0.39 }
+  : { split: 0, yaw: Math.PI - 0.28, pitch: -0.06, roll: 0.085 };
 const tau = Math.PI * 2;
 const clamp = (v: number, l: number, h: number) => Math.max(l, Math.min(h, v));
 type Rect = { x: number; y: number; w: number; h: number };
@@ -28,13 +39,14 @@ type Drag = Pose & {
   start?: Hit;
   moving: boolean;
   adjust: boolean;
+  control?: number;
 };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
-export class PhoneDemo {
-  private phone?: Phone;
+export class Showcase {
+  private device?: Device;
   private ratio = 0;
-  private bounds?: Rect & { clipLeft: number };
+  private bounds?: Rect & { clipLeft: number; clipBottom: number };
   private drag?: Drag;
   private raf = 0;
   private previous?: State;
@@ -63,47 +75,53 @@ export class PhoneDemo {
       true
     );
   }
+  pause() {
+    if (this.device?.state.playing) this.device.panel.finish();
+  }
   hide() {
     this.bounds = undefined;
     this.cancel();
-    this.phone?.weather.finish();
+    this.device?.panel.finish();
     cancelAnimationFrame(this.raf);
     this.raf = 0;
   }
   destroy() {
     this.hide();
-    if (this.phone) {
-      this.previous = { ...this.phone.state, ...this.destination };
+    if (this.device) {
+      this.previous = { ...this.device.state, ...this.destination };
+      if (classic) this.previous.playing = false;
       this.destination = undefined;
-      this.phone.destroy();
-      this.phone = undefined;
+      this.device.destroy();
+      this.device = undefined;
     }
   }
   private sample(x: number, y: number) {
     const b = this.bounds;
     if (!b || this.blocked(y)) return;
     y = this.localY(y);
-    if (x < b.clipLeft || x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h) return;
-    return { hit: this.phone?.pick((x - b.x) / b.w, (y - b.y) / b.h) };
+    if (x < b.clipLeft || x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h || y >= b.clipBottom) return;
+    const hit = this.device?.pick((x - b.x) / b.w, (y - b.y) / b.h);
+    const control = hit && this.device?.panel.controlAt?.(hit.x, hit.y);
+    return { hit, control };
   }
   cursor(x: number, y: number) {
     const point = this.sample(x, y);
     if (!point) return;
     return this.drag?.moving && !this.drag.adjust
       ? 'grabbing'
-      : point.hit
+      : point.hit && point.control !== -1
       ? 'pointer'
-      : this.phone?.spatial && !this.phone.state.split
+      : this.device?.spatial && !this.device.state.split
       ? 'grab'
       : 'default';
   }
   private down = (e: PointerEvent) => {
     this.suppressClick = false;
-    if (!this.phone || !this.bounds || e.button !== 0 || !e.isPrimary) return;
+    if (!this.device || !this.bounds || e.button !== 0 || !e.isPrimary) return;
     const point = this.sample(e.clientX, e.clientY);
     if (!point) return;
     if (this.raf) return;
-    const { yaw, pitch, roll, split } = this.phone.state;
+    const { yaw, pitch, roll, split } = this.device.state;
     this.drag = {
       id: e.pointerId,
       x: e.clientX,
@@ -116,14 +134,15 @@ export class PhoneDemo {
       split,
       start: point.hit,
       moving: false,
-      adjust: !!point.hit && point.hit.y >= 595 && point.hit.y < 715,
+      control: point.control,
+      adjust: classic ? point.control === 4 : !!point.hit && point.hit.y >= 595 && point.hit.y < 715,
     };
-    if (point.hit && point.hit.y >= 591) point.hit.dispatch(new MouseEvent('mousedown'));
+    if (point.hit && (classic || point.hit.y >= 591)) point.hit.dispatch(new MouseEvent('mousedown'));
     this.canvas.setPointerCapture(e.pointerId);
   };
   private move = (e: PointerEvent) => {
     const d = this.drag,
-      p = this.phone;
+      p = this.device;
     if (!d || !p || !this.bounds || e.pointerId !== d.id) return;
     if (this.blocked(e.clientY)) {
       this.cancel();
@@ -133,13 +152,14 @@ export class PhoneDemo {
       dy = e.clientY - d.y;
     if (!d.moving && Math.hypot(dx, dy) < 5) return;
     if (!d.moving && e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) return;
-    if (!d.moving && d.start && d.start.y >= 591) {
+    if (!d.moving && d.start && (classic ? !d.adjust : d.start.y >= 591)) {
       d.start.dispatch(new MouseEvent('mouseup'));
     }
     d.moving = this.suppressClick = true;
     if (d.adjust) {
       const hit = this.sample(e.clientX, e.clientY)?.hit;
-      if (hit && hit.y >= 595 && hit.y < 715) hit.dispatch(new MouseEvent('click'));
+      if (hit && classic) hit.dispatch(new MouseEvent('mousemove'));
+      else if (hit && hit.y >= 595 && hit.y < 715) hit.dispatch(new MouseEvent('click'));
     } else if (p.spatial && !d.split) {
       p.change({
         yaw: d.yaw + (dx * 5.6) / d.w,
@@ -150,38 +170,38 @@ export class PhoneDemo {
   };
   private up = (e: PointerEvent) => {
     const d = this.drag,
-      p = this.phone;
+      p = this.device;
     if (!d || !p || e.pointerId !== d.id) return;
     this.cancel();
     if (this.blocked(e.clientY)) return;
     if (!d.moving) {
-      const hit = this.sample(e.clientX, e.clientY)?.hit;
-      if (hit && d.start) {
+      const point = this.sample(e.clientX, e.clientY);
+      const hit = point?.hit;
+      if (hit && d.start && point?.control === d.control) {
         hit.dispatch(new MouseEvent('click'));
       } else if (Math.cos(p.state.yaw) < 0) this.turn(home);
     } else if (!d.split && !d.adjust && Math.abs(Math.cos(p.state.yaw)) < 0.32) {
-      this.turn(
-        Math.cos(p.state.yaw) < 0 ? { split: 0, yaw: Math.PI - 0.28, pitch: -0.06, roll: 0.085 } : home
-      );
+      this.turn(Math.cos(p.state.yaw) < 0 ? rear : home);
     }
   };
   private cancel = (e?: PointerEvent) => {
     if (e && e.pointerId !== this.drag?.id) return;
     const d = this.drag;
     this.drag = undefined;
-    if (d && !d.moving && d.start && d.start.y >= 591) d.start.dispatch(new MouseEvent('mouseup'));
+    if (d?.start && (classic ? !d.moving || d.adjust : !d.moving && d.start.y >= 591))
+      d.start.dispatch(new MouseEvent('mouseup'));
     if (d && this.canvas.hasPointerCapture(d.id)) this.canvas.releasePointerCapture(d.id);
   };
   private turn(to: Pose) {
-    const p = this.phone;
-    if (!p || !p.spatial) return;
+    const p = this.device;
+    if (!p || (!p.spatial && !classic)) return;
     cancelAnimationFrame(this.raf);
     this.destination = to;
     const start = performance.now();
     const { yaw, pitch, roll, split } = p.state;
     const delta = to.yaw - yaw - tau * Math.round((to.yaw - yaw) / tau);
     const frame = (now: number) => {
-      if (this.phone !== p) return;
+      if (this.device !== p) return;
       const duration = split === to.split ? 395 : 450;
       const f = reduce.matches ? 1 : clamp((now - start) / duration, 0, 1);
       const k = 1 - (1 - f) ** 3 * (1 + 2 * f);
@@ -197,47 +217,71 @@ export class PhoneDemo {
     frame(start);
   }
   prepare(dpr: number) {
-    if (this.phone && dpr !== this.ratio) this.destroy();
-    if (!this.phone) {
-      api ??= loadPhone();
+    if (this.device && dpr !== this.ratio) this.destroy();
+    if (!this.device) {
+      api ??= loadDevices();
       this.ratio = dpr;
-      this.phone = api.createPhone(en, dpr, this.render);
-      if (this.previous) this.phone.change(this.previous);
+      this.device = (classic ? api.createClassic : api.createPhone)(en, dpr, this.render);
+      if (this.previous) this.device.change(this.previous);
     }
-    // Complete interrupted turns on re-entry. Invisible phones never tick.
+    // Complete interrupted turns on re-entry. Hidden scenes never tick.
     if (this.destination && !this.raf) {
-      this.phone.change(this.destination);
+      this.device.change(this.destination);
       this.destination = undefined;
     }
-    return this.phone.weather.position;
+    return this.device.panel.position;
   }
   paint(g: Pen, x: number, y: number, w: number, h: number, stacked: boolean) {
-    const p = this.phone!;
+    const p = this.device!;
     const cx = x + w / 2;
     const row = y + h - (stacked ? 36 : h < 740 ? 39 : 54);
     // The navigation and the two actions have fixed touch targets. Fit the
-    // phone in the remaining space, accounting for its transparent 3D frame.
+    // device in the remaining space, accounting for its transparent 3D frame.
     const top = y + (stacked ? 10 : 79);
     const bottom = row - 33;
     const cy = (top + bottom) / 2;
-    const full = Math.min((bottom - top) / 0.91, w * 1.74);
-    const pair = Math.min(full, w * 1.22);
+    const full = classic
+      ? Math.min((bottom - top) / 0.87, w * 1.155)
+      : Math.min((bottom - top) / 0.91, w * 1.74);
+    const pair = classic ? Math.min((bottom - top) / 0.72, w * 1.02) : Math.min(full, w * 1.22);
     const height = full + (pair - full) * p.state.split;
-    const width = (height * 490) / 620;
-    const b = (this.bounds = { clipLeft: x, x: cx - width / 2, y: cy - height / 2, w: width, h: height });
+    const width = classic ? height : (height * 490) / 620;
+    const face = classic && p.spatial ? 1 - p.state.split : 0;
+    const b = (this.bounds = {
+      clipLeft: x,
+      clipBottom: row - 22,
+      x: cx - width / 2 + width * 0.014 * face,
+      y: cy - height / 2 - height * 0.024 * face,
+      w: width,
+      h: height,
+    });
 
+    if (b.y + b.h < this.localY(0)) this.pause();
     g.c.save();
     g.c.beginPath();
     g.c.rect(x, y, w, h);
     g.c.clip();
-    g.c.shadowColor = '#06143b31';
+    if (classic && p.state.split < 1) {
+      const c = g.c;
+      c.save();
+      c.globalAlpha = 1 - p.state.split;
+      c.translate(cx, cy + height * 0.345);
+      c.scale(width * 0.435, height * 0.095);
+      const shade = c.createRadialGradient(0, 0, 0.3, 0, 0, 1);
+      shade.addColorStop(0, '#040c66ac');
+      shade.addColorStop(1, '#040c6600');
+      c.fillStyle = shade;
+      c.fillRect(-1, -1, 2, 2);
+      c.restore();
+    }
+    g.c.shadowColor = classic ? '#04105066' : '#06143b31';
     g.c.shadowOffsetX = height * 0.013 * g.c.getTransform().a;
     g.c.shadowOffsetY = height * 0.022 * g.c.getTransform().a;
     g.c.shadowBlur = height * 0.03 * g.c.getTransform().a;
     g.c.drawImage(p.frame, b.x, b.y, b.w, b.h);
     g.c.restore();
-    g.record?.({ ...b, label: 'ThreeStage / WeatherApp' });
-    if (!p.spatial) {
+    g.record?.({ ...b, label: classic ? 'ThreeStage / ClassicApp' : 'ThreeStage / WeatherApp' });
+    if (!p.spatial && !classic) {
       const hint = t('轻触屏幕，切换地点与时段', 'Tap the screen to explore the forecast');
       const size = Math.min(w - 16, g.width(hint, 13, 500) + 32);
       g.surface(cx - size / 2, row - 18, size, 36, 18, g.p.surface, g.p.line);
@@ -274,6 +318,7 @@ export class PhoneDemo {
     };
     if (split) {
       button(cx, t('装回屏幕', 'Reattach'), true, () => this.turn(home));
+      if (classic) return;
       const labelY = cy + height * 0.427;
       for (const dx of [-1, 1]) g.box(cx + dx * width * 0.242 - 41, labelY - 11, 82, 22, 0, '#101010');
       g.text('Canvas 2D', cx - width * 0.242, labelY, 12, '#fff', 580, 'center');
@@ -281,10 +326,16 @@ export class PhoneDemo {
     } else if (back) {
       button(cx, t('回到正面', 'Front'), false, () => this.turn(home));
     } else {
-      button(cx - 62, t('分离屏幕', 'Detach'), true, () => this.turn({ ...home, split: 1 }));
-      button(cx + 62, t('翻转手机', 'Flip'), false, () =>
-        this.turn({ split: 0, yaw: Math.PI - 0.28, pitch: -0.06, roll: 0.085 })
+      button(
+        cx - (p.spatial ? 62 : 0),
+        classic ? t('展开屏幕', 'Expand') : t('分离屏幕', 'Detach'),
+        true,
+        () => this.turn({ ...home, split: 1 })
       );
+      if (p.spatial)
+        button(cx + 62, classic ? t('查看背面', 'Rotate') : t('翻转手机', 'Flip'), false, () =>
+          this.turn(rear)
+        );
     }
   }
 }
