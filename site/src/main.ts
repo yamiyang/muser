@@ -413,25 +413,41 @@ const phone = new PhoneDemo(
 );
 function intro(g: Pen, x: number, y: number, w: number) {
   const { p, c } = g;
-  const narrow = w < 745;
+  const narrow = w < 690;
   const gap = narrow ? 14 : 24;
   const unit = (w + gap) / 12;
   const span = narrow ? w : unit * 5 - gap;
   const right = narrow ? x : x + 5 * unit;
   const artW = narrow ? w : 7 * unit - gap;
-  const top = y + (narrow ? 15 : 27);
   const area = narrow ? Math.min(532, Math.max(356, w * 1.245)) : Math.min(647, Math.max(502, w * 0.54));
   const height = narrow ? Math.min(124, w * 0.288) : Math.min(142, span * 0.274);
-  const point = top + height;
-  const by = point + (narrow ? 101 : area * 0.506);
-  const posterTop = narrow ? by + 58 : top;
+  const markWidth = narrow ? Math.min(span, height * 3.5) : span - unit * 0.18;
+  const fs = narrow ? Math.min(30, Math.max(22, span / 19)) : Math.min(43, span / 10.8);
+  const description = narrow || (!en && span < 408)
+    ? t('用同一套组件构建 2D 界面和 3D 场景。', 'One component model for 2D and 3D.')
+    : t(
+        '一棵组件树，驱动 Canvas 界面与 Three.js 场景。',
+        'Build Canvas interfaces and Three.js scenes with the same TypeScript components.'
+      );
+  const body = narrow ? Math.min(16, Math.max(14, span / 35)) : Math.min(18, span / 22);
+  const copy = g.layout(description, span, body * 1.44, body, 400);
+  // Centre the complete text and action group on the visible print, excluding
+  // the controls below it. A wrapped translation grows evenly in both directions.
+  const bh = narrow ? 40 : 51;
+  const headline = height + (narrow ? 23 : fs) + fs / 2;
+  const paragraph = headline + fs * 0.85 + body * 0.65;
+  const buttons = paragraph + copy.height - copy.lineHeight / 2 + (narrow ? 24 : fs);
+  const group = buttons + bh;
+  const top = y + (narrow ? 38 : 27 + Math.round((area - 53 - group) / 2));
+  const by = top + buttons;
+  const posterTop = narrow ? by + bh + 24 : y + 27;
   const end = posterTop + area + (narrow ? 16 : 33);
   if (!g.visible(y, end - y)) {
     phone.hide();
     return end;
   }
   const { city, time } = phone.prepare(site.PR);
-  if (g.visible(top, by - top + 76)) {
+  if (g.visible(top, (narrow ? by + bh : posterTop + area) - top)) {
     // Fit the ink bounds, not the em box. The outside stems align with the columns.
     c.save();
     c.textAlign = 'left';
@@ -443,30 +459,19 @@ function intro(g: Pen, x: number, y: number, w: number) {
     const ink = measure.actualBoundingBoxRight + measure.actualBoundingBoxLeft;
     const cap = measure.actualBoundingBoxAscent;
     c.translate(x, top);
-    c.scale((span - (narrow ? 0 : unit * 0.18)) / ink, height / cap);
+    c.scale(markWidth / ink, height / cap);
     c.fillStyle = p.ink;
     c.fillText('Muser', measure.actualBoundingBoxLeft, cap);
     c.restore();
-    g.record?.({ x, y: top, w: span, h: height, label: 'Muser' });
-    const fs = narrow ? Math.min(22, span / 12.5) : Math.min(43, span / 10.8);
-    const caption = point + (narrow ? 33 : area * 0.21);
-    g.heading(t('从画布到三维空间', 'From Canvas to 3D'), x, caption, span, fs);
-    const description = narrow
-      ? t('用同一套组件构建 2D 界面和 3D 场景。', 'One component model for 2D and 3D.')
-      : t(
-          '一棵组件树，驱动 Canvas 界面与 Three.js 场景。',
-          'Build Canvas interfaces and Three.js scenes with the same TypeScript components.'
-        );
-    const body = narrow ? Math.min(14, span / 20) : Math.min(18, span / 22);
-    const copy = g.layout(description, span, body * 1.44, body, 400);
-    copy.lines.forEach((line, i) =>
-      g.text(line.text, x, caption + fs * 0.85 + body * 0.65 + i * body * 1.44, body, p.body, 400)
+    g.record?.({ x, y: top, w: markWidth, h: height, label: 'Muser' });
+    g.heading(t('从画布到三维空间', 'From Canvas to 3D'), x, top + headline, span, fs);
+    copy.lines.forEach((line) =>
+      g.text(line.text, x, top + paragraph + line.y, body, p.body, 400)
     );
     const first = t('互动教程', span < 330 ? 'Tutorial' : 'Start building'),
       second = t('浏览组件', span < 304 ? 'Controls' : 'Components');
     const scale = narrow || span < 355 ? 14 : 16;
     const bw = narrow ? Math.min(148, span * 0.476) : Math.min(span * 0.49, en ? 195 : 171);
-    const bh = narrow ? 40 : 51;
     const hot = g.action(x, by, bw, bh, first, () => go('docs/start'));
     const fg = g.face(x, by, bw, bh, first, hot, 'primary');
     g.text(first, x + bw / 2 - 13, by + bh * 0.5, scale, fg, 570, 'center');

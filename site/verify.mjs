@@ -396,7 +396,11 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     window.faces = {};
     const fill = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-      if (this.canvas.id === 'site') window.faces[text] = this.font;
+      if (this.canvas.id === 'site') {
+        window.faces[text] = this.font;
+        if (text === 'Muser') window.markTop = this.getTransform().f;
+        if (text === '互动教程' || text === 'Start building') window.actionCenter = args[1];
+      }
       return fill.call(this, text, ...args);
     };
   });
@@ -406,7 +410,16 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
   ]) {
     await p.goto(url + '?lang=' + lang + '#/');
     await painted(p, section);
-    const faces = await p.evaluate(() => window.faces);
+    const { faces, markTop, actionCenter } = await p.evaluate(() => ({
+      faces: window.faces,
+      markTop: window.markTop,
+      actionCenter: window.actionCenter,
+    }));
+    // On the 1360px desktop, the print spans y=105…689. Compare the top
+    // and bottom margins even when the translated copy needs another line.
+    const above = markTop - 105;
+    const below = 689 - actionCenter - 25.5;
+    assert.ok(above > 80 && Math.abs(above - below) < 2, JSON.stringify({ lang, above, below }));
     assert.match(faces.Muser, /italic.*Georgia/i);
     for (const name of [title, section]) assert.match(faces[name], /sans-serif$/i);
     assert.deepEqual(Object.keys(faces).filter((s) => /Georgia/i.test(faces[s])), ['Muser']);
@@ -901,7 +914,7 @@ async function ink(p, x, y, w, h) {
 
 // Isolate the fitted Latin wordmark. Its ink bounds are fixed even when the
 // browser substitutes fonts for the localized copy below it.
-const wordmark = { x: 84, y: 98, width: 480, height: 151 };
+const wordmark = { x: 84, y: 198, width: 480, height: 166 };
 const readWordmark = (p) => ink(p, wordmark.x, wordmark.y, wordmark.width, wordmark.height);
 function assertWordmark({ black, white }) {
   assert.ok(black > 9000 && white > 16000, JSON.stringify({ black, white }));
@@ -971,14 +984,14 @@ test('Portrait entrance can be interrupted with the first tap or keystroke', asy
   assert.ok((await ink(p, 0, 66, 375, 735)).black < 30);
   await p.keyboard.press('Escape');
   await settle(p);
-  assert.ok((await ink(p, 20, 75, 335, 112)).black > 4500);
+  assert.ok((await ink(p, 20, 98, 335, 112)).black > 4500);
 });
 
 test('Reduced motion keeps the first frame and heading static', async (t) => {
   const p = await open(t, 'home');
   const title = await readWordmark(p);
   assertWordmark(title);
-  await p.mouse.move(220, 190);
+  await p.mouse.move(220, 285);
   await settle(p);
   assert.deepEqual(await readWordmark(p), title);
 });
