@@ -3,34 +3,16 @@ import { createRoot as domRoot } from 'react-dom/client';
 import { createRoot as canvasRoot, Text, View, type Frame } from 'muser-react';
 import { createWorker } from 'virtual:muser-worker';
 import { createNativeGrid, raceTile } from './NativeGrid';
+import { grids, labelStyle, type Size } from './GridSpec';
 import './compare.css';
 
 const query = new URL(location.href).searchParams;
 const en = query.get('lang') !== 'zh';
 const t = (zh: string, english: string) => (en ? english : zh);
 const sizes = [240, 2400] as const;
-type Size = (typeof sizes)[number];
 const loads = { 240: [1, 24, 240], 2400: [1, 24, 240, 2400] };
 const initialSize = query.get('size') === '2400' ? 2400 : 240;
 const requestedLoad = Number(query.get('load'));
-function gridSpec(cols: number, rows: number) {
-  const width = cols * 30,
-    height = rows * 26;
-  const rowStyle = { width, height: 26, flexDirection: 'row' as const };
-  const domStyle = { ...rowStyle, display: 'flex' };
-  const boardStyle = { aspectRatio: width + ' / ' + height };
-  return { cols, rows, width, height, rowStyle, domStyle, boardStyle };
-}
-const grids = { 240: gridSpec(20, 12), 2400: gridSpec(60, 40) };
-const labelStyle = {
-  width: 28,
-  height: 24,
-  marginRight: 2,
-  borderRadius: 3,
-  fontSize: 12,
-  fontFamily: 'monospace',
-  textAlign: 'center' as const,
-};
 
 type TileProps = { dom: boolean; size: Size; index: number; version: number };
 const Tile = memo(function Tile({ dom, size, index, version }: TileProps) {
@@ -58,9 +40,20 @@ function Grid({ dom, size, values, commit }: GridProps) {
   ));
 }
 
-type Settings = { cache: boolean; worker: boolean; direct: boolean; size: Size; load: number };
+type Settings = {
+  cache: boolean;
+  worker: boolean;
+  direct: boolean;
+  size: Size;
+  load: number;
+  resetAt?: number;
+};
+type Renderer = 'dom' | 'canvas' | 'pure';
+type Mount = { wait: number; duration: number };
 type Stats = {
   step: number;
+  mount: Partial<Record<Renderer, Mount>>;
+  firstFrame?: number;
   dom: number[];
   canvas: number[];
   pure: number[];
@@ -68,7 +61,23 @@ type Stats = {
   pureFrame?: ReturnType<ReturnType<typeof createNativeGrid>['render']>;
   error?: boolean;
 };
-const empty = (): Stats => ({ step: 0, dom: [], canvas: [], pure: [] });
+const empty = (): Stats => ({ step: 0, mount: {}, dom: [], canvas: [], pure: [] });
+
+// Yield through a rendering opportunity before releasing the first update.
+// The posted task cannot observe GPU completion or physical presentation.
+function afterFrame() {
+  return new Promise<number>((resolve) => {
+    requestAnimationFrame(() => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        resolve(performance.now());
+        channel.port1.close();
+        channel.port2.close();
+      };
+      channel.port2.postMessage(null);
+    });
+  });
+}
 
 // Rotate the first renderer each step and use exactly the same values for all three.
 // Do not start another step until every renderer has completed the previous one.
@@ -131,38 +140,55 @@ function session(
     onFrame: (frame) => resolveCanvas(frame),
     onError: fail,
   });
+  let firstStart = 0;
+  function begin(key: Renderer) {
+    if (ready) return performance.now();
+    const start = performance.mark('race:' + key + ':start').startTime;
+    if (key === 'dom') firstStart = start;
+    return start;
+  }
+  function finish(key: Renderer, start: number) {
+    if (ready || !live) return performance.now() - start;
+    const duration = performance.mark('race:' + key + ':commit').startTime - start;
+    history.mount[key] = { wait: start - firstStart, duration };
+    return duration;
+  }
   function sendDOM() {
     return new Promise<number>((done) => {
       const commit = () => {
         // Flush any pending style and layout work before ending the DOM sample.
         elements.getBoundingClientRect();
-        done(performance.now() - start);
+        done(finish('dom', start));
       };
-      const start = performance.now();
+      const start = begin('dom');
       native.render(<Grid dom size={size} values={values} commit={commit} />);
     });
   }
   function sendCanvas() {
     return new Promise<number>((done) => {
       resolveCanvas = (frame) => {
-        const ms = performance.now() - start;
+        const ms = finish('canvas', start);
         history.frame = frame;
         done(ms);
       };
-      const start = performance.now();
+      const start = begin('canvas');
       muser.render(<Grid dom={false} size={size} values={values} />);
     });
   }
   function sendPure() {
-    const start = performance.now();
+    const start = begin('pure');
     history.pureFrame = pure.render(values);
-    return performance.now() - start;
+    return finish('pure', start);
   }
   const renderers = [
     ['dom', sendDOM],
     ['canvas', sendCanvas],
     ['pure', sendPure],
   ] as const;
+  for (const [key] of renderers) {
+    performance.clearMarks('race:' + key + ':start');
+    performance.clearMarks('race:' + key + ':commit');
+  }
   function publish() {
     lastReport = performance.now();
     report({
@@ -200,6 +226,11 @@ function session(
           samples.push(elapsed);
           if (samples.length > 120) samples.shift();
         }
+      }
+      if (initial) {
+        const time = await afterFrame();
+        if (!live) return;
+        history.firstFrame = time - (conf.resetAt ?? 0);
       }
     } catch (error) {
       console.error(error);
@@ -245,6 +276,19 @@ function percentile(samples: number[], p: number) {
   const sorted = samples.slice().sort((a, b) => a - b);
   return sorted[Math.ceil(sorted.length * p) - 1] ?? 0;
 }
+function FirstCommit({ id, mount }: { id: string; mount?: Mount }) {
+  return (
+    <div className="first-commit">
+      <span>
+        {t('首次提交', 'First commit')}{' '}
+        <b id={'race-' + id + '-mount'}>{mount?.duration.toFixed(2) ?? '–'}</b> ms
+      </span>
+      <span>
+        {t('排队等待', 'Queue wait')} <b id={'race-' + id + '-wait'}>{mount?.wait.toFixed(2) ?? '–'}</b> ms
+      </span>
+    </div>
+  );
+}
 function Latency({ samples, limit, id }: { samples: number[]; limit: number; id: string }) {
   const stat = (p: number) => (samples.length ? percentile(samples, p).toFixed(2) : '–');
   const path = samples
@@ -255,7 +299,7 @@ function Latency({ samples, limit, id }: { samples: number[]; limit: number; id:
   return (
     <div className="readout">
       <div>
-        <small>{t('中位数', 'Median')}</small>
+        <small>{t('更新中位数', 'Update median')}</small>
         <b id={'race-' + id + '-ms'}>
           {stat(0.5)} <em>ms</em>
         </b>
@@ -320,7 +364,7 @@ export default function Compare() {
     percentile(stats.pure, 0.95) * 1.3
   );
   function change(patch: Partial<Settings>) {
-    const next = { ...options, ...patch };
+    const next = { ...options, ...patch, resetAt: performance.now() };
     if (patch.size || patch.load) {
       // Keep the same edit count across grid sizes where possible.
       next.load = Math.min(next.load, next.size);
@@ -456,6 +500,7 @@ export default function Compare() {
           <div className="board" role="img" aria-label={t('原生 DOM 数字矩阵', 'DOM tile grid')}>
             <div ref={domHost} style={boardStyle} />
           </div>
+          <FirstCommit id="dom" mount={stats.mount.dom} />
           <Latency samples={stats.dom} limit={limit} id="dom" />
           <div className="note">
             {t('每步更新', 'Changed per step')}{' '}
@@ -481,6 +526,7 @@ export default function Compare() {
           <div className="board" role="img" aria-label={t('Muser 数字矩阵', 'Muser tile grid')}>
             <div ref={canvasHost} style={boardStyle} />
           </div>
+          <FirstCommit id="muser" mount={stats.mount.canvas} />
           <Latency samples={stats.canvas} limit={limit} id="muser" />
           <div className="note">
             {t('重绘', 'Painted')} <b id="race-painted">{frame?.paints ?? '–'}</b> · {t('复用', 'Reused')}{' '}
@@ -495,6 +541,7 @@ export default function Compare() {
           <div className="board" role="img" aria-label={t('纯 Muser 数字矩阵', 'Pure Muser tile grid')}>
             <div ref={pureHost} style={boardStyle} />
           </div>
+          <FirstCommit id="pure" mount={stats.mount.pure} />
           <Latency samples={stats.pure} limit={limit} id="pure" />
           <div className="note">
             {t('重绘', 'Painted')} <b id="race-pure-painted">{pureFrame?.paints ?? '–'}</b> ·{' '}
@@ -507,6 +554,12 @@ export default function Compare() {
         </article>
       </div>
       <div className="summary">
+        <div id="race-first-frame">
+          {options.resetAt === undefined
+            ? t('打开页面至三图首帧（估计）', 'Page load to all grids (est.)')
+            : t('重置至三图首帧（估计）', 'Reset to all grids (est.)')}{' '}
+          <b>{stats.firstFrame?.toFixed(2) ?? '–'}</b> ms
+        </div>
         <div>
           <b id="race-count">{stats.step}</b>{' '}
           {t('步完成', stats.step === 1 ? 'step completed' : 'steps completed')}
@@ -519,7 +572,13 @@ export default function Compare() {
       </div>
       <p className="help">
         {t(
-          '三方轮流先渲染，分别计时。React DOM 计到布局读取完成，React + Muser 计到画布更新完成，启用 Worker 时包含消息往返。纯 Muser 记录同步渲染耗时。',
+          '首次按 React DOM → React + Muser → 纯 Muser 顺序渲染。排队等待从第一张网格开始算，首次提交只计本图从渲染调用到提交的时间。三图首帧估计取最后一次提交后浏览器有机会绘制的时间，实际显示可能更晚。',
+          'Initial order is React DOM → React + Muser → Pure Muser. Queue wait starts with the first grid. Each first commit measures its own render call through commit. The estimate includes a rendering opportunity after all three commits. Actual display can be later.'
+        )}
+      </p>
+      <p className="help">
+        {t(
+          '更新时三方轮流先渲染，分别计时。React DOM 计到布局读取完成，React + Muser 计到画布更新完成，启用 Worker 时包含消息往返。纯 Muser 记录同步渲染耗时。',
           'The starting renderer rotates each step. React DOM timing ends after layout is read. React + Muser includes canvas updates and the worker round trip when enabled. Pure Muser measures the synchronous render call.'
         )}
       </p>
@@ -553,8 +612,8 @@ export default function Compare() {
         </p>
         <p>
           {t(
-            '三方完成后才请求下一帧。更改配置会重新开始，首次挂载不计入样本。两种 React 实现都复用未更新的格子组件，纯 Muser 跳过 React，直接接收同一组数据。曲线显示最近 120 步，超过纵轴上限的峰值截顶。',
-            'Each frame waits for all three grids. Settings changes reset the run. Initial mount is excluded. Both React grids use memoized tiles. Pure Muser takes the same data directly. Charts show up to 120 steps and clip peaks above the shared scale.'
+            '三方完成后才请求下一帧。更改配置会重新开始，首次挂载不计入更新样本。两种 React 实现都复用未更新的格子组件，纯 Muser 跳过 React，直接接收同一组数据。曲线显示最近 120 步，超过纵轴上限的峰值截顶。',
+            'Each frame waits for all three grids. Settings changes reset the run. Update samples exclude the initial mount. Both React grids use memoized tiles. Pure Muser takes the same data directly. Charts show up to 120 steps and clip peaks above the shared scale.'
           )}
         </p>
         <p>
@@ -565,8 +624,8 @@ export default function Compare() {
         </p>
         <p>
           {t(
-            'DOM 绘制由浏览器调度。三方都不计入实际显示延迟。这里展示的响应时间不能用来推算帧率或主线程占用。需要对比主线程工作时间时，请运行独立基准。',
-            'The browser schedules DOM painting. All three measurements exclude time to display. These response times cannot predict frame rate or main-thread cost. For main-thread measurements, run the standalone benchmark.'
+            'DOM 绘制由浏览器调度。三方的提交和更新耗时都不计入实际显示延迟。这里展示的响应时间不能用来推算帧率或主线程占用。需要对比主线程工作时间时，请运行独立基准。',
+            'The browser schedules DOM painting. Commit and update timings exclude time to display. These response times cannot predict frame rate or main-thread cost. For main-thread measurements, run the standalone benchmark.'
           )}
         </p>
         <a href="https://github.com/yamiyang/muser/tree/master/examples/react/bench">

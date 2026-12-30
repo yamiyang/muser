@@ -123,6 +123,63 @@ async function counters(page, paints, directCells = 0, { cols, rows } = small) {
   assert.ok(times.every((ms) => Number.isFinite(ms) && ms >= 0));
 }
 
+test('First commits and serial waits are distinct from the rolling update samples', async (t) => {
+  const page = await open(t, { size: 2400 });
+  const read = () =>
+    page.evaluate(() => {
+      const timings = ['dom', 'muser', 'pure'].map((id) => {
+        const text = (field) => document.querySelector('#race-' + id + '-' + field).textContent;
+        return { mount: text('mount'), wait: text('wait') };
+      });
+      const marks = performance
+        .getEntriesByType('mark')
+        .filter((m) => /^race:(dom|canvas|pure):(start|commit)$/.test(m.name))
+        .map((m) => [m.name, m.startTime]);
+      return {
+        timings,
+        marks,
+        estimate: Number(document.querySelector('#race-first-frame b').textContent),
+      };
+    });
+  function verify({ marks, timings, estimate }) {
+    assert.deepEqual(
+      marks.map(([name]) => name),
+      [
+        'race:dom:start',
+        'race:dom:commit',
+        'race:canvas:start',
+        'race:canvas:commit',
+        'race:pure:start',
+        'race:pure:commit',
+      ]
+    );
+    for (let i = 0; i < timings.length; i++) {
+      const start = marks[i * 2][1],
+        end = marks[i * 2 + 1][1];
+      assert.ok(end >= start);
+      assert.ok(!i || start >= marks[i * 2 - 1][1]);
+      assert.equal(timings[i].wait, (start - marks[0][1]).toFixed(2));
+      assert.equal(timings[i].mount, (end - start).toFixed(2));
+    }
+    assert.ok(estimate + 0.005 >= marks[5][1] - marks[0][1]);
+  }
+  const first = await read();
+  verify(first);
+  assert.ok(first.estimate + 0.005 >= first.marks[5][1]);
+  assert.match(await page.locator('#race-first-frame').textContent(), /打开页面/);
+  for (const id of ['dom', 'muser', 'pure'])
+    assert.match(await page.locator('#race-' + id + '-ms').textContent(), /–/);
+  await page.locator('#race-step').click();
+  await ready(page, 1);
+  assert.deepEqual(await read(), first);
+  await page.locator('#race-reset').click();
+  await ready(page, 0);
+  const reset = await read();
+  verify(reset);
+  assert.ok(reset.marks[0][1] >= first.marks[5][1]);
+  assert.match(await page.locator('#race-first-frame').textContent(), /重置/);
+});
+
 test('React DOM, React + Muser and pure Muser agree with and without layer caching', async (t) => {
   const page = await open(t);
   const initial = await grid(page);
@@ -320,6 +377,8 @@ test('Shared links preserve the workload while changing language or grid size', 
 test('Touch controls run, pause and reset the comparison on a narrow viewport', async (t) => {
   const page = await open(t, { mobile: true, lang: 'en' });
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+  assert.match(await page.locator('#race-first-frame').textContent(), /Page load/);
+  assert.equal(await page.locator('.first-commit').count(), 3);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const initial = await grid(page);
   const play = page.locator('#race-play');

@@ -33,6 +33,20 @@ done
 
 To compare an earlier wrapper build, add `--baseline=/path/to/older/muser-react/dist/index.mjs`. Both builds must support the same React version.
 
+### First visible grid
+
+From `examples/react`, run the isolated pages in Chromium. Each navigation gets a fresh context, gzip over loopback, DPR 1 and one grid with no title or other visible content. The browser process stays open. Add `--baseline=../before.js` for a trusted native bundle saved by the arena harness below.
+
+```sh
+npm run bench:first -- --rounds=24 --out=first.json
+npm run build
+node ../../test/visual/grid-first.mjs --rounds=10 --out=visible.json --screens=frames
+```
+
+- **Independent load** uses the same two-digit labels and geometry as the live arena. The script rotates execution order. The viewport is 600 × 312 or 1,800 × 1,040. `fcpMs` is navigation to browser-reported first contentful paint. `mountMs` starts at the application entry and ends at the first commit, before the browser necessarily paints. `frameMs` waits for a rendering opportunity and FCP. Compare FCP across renderers. Browser clocks can round small differences.
+- **Shared page** mounts React DOM, React + Muser and Pure Muser in order. The UI separates queue time from each initial commit and displays one frame estimate after all three commits. Changing settings starts a new measurement. Updates are tracked separately. The page FCP can be its heading.
+- **Capture** requires the repository's visual test dependencies. It uses a 1,600 × 1,100 viewport and reduced motion to freeze the grids. The first captured frame whose full grid crop matches the final screenshot gives `visible` in milliseconds since navigation. Capture may miss a frame or affect timing. Use `--no-cast` to check the marks alone. These timings do not establish when a physical screen refreshed.
+
 ### Measure the actual arena tiles
 
 [Update 240 of 2,400](https://yamiyang.github.io/muser/react/?compare=1&lang=en&size=2400&load=240) · [Update all 2,400](https://yamiyang.github.io/muser/react/?compare=1&lang=en&size=2400&load=2400)
@@ -61,7 +75,7 @@ In the three-way viewer, the median of four runs of at least 48 steps each chang
 
 - Ordered rows and columns need only one pass to prove sibling bounds do not overlap. Irregular layouts still use overlap checks. For the React backend, try 136, 137 and 240 edits on 2,400 tiles. The former 137-edit cutoff no longer applies. An update of 240 isolated labels copies 480 images instead of 2,440. Full updates still compose whole rows.
 - [The core](../../../src/render/sprites.ts) can share a complete background and single label between private transparent leaf canvases. It still executes every painter. It checks the actual backing dimensions, colors, corner radius, text and typography. Accessing a raw canvas or adding drawing commands restores private pixels before proceeding.
-- Batches smaller than 64 direct updates skip the shared lookup. The first occurrence draws normally. The root can admit up to 1,024 repeated images and 1,048,576 backing pixels, excluding the component surfaces and any still-displayed images. A low hit rate suspends lookups for eight batches. Many repeated appearances make this particular grid a good case for sharing. Unique labels and custom context work can have quite different costs.
+- Small direct batches skip the shared lookup when every target already has its own canvas. Unmaterialized leaves can share the first occurrence. Repeatedly drawing new labels may allocate new bitmaps on each update. The root can admit up to 1,024 repeated images and 1,048,576 backing pixels, excluding the component surfaces and any still-displayed images. A low hit rate suspends lookups for eight batches. Many repeated appearances make this particular grid a good case for sharing. Unique labels and custom context work can have quite different costs.
 
 ### Reading the results
 
@@ -82,11 +96,15 @@ In the three-way viewer, the median of four runs of at least 48 steps each chang
 
 [每步更新 240 格](https://yamiyang.github.io/muser/react/?compare=1&size=2400&load=240&lang=zh) · [每步更新 2,400 格](https://yamiyang.github.io/muser/react/?compare=1&size=2400&load=2400&lang=zh)
 
+**首屏与更新分开测。** 在 `examples/react` 运行 `npm run bench:first -- --rounds=24 --out=first.json`，每次用独立浏览器上下文只画一张网格。用 `fcpMs` 比较导航到网格首次内容绘制。`mountMs` 只计应用入口到首次提交。可按下方方法保存旧版，用 `--baseline=../before.js` 加入测试。
+
+同屏页第一次依次绘制 React DOM、React + Muser 和纯 Muser。面板列出各图的排队等待、首次提交和三图完成后的首帧估计。网页 FCP 可能只代表标题。完成仓库的像素测试环境安装并构建示例后，可用上方 `grid-first.mjs` 命令采集完整网格首次出现的时间。脚本以每张网格的最终截图逐像素匹配浏览器捕获帧。采集可能漏帧或影响性能，也无法测量物理屏幕刷新。
+
 在 `examples/react` 下使用上方的 `arena.mjs` 命令。在旧版保存受信任的本地脚本，重新构建待测包后指定 `--baseline`。它调用同屏页原有的纯 Muser 组件，使用 28 × 24 圆角格和两位数字。每轮交替先跑新旧版本，预热 12 步后测 40 步，计时结束才比对整张画布。上表取八轮中位数，主线程耗时按每轮动作数取平均后再取中位数。
 
 在独立页面上，2,400 格中改 240 格和改全部格子时，纯 Muser 同步提交耗时分别下降 51.5% 和 65.1%。同屏页另测四轮，每轮至少 48 步，两档分别从 3.40 降至 1.55 ms、从 24.40 降至 8.55 ms。React + Muser 对应从 18.15 降至 16.70 ms、从 41.15 降至 41.10 ms。默认只改 1 格时两版纯 Muser 都约为 0.20 ms。播放时三方相互等待，单方提交时间无法直接换算成整页帧率。
 
-有序行列通过一次扫描判断是否相交，其他布局继续检查遮挡。密集直绘中，私有透明子层的背景和文字完全相同时可以共享位图。首次遇到的内容照常绘制，连续低命中时暂停查找。组件的状态和事件保持独立。React 适配层按传播到各祖先的贴图总数选择合成方式。可以对照 2,400 格中改 136、137 和 240 格，原先 137 格时的整行回退已经消除。改 240 格时贴图由 2,440 次降到 480 次，全量仍按整行合成。
+有序行列通过一次扫描判断是否相交，其他布局继续检查遮挡。密集直绘中，私有透明子层的背景和文字完全相同时可以共享位图。未创建私有画布的叶子从第一次出现就可复用位图。每次都绘制新标签时，分配成本可能转移到后续更新。连续低命中时暂停查找。组件的状态和事件保持独立。React 适配层按传播到各祖先的贴图总数选择合成方式。可以对照 2,400 格中改 136、137 和 240 格，原先 137 格时的整行回退已经消除。改 240 格时贴图由 2,440 次降到 480 次，全量仍按整行合成。
 
 - `dom` 是 React DOM。`react-root` 直接把 React 组件挂载到 Muser 画布，与同屏页一致。`cached` 通过 React DOM 应用里的 `<Canvas>` 挂载。`worker` 把后者交给 Worker，回退会使基准失败。`uncached` 关闭其图层缓存。
 - [纯 Muser 网格](../NativeGrid.ts)的 `pure` 默认开启直绘，`pure-composed` 仅关闭直绘，`pure-uncached` 同时关闭缓存与直绘。网格直接使用 `Element` 和 `useElement`。独立构建会检查依赖，确保没有加载 React。三组使用同一份更新逻辑，计时结束后检查 DOM 布局、文字、颜色和 Canvas 全部像素。
