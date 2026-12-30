@@ -14,7 +14,8 @@
     "example": "npm run build && node build.mjs",
     "bench:fleet": "node fleet.bench.mjs",
     "test:types": "tsc --noEmit --strict --target ES2022 --module commonjs --types three render.types.ts",
-    "test": "npm run example && npm run test:types && node --test --test-concurrency=1 test.mjs demo.test.mjs nesting.test.mjs batches.test.mjs incremental.test.mjs fleet-page.test.mjs"
+    "test": "npm run example && npm run test:types && node --test --test-concurrency=1 test.mjs demo.test.mjs nesting.test.mjs batches.test.mjs incremental.test.mjs bulk.test.mjs fleet-page.test.mjs && node bench/scenes.mjs --auditOnly",
+    "bench:scenes": "node bench/scenes.mjs"
   },
   "peerDependencies": {
     "muser": "^2.0.0-dev.0",

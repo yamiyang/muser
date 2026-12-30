@@ -38,7 +38,7 @@ export abstract class Element<P extends object = object> {
   get data() {
     return this.state;
   }
-  readonly childMap: Record<string, Element> = Object.create(null);
+  readonly childMap: Record<string, Element> = Object.setPrototypeOf({}, null);
   private declare factories?: Record<string, Factory<Values>>;
   get childs(): Record<string, Factory<Values>> {
     return (this.factories ??= new Proxy<Record<string, Factory<Values>>>(Object.create(null), {
@@ -172,6 +172,10 @@ export abstract class Element<P extends object = object> {
       }
     }
   }
+  /** @internal Retained renderers can also own children hidden by an in-flight replacement. */
+  protected childrenForDisposal(): Element[] {
+    return Object.values(this.childMap);
+  }
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
@@ -180,7 +184,7 @@ export abstract class Element<P extends object = object> {
       () => this.disconnect?.(),
       () => this.eventBus?.clear(),
       () => this.view.dispose(),
-      ...Object.values(this.childMap).map((child) => () => child.destroy()),
+      ...this.childrenForDisposal().map((child) => () => child.destroy()),
       () => this.destroyed?.(),
     ]);
   }

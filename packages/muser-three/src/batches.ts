@@ -1,4 +1,5 @@
 import {
+  Box3,
   BufferGeometry,
   DynamicDrawUsage,
   Frustum,
@@ -18,8 +19,10 @@ import {
   PerspectiveCamera,
   Scene,
   Sphere,
+  Vector3,
   WebGLRenderer,
 } from 'three';
+import { type IndexedGroup, location } from './groups';
 
 export interface DrawStats {
   readonly calls: number;
@@ -105,15 +108,77 @@ function compatible(mesh: Mesh) {
   );
 }
 
+// Many components attach a mesh without a local transform. In that
+// case its world matrix is the group matrix. Keep both public matrices
+// current even when returning from an earlier non-identity pose.
+function updateLeaf(mesh: Mesh, force: boolean) {
+  const p = mesh.position,
+    q = mesh.quaternion,
+    s = mesh.scale;
+  if (
+    mesh.parent &&
+    mesh.matrixAutoUpdate &&
+    mesh.matrixWorldAutoUpdate &&
+    !mesh.pivot &&
+    p.x === 0 &&
+    p.y === 0 &&
+    p.z === 0 &&
+    s.x === 1 &&
+    s.y === 1 &&
+    s.z === 1 &&
+    q.x === 0 &&
+    q.y === 0 &&
+    q.z === 0 &&
+    q.w === 1
+  ) {
+    mesh.matrix.identity();
+    mesh.matrixWorld.copy(mesh.parent.matrixWorld);
+    mesh.matrixWorldNeedsUpdate = false;
+  } else mesh.updateMatrixWorld(force);
+}
+
 // A slot belongs to the renderer, never to the component. Compare the final
 // packed float values so a static matrix does not turn dirty every frame.
 class Batch {
   readonly sources: Mesh[] = [];
   mesh?: InstancedMesh;
 
+  private shadow?: Float32Array;
   readonly edits: number[] = [];
+  // Pack while the source is hot. Delay mutation of the actual buffer
+  // until every subtree, including the last, has passed validation.
+  stage(slot: number, matrix: Matrix4) {
+    const data = this.mesh!.instanceMatrix.array;
+    const offset = slot * 16,
+      e = matrix.elements;
+    for (let i = 0; i < 16; i++) {
+      if (data[offset + i] === Math.fround(e[i])) continue;
+      const shadow = (this.shadow ??= new Float32Array(data.length));
+      for (let j = 0; j < 16; j++) shadow[offset + j] = e[j];
+      const spans = this.edits,
+        end = spans.length - 1;
+      if (end >= 0 && spans[end] === offset) spans[end] += 16;
+      else spans.push(offset, offset + 16);
+      return true;
+    }
+    return false;
+  }
 
-  prepare(partial = false) {
+  commit() {
+    const attr = this.mesh!.instanceMatrix;
+    let changed = 0;
+    for (let i = 0; i < this.edits.length; i += 2) {
+      const start = this.edits[i],
+        end = this.edits[i + 1];
+      attr.array.set(this.shadow!.subarray(start, end), start);
+      attr.addUpdateRange(start, end - start);
+      changed += end - start;
+    }
+    attr.needsUpdate = true;
+    return changed / 16;
+  }
+
+  prepare() {
     const n = this.sources.length;
     let mesh = this.mesh;
     let fresh = false;
@@ -125,6 +190,7 @@ class Batch {
       // Per-source clipping has already run. A cached aggregate sphere
       // would be wrong after motion, partial updates or compaction.
       mesh.frustumCulled = false;
+      this.shadow = undefined;
       fresh = true;
     }
     const attr = mesh.instanceMatrix;
@@ -132,9 +198,7 @@ class Batch {
     let changed = 0,
       start = -1,
       end = 0;
-    const length = partial ? this.edits.length : n;
-    for (let k = 0; k < length; k++) {
-      const i = partial ? this.edits[k] : k;
+    for (let i = 0; i < n; i++) {
       const matrix = this.sources[i].matrixWorld.elements;
       const offset = i * 16;
       let dirty = fresh || i >= mesh.count;
@@ -142,8 +206,6 @@ class Batch {
       if (dirty) {
         for (let j = 0; j < 16; j++) data[offset + j] = matrix[j];
         changed++;
-        // Independent writes arrive in application order, not necessarily
-        // slot order. Only coalesce adjacent increasing spans.
         if (start !== -1 && offset !== end) {
           attr.addUpdateRange(start, end - start);
           start = -1;
@@ -169,6 +231,7 @@ interface Slot {
   index: number;
   children: number;
   batch?: Batch;
+  geometry?: BufferGeometry;
   instance: number;
 }
 
@@ -201,12 +264,42 @@ export class Batches {
   private readonly projection = new Matrix4();
   private readonly previous = new Matrix4();
   private readonly scratch = new Matrix4();
+  // Reuse a world-space proof across a run of camera or object updates.
+  // Any sphere whose *current* center is inside this box also intersects
+  // the view when all six planes contain the entire box.
+  private readonly centers = new Box3();
+  private readonly point = new Vector3();
+  private covered = false;
+  private clipped = false;
+
+  private coversCenters() {
+    const { min, max } = this.centers;
+    if (this.centers.isEmpty()) return false;
+    for (const plane of this.frustum.planes) {
+      const n = plane.normal;
+      this.point.set(n.x >= 0 ? min.x : max.x, n.y >= 0 ? min.y : max.y, n.z >= 0 ? min.z : max.z);
+      if (!(plane.distanceToPoint(this.point) >= 0)) return false;
+    }
+    return true;
+  }
+
+  private contains(mesh: Mesh) {
+    const sphere = mesh.geometry.boundingSphere;
+    if (
+      this.covered &&
+      sphere &&
+      sphere.radius >= 0 &&
+      !('boundingSphere' in mesh) &&
+      this.centers.containsPoint(this.point.copy(sphere.center).applyMatrix4(mesh.matrixWorld))
+    )
+      return true;
+    return mesh.intersectsFrustum(this.frustum);
+  }
   private readonly list: Object3D[] = [];
   private readonly materials = new Map<Material, boolean>();
   private readonly bounds = new Map<BufferGeometry, Sphere | null>();
   // A subtree forms a contiguous run in preorder. Only its entry point
-  // needs a lookup. The weak index contains numbers, never parent or GPU refs.
-  private readonly offsets = new WeakMap<Object3D, number>();
+  // needs an offset. The plan is rebuilt on topology changes.
   private readonly plan: Slot[] = [];
   private readonly edits: Batch[] = [];
 
@@ -225,13 +318,14 @@ export class Batches {
     const offset = this.visited++;
     let slot = this.plan[offset];
     if (!slot || slot.node !== node) {
-      if (node.constructor === Group) this.offsets.set(node, offset);
+      if (location in node) (node as IndexedGroup)[location] = offset;
       slot = this.plan[offset] = {
         node,
         index,
         parent,
         children: node.children.length,
         batch: undefined,
+        geometry: undefined,
         instance: 0,
       };
     } else {
@@ -239,6 +333,7 @@ export class Batches {
       slot.index = index;
       slot.children = node.children.length;
       slot.batch = undefined;
+      slot.geometry = undefined;
     }
     return offset;
   }
@@ -256,6 +351,7 @@ export class Batches {
       const mesh = node as Mesh;
       const material = mesh.material;
       const slot = this.plan[offset];
+      slot.geometry = mesh.geometry;
       // A shared bounding sphere can change visibility outside the dirty
       // subtree. Capture one snapshot per asset after culling has run.
       if (!this.bounds.has(mesh.geometry)) this.bounds.set(mesh.geometry, null);
@@ -269,14 +365,20 @@ export class Batches {
         !mesh.castShadow &&
         mesh.intersectsFrustum === Mesh.prototype.intersectsFrustum &&
         (!mesh.layers.test(camera.layers) || (mesh.frustumCulled && !mesh.intersectsFrustum(this.frustum)))
-      )
+      ) {
+        this.clipped = true;
         return;
+      }
       if (!Array.isArray(material) && this.supported(material) && compatible(mesh)) {
         const geometry = mesh.geometry;
         let byMaterial = this.buckets.get(geometry);
         if (!byMaterial) this.buckets.set(geometry, (byMaterial = new Map()));
         let batch = byMaterial.get(material);
         if (!batch) byMaterial.set(material, (batch = new Batch()));
+        if (!this.clipped && geometry.boundingSphere)
+          this.centers.expandByPoint(
+            this.point.copy(geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld)
+          );
         slot.batch = batch;
         slot.instance = batch.sources.length;
         batch.sources.push(mesh);
@@ -298,30 +400,40 @@ export class Batches {
     if (plainGroup(node)) {
       const changed = node.updateWorldMatrix(false, false, force);
       const children = node.children;
+      if (children.length === 1) {
+        const child = this.plan[offset];
+        if (child?.batch && child.node === children[0]) {
+          this.visited++;
+          return this.leaf(child.node, child, camera, changed) ? offset + 1 : -1;
+        }
+      }
       for (let i = 0; i < children.length; i++) {
         offset = this.patch(children[i], offset, camera, changed);
         if (offset < 0) return -1;
       }
       return offset;
     }
-    if (!node.visible || node.constructor !== Mesh) return -1;
+    return this.leaf(node, slot, camera, force) ? offset : -1;
+  }
+
+  private leaf(node: Object3D, slot: Slot, camera: PerspectiveCamera, force: boolean) {
+    if (!node.visible || node.children.length || node.constructor !== Mesh) return false;
     const mesh = node as Mesh;
     if (
       mesh.updateMatrixWorld !== Mesh.prototype.updateMatrixWorld ||
       mesh.updateMatrix !== Mesh.prototype.updateMatrix
     )
-      return -1;
-    mesh.updateMatrixWorld(force);
-    if (!compatible(mesh)) return -1;
-    const visible =
-      mesh.layers.test(camera.layers) && (!mesh.frustumCulled || mesh.intersectsFrustum(this.frustum));
+      return false;
+    updateLeaf(mesh, force);
+    if (!compatible(mesh)) return false;
+    const visible = mesh.layers.test(camera.layers) && (!mesh.frustumCulled || this.contains(mesh));
     const batch = slot.batch;
-    if (!visible) return batch ? -1 : offset;
+    if (!visible) return !batch && slot.geometry === mesh.geometry;
     if (!batch?.mesh || batch.mesh.geometry !== mesh.geometry || batch.mesh.material !== mesh.material)
-      return -1;
-    if (!batch.edits.length) this.edits.push(batch);
-    batch.edits.push(slot.instance);
-    return offset;
+      return false;
+    const first = !batch.edits.length;
+    if (batch.stage(slot.instance, mesh.matrixWorld) && first) this.edits.push(batch);
+    return true;
   }
 
   private stableParent(offset: number, scene: Scene): boolean {
@@ -342,12 +454,16 @@ export class Batches {
     return this.scratch.equals(parent.matrixWorld);
   }
 
-  private retain(changes: Group[], scene: Scene, camera: PerspectiveCamera) {
+  // When the last draw clipped objects, a moving camera tends to change
+  // the visible set. Go straight to collection instead of trying twice.
+  private retain(changes: Group[] | undefined, scene: Scene, camera: PerspectiveCamera, force: boolean) {
     if (
       !this.reusable ||
-      !changes.length ||
+      changes?.length === 0 ||
       this.mask !== camera.layers.mask ||
-      !this.previous.equals(this.projection) ||
+      (changes
+        ? !this.previous.equals(this.projection)
+        : this.clipped || this.previous.equals(this.projection)) ||
       this.rootCount !== scene.children.length
     )
       return false;
@@ -357,10 +473,23 @@ export class Batches {
       const current = geometry.boundingSphere;
       if (bounds ? !current || !bounds.equals(current) : !!current) return false;
     }
+    if (!changes) {
+      // Camera update. Revalidate every raw object, including external
+      // mutations made by the scene callback, without rehashing assets.
+      this.previous.copy(this.projection);
+      this.frustum.setFromProjectionMatrix(this.projection, camera.coordinateSystem, camera.reversedDepth);
+      this.covered = this.coversCenters();
+      if (!this.covered) return false;
+      let offset = 0;
+      for (const node of scene.children) {
+        offset = this.patch(node, offset, camera, force);
+        if (offset < 0) return false;
+      }
+      return offset === this.plan.length;
+    }
     let previous = -1;
     for (const node of changes) {
-      const offset = this.offsets.get(node);
-      if (offset === undefined) return false;
+      const offset = (node as IndexedGroup)[location];
       const slot = this.plan[offset];
       if (!slot || slot.node !== node) return false;
       const parent = slot.parent < 0 ? scene : this.plan[slot.parent].node;
@@ -407,12 +536,11 @@ export class Batches {
         const force = scene.updateWorldMatrix(false, false);
         if (camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
         this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-        incremental =
-          !!changes && this.scratch.equals(scene.matrixWorld) && this.retain(changes, scene, camera);
+        incremental = this.scratch.equals(scene.matrixWorld) && this.retain(changes, scene, camera, force);
         if (incremental) {
           batches = this.stats.batches;
           instances = this.stats.instances;
-          for (const batch of this.edits) updatedInstances += batch.prepare(true);
+          for (const batch of this.edits) updatedInstances += batch.commit();
         } else {
           const attempted = this.visited;
           this.visited = 0;
@@ -421,6 +549,8 @@ export class Batches {
           this.mask = camera.layers.mask;
           this.rootCount = children.length;
           this.list.length = 0;
+          this.clipped = false;
+          this.centers.makeEmpty();
           this.materials.clear();
           this.bounds.clear();
           for (const group of this.buckets.values())
@@ -433,6 +563,7 @@ export class Batches {
           for (let i = 0; i < children.length; i++) this.collect(children[i], i, camera, force, -1);
           for (const geometry of this.bounds.keys())
             this.bounds.set(geometry, geometry.boundingSphere?.clone() ?? null);
+          this.covered = !this.clipped && this.coversCenters();
           this.plan.length = this.visited;
           this.visited += attempted;
           for (const [geometry, byMaterial] of this.buckets) {

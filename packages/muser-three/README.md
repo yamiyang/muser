@@ -138,6 +138,25 @@ npm run bench:fleet -- --hardware --rounds=6 --frames=16 --out=fleet.json
 
 Check the reported `backend` to verify acceleration. Omit `--hardware` to use SwiftShader. Trials alternate between the same scene with `stage.batching` enabled and disabled. The report separates synchronous submission from submission plus a one-pixel readback. Neither measures screen presentation. A fresh page audits native draw counts, buffer update bytes and full-frame pixel differences. Floating-point transform order can yield slightly different edge pixels.
 
+### Compare other workloads
+
+Run this inside `packages/muser-three`. The optional `--base` requires the specified commit in local Git history. Omit it to compare just the current runtime and hand-written Three.js.
+
+```sh
+npm run bench:scenes -- --hardware --rounds=6 --frames=24 --base=8cd3307 --out=scenes.json
+```
+
+| Scene | Frame workload | Hand-written Three.js strategy |
+| --- | --- | --- |
+| [Particles](bench/motion.js) | 4,096 independent positions and rotations | One scratch object and a full instance upload |
+| [Warehouse](bench/corridor.js) | Camera flight through 3,520 static objects | Precomputed spheres, coarse rejection and visible instance packing |
+| [Key churn](bench/churn.js) | Replace 52 of 1,040 keys per frame | Recycle physical slots and upload a single span |
+| [Transparency](bench/churn.js) | Rotate 52 overlapping translucent boxes | Keep sorted meshes and update only changed world matrices |
+
+Each case checks every pixel and the triangle count at mount and on six subsequent frames in a separate page. Timings rotate mode order with fresh pages and WebGL contexts. Mount includes initialization and the first draw, excluding page load. Updates discard three warmup frames per run and report median and P95. The manual implementations specialize state and lifetime management for each scene. The comparison holds the image constant while application responsibilities differ.
+
+When a camera moves, the runtime can retain the draw list if the previous frame clipped nothing and the entire box of sphere centers stays in view. It still validates objects, transforms and materials. A previously clipped scene goes directly to collection. Independent component updates stage changed matrix ranges and publish them only after validating the full set.
+
 ## Resources and textures
 
 - Wrap resources owned by the component in `own(...)`. Muser disposes them when the component is destroyed. Keep shared resources under their owner's control. Call `app.destroy()` when unmounting.

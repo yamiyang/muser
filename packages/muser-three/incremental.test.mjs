@@ -382,3 +382,43 @@ test('manual matrices and reverse-order sparse edits take effect in the same fra
     ]
   );
 });
+
+test('a retained camera pass still sees external transforms, clipping and material swaps', async (t) => {
+  const frames = await run(t, async () => {
+    const { app, grid, left, right, frames } = gridTest.mount();
+    const { camera } = grid.projection;
+    const a = left.childMap.a.mesh;
+    const b = right.childMap.c.mesh;
+    const material = b.material;
+    async function move() {
+      camera.position.x += 0.005;
+      await grid.invalidate();
+    }
+    await move();
+    a.position.y = -1;
+    await move();
+    // A return to identity must overwrite both public Three.js matrices.
+    a.position.y = 0;
+    b.position.x = 30;
+    await move();
+    b.position.x = 0;
+    await move();
+    b.material = material.clone();
+    b.material.color.setHex(0x00ff00);
+    await move();
+    b.material.dispose();
+    b.material = material;
+    app.destroy();
+    return frames;
+  });
+  assert.deepEqual(
+    frames.map((f) => f.pixels),
+    [initial, initial, '-RRRRR/R-----', 'RRRRR-/------', initial, 'RRRRRG/------']
+  );
+  assert.deepEqual(
+    frames.map((f) => f.incremental),
+    [false, true, true, false, false, false]
+  );
+  assert.equal(frames[1].updatedInstances, 0);
+  assert.equal(frames[2].updatedInstances, 1);
+});

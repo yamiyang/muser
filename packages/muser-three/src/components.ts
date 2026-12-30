@@ -1,5 +1,6 @@
 import { ComponentRenderer, Element, type ElementConfig } from 'muser';
 import { Group, type Object3D } from 'three';
+import { componentGroup } from './groups';
 
 export type Resource = { dispose(): void };
 type Factory<T extends Resource = Resource> = () => T;
@@ -43,6 +44,7 @@ class Pool {
   structureChanged = false;
   readonly entries = new Map<Factory, Resource>();
   private readonly refs = new Map<Resource, { count: number; factories?: Set<Factory> }>();
+  private readonly released = new WeakSet<Resource>();
 
   hold(value: Resource, acquire: boolean, factory?: Factory) {
     let ref = this.refs.get(value);
@@ -56,6 +58,15 @@ class Pool {
     if (--ref.count) return;
     this.refs.delete(value);
     if (ref.factories) for (const factory of ref.factories) this.entries.delete(factory);
+    this.released.add(value);
+    value.dispose();
+  }
+
+  // A factory can synchronously tear down the scene before returning.
+  // Only a fresh, unowned result needs cleanup in that case.
+  discard(value: Resource) {
+    if (this.refs.has(value) || this.released.has(value)) return;
+    this.released.add(value);
     value.dispose();
   }
 }
@@ -71,6 +82,18 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
   private nodes?: Map<string, Node>;
   private next?: Map<string, Node>;
   private container?: Object3D;
+  private cursor?: IterableIterator<string>;
+  private matched = 0;
+  private prefix() {
+    const next = new Map<string, Node>();
+    if (this.matched && this.nodes) {
+      for (const [key, node] of this.nodes) {
+        next.set(key, node);
+        if (next.size === this.matched) break;
+      }
+    }
+    return next;
+  }
 
   protected get hasObjects() {
     return !!this.nodes?.size;
@@ -79,7 +102,10 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
   protected resources(): Resources {
     const pool = (this.pool ??= new Pool());
     const hold = <T extends Resource>(value: T, factory?: Factory): T => {
-      if (this.disposed) throw Error('Cannot acquire resources after destroy');
+      if (this.disposed) {
+        pool.discard(value);
+        throw Error('Cannot acquire resources after destroy');
+      }
       const acquire = !this.held?.has(value);
       pool.hold(value, acquire, factory);
       if (acquire) {
@@ -93,10 +119,11 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
         if (this.disposed) throw Error('Cannot acquire resources after destroy');
         let resource = pool.entries.get(factory) as T | undefined;
         if (!resource) {
-          resource = factory();
+          resource = hold(factory(), factory);
           pool.entries.set(factory, resource);
+          return resource;
         }
-        return hold(resource, factory);
+        return hold(resource);
       },
     };
   }
@@ -105,7 +132,17 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
   protected child<C extends Node>(Component: Constructor<C>, key: string, props: C['props']): C {
     if (!this.container || this.disposed) throw Error('child() requires an active scene update');
     if (typeof key !== 'string') throw TypeError('A 3D child needs a string key');
-    const next = (this.next ??= new Map());
+    // Most repeated declarations have an identical key prefix. Only
+    // materialize a second map when a key changes, moves or disappears.
+    if (!this.next && this.nodes && (this.cursor ??= this.nodes.keys()).next().value === key) {
+      const node = this.childMap[key];
+      if (node && node.constructor === Component && !node.disposed && this.nodes.get(key) === node) {
+        this.matched++;
+        this.view.compose(node, props);
+        return node as C;
+      }
+    }
+    const next = (this.next ??= this.prefix());
     if (next.has(key)) throw Error('Duplicate 3D child key: ' + key);
     const previous = this.nodes?.get(key);
     if (this.childMap[key] && this.childMap[key] !== previous) throw Error('Conflicting child key: ' + key);
@@ -123,6 +160,32 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
     }
     this.view.compose(node, props);
     return node as C;
+  }
+
+  // One dispatch function for all retained objects. The renderer owns
+  // only a host and its setup result, without an extra per-instance closure.
+  /** @internal */
+  protected static drawObject(this: ObjectRenderer) {
+    const { host, task } = this;
+    const pool = host.pool!;
+    if (!pool.frame) return host.reconcile(host.group, task);
+    const group = host.group;
+    const changes = pool.changes;
+    const branch = changes && !pool.visiting;
+    if (branch) {
+      changes.push(group);
+      pool.visiting = true;
+    }
+    host.container = group;
+    try {
+      const result: unknown = task();
+      if (result && typeof (result as Promise<unknown>).then === 'function')
+        throw TypeError('3D updates must be synchronous');
+    } finally {
+      if (branch) pool.visiting = false;
+      host.container = undefined;
+      if (host.nodes || host.next) pool.frame.push(host);
+    }
   }
 
   protected didSubmit() {
@@ -149,12 +212,6 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
     const pool = this.pool!;
     const root = !pool.frame;
     const frame = (pool.frame ??= []);
-    const changes = pool.changes;
-    const branch = changes && !pool.visiting && container instanceof Group;
-    if (branch) {
-      changes.push(container);
-      pool.visiting = true;
-    }
     this.container = container;
     let ok = false;
     try {
@@ -163,7 +220,6 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
         throw TypeError('3D updates must be synchronous');
       ok = true;
     } finally {
-      if (branch) pool.visiting = false;
       this.container = undefined;
       if (container && (this.nodes || this.next)) frame.push(this);
       if (root) {
@@ -175,34 +231,58 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
   }
 
   private settle(commit: boolean) {
+    if (this.disposed) return;
     const previous = this.nodes;
+    if (commit && !this.next && this.matched && previous && this.matched !== previous.size)
+      this.next = this.prefix();
+    const same = !!previous && !this.next && this.matched === previous.size;
+    this.cursor = undefined;
+    this.matched = 0;
     const next = this.next;
-    this.next = undefined;
+    if (commit && same) return;
     if (!commit) {
+      this.next = undefined;
       this.view.retryComposition();
       if (next)
         finish(next, ([key, node]) => {
           const old = previous?.get(key);
           if (node === old) return;
-          if (old) this.childMap[key] = old;
+          if (old && !this.disposed) this.childMap[key] = old;
           else delete this.childMap[key];
           node.destroy();
         });
       return;
     }
-    this.nodes = next;
-    if (previous)
-      finish(previous, ([key, node]) => {
-        if (node === next?.get(key)) return;
-        if (this.childMap[key] === node) delete this.childMap[key];
-        node.destroy();
-      });
+    // A retiring child's hook may tear down this parent. Keep both maps
+    // available until its remaining siblings have been visited.
+    try {
+      if (previous)
+        finish(previous, ([key, node]) => {
+          if (node === next?.get(key)) return;
+          if (this.childMap[key] === node) delete this.childMap[key];
+          node.destroy();
+        });
+    } finally {
+      this.next = undefined;
+      if (!this.disposed) this.nodes = next;
+    }
   }
 
   protected releaseResources() {
     const held = this.held;
     this.held = undefined;
-    if (held) finish(held, (item) => this.pool!.release(item));
+    const pool = this.pool!;
+    if (held) finish(held, (item) => pool.release(item));
+  }
+
+  protected childrenForDisposal() {
+    const children = super.childrenForDisposal();
+    // A replacement already occupies childMap while its old instance is
+    // still live until the enclosing scene update commits or rolls back.
+    if (this.nodes)
+      for (const [key, child] of this.nodes)
+        if (!child.disposed && this.childMap[key] !== child) children.push(child);
+    return children;
   }
 
   destroy() {
@@ -212,7 +292,9 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
       super.destroy();
     } finally {
       if (this.nodes) for (const key of this.nodes.keys()) delete this.childMap[key];
-      this.nodes = undefined;
+      if (this.next) for (const key of this.next.keys()) delete this.childMap[key];
+      this.cursor = undefined;
+      this.nodes = this.next = undefined;
       try {
         this.releaseResources();
       } finally {
@@ -225,7 +307,7 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
 /** A retained 3D subtree with its own Muser lifecycle, props and state.
  * Its meshes are rendered by the closest ThreeElement or ThreeStage. */
 export abstract class ThreeComponent<P extends object = object> extends SceneOwner<P> {
-  readonly group = new Group();
+  readonly group: Group = componentGroup();
 
   constructor(config: ElementConfig = {}) {
     super(config, false);
@@ -241,9 +323,9 @@ export abstract class ThreeComponent<P extends object = object> extends SceneOwn
 
   /** @internal */
   buildRenderer() {
-    const update = this.render({ group: this.group, ...this.resources() });
+    const update = this.render(Object.assign(this.resources(), { group: this.group }));
     if (typeof update !== 'function') throw TypeError('render must return a synchronous update function');
-    return new ComponentRenderer(() => this.reconcile(this.group, update));
+    return new ObjectRenderer(this, update, ThreeComponent.drawObject);
   }
 
   destroy() {
@@ -254,5 +336,11 @@ export abstract class ThreeComponent<P extends object = object> extends SceneOwn
       this.group.removeFromParent();
       this.group.clear();
     }
+  }
+}
+
+class ObjectRenderer extends ComponentRenderer {
+  constructor(readonly host: ThreeComponent, readonly task: () => void, draw: () => void) {
+    super(draw);
   }
 }

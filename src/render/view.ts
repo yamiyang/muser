@@ -39,14 +39,14 @@ interface Layer {
   dirty: boolean;
 }
 
+const emptyLayers: Layer[] = [];
 export class View {
   readonly props = new Inputs();
-  readonly state = new Inputs(
-    (keys) => {
-      if ((this.initialized || this.readers?.size) && !this.host.disposed) reportFailure(this.schedule(keys));
-    },
-    (key) => this.observe(key)
-  );
+  readonly state = new Inputs(this);
+  /** @internal Notifications from the stable state proxy. */
+  inputChanged(keys: Changes) {
+    if ((this.initialized || this.readers?.size) && !this.host.disposed) reportFailure(this.schedule(keys));
+  }
   private declare readers?: Map<Layer, View>;
   // Only a root with scheduled work needs a frame queue. Optional internal
   // fields are initialized on use to keep mounting large trees cheap.
@@ -57,13 +57,14 @@ export class View {
   parent?: Element;
   declare inheritsRatio?: boolean;
   placements: Placement[] = [];
-  private layers: Layer[] = [];
+  private layers: Layer[] = emptyLayers;
   private barrier = -1;
   private rawOutsidePainter = false;
   private stale = false;
   private declare pending?: View[];
   private pendingIndex = -1;
-  private declare composedIn?: object;
+  private composedIn?: object;
+  private component?: Layer;
   directCount = 0;
   private initialized = false;
   private created = false;
@@ -73,7 +74,7 @@ export class View {
   private repeating = false;
   private drawing = false;
   private slots = emptySlots;
-  private declare staging?: Placement[];
+  private staging?: Placement[];
   private layerIndex = -1;
   private sequence = 0;
   private declare active?: Canvas;
@@ -362,9 +363,9 @@ export class View {
         });
       return Promise.resolve();
     }
-    const keys = this.state.patch(patch);
-    if (!this.readers && this.layers.length === 1 && this.layers[0].stateReads.intersects(keys)) {
-      this.layers[0].dirty = true;
+    const keys = this.state.write(patch);
+    if (!this.readers && this.layers.length === 1 && this.state.intersects(keys)) {
+      (this.component ?? this.layers[0]).dirty = true;
       const root = this.root();
       if (this.parent) root.enqueue(this);
       return root.requestFrame();
@@ -380,7 +381,7 @@ export class View {
 
   // Track state read by another painter in this root. Keep the common
   // self-read case free of subscription maps and ancestor walks.
-  private observe(key: PropertyKey) {
+  observe(key: PropertyKey) {
     const reader = getCurrentRenderElement()?.view;
     if (!reader || reader === this || !reader.staging || this.host.disposed) return false;
     const layer = reader.layers[reader.layerIndex];
@@ -411,7 +412,8 @@ export class View {
   // write therefore schedules a new frame even for the same component.
   private enqueue(view: View) {
     const queue = (this.pending ??= []);
-    if (queue[view.pendingIndex] === view) return;
+    const index = view.pendingIndex;
+    if (index >= 0 && index < queue.length && queue[index] === view) return;
     view.pendingIndex = queue.length;
     queue.push(view);
   }
@@ -701,19 +703,21 @@ export class View {
   // so defer to the ordinary top-down declarations in that case.
   private independent(pending: View[]) {
     if (this.layers[0].dirty || this.host.beforeRender || this.stale) return false;
-    // Siblings share the same validated route. Still check the individual
-    // child link, and never reuse a route across commits.
-    let verified: View | undefined;
+    // A composition token identifies one particular parent declaration.
+    // Bind and disposal clear it. Validate an identical route just once
+    // for consecutive siblings, without caching across commits.
+    let verified: object | undefined;
     for (const item of pending) {
+      if (verified && verified === item.composedIn) continue;
       let node = item;
       while (node !== this) {
         const parent = node.parent?.view;
         if (!parent || !node.composedIn || node.composedIn !== parent.layers[0]?.composition) return false;
-        if (parent === verified) break;
+        if (node.composedIn === verified) break;
         if (parent.layers[0].dirty || parent.host.beforeRender || parent.host.disposed) return false;
         node = parent;
       }
-      verified = item.parent?.view;
+      verified = item.composedIn;
     }
     return true;
   }
@@ -1100,10 +1104,12 @@ export class View {
     const view = child.view;
     view.invalidate(view.props.patch(props, true), true);
     if (!view.initialized || view.failed || view.layers.length !== 1 || view.layers[0].dirty) view.paint();
+    if (this.host.disposed || child.disposed) return;
     if (!(view.layers[0]?.draw instanceof ComponentRenderer))
       throw Error('compose() requires a ComponentRenderer');
     // A token is valid only for a successfully composed child of this
     // exact layer declaration. No child keeps its siblings alive.
+    view.component = view.layers[0];
     view.composedIn = layer.composition ??= {};
   }
 
@@ -1141,7 +1147,7 @@ export class View {
     if (this.layers[0]?.draw instanceof RootRenderer)
       throw new Error('RootRenderer requires an exclusive root canvas');
     this.bindState();
-    this.composedIn = undefined;
+    this.composedIn = this.component = undefined;
     this.parent = parent;
   }
 
@@ -1157,9 +1163,28 @@ export class View {
       this.bindState();
       this.created = true;
       host.created?.();
+      if (host.disposed) return;
     }
     this.sequence = 0;
     const result = host.buildRenderer();
+    if (host.disposed) return;
+    // A retained child has one layer. Its inputs can hold the actual read
+    // sets and its placement list starts empty.
+    if (result instanceof ComponentRenderer) {
+      if (!this.parent) throw new Error('ComponentRenderer requires a single child renderer');
+      const layer: Layer = {
+        draw: result,
+        buffer: undefined,
+        barrier: -1,
+        dirty: true,
+        placements: this.placements,
+        stateReads: this.state,
+        propReads: this.props,
+      };
+      this.layers = [layer];
+      this.initialized = true;
+      return;
+    }
     const painters = Array.isArray(result) ? result : [result];
     this.layers = painters.map((draw) => {
       if (draw instanceof ComponentRenderer && (!this.parent || painters.length !== 1))
@@ -1186,8 +1211,8 @@ export class View {
         barrier: -1,
         dirty: true,
         placements: [],
-        stateReads: new Reads(),
-        propReads: new Reads(),
+        stateReads: painters.length === 1 ? this.state : new Reads(),
+        propReads: painters.length === 1 ? this.props : new Reads(),
       };
     });
     this.initialized = true;
@@ -1487,8 +1512,9 @@ export class View {
   private static refreshComponent(host: Element) {
     const view = host.view;
     if (host.disposed) return;
-    const layer = view.layers[0];
+    const layer = view.component;
     if (
+      !layer ||
       !view.painted ||
       view.failed ||
       view.drawing ||
@@ -1526,7 +1552,10 @@ export class View {
     try {
       withOwner(this.host, () => {
         const initial = !this.initialized;
-        if (initial) this.setup();
+        if (initial) {
+          this.setup();
+          if (this.host.disposed) return;
+        }
         this.directCount = 0;
         const logical = this.pending && this.commitDirect();
         if (this.stale) {
@@ -1608,12 +1637,12 @@ export class View {
     this.fill = this.sprite = this.pool = this.batch = this.untraced = undefined;
     this.frameQueue?.stop();
     this.pending = undefined;
-    this.composedIn = undefined;
+    this.composedIn = this.component = undefined;
     this.parent = undefined;
     for (const layer of this.layers) this.unsubscribe(layer);
     if (this.readers) for (const layer of this.readers.keys()) layer.sources?.delete(this);
     this.readers = undefined;
-    this.layers = [];
+    this.layers = emptyLayers;
     this.placements = [];
     this.slots.clear();
   }

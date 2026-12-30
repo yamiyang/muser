@@ -161,6 +161,66 @@ const fixture = `
     return { app, stage, log };
   }
 
+  export async function interruptReplacement(phase) {
+    const hooks = [], releases = [], parts = [];
+    const asset = () => ({ dispose: () => releases.push('shared') });
+    class Original extends ThreeComponent {
+      created() { parts.push(this); }
+      render({ shared, own }) {
+        this.asset = shared(asset);
+        const key = this instanceof Replacement ? 'new' : 'old';
+        own({ dispose: () => releases.push(key) });
+        return () => {};
+      }
+      destroyed() {
+        hooks.push(this instanceof Replacement ? 'new' : 'old');
+        if (phase === 'retire' && this === parts[0]) app.destroy();
+      }
+    }
+    class Replacement extends Original {
+      created() {
+        super.created();
+        if (phase === 'created') app.destroy();
+      }
+      render(context) {
+        const draw = super.render(context);
+        if (phase === 'render') app.destroy();
+        if (phase === 'factory') context.shared(() => {
+          app.destroy();
+          return { dispose: () => releases.push('late') };
+        });
+        if (phase === 'own' || phase === 'alias') {
+          app.destroy();
+          context.own(phase === 'alias' ? this.asset : { dispose: () => releases.push('late') });
+        }
+        return draw;
+      }
+      rendered() { if (phase === 'rendered') app.destroy(); }
+    }
+    class Holder extends ThreeComponent {
+      state = { swap: false };
+      render() {
+        return () => {
+          const Child = this.state.swap ? Replacement : Original;
+          this.child(Child, 'item', {});
+          if (phase === 'retire') this.child(Child, 'other', {});
+        };
+      }
+      destroyed() { hooks.push('holder'); }
+    }
+    class Stage extends ThreeStage {
+      render() { return () => this.child(Holder, 'holder', {}); }
+      destroyed() { hooks.push('stage'); }
+    }
+    const { app, stage } = mount([], Stage);
+    const holder = stage.childMap.holder;
+    const [result] = await Promise.allSettled([holder.setState({ swap: true })]);
+    app.destroy();
+    const closed = [...parts, holder].every(node => node.disposed && !node.group.parent)
+      && !Object.keys(holder.childMap).length && !Object.keys(stage.childMap).length;
+    return { hooks, releases: releases.sort(), closed, error: result.reason?.message ?? null };
+  }
+
   class Preview extends ThreeElement {
     render({ camera }) {
       camera.position.z = 1 / Math.tan(camera.fov * Math.PI / 360);
@@ -217,6 +277,28 @@ async function run(t, check) {
 
 const mounted = ['create', 'before', 'mount'];
 const unmounted = [...mounted, 'destroy'];
+
+test('destroy during a keyed replacement releases both generations before their parent', async (t) => {
+  const runs = await run(t, async () => {
+    const results = {};
+    for (const phase of ['created', 'render', 'rendered', 'factory', 'own', 'alias', 'retire'])
+      results[phase] = await nesting.interruptReplacement(phase);
+    return results;
+  });
+  for (const [phase, result] of Object.entries(runs)) {
+    assert.equal(result.closed, true, phase);
+    const children = phase === 'retire' ? ['new', 'new', 'old', 'old'] : ['new', 'old'];
+    assert.deepEqual(result.hooks.slice(0, -2).sort(), children, phase);
+    assert.deepEqual(result.hooks.slice(-2), ['holder', 'stage'], phase);
+    const expected = ['old', 'shared'];
+    if (phase !== 'created') expected.push('new');
+    if (phase === 'retire') expected.push('old', 'new');
+    if (phase === 'factory' || phase === 'own') expected.push('late');
+    assert.deepEqual(result.releases, expected.sort(), phase);
+    const late = ['factory', 'own', 'alias'].includes(phase);
+    assert.equal(result.error, late ? 'Cannot acquire resources after destroy' : null, phase);
+  }
+});
 
 test('render and legacy setup names initialize once and dispose exactly once', async (t) => {
   const result = await run(t, async () => {
