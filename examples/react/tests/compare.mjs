@@ -81,28 +81,41 @@ async function grid(page, shape = small, ratio = 1) {
     });
     const pixels = (c) => new Uint32Array(c.getImageData(0, 0, width, height).data.buffer);
     const expected = pixels(ctx);
-    function mismatches(renderer) {
+    function checkPixels(renderer) {
       const canvas = document.querySelector('canvas[data-race="' + renderer + '"]');
       if (!canvas || canvas.width !== width || canvas.height !== height) {
         throw new Error(`Expected a ${width} × ${height} grid for ${renderer}`);
       }
       const actual = pixels(canvas.getContext('2d'));
-      return labels.flatMap((_, i) => {
+      const errors = [];
+      for (let i = 0; i < labels.length; i++) {
         const offset = (Math.floor(i / cols) * 26 * width + (i % cols) * 30) * ratio;
-        for (let y = Math.ceil(3 * ratio); y < 21 * ratio; y++) {
+        tile: for (let y = Math.ceil(3 * ratio); y < 21 * ratio; y++) {
           for (let x = Math.ceil(3 * ratio); x < 25 * ratio; x++) {
             const at = offset + y * width + x;
-            if (actual[at] !== expected[at]) return [i];
+            if (actual[at] !== expected[at]) {
+              errors.push({
+                i,
+                x,
+                y,
+                actual: actual[at],
+                expected: expected[at],
+                background: actual[offset + 5 * width + 5],
+              });
+              break tile;
+            }
           }
         }
-        return [];
-      });
+      }
+      return errors.length
+        ? { count: errors.length, first: errors.slice(0, 3), width, height, dpr: devicePixelRatio }
+        : null;
     }
-    return { labels, reactErrors: mismatches('muser'), pureErrors: mismatches('pure') };
+    return { labels, reactErrors: checkPixels('muser'), pureErrors: checkPixels('pure') };
   }, dimensions);
   assert.equal(labels.length, shape.cols * shape.rows);
-  assert.deepEqual(reactErrors, [], 'React + Muser pixels differ from DOM text or colors');
-  assert.deepEqual(pureErrors, [], 'Pure Muser pixels differ from DOM text or colors');
+  assert.equal(reactErrors, null, 'React + Muser pixels differ from DOM text or colors');
+  assert.equal(pureErrors, null, 'Pure Muser pixels differ from DOM text or colors');
   return labels;
 }
 
@@ -454,7 +467,16 @@ test('High-density boards match the scaled panel, including Worker redraw and DP
   });
   assert.deepEqual(await check(1), second);
   await step(3);
-  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  const third = await check(1);
+  // Clearing the override switches to the host display, not the emulated
+  // phone. Restore the phone explicitly and verify the redraw before remount.
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 812,
+    mobile: false,
+    deviceScaleFactor: 3,
+  });
+  assert.deepEqual(await check(1.5), third);
   await page.locator('#race-size [data-size="2400"]').tap();
   await ready(page, 0);
   await check(1, large);
