@@ -1,134 +1,603 @@
-// A two-ink woodcut. Each skyline has its own ridgeline, snow and shoreline.
-// The horizon only changes when the location changes.
-const blue = '#163fff',
-  black = '#101010',
-  paper = '#f8f8f5';
-const outlines = [
-  [
-    0, 0.78, 0.13, 0.692, 0.22, 0.597, 0.31, 0.47, 0.39, 0.307, 0.44, 0.16, 0.468, 0.145, 0.495, 0.151, 0.561,
-    0.324, 0.64, 0.473, 0.75, 0.59, 0.85, 0.678, 1, 0.74,
-  ],
-  [
-    0, 0.55, 0.108, 0.39, 0.2, 0.52, 0.304, 0.29, 0.325, 0.154, 0.376, 0.13, 0.413, 0.4, 0.508, 0.24, 0.548,
-    0.085, 0.589, 0.127, 0.612, 0.301, 0.64, 0.25, 0.684, 0.374, 0.727, 0.243, 0.76, 0.46, 0.82, 0.566, 1,
-    0.395,
-  ],
-  [
-    0, 0.14, 0.066, 0.282, 0.1, 0.31, 0.2, 0.539, 0.244, 0.582, 0.317, 0.76, 0.446, 0.78, 0.473, 0.491, 0.492,
-    0.548, 0.512, 0.378, 0.534, 0.345, 0.564, 0.465, 0.583, 0.429, 0.62, 0.782, 0.72, 0.78, 0.736, 0.585,
-    0.765, 0.62, 0.78, 0.78, 1, 0.79,
-  ],
-];
-function trace(c, outline, rough, rand) {
-  const path = new Path2D();
-  path.moveTo(-1, 306);
-  // Midpoint subdivision keeps the same peaks at any device resolution.
-  function edge(x, y, u, v, r) {
-    if (u - x < 1.25) {
-      path.lineTo(u, v);
-      return;
-    }
-    const mid = (y + v) / 2 + (rand() - 0.5) * (u - x) * r;
-    edge(x, y, (x + u) / 2, mid, r * 0.96);
-    edge((x + u) / 2, mid, u, v, r * 0.96);
-  }
-  path.lineTo(-1, outline[1] * 300);
-  for (let i = 2; i < outline.length; i += 2)
-    edge(outline[i - 2] * 390, outline[i - 1] * 300, outline[i] * 390, outline[i + 1] * 300, rough);
-  path.lineTo(391, 306);
-  path.closePath();
-  return path;
+// Two-ink landscapes. All paths share the same 390 × 300 print area.
+const ink = '#101010',
+  paper = '#ffffff',
+  blue = '#163fff',
+  ash = '#bcbcbc';
+const turn = Math.PI * 2;
+function random(seed) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
+function shape(c, color, d) {
+  c.fillStyle = color;
+  c.fill(typeof d === 'string' ? new Path2D(d) : d);
+}
+function disc(c, color, x, y, r) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, y, r, 0, turn);
+  c.fill();
+}
+function stroke(c, color, width, d) {
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.stroke(new Path2D(d));
+}
+function stamp(c, x, y, scale, draw) {
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
+  draw();
+  c.restore();
+}
+
+// The coarse contours are fixed. Short chisel cuts add texture without
+// moving a landmark or changing its outline as the hour changes.
+function contour(points, roughness, rand) {
+  const p = new Path2D();
+  let [x, y] = points;
+  p.moveTo(x, y);
+  for (let i = 2; i < points.length; i += 2) {
+    const u = points[i],
+      v = points[i + 1];
+    const n = Math.ceil(Math.hypot(u - x, v - y) / 2);
+    for (let j = 1; j < n; j++)
+      p.lineTo(
+        x + ((u - x) * j) / n + (rand() - 0.5) * roughness,
+        y + ((v - y) * j) / n + (rand() - 0.5) * roughness
+      );
+    p.lineTo(u, v);
+    x = u;
+    y = v;
+  }
+  p.closePath();
+  return p;
+}
+
+function sky(c, city, time) {
+  const night = time === 4,
+    day = time === 1 || time === 2;
+  const bg = night ? '#333333' : day ? paper : blue;
+  const sun = day ? blue : paper;
+  const x = [
+    [172, 138, 255, 242, 215],
+    [163, 180, 243, 233, 205],
+    [194, 145, 311, 295, 178],
+  ][city][time];
+  const y = [124, 60, 48, 91, 69][time];
+  c.fillStyle = bg;
+  c.fillRect(0, 0, 390, 300);
+  if (night) {
+    const rand = random(17);
+    c.fillStyle = paper;
+    for (let i = 0; i < 49; i++) {
+      const r = 0.6 + rand() * 1.2;
+      c.fillRect(rand() * 390, rand() * 156, r, r);
+    }
+  }
+  disc(c, sun, x, y, [51, 35, 28, 62, 33][time]);
+  if (time === 0 || time === 3) {
+    stamp(c, x, y, 1, () => shape(c, bg, 'M-74 18L-2 19L-16 21H-74ZM8 33H65V36L34 35ZM-60 41L16 42L-41 44Z'));
+  }
+  if (time === 0 || time === 1)
+    shape(
+      c,
+      day ? ash : paper,
+      'M-2 63L112 60L87 63L168 65L-2 67ZM267 79L400 75V80L321 82ZM25 87H169L91 89Z'
+    );
+  if (!night) {
+    const birds = [
+      [143, 49],
+      [150, 91],
+      [74, 40],
+    ][city];
+    stamp(c, birds[0], birds[1], 1, () => {
+      for (const [u, v, s] of [
+        [-30, 13, 0.54],
+        [0, 0, 1],
+        [27, -10, 0.66],
+        [43, -7, 0.42],
+        [-13, 10, 0.4],
+      ])
+        stamp(c, u, v, s, () => shape(c, ink, 'M-13 -3Q-6 -5 0 0Q4 -7 11 -7Q4 -4 1 3L-1 3Q-4 -1 -13 -3'));
+    });
+  }
+  return { x, night, day, far: night ? blue : ash, middle: night ? ink : blue };
+}
+
+// Share the same screen between all of the etched mountain faces.
+let screen;
+function halftone() {
+  if (!screen) {
+    screen = new Path2D();
+    for (let row = 0; row < 62; row++)
+      for (let x = (row % 2) * 1.65; x < 390; x += 3.3) screen.rect(x, row * 3.3, 1.25, 1.25);
+  }
+  return screen;
+}
+
+// Engrave narrow, broken channels down the lit sides of limestone or granite.
+function crags(c, outline, faces, color, highlight, seed) {
+  const rand = random(seed);
+  const ridge = contour(outline, 3.6, rand);
+  shape(c, color, ridge);
+  c.save();
+  c.clip(ridge);
+  const cuts = new Path2D();
+  for (const [x, y, span, slope] of faces) {
+    for (let j = 0; j < 128; j++) {
+      const t = rand(),
+        offset = t * span;
+      const h = rand() ** 1.55 * 116;
+      const u = x + offset + h * slope,
+        v = y + h + Math.abs(offset) * 0.7;
+      const len = 4 + rand() ** 2 * 52,
+        w = (0.3 + rand() * 2.25) * (0.16 + t);
+      const m = u + slope * len * 0.6 + rand() * 5 - 2;
+      cuts.moveTo(u, v);
+      cuts.lineTo(m, v + len * 0.56);
+      cuts.lineTo(u + slope * len, v + len);
+      cuts.lineTo(m + Math.sign(span) * w, v + len * 0.43);
+      cuts.closePath();
+    }
+  }
+  if (color !== ink) shape(c, ink, halftone());
+  shape(c, highlight, cuts);
+  c.restore();
+}
+
+function bank(c, points, color, seed) {
+  const rand = random(seed);
+  const land = contour(points, 3, rand);
+  for (let i = 2; i < points.length - 2; i += 2) {
+    const x = points[i - 2],
+      y = points[i - 1],
+      width = points[i] - x;
+    for (let j = 0; j < width; j += 2) {
+      const r = 1 + rand() ** 2 * 4;
+      land.moveTo(x + j + r, y + ((points[i + 1] - y) * j) / width);
+      land.arc(x + j, y + ((points[i + 1] - y) * j) / width, r, 0, turn);
+    }
+  }
+  shape(c, color, land);
+}
+
+// Broken strips of reflected ink pull the shoreline into the water.
+function water(c, light, top, banks, seed) {
+  const rand = random(seed);
+  c.fillStyle = light.night ? blue : paper;
+  c.fillRect(0, top, 390, 300 - top);
+  for (const [x, span, depth, color] of banks) {
+    c.fillStyle = color;
+    for (let j = 0; j < depth; j += 1.3) {
+      const w = span * (1 - j / depth) * (0.65 + rand() * 0.55);
+      const u = x - w / 2 + (rand() - 0.5) * (11 + j * 0.4);
+      c.fillRect(u, top + j, w, rand() * 1.65 + 0.45);
+    }
+  }
+  const shine = light.night ? paper : blue;
+  for (let i = 0; i < 230; i++) {
+    const u = rand() * 390,
+      v = rand() ** 1.5 * (300 - top);
+    c.fillStyle = Math.abs(u - light.x) < rand() * 59 ? paper : i % 4 ? shine : ink;
+    c.fillRect(u, top + v, 2 + rand() ** 2 * (7 + 0.35 * v), 0.5 + rand() * (0.8 + v * 0.012));
+  }
+  for (let i = 0; i < 55; i++) {
+    c.fillStyle = paper;
+    c.fillRect(light.x + (rand() - 0.5) * 70, top + rand() * (300 - top), 3 + rand() * 15, 0.8 + rand() * 2);
+  }
+}
+
+function raft(c, night) {
+  const rand = random(67);
+  c.fillStyle = ink;
+  for (let i = 0; i < 42; i++)
+    c.fillRect(-57 + rand() * 101, 4 + rand() ** 2 * 19, 3 + rand() * 16, 1 + rand());
+  shape(c, ink, 'M-74 -8Q-57 -4 -49 -5L56 -5L72 -10Q70 -3 54 2H-47Q-63 1 -74 -8');
+  stroke(c, paper, 0.8, 'M-60 -3Q-54 -1 -45 -1L56 -2');
+  // Wicker basket, cormorant and the boatman leaning on his pole.
+  shape(
+    c,
+    ink,
+    'M-44 -4V-11Q-41 -20 -29 -15L-24 -11V-4ZM39 -4L40 -10L36 -12Q35 -23 40 -22L44 -20L40 -20Q37 -15 42 -14L53 -10L48 -10L43 -8L42 -4Z'
+  );
+  stroke(c, paper, 1, 'M-39 -13L-37 -6M-35 -14L-33 -6M-31 -13L-29 -6');
+  shape(
+    c,
+    ink,
+    'M-12 -4L-7 -21L-9 -30L-4 -35L-5 -40L2 -40L1 -34L5 -29L13 -26L18 -29L19 -26L13 -22L3 -24L5 -19L2 -18L9 -4H4L-3 -16L-8 -4ZM-15 -38L0 -46L11 -37Z'
+  );
+  stroke(c, paper, 1, 'M-5 -38L4 -38M-6 -29L1 -24');
+  stroke(c, ink, 1.8, 'M-16 -52L54 4');
+  if (night) {
+    stroke(c, ink, 1.5, 'M-51 0V-25H-42V-21');
+    disc(c, paper, -42, -19, 4);
+  }
+}
+function guilin(c, light) {
+  const { far, middle, night } = light;
+  const stone = light.day ? blue : '#555555';
+  const mist = night ? blue : paper;
+  shape(c, mist, 'M-1 134L391 122V225H-1Z');
+  shape(
+    c,
+    far,
+    contour(
+      [
+        -2, 82, 85, 111, 142, 128, 151, 99, 158, 91, 163, 103, 167, 118, 173, 114, 181, 112, 186, 118, 194,
+        145, 201, 151, 212, 114, 223, 104, 229, 108, 237, 132, 244, 136, 247, 152, 249, 138, 254, 126, 259,
+        105, 272, 92, 281, 102, 302, 116, 393, 107, 393, 210, -2, 210,
+      ],
+      2.5,
+      random(88)
+    )
+  );
+  shape(c, mist, 'M72 148L200 150L131 152L176 154L170 157L284 156L317 172L126 170ZM231 146L330 142L302 148Z');
+  crags(
+    c,
+    [
+      -2, 116, 67, 135, 88, 117, 98, 84, 110, 68, 119, 67, 128, 74, 135, 91, 144, 125, 152, 139, 157, 141,
+      163, 132, 170, 130, 181, 139, 188, 164, 213, 184, -2, 186,
+    ],
+    [
+      [111, 67, 18, 0.22],
+      [171, 130, 12, 0.14],
+    ],
+    stone,
+    night ? ash : paper,
+    17
+  );
+  crags(
+    c,
+    [
+      201, 186, 222, 172, 235, 151, 245, 147, 255, 156, 265, 137, 278, 101, 286, 91, 292, 75, 299, 70, 304,
+      71, 312, 83, 320, 110, 333, 132, 392, 91, 392, 191,
+    ],
+    [
+      [299, 68, -15, -0.25],
+      [245, 146, -8, -0.22],
+    ],
+    stone,
+    night ? ash : paper,
+    72
+  );
+  shape(
+    c,
+    mist,
+    'M-2 177L170 169L115 176H302L263 182L391 171V211H-2ZM79 159L192 158L129 162ZM232 167L359 161L329 166Z'
+  );
+  crags(
+    c,
+    [
+      -4, 68, 13, 49, 23, 22, 32, 15, 44, 18, 53, 32, 60, 61, 67, 70, 71, 97, 76, 104, 84, 102, 93, 111, 104,
+      144, 122, 159, 131, 181, 170, 200, -4, 202,
+    ],
+    [
+      [36, 12, 21, 0.23],
+      [73, 101, 18, 0.32],
+    ],
+    ink,
+    ash,
+    26
+  );
+  crags(
+    c,
+    [
+      248, 198, 282, 180, 290, 157, 305, 146, 316, 124, 322, 105, 331, 97, 341, 108, 350, 92, 361, 53, 372,
+      39, 381, 38, 393, 47, 393, 205,
+    ],
+    [
+      [373, 35, -18, -0.19],
+      [329, 96, -11, -0.25],
+    ],
+    ink,
+    ash,
+    346
+  );
+  bank(
+    c,
+    [
+      -2, 193, 48, 197, 102, 191, 140, 195, 163, 190, 198, 202, 238, 193, 278, 190, 326, 187, 392, 169, 392,
+      210, -2, 210,
+    ],
+    middle,
+    432
+  );
+  shape(c, mist, 'M-2 198L179 202L106 205L332 199L390 218H-2Z');
+  bank(c, [-2, 180, 32, 190, 56, 189, 77, 196, 124, 203, 170, 209, -2, 218], ink, 44);
+  bank(c, [237, 210, 291, 202, 324, 192, 347, 194, 391, 176, 391, 218, 237, 218], ink, 89);
+  water(
+    c,
+    light,
+    210,
+    [
+      [27, 245, 117, ink],
+      [96, 106, 53, blue],
+      [327, 156, 66, blue],
+      [391, 175, 125, ink],
+    ],
+    45
+  );
+  stamp(c, 200, 262, 1.05, () => raft(c, night));
+}
+
+function leifeng(c, night) {
+  const lit = night ? paper : ash;
+  stroke(c, ink, 2, 'M0 -108V-89');
+  shape(c, ink, 'M-4 -91L-1 -103H1L4 -91Z');
+  for (let i = 0; i < 5; i++) {
+    const span = 14 + i * 2;
+    const y = -81 + i * 16;
+    c.fillStyle = ink;
+    c.fillRect(-span, y, span * 2, 16);
+    c.fillRect(-span - 5, y + 11, 2 * span + 10, 2.5);
+    c.fillStyle = lit;
+    for (let j = -2; j <= 2; j++) c.fillRect(j * span * 0.36 - 1.4, y + 4, 2.8, 6);
+    stamp(c, 0, y, (span + 12) / 30, () => {
+      shape(c, ink, 'M-32 -4Q-19 0 -5 -10L0 -13L5 -10Q19 0 32 -4L27 2L0 4L-27 2Z');
+      stroke(c, paper, 0.85, 'M-28 0L0 2L28 0');
+    });
+  }
+  shape(c, ink, 'M-36 -4H36V2H-36Z');
+}
+
+function willow(c) {
+  const rand = random(1624);
+  shape(
+    c,
+    ink,
+    'M-2 92L13 62L43 41L55 23L101 16L132 -4H119L94 7L53 10L33 29L17 36L33 13L37 -2H21L12 20L-2 29Z'
+  );
+  for (const [u, v, count] of [
+    [30, 13, 5],
+    [49, 24, 4],
+    [92, 12, 7],
+    [130, -4, 5],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      let x = u,
+        y = v;
+      const n = Math.ceil(7 + rand() * 10 - u * 0.03);
+      for (let j = 0; j < n; j++) {
+        const dx = ((i - count / 2) * 3.1) / (j + 1) + Math.sin(j * 0.35);
+        const dy = j === 0 ? rand() * 3 : 5.5;
+        stroke(c, ink, 1, `M${x} ${y}l${dx} ${dy}`);
+        x += dx;
+        y += dy;
+        if (j === 0) continue;
+        const side = j % 2 ? -1 : 1;
+        const length = 10 + rand() * 11;
+        shape(c, ink, `M${x} ${y}q${side * 8} 5 ${side * 5} ${length}Z`);
+      }
+    }
+  }
+}
+
+function lantern(c, x, y, scale, night) {
+  stamp(c, x, y, scale, () => {
+    for (let i = 0; i < 3; i++) {
+      c.beginPath();
+      c.ellipse(0, i * 2, 24 + i * 10, 2 + i * 3, 0, 0, turn);
+      c.strokeStyle = ink;
+      c.lineWidth = 1.4;
+      c.stroke();
+    }
+    shape(c, ink, 'M-17 0L-15 -5H-8L-6 -10H6L8 -5H15L17 0ZM-16 -31Q-7 -29 -3 -38H3Q7 -29 16 -31L10 -26H-10Z');
+    disc(c, ink, 0, -19, 12);
+    disc(c, ink, 0, -39, 4);
+    disc(c, ink, 0, -44, 2.5);
+    for (const u of [-8, 0, 8]) disc(c, night ? paper : u ? ash : paper, u, -19, u ? 2.3 : 3.5);
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = ink;
+      c.fillRect(-12 + i, 4 + i * 4, 22 - 2 * i, 2);
+    }
+  });
+}
+
+function westLake(c, light) {
+  const { far, night } = light;
+  shape(
+    c,
+    far,
+    contour(
+      [
+        -2, 133, 32, 128, 54, 133, 80, 126, 91, 128, 108, 115, 132, 119, 159, 113, 199, 133, 221, 136, 254,
+        150, 302, 141, 335, 107, 361, 110, 395, 89, 395, 200, -2, 200,
+      ],
+      3,
+      random(938)
+    )
+  );
+  shape(c, night ? blue : paper, 'M-2 144L239 148L104 154L240 162L390 129V201H-2Z');
+  const hill = light.day ? blue : '#555555';
+  bank(
+    c,
+    [
+      -2, 140, 50, 154, 104, 148, 178, 169, 210, 161, 239, 166, 268, 146, 349, 146, 379, 135, 394, 135, 394,
+      199, -2, 199,
+    ],
+    hill,
+    261
+  );
+  stamp(c, 285, 159, 1, () => leifeng(c, night));
+  bank(
+    c,
+    [
+      -2, 172, 69, 179, 104, 183, 154, 175, 187, 173, 220, 157, 250, 161, 273, 154, 310, 156, 346, 171, 395,
+      149, 395, 201, -2, 201,
+    ],
+    ink,
+    243
+  );
+  shape(c, paper, 'M-2 189L139 190L70 192L197 191L284 193H-2ZM251 185L391 181V184Z');
+  water(
+    c,
+    light,
+    196,
+    [
+      [24, 146, 53, ink],
+      [190, 378, 25, ink],
+      [315, 210, 41, ink],
+      [285, 46, 123, ink],
+      [391, 135, 97, blue],
+    ],
+    182
+  );
+  lantern(c, 167, 226, 0.55, night);
+  lantern(c, 88, 248, 0.82, night);
+  lantern(c, 212, 270, 1.16, night);
+  willow(c);
+}
+
+// A pine bough fans into flattened, overlapping tufts of needles.
+function pine(c) {
+  shape(
+    c,
+    ink,
+    'M-26 6Q-6 -6 -10 -22Q-21 -55 -12 -78L-24 -102Q-12 -121 4 -126L16 -120L2 -119Q-9 -113 -14 -102L0 -86Q-7 -64 -4 -51L6 -20Q7 -5 26 4Z'
+  );
+  shape(c, paper, 'M-7 -49L3 -14L-5 -30ZM-10 -67L-6 -85L-8 -68Z');
+  shape(
+    c,
+    ink,
+    'M-5 -45Q7 -61 24 -59Q37 -58 53 -72Q83 -65 109 -79L102 -73Q78 -58 55 -65Q37 -50 19 -53Q12 -54 -4 -34ZM-9 -76L9 -93Q40 -86 54 -101L66 -99Q39 -83 14 -86L-7 -68ZM-7 -57Q-35 -72 -34 -90L-65 -92L-68 -98L-29 -94Q-26 -70 -10 -70Z'
+  );
+  stroke(
+    c,
+    ink,
+    3.1,
+    'M56 -67L62 -82L76 -86M37 -53L35 -69M84 -68L96 -86M20 -90L17 -104M-12 -108L-35 -115L-50 -109M-26 -73L-48 -75L-63 -80M-11 -35L-23 -48L-40 -49'
+  );
+  const rand = random(708);
+  for (const [x, y, w] of [
+    [2, -124, 31],
+    [-40, -112, 25],
+    [19, -104, 20],
+    [-51, -94, 27],
+    [59, -100, 30],
+    [-63, -81, 28],
+    [97, -84, 25],
+    [69, -81, 17],
+    [33, -69, 22],
+    [111, -79, 20],
+    [-44, -49, 27],
+  ]) {
+    const foliage = new Path2D();
+    for (let i = -w; i <= w; i += 1.55) {
+      const depth = 1 - Math.abs(i) / w;
+      const a = x + i,
+        b = y - depth * 7 - rand() * 4;
+      foliage.moveTo(a, b);
+      foliage.lineTo(a + i * 0.16 + rand() * 4 - 2, b - rand() * 7);
+      foliage.lineTo(a + 2, y + rand() * 2);
+      foliage.lineTo(a - 2, y + rand() * 2);
+      foliage.closePath();
+      foliage.moveTo(a + 3, b + 2);
+      foliage.arc(a, b + 2, 3, 0, turn);
+    }
+    shape(c, ink, foliage);
+  }
+}
+
+function huangshan(c, light) {
+  const mist = light.night ? blue : paper;
+  shape(
+    c,
+    light.far,
+    contour(
+      [
+        -2, 83, 31, 103, 41, 93, 56, 141, 90, 122, 135, 161, 177, 124, 191, 130, 206, 87, 225, 106, 252, 125,
+        275, 116, 298, 64, 310, 89, 315, 113, 323, 123, 334, 112, 364, 131, 393, 73, 393, 280, -2, 280,
+      ],
+      4,
+      random(750)
+    )
+  );
+  shape(c, mist, 'M-2 130Q10 118 67 140L180 153L171 135L267 154L380 155V259H-2Z');
+  crags(
+    c,
+    [
+      166, 219, 190, 156, 202, 147, 207, 117, 213, 103, 219, 101, 225, 59, 233, 44, 241, 41, 245, 23, 256, 19,
+      264, 28, 272, 91, 280, 97, 288, 118, 293, 169, 304, 154, 311, 137, 319, 140, 342, 187, 391, 180, 395,
+      234,
+    ],
+    [
+      [251, 11, 15, 0.12],
+      [236, 32, -6, -0.12],
+      [218, 103, -8, -0.09],
+      [281, 100, 6, 0.15],
+    ],
+    light.day ? blue : '#555555',
+    paper,
+    821
+  );
+  shape(
+    c,
+    mist,
+    'M-2 151Q54 156 108 138T212 169L292 173L264 178L366 187L394 169V306H-2ZM223 141L385 145L270 151L321 147Z'
+  );
+  crags(
+    c,
+    [
+      265, 245, 291, 211, 307, 175, 310, 151, 321, 125, 332, 121, 337, 81, 347, 67, 357, 68, 363, 84, 371,
+      138, 381, 130, 393, 91, 395, 267,
+    ],
+    [
+      [345, 64, -12, -0.19],
+      [327, 122, -6, -0.29],
+      [354, 74, 6, 0.08],
+    ],
+    ink,
+    ash,
+    234
+  );
+  stamp(c, 345, 71, 0.22, () => pine(c));
+  stamp(c, 322, 131, 0.14, () => pine(c));
+  shape(c, mist, 'M94 260Q170 239 210 226Q265 210 330 210L308 221L397 193V301H132ZM208 187L326 183L286 191Z');
+  shape(
+    c,
+    light.night ? ink : blue,
+    'M-1 182L42 192Q127 215 220 193Q150 216 160 215L240 210Q180 218 118 240L-2 244ZM134 303Q187 282 224 272L193 272Q230 245 330 241L273 256Q366 241 390 227V302Z'
+  );
+  crags(
+    c,
+    [-2, 177, 24, 198, 58, 208, 96, 202, 116, 212, 120, 231, 133, 245, 136, 277, 156, 304, -2, 305],
+    [
+      [109, 210, 12, 0.28],
+      [60, 202, -19, -0.28],
+      [31, 199, -10, -0.22],
+    ],
+    ink,
+    ash,
+    217
+  );
+  stamp(c, 83, 209, 1.03, () => pine(c));
+  crags(
+    c,
+    [
+      243, 305, 269, 278, 302, 272, 311, 264, 304, 251, 317, 237, 339, 231, 357, 243, 359, 264, 394, 249, 395,
+      304,
+    ],
+    [
+      [326, 232, -18, -0.37],
+      [311, 276, -14, -0.37],
+    ],
+    ink,
+    ash,
+    433
+  );
+}
+
+// Frame the print independently of the phone's device pixel ratio.
 export function paintLandscape(c, city, time, x = 0, y = 275, w = 390, h = 303) {
-  let seed = 7643 + city;
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   c.save();
   c.translate(x, y);
   c.scale(w / 390, h / 300);
   c.beginPath();
   c.rect(0, 0, 390, 300);
   c.clip();
-  const night = time === 4;
-  const sunX = [66, 111, 250, 304, 297][time],
-    sunY = [155, 82, 54, 133, 78][time];
-  c.fillStyle = night ? black : time === 3 || time === 0 ? blue : paper;
-  c.fillRect(0, 0, 390, 300);
-  c.fillStyle = time === 1 || time === 2 ? blue : paper;
-  c.beginPath();
-  c.arc(sunX, sunY, [44, 35, 31, 51, 28][time], 0, Math.PI * 2);
-  c.fill();
-  if (night) {
-    for (let i = 0; i < 96; i++) c.fillRect(rand() * 390, rand() * 210, 1.35, 1.35);
-  }
-  const outline = outlines[city];
-  const ridge = trace(c, outline, city === 0 ? 0.075 : 0.3, rand);
-  c.save();
-  c.clip(ridge);
-  c.fillStyle = night ? '#a5b3ff' : paper;
-  c.fillRect(0, 0, 390, 300);
-  // Broken parallel strokes spread from each summit to the foot of the ridge.
-  const summit =
-    city === 0 ? [181, 44] : city === 1 ? [140, 43, 217, 23, 285, 69] : [0, 22, 208, 91, 292, 181];
-  const ink = night ? blue : black;
-  for (let i = 0; i < summit.length; i += 2) {
-    const u = summit[i],
-      v = summit[i + 1];
-    const side = time < 2 ? 1 : -1;
-    c.fillStyle = ink;
-    c.beginPath();
-    c.moveTo(u, v);
-    c.lineTo(u + side * 190, v + 205);
-    c.lineTo(u + side * 38, v + 209);
-    c.lineTo(u + side * 12, v + 99);
-    c.lineTo(u + side * 16, v + 89);
-    c.lineTo(u + side * 4, v + 48);
-    c.lineTo(u + side * 6, v + 39);
-    c.closePath();
-    c.fill();
-    for (let j = 0; j < 485; j++) {
-      const f = rand() * 2 - 1;
-      const t = rand() ** 1.65 * 174;
-      const start = u + f * (city === 0 ? t * 0.95 + 8 : 32 + t * 0.24);
-      const length = 6 + rand() * 110;
-      c.fillStyle = rand() < 0.34 ? blue : rand() < (f * side > 0 ? 0.78 : 0.24) ? ink : paper;
-      c.globalAlpha = 0.39 + rand() * 0.61;
-      c.beginPath();
-      c.moveTo(start, v + t);
-      const d = f * length * (city === 0 ? 1.06 : 0.44);
-      c.lineTo(start + d * 0.38 + rand() * 8 - 4, v + t + length * 0.46);
-      c.lineTo(start + d + rand() * 13 - 5, v + t + length);
-      c.lineTo(start + d * 0.4 - rand() * 3, v + t + length * 0.46);
-      c.fill();
-    }
-    c.globalAlpha = 1;
-  }
-  c.fillStyle = ink;
-  c.fill(
-    trace(
-      c,
-      city === 2
-        ? [0, 0.36, 0.27, 0.728, 0.5, 0.52, 0.53, 0.48, 0.585, 0.62, 0.73, 0.78, 1, 0.57]
-        : [0, 0.49, 0.31, 0.594, 0.4, 0.457, 0.46, 0.39, 0.5, 0.5, 0.54, 0.435, 0.66, 0.618, 1, 0.53],
-      0.45,
-      rand
-    )
-  );
-  c.restore();
-  if (city !== 2) {
-    c.fillStyle = blue;
-    c.fill(
-      trace(c, [0, 0.58, 0.12, 0.7, 0.24, 0.726, 0.36, 0.674, 0.58, 0.764, 0.76, 0.646, 1, 0.53], 0.43, rand)
-    );
-    c.fillStyle = black;
-    c.fill(trace(c, [0, 0.69, 0.29, 0.78, 0.62, 0.815, 0.9, 0.73, 1, 0.66], 0.25, rand));
-  }
-  c.fillStyle = night ? black : blue;
-  c.fillRect(0, 239, 390, 61);
-  for (let i = 0; i < 510; i++) {
-    const x = i % 2 ? 390 * rand() : sunX + (rand() - 0.5) * 102;
-    const y = 240 + rand() * 64;
-    c.fillStyle = Math.abs(x - sunX) < rand() * 59 ? paper : night ? blue : black;
-    c.fillRect(x, y, 1 + rand() * 14, 0.35 + rand() * 1.2);
-  }
+  const light = sky(c, city, time);
+  if (city === 0) guilin(c, light);
+  else if (city === 1) westLake(c, light);
+  else huangshan(c, light);
   c.restore();
 }

@@ -6,7 +6,7 @@ Every visible site element is painted on canvas. The HTML shell owns scrolling a
 
 ## From Canvas to 3D
 
-[Open the homepage](https://yamiyang.github.io/muser/?lang=en) and tap the phone's sky or slide along its hourly forecast. Choose Iceland at 22:00 to see the weather app and the poster behind it switch to night. Weather data is illustrative. Drag to rotate the device, then choose Detach and keep using the app.
+[Open the homepage](https://yamiyang.github.io/muser/?lang=en) and tap the phone's sky or slide along its hourly forecast. Switch from the Li River in Guilin to West Lake in Hangzhou, then choose Huangshan at 22:00 to see the weather app and the poster behind it switch to night. Weather data is illustrative. Drag to rotate the device, then choose Detach and keep using the app.
 
 The [phone](../packages/muser-three/example/phone.js) binds a [weather component](../packages/muser-three/example/phone-app.js) to a mesh with `ThreeStage.panel`. The [input layer](src/phone.ts) uses `pickPanel` to map a hit on the visible surface back to the 2D component. Detaching moves the same mesh. Rotating the device reuses the texture. A change of place or time updates both the forecast and the [poster](src/panorama.ts).
 

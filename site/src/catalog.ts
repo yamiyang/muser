@@ -500,6 +500,13 @@ export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => 
 export function snippet(d: Example) {
   const { key, w, h, initial, props, event } = d;
   const config = Object.entries(props).map(([k, v]) => '  ' + k + ': ' + JSON.stringify(v) + ',');
+  if (
+    [
+      'Input', 'Textarea', 'Select', 'MultiSelect', 'Slider', 'Switch',
+      'Button', 'Checkbox', 'InputNumber', 'DatePicker', 'TimePicker',
+    ].includes(key)
+  )
+    config.push("  theme: { appearance: 'web' },");
   const controlled = initial !== null && !event && key !== 'Progress';
   if (en && ['Select', 'MultiSelect', 'TimePicker', 'DatePicker', 'Dialog'].includes(key))
     config.push("  locale: 'en',");

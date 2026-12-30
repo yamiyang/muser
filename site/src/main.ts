@@ -10,10 +10,10 @@ import { Tutorial, guideText } from './tutorial';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
-import { Element as Node, Brush, Muser, useElement, ElementConfig } from 'muser';
+import { Element as Node, Brush, Muser, useElement, ElementConfig, pickAt } from 'muser';
 import * as UI from 'muser-ui';
 import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'muser-table';
-import { Pen, Action, mono, palettes, tokens, sans } from './design';
+import { Pen, Action, mono, palettes, tokens, sans, wordmark } from './design';
 import { Sculpture, forms } from './art';
 import { categories, colors, ctor, demos, Example, snippet } from './catalog';
 
@@ -41,6 +41,7 @@ let route = 'home',
   mobileMenu = false,
   query = '',
   group = 0;
+let pressed: Action | undefined;
 let mouse = { x: -1, y: -1 },
   actions: Action[] = [],
   focus = -1,
@@ -263,7 +264,7 @@ function draw<T extends object>(
 function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
   g.box(0, 0, W(), y * 2, 0, p.bg);
-  g.line(x, y * 2 - 0.5, x + w, y * 2 - 0.5, p.ink);
+  if (scrollY > 0) g.line(0, y * 2 - 0.5, W(), y * 2 - 0.5, p.line);
   if (route !== 'home') g.logo(x, y);
   else {
     for (let i = 0; i < 3; i++) {
@@ -285,10 +286,20 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const labW = iconOnly ? 29 : 119;
   const labHot = g.action(labX, y - 17, labW, 34, 'Canvas Lab', () => lab.open());
 
+  g.box(
+    labX,
+    y - 16,
+    labW,
+    32,
+    9,
+    g.down('Canvas Lab') ? p.pale : labHot ? p.surface : p.soft,
+    labHot ? p.line : ''
+  );
   dotMark(g, labX + (iconOnly ? 14.5 : 17), y, labHot ? p.accent : p.ink);
   if (!iconOnly) g.text('Canvas Lab', labX + 32, y + 0.5, 13, labHot ? p.accent : p.ink, 610);
   const toggle = (cx: number, name: string, tip: string, run: () => void) => {
-    if (g.action(cx - 18, y - 18, 36, 36, tip, run)) g.circle(cx, y, 18, p.soft);
+    const hot = g.action(cx - 18, y - 18, 36, 36, tip, run);
+    if (hot) g.box(cx - 17, y - 17, 34, 34, 9, g.down(tip) ? p.pale : p.soft);
     g.icon(name, cx, y, p.ink, 20);
   };
   const dark = () => {
@@ -299,6 +310,7 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const language = t('EN', '中文');
   const languageHot = g.action(languageX - 21, y - 18, 42, 36, language, switchLanguage);
 
+  g.face(languageX - 19, y - 15, 38, 30, language, languageHot);
   g.text(language, languageX, y + 0.5, 12, languageHot ? p.accent : p.ink, 600, 'center');
   toggle(x + w - (mobile ? 62 : 143), mode ? 'sun' : 'moon', t('切换主题', 'Toggle theme'), dark);
   if (mobile) {
@@ -307,11 +319,12 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       request();
     });
     if (mobileMenu) {
-      g.box(0, 2 * y, W(), 254, 0, p.surface);
-      g.line(0, 2 * y + 254, W(), 2 * y + 254);
+      g.surface(8, 2 * y, W() - 16, 254, 16, p.surface, p.line, 3);
       [...labels, 'GitHub ↗'].forEach((l, i) => {
         const ty = y * 2 + 27 + i * 49;
-        g.text(l, x, ty, 16, routes[i] === route ? p.accent : p.ink, 550);
+        if (g.hot(x, ty - 22, w, 44) || routes[i] === route)
+          g.box(x, ty - 21, w, 42, 9, routes[i] === route ? p.pale : p.soft);
+        g.text(l, x + 12, ty, 16, routes[i] === route ? p.accent : p.ink, 550);
         g.action(x, ty - 22, w, 44, l, () => (i === 4 ? external() : go(routes[i])));
       });
     }
@@ -320,20 +333,31 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     labels.forEach((name, i) => {
       const left = cx - (en ? 220 : 180) + i * (en ? 106 : 90);
       const hot = g.action(left, y - 21, en ? 106 : 90, 42, name, () => go(routes[i]));
+      const center = left + (en ? 53 : 45);
+      const size = g.width(name, 15, 600) + 26;
+      if (hot || routes[i] === route)
+        g.box(
+          center - size / 2,
+          y - 18,
+          size,
+          36,
+          9,
+          g.down(name) ? p.pale : routes[i] === route ? p.surface : p.soft,
+          routes[i] === route ? p.line : ''
+        );
       g.text(
         name,
         left + (en ? 53 : 45),
         y,
         15,
-        routes[i] === route ? p.ink : hot ? p.accent : p.body,
+        routes[i] === route ? p.accent : hot ? p.ink : p.body,
         routes[i] === route ? 650 : 450,
         'center'
       );
-      if (route === routes[i]) g.box(left + (en ? 31 : 27), 2 * y - 3, en ? 44 : 36, 3, 0, p.accent);
     });
 
     const hot = g.action(x + w - 104, y - 21, 105, 42, 'GitHub', () => external());
-    const ink = hot ? p.accent : p.ink;
+    const ink = g.face(x + w - 105, y - 18, 105, 36, 'GitHub', hot, 'ink');
     g.text('GitHub', x + w - 88, y + 1, 15, ink, 600, 'left', 'Arial');
     g.arrow(x + w - 19, y, -Math.PI / 4, ink, 7);
   }
@@ -412,9 +436,9 @@ function intro(g: Pen, x: number, y: number, w: number) {
     c.save();
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    c.font = 'bold 200px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    c.font = 'italic 200px ' + wordmark;
     const tracked = c as CanvasRenderingContext2D & { letterSpacing: string };
-    tracked.letterSpacing = '-7px';
+    tracked.letterSpacing = '-3px';
     const measure = c.measureText('Muser');
     const ink = measure.actualBoundingBoxRight + measure.actualBoundingBoxLeft;
     const cap = measure.actualBoundingBoxAscent;
@@ -444,22 +468,22 @@ function intro(g: Pen, x: number, y: number, w: number) {
     const bw = narrow ? Math.min(148, span * 0.476) : Math.min(span * 0.49, en ? 195 : 171);
     const bh = narrow ? 40 : 51;
     const hot = g.action(x, by, bw, bh, first, () => go('docs/start'));
-    g.box(x, by, bw, bh, 0, hot ? p.ink : '#163fff');
-    const fg = hot ? p.bg : '#fff';
-    g.text(first, x + (narrow ? 13 : 19), by + bh * 0.5, scale, fg, 550);
-    g.arrow(x + bw - 21, by + bh * 0.5, 0, fg, 7);
-    const sx = x + bw + (narrow ? 20 : span < 340 ? 15 : 30);
-    const over = g.action(sx, by, Math.min(span - (sx - x), 147), bh, second, () => go('components'));
-    const ink2 = over ? p.accent : p.ink;
-    const len = g.text(second, sx, by + bh * 0.5, scale, ink2, 550);
-    g.arrow(sx + len + 18, by + bh * 0.5, -Math.PI / 4, ink2, 7);
+    const fg = g.face(x, by, bw, bh, first, hot, 'primary');
+    g.text(first, x + bw / 2 - 13, by + bh * 0.5, scale, fg, 570, 'center');
+    g.arrow(x + bw - 22, by + bh * 0.5, 0, fg, 7);
+    const sx = x + bw + 12;
+    const secondary = Math.min(bw, x + span - sx);
+    const over = g.action(sx, by, secondary, bh, second, () => go('components'));
+    const ink2 = g.face(sx, by, secondary, bh, second, over);
+    g.text(second, sx + secondary / 2 - 12, by + bh * 0.5, scale, ink2, 540, 'center');
+    g.icon('grid', sx + secondary - 22, by + bh * 0.5, ink2, 16);
     if (!narrow) {
       const footer = posterTop + area - 22;
       const label = t('按住空格，让页面散成粒子', 'Hold Space for particles');
       const active = g.action(x, footer - 20, 244, 40, label, () => lab.open());
       const shade = active ? p.accent : p.body;
-      g.line(x, footer - 31, x + span, footer - 31, p.line);
-      g.box(x, footer - 9, 29, 18, 1, '', shade);
+
+      g.surface(x, footer - 11, 31, 22, 5, p.surface, p.line);
       g.line(x + 6, footer, x + 6, footer + 3, shade);
       g.line(x + 6, footer + 3, x + 23, footer + 3, shade);
       g.line(x + 23, footer + 3, x + 23, footer, shade);
@@ -467,7 +491,12 @@ function intro(g: Pen, x: number, y: number, w: number) {
       if (span > 380) g.text('Canvas 2D  +  WebGL', x + span, footer, 13, p.body, 500, 'right', mono);
     }
   }
+  c.save();
+  c.beginPath();
+  c.roundRect(right, posterTop, Math.round(artW), Math.round(area - 53), narrow ? 15 : 21);
+  c.clip();
   draw(Panorama, 'panorama', { city, time }, right, posterTop, Math.round(artW), Math.round(area - 53));
+  c.restore();
   phone.paint(g, right, posterTop, artW, area);
   return end;
 }
@@ -540,10 +569,10 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
   const { p } = g;
   const h = expanded ? 226 : 177;
   if (!g.visible(y, h)) return;
-  g.box(x, y, w, h, 0, p.surface, p.line);
   const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () =>
     go('components/' + d.key)
   );
+  g.surface(x, y, w, h, 16, p.surface, hot ? p.accent : p.line, hot ? 2 : 0.75);
   const ink = hot ? p.accent : p.ink;
   const l = g.text(d.label, x + 23, y + 31, 16, ink, 610);
   if (!en) g.text(d.key, x + l + 33, y + 32, 12, p.muted, 450, 'left', mono);
@@ -580,7 +609,6 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   y = intro(g, x, y, w);
   const { p } = g;
   const ty = y + (mobile ? 46 : 56);
-  g.line(x, y, x + w, y, p.ink);
   const motionLabel = t('组件交互', mobile && w < 305 ? 'Controls' : 'Try the controls');
   const motionHot = g.action(x, ty - 20, mobile ? 145 : 260, 42, motionLabel, () => go('components'));
   const labelWidth = g.text(
@@ -597,6 +625,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   g.arrow(x + labelWidth + 14, ty, 0, p.accent, 6);
   const link = en ? 'All ' + demos.length + ' controls' : '全部 ' + demos.length + ' 个组件';
   const hot = g.action(x + w - 145, ty - 19, 145, 38, link, () => go('components'));
+  if (hot) g.box(x + w - 145, ty - 19, 145, 38, 8, p.soft);
   g.text(link, x + w - 26, ty, 14, hot ? p.accent : p.body, 520, 'right', sans, Math.min(140, w - 158));
   g.arrow(x + w - 8, ty, 0, hot ? p.accent : p.body, 6);
   const top = ty + 42,
@@ -639,18 +668,19 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const span = (w - gap * (columns - 1)) / columns;
   const thumb = mobile ? 168 : 225;
   const height = thumb + (mobile ? 151 : 137);
-  const leftPad = 0;
+  const leftPad = mobile ? 17 : 22;
   examples.forEach(([title, sub, label, run], idx) => {
     const cx = x + (idx % columns) * (span + gap);
     const y = start + 96 + Math.floor(idx / columns) * (height + gap);
     if (!g.visible(y, height)) return;
     const hot = g.action(cx, y, span, height, label, run);
     g.c.save();
-    g.box(cx, y, span, height, 0, p.bg);
+    g.surface(cx, y, span, height, 16, p.surface, hot ? p.accent : p.line, hot ? 2 : 1);
+    g.box(cx + 0.5, y + 0.5, span - 1, height - 1, 16, '');
     g.c.clip();
     draw(Cover, 'scene-cover-' + idx, { idx }, cx, y, Math.round(span), thumb);
     g.c.restore();
-    g.line(cx, y + height, cx + span, y + height, hot ? p.accent : p.line);
+
     const left = cx + leftPad,
       cap = y + thumb;
     g.heading(title, left, cap + 32, span - leftPad * 2, mobile ? 18 : 21);
@@ -685,7 +715,7 @@ function chips(
     }
     if (g.visible(y, 35)) {
       const hot = g.action(dx, y, w, 35, label, () => choose(i));
-      g.box(dx, y, w, 35, 17.5, active === i ? p.ink : hot ? p.soft : p.bg, active === i ? '' : p.line);
+      g.face(dx, y, w, 35, label, hot, active === i ? 'ink' : 'secondary');
       g.text(label, dx + w / 2, y + 17.5, 14, active === i ? p.bg : p.body, 510, 'center');
     }
     dx += w + 10;
@@ -1350,6 +1380,13 @@ new Muser([new Tile({
       );
     } else if (section[1] === 'form') {
       note(
+        t('使用官网样式', 'Match the site controls'),
+        t(
+          "在组件属性中加入 theme: { appearance: 'web' }，即可使用官网的焦点环、下拉菜单投影和按压反馈。省略 appearance 时沿用默认样式。",
+          "Pass theme: { appearance: 'web' } to use the site's focus rings, menu shadows and press feedback. Omit appearance to keep the default style."
+        )
+      );
+      note(
         t('焦点与输入', 'Focus and input'),
         t(
           'Tab 切换画布内的控件，方向键选择，回车确认，Esc 关闭浮层。切换页面前调用 blurUI(canvas)，卸载时调用 destroy()。宿主页面负责无障碍语义，密码遮罩只影响显示。',
@@ -1743,7 +1780,7 @@ class Website extends Node<{ version: number }> {
         x = Math.round((w - tw) / 2),
         bar = mobile ? 65 : 78;
       const p = palettes[mode],
-        g = new Pen(c, p, strip.header ? { x: mouse.x, y: strip.localY(mouse.y) } : mouse, h);
+        g = new Pen(c, p, strip.header ? { x: mouse.x, y: strip.localY(mouse.y) } : mouse, h, pressed);
       lab.regions = [];
       if (lab.mode === 'bounds') g.record = (region) => lab.regions.push(region);
       c.scale(this.PR, this.PR);
@@ -1799,7 +1836,7 @@ class Website extends Node<{ version: number }> {
       const header = strip.header?.getContext('2d');
       if (header) {
         header.setTransform(this.PR, 0, 0, this.PR, 0, 0);
-        const nav = new Pen(header, p, mouse, bar);
+        const nav = new Pen(header, p, mouse, bar, pressed);
         navigate(nav, x, bar / 2, tw, mobile);
         navigation = nav.actions;
       } else navigate(g, x, bar / 2, tw, mobile);
@@ -1839,7 +1876,10 @@ class Website extends Node<{ version: number }> {
       if (lab.mode) lab.paint(g, w, h, this.PR, !!mode, bar);
       actions = g.actions;
       const a = actions[focus];
-      if (a) g.box(a.x - 2, a.y - 2, a.w + 4, a.h + 4, 8, '', p.accent);
+      if (a) {
+        g.box(a.x - 3, a.y - 3, a.w + 6, a.h + 6, 12, '', p.accent);
+        g.box(a.x - 4, a.y - 4, a.w + 8, a.h + 8, 13, '', p.accent + '72');
+      }
     };
   }
 }
@@ -1906,6 +1946,41 @@ function insideArt(x: number, y: number) {
 function header(y: number) {
   return y < (W() < (en ? 1030 : 920) ? 65 : 78) || mobileMenu;
 }
+// Pointer feedback for painted controls. A release over a different
+// action must not activate it, even though both targets share one canvas.
+let origin: Action | null | undefined;
+canvas.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.button !== 0 || !e.isPrimary || lab.mode) return;
+    pressed = hit(e.clientX, e.clientY);
+    origin = pressed ?? null;
+    if (pressed) {
+      mouse = { x: e.clientX, y: e.clientY };
+      request();
+    }
+  },
+  true
+);
+function releasePress() {
+  if (pressed) {
+    pressed = undefined;
+    request();
+  }
+}
+window.addEventListener('pointerup', releasePress, true);
+window.addEventListener(
+  'pointercancel',
+  () => {
+    origin = undefined;
+    releasePress();
+  },
+  true
+);
+window.addEventListener('blur', () => {
+  origin = undefined;
+  releasePress();
+});
 canvas.addEventListener('mousemove', (e) => {
   const prev = hit(mouse.x, mouse.y);
   mouse = { x: e.clientX, y: e.clientY };
@@ -1913,8 +1988,17 @@ canvas.addEventListener('mousemove', (e) => {
   if (route === 'home' && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
     fanTarget = insideArt(mouse.x, mouse.y) ? ((mouse.x - artBounds.x) / artBounds.w) * 2 - 1 : 0;
   }
+  const surface = a?.cursor ?? phone.cursor(mouse.x, mouse.y);
+  const target = surface ? undefined : pickAt(site, mouse.x, strip.localY(mouse.y))?.target;
   canvas.style.cursor =
-    a?.cursor ?? phone.cursor(mouse.x, mouse.y) ?? (insideArt(mouse.x, mouse.y) ? 'grab' : 'default');
+    surface ??
+    (target instanceof UI.Interactive
+      ? target.props.disabled
+        ? 'not-allowed'
+        : target.cursor
+      : insideArt(mouse.x, mouse.y)
+      ? 'grab'
+      : 'default');
   if (a !== prev) request();
 });
 canvas.addEventListener('mouseleave', () => {
@@ -1954,6 +2038,12 @@ canvas.addEventListener(
   'click',
   (e) => {
     const a = hit(e.clientX, e.clientY);
+    const start = origin;
+    origin = undefined;
+    if (e.detail && start !== undefined && start?.label !== a?.label) {
+      e.stopImmediatePropagation();
+      return;
+    }
     if (header(e.clientY) || a) {
       e.stopImmediatePropagation();
       if (mobileMenu && !a) {
@@ -1965,6 +2055,36 @@ canvas.addEventListener(
   },
   true
 );
+// The painted page actions and the mounted muser-ui controls share one
+// focusable canvas. Give each Tab to exactly one of those two owners.
+canvas.addEventListener(
+  'keydown',
+  (e) => {
+    if (focus < 0 || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key === 'Tab') {
+      const next = focus + (e.shiftKey ? -1 : 1);
+      focus = next >= 0 && next < actions.length ? next : -1;
+      request();
+      if (focus < 0) return; // Continue into the mounted controls, then out of the canvas.
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      const current = actions[focus];
+      if (!e.repeat && current) {
+        focus = -1;
+        current.run();
+        request();
+      }
+    } else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  },
+  true
+);
+canvas.addEventListener('blur', () => {
+  if (focus >= 0) {
+    focus = -1;
+    request();
+  }
+});
 window.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.target instanceof HTMLTextAreaElement) return;
   if (e.key === 'Escape') {
@@ -1972,19 +2092,10 @@ window.addEventListener('keydown', (e) => {
     focus = -1;
     request();
   }
-  if (e.key === 'Tab' && document.activeElement !== canvas) {
+  if (e.key === 'Tab' && document.activeElement !== canvas && actions.length) {
     canvas.focus({ preventScroll: true });
     e.preventDefault();
-    focus = 0;
-    request();
-  } else if (focus >= 0 && e.key === 'Tab') {
-    e.preventDefault();
-    focus = (focus + (e.shiftKey ? -1 : 1) + actions.length) % actions.length;
-    request();
-  } else if (focus >= 0 && e.key === 'Enter') {
-    e.preventDefault();
-    actions[focus]?.run();
-    focus = -1;
+    focus = e.shiftKey ? actions.length - 1 : 0;
     request();
   }
 });

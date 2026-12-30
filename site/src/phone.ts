@@ -204,7 +204,7 @@ export class PhoneDemo {
 
     g.c.save();
     g.c.beginPath();
-    g.c.rect(x, y, w, h - 53);
+    g.c.roundRect(x, y, w, h - 53, 15);
     g.c.clip();
     g.c.shadowColor = '#00000040';
     g.c.shadowOffsetX = height * 0.028 * g.c.getTransform().a;
@@ -233,7 +233,7 @@ export class PhoneDemo {
     const button = (x: number, label: string, detach: boolean, run: () => void) => {
       const bw = en ? (detach ? 112 : 92) : 110;
       const hot = g.action(x - bw / 2, row - 21, bw, 42, label, run);
-      const ink = hot ? g.p.accent : g.p.ink;
+      const ink = g.face(x - bw / 2, row - 17, bw, 34, label, hot);
       if (detach) g.icon('layers', x - bw / 2 + 20, row, ink, 16);
       else {
         const c = g.c;
@@ -261,15 +261,15 @@ export class PhoneDemo {
       : t('点击屏幕，拖动旋转', 'Tap the screen or drag to rotate');
     const wide = w > 454;
     if (wide) g.text(note, x, row, 13, g.p.body, 460);
-    const center = wide ? x + w - 107 : cx;
+    const center = wide ? x + w - (en ? 106 : 115) : cx;
     if (split) {
-      button(wide ? x + w - 51 : cx, t('装回屏幕', 'Reattach'), true, () => this.turn(home));
+      button(wide ? x + w - 56 : cx, t('装回屏幕', 'Reattach'), true, () => this.turn(home));
       const labelY = cy + height * 0.427;
       for (const dx of [-1, 1]) g.box(cx + dx * width * 0.242 - 41, labelY - 11, 82, 22, 0, '#101010');
       g.text('Canvas 2D', cx - width * 0.242, labelY, 12, '#fff', 580, 'center');
       g.text('Three.js', cx + width * 0.242, labelY, 12, '#fff', 580, 'center');
     } else if (back) {
-      button(wide ? x + w - 51 : cx, t('回到正面', 'Front'), false, () => this.turn(home));
+      button(wide ? x + w - 56 : cx, t('回到正面', 'Front'), false, () => this.turn(home));
     } else {
       button(center - 60, t('分离屏幕', 'Detach'), true, () => this.turn({ ...home, split: 1 }));
       button(center + 60, t('翻转手机', 'Flip'), false, () =>

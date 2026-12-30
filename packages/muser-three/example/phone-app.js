@@ -4,18 +4,20 @@ import { paintLandscape } from './phone-landscape.js';
 const hours = ['06:00', '10:00', '14:00', '18:00', '22:00'];
 const places = [
   {
-    name: ['河口湖', 'Lake Kawaguchi'],
-    short: ['河口湖', 'Kawaguchi'],
+    name: ['桂林 · 漓江', 'Guilin · Li River'],
+    short: ['漓江', 'Li River'],
     degrees: [12, 18, 22, 17, 14],
     skies: ['dawn', 'partly', 'sun', 'dusk', 'moon'],
   },
   {
-    name: ['多洛米蒂', 'Dolomites'],
+    name: ['杭州 · 西湖', 'Hangzhou'],
+    short: ['西湖', 'West Lake'],
     degrees: [6, 11, 15, 10, 5],
     skies: ['mist', 'sun', 'partly', 'partly', 'moon'],
   },
   {
-    name: ['冰岛', 'Iceland'],
+    name: ['安徽 · 黄山', 'Huangshan'],
+    short: ['黄山', 'Huangshan'],
     degrees: [2, 5, 7, 4, 1],
     skies: ['mist', 'cloud', 'partly', 'dusk', 'mist'],
   },
@@ -87,7 +89,6 @@ function temperature(c, degrees) {
 }
 
 function headline(c, place, time, en) {
-  rule(c, 24, 59, 342, 2);
   c.save();
   c.letterSpacing = '-0.9px';
   label(c, place.name[+en], 24, 91, en ? 27 : 30, 700, black, 'left');
@@ -181,13 +182,26 @@ class Choice extends Element {
       c.scale(this.PR, this.PR);
       if (field === 'time') {
         const color = active ? paper : black;
-        if (active) rule(c, 0, 0, 68, 126, blue);
+        c.beginPath();
+        c.roundRect(2, 3, 64, 120, 16);
+        c.fillStyle = active ? blue : '#f4f5f7';
+        c.fill();
         label(c, title, 34, 24, 15, 700, color);
         icon(c, sky, 34, 62, 1, color);
         label(c, degrees + '°', 34, 102, 24, 700, color);
       } else {
-        rule(c, 0, 0, 114, active ? 5 : 1, active ? blue : black);
-        label(c, title, 57, 31, 17, 700, active ? blue : black);
+        if (active) {
+          c.save();
+          c.shadowColor = '#10152a22';
+          c.shadowBlur = 4 * this.PR;
+          c.shadowOffsetY = this.PR;
+          c.beginPath();
+          c.roundRect(2, 4, 110, 48, 13);
+          c.fillStyle = paper;
+          c.fill();
+          c.restore();
+        }
+        label(c, title, 57, 29, 17, active ? 650 : 500, active ? blue : '#494b52');
       }
     };
   }
@@ -215,7 +229,10 @@ export class WeatherApp extends Element {
       paintLandscape(c, city, time, 0, 275, 390, 303);
       c.restore();
 
-      for (let i = 1; i < 5; i++) rule(c, 25 + 68 * i, 603, 1, 102, '#cccccc');
+      c.beginPath();
+      c.roundRect(22, 738, 346, 56, 16);
+      c.fillStyle = '#edeef1';
+      c.fill();
       c.beginPath();
       c.roundRect(128, 826, 134, 5, 2.5);
       c.fillStyle = black;

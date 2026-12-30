@@ -1,6 +1,8 @@
 import { metrics, drawText, ellipsize, layoutText } from 'muser-text';
 import type { Theme } from 'muser-ui';
 export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+// Reserve italic Georgia for the Muser wordmark at both sizes.
+export const wordmark = 'Georgia,"Times New Roman",serif';
 export const mono = '"SFMono-Regular",Menlo,Consolas,monospace';
 export const palettes = [
   {
@@ -9,8 +11,8 @@ export const palettes = [
     soft: '#eaeae7',
     ink: '#101010',
     body: '#343434',
-    muted: '#616161',
-    line: '#c5c5c1',
+    muted: '#696d75',
+    line: '#dedfe3',
     accent: '#163fff',
     pale: '#dee6ff',
   },
@@ -33,13 +35,14 @@ export function tokens(p: Palette): Theme {
   const cached = themes.get(p);
   if (cached) return cached;
   const theme = {
+    appearance: 'web' as const,
     surface: p.surface,
     accent: p.accent,
     hover: p === palettes[1] ? '#aebeff' : '#102cc5',
     soft: p.pale,
     muted: p.muted,
     text: p.ink,
-    border: p === palettes[1] ? '#555555' : '#b9b9b6',
+    border: p === palettes[1] ? '#454750' : '#ced1d8',
     font: '450 14pr ' + sans,
   };
   themes.set(p, theme);
@@ -70,7 +73,8 @@ export class Pen {
     public p: Palette,
     public mouse: { x: number; y: number },
     // Logical height of the whole backing strip, including the mobile scroll buffer.
-    readonly height: number
+    readonly height: number,
+    readonly pressed?: Action
   ) {}
   visible(y: number, height: number) {
     return y + height >= -1 && y <= this.height + 1;
@@ -95,6 +99,60 @@ export class Pen {
   ) {
     this.actions.push({ x, y, w, h, label, run, cursor });
     return this.hot(x, y, w, h);
+  }
+  // Shared by navigation, the guides and the live device. Keep the hit
+  // rectangle unchanged during a press, including at fractional DPR.
+  down(label: string) {
+    const a = this.pressed;
+    return !!a && a.label === label && this.hot(a.x, a.y, a.w, a.h);
+  }
+  surface(x: number, y: number, w: number, h: number, r: number, fill: string, border: string, depth = 1) {
+    const c = this.c;
+    c.save();
+    if (depth) {
+      const dpr = c.getTransform().a;
+      c.shadowColor = this.p === palettes[1] ? '#0004' : '#10162a14';
+      c.shadowBlur = dpr * depth * 3;
+      c.shadowOffsetY = dpr * depth * 1.3;
+    }
+    this.box(x, y, w, h, r, fill);
+    c.restore();
+    if (border) this.box(x + 0.5, y + 0.5, w - 1, h - 1, r, '', border);
+  }
+  face(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    hot: boolean,
+    kind: 'primary' | 'secondary' | 'ink' = 'secondary'
+  ) {
+    const { p } = this;
+    const down = this.down(label);
+    const primary = kind === 'primary',
+      ink = kind === 'ink';
+    const fill = primary
+      ? down
+        ? '#0a24a5'
+        : hot
+        ? '#1033d8'
+        : '#163fff'
+      : ink
+      ? down
+        ? p.body
+        : hot
+        ? p.body
+        : p.ink
+      : down
+      ? p.pale
+      : hot
+      ? p.soft
+      : p.surface;
+    const border = primary || ink ? '' : down ? p.accent : hot ? p.muted : p.line;
+    this.surface(x, y, w, h, h >= 42 ? 10 : 8, fill, border, down ? 0 : 1);
+    if (primary && !down) this.box(x + 0.6, y + 0.6, w - 1.2, h - 1.2, 9, '', '#ffffff29');
+    return primary ? '#fff' : ink ? p.bg : p.ink;
   }
   box(x: number, y: number, w: number, h: number, r: number, fill: string, edge = '') {
     const c = this.c;
@@ -231,22 +289,19 @@ export class Pen {
       new Path2D('M0 12 L7 -12 L15 -12 L8 12Z M11 12 L18 -12 L26 -12 L19 12Z M22 12 L29 -12 L37 -12 L30 12Z')
     );
     c.restore();
-    this.text('Muser', x + 43, y + 1, 24, this.p.ink, 730, 'left', 'Arial, sans-serif');
+    c.save();
+    c.font = 'italic 25px ' + wordmark;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillStyle = this.p.ink;
+    drawText(c, 'Muser', x + 43, y + 1);
+    c.restore();
   }
   button(x: number, y: number, w: number, label: string, run: () => void, primary = true, icon = 'arrow') {
     if (!this.visible(y, 50)) return;
     const p = this.p,
       hot = this.action(x, y, w, 50, label, run);
-    const fg = primary ? p.bg : p.ink;
-    this.box(
-      x,
-      y,
-      w,
-      50,
-      10,
-      primary ? (hot ? p.accent : p.ink) : hot ? p.soft : p.surface,
-      primary ? '' : p.line
-    );
+    const fg = this.face(x, y, w, 50, label, hot, primary ? 'primary' : 'secondary');
     this.text(label, x + w / 2 - 13, y + 25, 15, fg, 600, 'center', sans, w - 52);
     if (icon === 'arrow') this.arrow(x + w - 23, y + 25, 0, fg);
     else this.icon(icon, x + w - 23, y + 25, fg, 16);

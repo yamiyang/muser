@@ -6,7 +6,7 @@
 
 ## 从画布到三维空间
 
-[打开首页](https://yamiyang.github.io/muser/?lang=zh)，点一下手机里的天空，或在时间栏上滑动。切换到冰岛的 22 时，手机里的风景和屏幕外的海报一起入夜。天气是预设演示数据。拖动可以转动机身，点「分离屏幕」后仍能操作天气应用。
+[打开首页](https://yamiyang.github.io/muser/?lang=zh)，点一下手机里的天空，或在时间栏上滑动。从桂林漓江切到杭州西湖，再试试黄山的 22 时，手机里的风景和屏幕外的海报一起入夜。天气是预设演示数据。拖动可以转动机身，点「分离屏幕」后仍能操作天气应用。
 
 [手机](../packages/muser-three/example/phone.js)用 `ThreeStage.panel` 把[天气组件](../packages/muser-three/example/phone-app.js)绑定到屏幕材质。[交互层](src/phone.ts)用 `pickPanel` 把三维表面的命中位置送回二维组件。分离时移动的是同一块网格。旋转只更新机身和屏幕的姿态，切换地点或时间才更新预报和[海报](src/panorama.ts)。
 

@@ -346,6 +346,78 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await painted(p, '返回组件库');
   assert.ok(p.url().endsWith('/components/Input'));
 });
+test('Homepage buttons cancel a cross-target press and accept Tab, Shift+Tab and Space', async (t) => {
+  const p = await open(t);
+  const [guide, controls] = await p.evaluate(() =>
+    ['互动教程', '浏览组件'].map((label) => window.labels.get(label))
+  );
+  const original = p.url();
+  await p.mouse.move(...guide);
+  await p.mouse.down();
+  await p.mouse.move(...controls);
+  await p.mouse.up();
+  await settle(p);
+  assert.equal(p.url(), original);
+  // Start a fresh keyboard focus traversal from the document.
+  await p.reload();
+  await settle(p);
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('Shift+Tab');
+  await p.keyboard.press('Space');
+  await p.waitForURL(/#\/docs\/start$/);
+  assert.ok(!(await p.evaluate(() => window.painted.includes('粒子场'))));
+});
+
+test('Web buttons commit one Space on release and cancel on focus loss', async (t) => {
+  const p = await open(t, 'components');
+  await p.mouse.move(230, 390);
+  assert.equal(await p.locator('#site').evaluate((c) => c.style.cursor), 'text');
+  await p.mouse.move(260, 586);
+  assert.equal(await p.locator('#site').evaluate((c) => c.style.cursor), 'pointer');
+  await click(p, 260, 586);
+  await painted(p, '已点击 1 次');
+  await p.keyboard.down('Space');
+  await p.keyboard.down('Space');
+  await settle(p);
+  assert.ok(!(await p.evaluate(() => window.painted.includes('已点击 2 次'))));
+  await p.keyboard.up('Space');
+  await painted(p, '已点击 2 次');
+  await p.keyboard.down('Space');
+  await p.keyboard.press('Tab');
+  await p.keyboard.up('Space');
+  await settle(p);
+  assert.ok(!(await p.evaluate(() => window.painted.some((s) => s === '已点击 3 次' || s === '粒子场'))));
+});
+
+test('Only the Muser wordmark uses the italic serif face in both languages', async (t) => {
+  const p = await open(t);
+  await p.addInitScript(() => {
+    window.faces = {};
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (this.canvas.id === 'site') window.faces[text] = this.font;
+      return fill.call(this, text, ...args);
+    };
+  });
+  for (const [lang, title, section, catalog] of [
+    ['zh', '从画布到三维空间', '组件交互', '组件库'],
+    ['en', 'From Canvas to 3D', 'Try the controls', 'Components'],
+  ]) {
+    await p.goto(url + '?lang=' + lang + '#/');
+    await painted(p, section);
+    const faces = await p.evaluate(() => window.faces);
+    assert.match(faces.Muser, /italic.*Georgia/i);
+    for (const name of [title, section]) assert.match(faces[name], /sans-serif$/i);
+    assert.deepEqual(Object.keys(faces).filter((s) => /Georgia/i.test(faces[s])), ['Muser']);
+    await p.evaluate(() => { window.faces = {}; });
+    await route(p, 'components');
+    const nav = await p.evaluate(() => window.faces);
+    assert.match(nav.Muser, /italic.*Georgia/i);
+    assert.match(nav[catalog], /sans-serif$/i);
+  }
+});
+
 test('each live component page renders its preview and code', async (t) => {
   const p = await open(t);
   for (const d of demos) {

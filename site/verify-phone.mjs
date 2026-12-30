@@ -172,33 +172,38 @@ async function exercise(t, touch, flat = false) {
   assert.ok(initial.attempts > 0);
   assert.equal(initial.copies > 0, !flat);
   assert.ok(initial.opaque > 600, 'Empty phone image');
-  assert.deepEqual([initial.city, initial.degrees], ['河口湖', '17']);
+  assert.deepEqual([initial.city, initial.degrees], ['桂林 · 漓江', '17']);
   const { rect } = initial;
   const pose = flat ? null : front;
   await tap(point(rect, 59, 654, pose)); // 06:00
   const morning = await read();
-  assert.deepEqual([morning.city, morning.degrees], ['河口湖', '12']);
+  assert.deepEqual([morning.city, morning.degrees], ['桂林 · 漓江', '12']);
   assert.notEqual(morning.hash, initial.hash);
   assert.ok(!sunset.equals(await sky()));
-  await tap(point(rect, 309, 766, pose)); // Iceland
+  await tap(point(rect, 194, 766, pose)); // West Lake
+  const lake = await read();
+  assert.deepEqual([lake.city, lake.degrees], ['杭州 · 西湖', '6']);
+  assert.notEqual(lake.hash, morning.hash);
+  assert.ok(!sunset.equals(await sky()));
+  await tap(point(rect, 309, 766, pose)); // Huangshan
   const city = await read();
-  assert.deepEqual([city.city, city.degrees], ['冰岛', '2']);
+  assert.deepEqual([city.city, city.degrees], ['安徽 · 黄山', '2']);
   assert.notEqual(city.hash, morning.hash);
   if (flat) return assert.equal(city.flip, undefined);
 
-  const coast = await sky();
+  const mountains = await sky();
   assert.equal(city.flip.label, '翻转手机');
   await tap([city.flip.x, city.flip.y]);
   const rear = await read();
   assert.equal(rear.flip.label, '回到正面');
   assert.notEqual(rear.hash, city.hash);
-  assert.ok(coast.equals(await sky()));
+  assert.ok(mountains.equals(await sky()));
   // Tap the projection of another time slot through the opaque rear.
   // The phone should turn back without changing the forecast texture.
   await tap(point(rect, 263, 654, back));
   const returned = await read();
   assert.equal(returned.flip.label, '翻转手机');
-  assert.deepEqual([returned.city, returned.degrees, returned.paints], ['冰岛', '2', city.paints]);
+  assert.deepEqual([returned.city, returned.degrees, returned.paints], ['安徽 · 黄山', '2', city.paints]);
 
   const [x, y] = point(rect, 195, 400, front).map(Math.round);
   const dx = Math.round(0.19 * rect.w);
@@ -229,28 +234,28 @@ async function exercise(t, touch, flat = false) {
   // In the original pose this same viewport position would hit 14:00.
   await tap(point(rect, 127, 654, turned)); // 10:00 after rotating
   const lateMorning = await read();
-  assert.deepEqual([lateMorning.city, lateMorning.degrees], ['冰岛', '5']);
+  assert.deepEqual([lateMorning.city, lateMorning.degrees], ['安徽 · 黄山', '5']);
 
   assert.equal(lateMorning.screen?.label, '分离屏幕');
   await tap([lateMorning.screen.x, lateMorning.screen.y]);
   const detached = await read();
   assert.equal(detached.screen.label, '装回屏幕');
   assert.notEqual(detached.hash, lateMorning.hash);
-  assert.deepEqual([detached.city, detached.degrees], ['冰岛', '5']);
+  assert.deepEqual([detached.city, detached.degrees], ['安徽 · 黄山', '5']);
   // The detached canvas stays live on the left of the three-dimensional shell.
   await tap([rect.x + rect.w / 4, rect.y + rect.h / 2]);
   const afternoon = await read();
-  assert.deepEqual([afternoon.city, afternoon.degrees], ['冰岛', '7']);
+  assert.deepEqual([afternoon.city, afternoon.degrees], ['安徽 · 黄山', '7']);
   assert.notEqual(afternoon.hash, detached.hash);
   await tap([detached.screen.x, detached.screen.y]);
   const restored = await read();
   assert.equal(restored.screen.label, '分离屏幕');
   assert.notEqual(restored.hash, afternoon.hash);
-  assert.deepEqual([restored.city, restored.degrees], ['冰岛', '7']);
+  assert.deepEqual([restored.city, restored.degrees], ['安徽 · 黄山', '7']);
   // A fresh tap verifies picking on the reattached display.
   await tap([rect.x + rect.w / 2, rect.y + rect.h / 2]);
   const evening = await read();
-  assert.deepEqual([evening.city, evening.degrees], ['冰岛', '4']);
+  assert.deepEqual([evening.city, evening.degrees], ['安徽 · 黄山', '4']);
   assert.notEqual(evening.hash, restored.hash);
 }
 
