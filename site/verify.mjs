@@ -36,9 +36,22 @@ const { demos } = catalog('zh');
 
 let browser;
 before(async () => {
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 });
 after(async () => browser?.close());
+
+function watchLabels(omitGlyphs) {
+  window.painted = [];
+  window.labels = new Map();
+  for (const ctx of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
+    const text = ctx.prototype.fillText;
+    ctx.prototype.fillText = function (s, ...args) {
+      window.painted.push(String(s));
+      if (this.canvas.id === 'site') window.labels.set(s, args.slice(0, 2));
+      if (!omitGlyphs) return text.call(this, s, ...args);
+    };
+  }
+}
 
 async function open(t, route = '', width = 1360, height = 900, touch = false, geometryOnly = false) {
   const p = await browser.newPage({
@@ -55,18 +68,7 @@ async function open(t, route = '', width = 1360, height = 900, touch = false, ge
     await p.close();
     assert.deepEqual(errors, []);
   });
-  await p.addInitScript((omitGlyphs) => {
-    window.painted = [];
-    window.labels = new Map();
-    for (const ctx of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
-      const text = ctx.prototype.fillText;
-      ctx.prototype.fillText = function (s, ...args) {
-        window.painted.push(String(s));
-        if (this.canvas.id === 'site') window.labels.set(s, args.slice(0, 2));
-        if (!omitGlyphs) return text.call(this, s, ...args);
-      };
-    }
-  }, geometryOnly);
+  await p.addInitScript(watchLabels, geometryOnly);
   await p.goto(url + '#/' + route);
   await settle(p);
   return p;
@@ -293,6 +295,30 @@ test('The ecosystem guide connects submodule setup, controls and the sortable gr
   await readGuide(p, "    data: sortRows(rows, sort, 'en'),");
 });
 
+// The sculpture now follows the controls, below the first viewport. Anchor
+// both the image comparison and the controls to the visible caption.
+async function revealSculpture(p) {
+  await p.evaluate(() => scrollTo(0, 1220));
+  await settle(p);
+  await painted(p, '01 / 03');
+  const [x, y] = await p.evaluate(() => window.labels.get('01 / 03'));
+  const width = 1180 * 0.49;
+  const next = x + 0.8 * width - 14;
+  const clip = {
+    x: Math.round(x - width * 0.1),
+    y: Math.round(y + 22 - 1180 * 0.37),
+    width: Math.round(width),
+    height: Math.round(1180 * 0.37 - 43),
+  };
+  return { clip, y, next, pause: next - 40 };
+}
+async function openTutorial(p) {
+  await p.evaluate(() => scrollTo(0, 0));
+  await settle(p);
+  await click(p, ...(await p.evaluate(() => window.labels.get('互动教程'))));
+  await painted(p, '移动积木，需要重画吗？');
+}
+
 test('a canvas-only homepage, theme, live sculpture controls and routing', async (t) => {
   const p = await open(t);
   assert.deepEqual(
@@ -300,15 +326,15 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
     ['CANVAS']
   );
   await painted(p, '全部 ' + demos.length + ' 个组件');
-  const pixel = () =>
-    p.evaluate(() => document.querySelector('canvas').getContext('2d').getImageData(0, 0, 1, 1).data[0]);
-  const color = await pixel();
+  const background = () =>
+    p.evaluate(() => Array.from(document.querySelector('#site').getContext('2d').getImageData(0, 0, 1, 1).data));
+  assert.deepEqual(await background(), [9, 11, 24, 255]);
   await click(p, 1127, 38);
-  assert.notEqual(await pixel(), color);
-  await click(p, 1199, 580);
+  assert.deepEqual(await background(), [246, 247, 252, 255]);
+  const { next, y } = await revealSculpture(p);
+  await click(p, next, y);
   await painted(p, '波浪');
-  await click(p, 170, 510);
-  await painted(p, '移动积木，需要重画吗？');
+  await openTutorial(p);
   await click(p, 160, 230);
   await painted(p, '在父组件中使用子组件');
   await click(p, 725, 40);
@@ -655,11 +681,11 @@ test('Offscreen sculpture matches local pixels, responds to input and releases i
   const p = await open(t, 'docs');
   await p.addInitScript(watchWorkers);
   await p.goto(url + '?lang=zh#/home');
+  const { clip, y, next } = await revealSculpture(p);
   await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 0);
   await settle(p);
-  const clip = { x: 700, y: 116, width: 565, height: 438 };
   const first = await p.screenshot({ clip });
-  await click(p, 1199, 580);
+  await click(p, next, y);
   await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 1);
   await settle(p);
   assert.ok(!first.equals(await p.screenshot({ clip })));
@@ -672,7 +698,7 @@ test('Offscreen sculpture matches local pixels, responds to input and releases i
   assert.equal(await p.evaluate(() => window.workerPeak), 1);
   await p.setViewportSize({ width: 1360, height: 900 });
   await p.goto(url + '?lang=zh&worker=0#/home');
-  await settle(p);
+  await revealSculpture(p);
   assert.equal(p.workers().length, 0);
   assert.ok(first.equals(await p.screenshot({ clip })));
 });
@@ -736,15 +762,14 @@ test('Worker startup failure falls back without losing the visible canvas', asyn
     };
   });
   await p.goto(url + '?lang=zh#/home');
-  await settle(p);
-  assert.ok((await ink(p, 700, 120, 560, 440)).orange > 28000);
-  await click(p, 1199, 580);
+  const { clip, next, y } = await revealSculpture(p);
+  assert.ok((await ink(p, clip.x, clip.y, clip.width, clip.height)).violet > 28000);
+  await click(p, next, y);
   await painted(p, '波浪');
   await p.keyboard.down('Space');
   await p.waitForFunction(() => window.painted.some((s) => s.includes('个粒子')));
   await p.keyboard.up('Space');
-  await click(p, 170, 510);
-  await painted(p, '移动积木，需要重画吗？');
+  await openTutorial(p);
 });
 
 // Advance the animation clock without sleeping. Chromium still schedules real
@@ -764,6 +789,7 @@ async function firstVisit(t, width = 1360, height = 900) {
     assert.deepEqual(errors, []);
   });
   await page.addInitScript(watchWorkers);
+  await page.addInitScript(watchLabels);
   await page.addInitScript(() => {
     window.elapsed = 0;
     Object.defineProperty(performance, 'now', { value: () => 100 + window.elapsed });
@@ -783,39 +809,43 @@ async function ink(p, x, y, w, h) {
     ([x, y, w, h]) => {
       const ctx = document.querySelector('canvas').getContext('2d');
       const px = ctx.getImageData(x, y, w, h).data;
-      let dark = 0,
+      let white = 0,
+        violet = 0,
         orange = 0;
       for (let i = 0; i < px.length; i += 4) {
-        if (px[i] < 90 && px[i + 1] < 90) dark++;
+        if (px[i] > 220 && px[i + 1] > 220 && px[i + 2] > 220) white++;
+        if (px[i + 2] - px[i] > 40 && px[i + 2] - px[i + 1] > 65) violet++;
         if (px[i] - px[i + 1] > 60) orange++;
       }
-      return { dark, orange };
+      return { white, violet, orange };
     },
     [x, y, w, h]
   );
 }
-test('First paint streams into a readable title and live stack, and the heading stays still under the pointer', async (t) => {
+test('First paint reveals the title and phone, then only the sculpture tilts under the pointer', async (t) => {
   const p = await firstVisit(t);
-  const title = () => ink(p, 88, 205, 560, 190);
+  const title = () => ink(p, 88, 212, 560, 218);
   const header = await ink(p, 88, 14, 124, 45);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
   await settle(p);
   const wave = await ink(p, 0, 80, 1360, 790);
-  assert.ok(header.dark > 40 && wave.orange > 5000 && wave.dark < 30);
+  assert.ok(header.white > 40 && wave.violet > 5000 && wave.white < 30);
   await advance(p, 920);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 920);
   await settle(p);
-  assert.ok((await title()).dark > 1400);
+  assert.ok((await title()).white > 1400);
   await advance(p, 1800);
   const final = await title();
-  assert.ok(final.dark > 2000 && final.orange > 100);
-  assert.ok((await ink(p, 700, 120, 560, 440)).orange > 28000);
-  const heading = () => p.screenshot({ clip: { x: 88, y: 205, width: 560, height: 190 } });
+  assert.ok(final.white > 2000 && final.violet > 100);
+  const phone = await ink(p, 700, 120, 560, 440);
+  assert.ok(phone.white > 1000 && phone.orange > 10000, JSON.stringify(phone));
+  const heading = () => p.screenshot({ clip: { x: 88, y: 212, width: 560, height: 218 } });
   const still = await heading();
   const hit = await p.evaluate(() => {
-    const pixels = document.querySelector('canvas').getContext('2d').getImageData(160, 225, 330, 64).data;
+    const pixels = document.querySelector('#site').getContext('2d').getImageData(160, 326, 330, 88).data;
     for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] - pixels[i + 1] > 120) return [160 + ((i / 4) % 330), 225 + Math.floor(i / 4 / 330)];
+      if (pixels[i + 2] > 220 && pixels[i + 2] - pixels[i + 1] > 65)
+        return [160 + ((i / 4) % 330), 326 + Math.floor(i / 4 / 330)];
     }
   });
   assert.ok(hit);
@@ -827,38 +857,44 @@ test('First paint streams into a readable title and live stack, and the heading 
   await advance(p, 2500);
   assert.deepEqual(await title(), final);
   // Pause the turntable. Any subsequent displacement now comes from pointer tilt.
-  await click(p, 1158, 580);
-  const stack = await ink(p, 702, 130, 270, 402);
-  await p.mouse.move(1200, 297);
-  await p.waitForFunction((before) => {
-    const bytes = document.querySelector('canvas').getContext('2d').getImageData(702, 130, 270, 402).data;
+  const { clip, pause, y } = await revealSculpture(p);
+  await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 0);
+  await click(p, pause, y);
+  await advance(p, 2750); // The scrolling guard delays pointer tilt for 120 ms.
+  const stack = await ink(p, clip.x, clip.y, 270, clip.height);
+  assert.ok(stack.violet > 10000);
+  await p.mouse.move(clip.x + clip.width - 60, clip.y + clip.height / 2);
+  await p.waitForFunction(({ before, clip }) => {
+    const ctx = document.querySelector('#site').getContext('2d');
+    const bytes = ctx.getImageData(clip.x, clip.y, 270, clip.height).data;
     let n = 0;
-    for (let i = 0; i < bytes.length; i += 4) if (bytes[i] - bytes[i + 1] > 60) n++;
+    for (let i = 0; i < bytes.length; i += 4)
+      if (bytes[i + 2] - bytes[i] > 40 && bytes[i + 2] - bytes[i + 1] > 65) n++;
     return Math.abs(n - before) > 100;
-  }, stack.orange);
+  }, { before: stack.violet, clip });
 });
 test('Portrait entrance can be interrupted with the first tap or keystroke', async (t) => {
   const p = await firstVisit(t, 375, 812);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
   await settle(p);
-  assert.ok((await ink(p, 0, 66, 375, 735)).orange > 1500);
+  assert.ok((await ink(p, 0, 66, 375, 735)).violet > 1500);
   await p.touchscreen.tap(339, 32);
   await settle(p);
   await p.touchscreen.tap(50, 188);
   await p.waitForURL(/#\/components$/);
   await p.goto(url + '?lang=zh');
   await settle(p);
-  assert.ok((await ink(p, 0, 66, 375, 735)).dark < 30);
+  assert.ok((await ink(p, 0, 66, 375, 735)).white < 30);
   await p.keyboard.press('Escape');
   await settle(p);
-  assert.ok((await ink(p, 15, 133, 345, 119)).dark > 600);
+  assert.ok((await ink(p, 15, 119, 345, 56)).white > 600);
 });
 
 test('Reduced motion keeps the first frame and heading static', async (t) => {
   const p = await open(t, 'home');
-  const read = () => ink(p, 88, 205, 560, 190);
+  const read = () => ink(p, 88, 212, 560, 218);
   const title = await read();
-  assert.ok(title.dark > 2000 && title.orange > 100);
+  assert.ok(title.white > 2000 && title.violet > 100);
   await p.mouse.move(220, 260);
   await settle(p);
   assert.deepEqual(await read(), title);
@@ -881,7 +917,7 @@ async function tabRange(p) {
   return p.evaluate(() => {
     const pixels = document.querySelector('canvas').getContext('2d').getImageData(935, 637, 288, 1).data;
     const xs = [];
-    for (let i = 0; i < 288; i++) if (pixels[4 * i] > 220 && pixels[4 * i + 1] < 120) xs.push(i);
+    for (let i = 0; i < 288; i++) if (pixels[4 * i + 2] > 160 && pixels[4 * i + 1] < 120) xs.push(i);
     return [xs[0], xs[xs.length - 1]];
   });
 }
@@ -969,12 +1005,12 @@ test('Editing keeps the border still and highlights only the selected text', asy
   const p = await open(t, 'components', 1360, 900, false, true);
   const advance = await holdClock(p);
   await click(p, 210, 392);
-  const caret = async () => (await ink(p, 151, 384, 4, 15)).orange;
+  const caret = async () => (await ink(p, 151, 384, 4, 15)).violet;
   assert.ok((await caret()) > 8);
   await p.keyboard.insertText('Canvas');
   await settle(p);
   assert.equal(await caret(), 0);
-  assert.ok((await ink(p, 183, 384, 50, 15)).orange > 8);
+  assert.ok((await ink(p, 183, 384, 50, 15)).violet > 8);
   for (let i = 0; i < 6; i++) await p.keyboard.press('Shift+ArrowLeft');
   await settle(p);
   assert.deepEqual(await p.locator('textarea').evaluate((el) => [el.selectionStart, el.selectionEnd]), [0, 6]);
@@ -985,7 +1021,7 @@ test('Editing keeps the border still and highlights only the selected text', asy
     })
   );
   await advance(80);
-  assert.equal((await ink(p, 144, 405, 256, 6)).orange, 0);
+  assert.equal((await ink(p, 144, 405, 256, 6)).violet, 0);
 });
 
 const menuPixels = (p) =>
@@ -1000,7 +1036,8 @@ const menuPixels = (p) =>
       for (let y = 0; y < c.height; y++) {
         if (data[y * 4 + 3] < 230) continue;
         rows.push(y);
-        if (data[y * 4 + 1] < 250 && data[y * 4] > 250) fill.push(y);
+        // The pale violet highlight (#e6e5ff) moves over a white menu surface.
+        if (data[y * 4 + 1] < 250 && data[y * 4 + 2] > 250) fill.push(y);
       }
       return { first: rows[0], last: rows.at(-1), center: (fill[0] + fill.at(-1)) / 2, height: fill.length };
     });
@@ -1079,19 +1116,19 @@ test('Slider stays straight and shows pointer and keyboard changes without lag',
   await p.mouse.move(1010, 392);
   await settle(p);
   await advance(800);
-  assert.equal((await ink(p, 990, 379, 40, 9)).orange, 0);
+  assert.equal((await ink(p, 990, 379, 40, 9)).violet, 0);
   await p.mouse.down();
   await p.mouse.move(1182, 389);
   await settle(p);
   await painted(p, '92%');
-  assert.equal((await ink(p, 990, 379, 160, 9)).orange, 0);
-  assert.ok((await ink(p, 1174, 384, 17, 17)).orange > 35);
+  assert.equal((await ink(p, 990, 379, 160, 9)).violet, 0);
+  assert.ok((await ink(p, 1174, 384, 17, 17)).violet > 35);
   await p.mouse.up();
   await p.keyboard.press('Home');
   await settle(p);
   await painted(p, '0%');
-  assert.ok((await ink(p, 949, 384, 17, 17)).orange > 30);
-  assert.equal((await ink(p, 990, 379, 210, 26)).orange, 0);
+  assert.ok((await ink(p, 949, 384, 17, 17)).violet > 30);
+  assert.equal((await ink(p, 990, 379, 210, 26)).violet, 0);
 });
 test('Button fill is uniform, darkens while held and recovers on release', async (t) => {
   const p = await open(t, 'components', 1360, 900, false, true);
@@ -1401,6 +1438,8 @@ test('Fractional mobile DPR preserves one-to-one copies of worker and control pi
     };
   });
   await p.goto(url + '?lang=zh#/home');
+  await settle(p);
+  await p.evaluate(() => scrollTo(0, 2400));
   await p.waitForFunction(() => window.copies.some((c) => c.worker));
   await route(p, 'components');
   const copies = await p.evaluate(() => window.copies);

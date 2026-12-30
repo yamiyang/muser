@@ -41,7 +41,7 @@ export class Entrance {
     this.portrait = width < height;
     this.scale = Math.min(width, height, 960);
     if (!pixels) return;
-    const field = new ParticleField(pixels, width, height, false);
+    const field = new ParticleField(pixels, width, height, pixels.data[0] < 128);
     let seed = 812;
     const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     field.forEachInk((color, size, points) => {
@@ -95,7 +95,13 @@ export class Entrance {
         const alpha = fade * (portrait ? 1 : ease(unit((u - front) * 3)));
         ink.addColorStop(
           u,
-          'rgba(251,' + Math.round(90 + 42 * Math.sin(u * 9 - time * 7)) + ',17,' + alpha + ')'
+          'rgba(' +
+            Math.round(171 + 20 * Math.sin(u * 9 - time * 7)) +
+            ',' +
+            Math.round(186 - 18 * Math.sin(u * 9 - time * 7)) +
+            ',255,' +
+            alpha +
+            ')'
         );
       }
       c.lineWidth = portrait ? 0.68 : 0.9;
@@ -113,7 +119,7 @@ export class Entrance {
       c.globalAlpha = 1;
     }
     const drift = scale * 0.065;
-    const ember = '#fb5b17';
+    const ember = '#bfa8ff';
     for (const ink of this.batches) {
       // Group in-flight dots by tint to avoid changing fill state for each pixel.
       for (const landed of [false, true]) {

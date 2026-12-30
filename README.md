@@ -1,10 +1,10 @@
-[![Muser](doc/muser.png)](https://yamiyang.github.io/muser/?lang=en)
+[![Muser](site/preview.png)](https://yamiyang.github.io/muser/?lang=en)
 
 **English** · [简体中文](README_CN.md)　 [Website](https://yamiyang.github.io/muser/?lang=en) · [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start) · [Docs](https://yamiyang.github.io/muser/?lang=en#/docs/ecosystem) · [Contribute](CONTRIBUTING.md)
 
-## Turn what you draw into interactive components.
+## Interfaces with depth.
 
-**Muser** is a TypeScript framework for Canvas 2D and WebGL. Build a control panel and its 3D scene in one component tree. Move the camera without repainting the controls.
+**Muser** is a TypeScript framework for Canvas 2D and WebGL. Build a 2D interface and its 3D scene in one component tree. [Detach the phone screen](https://yamiyang.github.io/muser/?lang=en), change the forecast and put the screen back. The same app stays live throughout.
 
 - **Draw your own controls.** Make a waveform the slider or let a fingertip pick a color directly from a spectrum.
 - **Reuse what you paint.** Move a component using its cached image. When data changes, repaint the layers that read it.

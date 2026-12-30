@@ -40,6 +40,18 @@ const demo = await build({
     },
   ],
 });
+// Instantiate Three.js only when the home showcase enters the viewport.
+// Keeping the bundle inside its factory also supports the single-file site.
+const phone = await build({
+  entryPoints: ['../packages/muser-three/example/phone.js'],
+  bundle: true,
+  minify: true,
+  write: false,
+  target: 'es2022',
+  format: 'iife',
+  globalName: 'Phone',
+});
+const license = await readFile('../packages/muser-three/node_modules/three/LICENSE', 'utf8');
 const app = await build({
   define: {
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
@@ -61,6 +73,11 @@ await writeFile(
   html.replace(
     '/*bundle*/',
     () =>
+      '/*' +
+      license +
+      '*/\nfunction loadPhone(){' +
+      phone.outputFiles[0].text.replaceAll('</script', '<\\/script') +
+      '\nreturn Phone;}\n' +
       'function loadReactDemo(){' +
       demo.outputFiles[0].text +
       '\nreturn ReactDemo;}\n' +

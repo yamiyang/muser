@@ -4,26 +4,26 @@ export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","
 export const mono = '"SFMono-Regular",Menlo,Consolas,monospace';
 export const palettes = [
   {
-    bg: '#fcfbf8',
+    bg: '#f6f7fc',
     surface: '#ffffff',
-    soft: '#f3f2ee',
-    ink: '#1b1b19',
-    body: '#575753',
-    muted: '#787873',
-    line: '#e4e2dc',
-    accent: '#ef581e',
-    pale: '#fff0e7',
+    soft: '#eceef9',
+    ink: '#151731',
+    body: '#414966',
+    muted: '#636b86',
+    line: '#d9dcec',
+    accent: '#5949cf',
+    pale: '#e6e5ff',
   },
   {
-    bg: '#161615',
-    surface: '#20201f',
-    soft: '#2a2927',
-    ink: '#f8f6ef',
-    body: '#cccac2',
-    muted: '#a4a29a',
-    line: '#3b3b37',
-    accent: '#ff7846',
-    pale: '#482d20',
+    bg: '#090b18',
+    surface: '#14172a',
+    soft: '#1c2037',
+    ink: '#f8f8ff',
+    body: '#c8cde6',
+    muted: '#969fbe',
+    line: '#2b304a',
+    accent: '#b6adff',
+    pale: '#232343',
   },
 ];
 export type Palette = (typeof palettes)[number];
@@ -35,11 +35,11 @@ export function tokens(p: Palette): Theme {
   const theme = {
     surface: p.surface,
     accent: p.accent,
-    hover: '#c8410b',
+    hover: p === palettes[1] ? '#d7ceff' : '#4736af',
     soft: p.pale,
     muted: p.muted,
     text: p.ink,
-    border: p === palettes[0] ? '#d8d6d1' : '#55544f',
+    border: p === palettes[1] ? '#414767' : '#c6cadf',
     font: '450 14pr ' + sans,
   };
   themes.set(p, theme);

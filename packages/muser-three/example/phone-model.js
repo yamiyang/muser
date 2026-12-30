@@ -1,0 +1,387 @@
+import * as T from 'three';
+
+// Local positive Z points out of each face. The display's coordinate system
+// is 100 logical panel points per model unit, with the origin at its centre.
+const front = (x, y, z) => [x, y, z];
+const rear = (x, y, z) => [-x, y, -z];
+const left = (x, y, z) => [-z, y, x];
+const right = (x, y, z) => [z, y, -x];
+const top = (x, y, z) => [x, z, -y];
+const bottom = (x, y, z) => [x, -z, y];
+
+// Assemble indexed surfaces by material. Every bevel has explicit normals,
+// including the transition from a straight rail to a rounded corner.
+class Surface {
+  position = [];
+  normal = [];
+  color = [];
+  uv = [];
+  index = [];
+  tint = new T.Color();
+
+  point(face, x, y, z, nx, ny, nz, color, u, v) {
+    const i = this.position.length / 3;
+    this.position.push(...face(x, y, z));
+    this.normal.push(...face(nx, ny, nz));
+    this.tint.setHex(color);
+    this.color.push(this.tint.r, this.tint.g, this.tint.b);
+    this.uv.push(u, v);
+    return i;
+  }
+
+  // Each profile station supplies inset, height, normal elevation and colour.
+  profile(face, x, y, w, h, r, stations, steps = 9, cap = true) {
+    const dx = w / 2 - r;
+    const dy = h / 2 - r;
+    const circle = dx === 0 && dy === 0;
+    const n = steps + (circle ? 0 : 1);
+    const count = n * 4;
+    let previous;
+    for (const [inset, z, angle, tint] of stations) {
+      const a = (angle * Math.PI) / 180;
+      const radial = Math.cos(a);
+      const start = this.position.length / 3;
+      for (let q = 0; q < 4; q++) {
+        const ox = q === 0 || q === 3 ? dx : -dx;
+        const oy = q < 2 ? dy : -dy;
+        for (let i = 0; i < n; i++) {
+          const theta = ((q + i / steps) * Math.PI) / 2;
+          const c = Math.cos(theta);
+          const s = Math.sin(theta);
+          const px = ox + (r - inset) * c;
+          const py = oy + (r - inset) * s;
+          this.point(
+            face,
+            x + px,
+            y + py,
+            z,
+            radial * c,
+            radial * s,
+            Math.sin(a),
+            tint,
+            px / w + 0.5,
+            py / h + 0.5
+          );
+        }
+      }
+      if (previous !== undefined) {
+        for (let i = 0; i < count; i++) {
+          const j = (i + 1) % count;
+          this.index.push(previous + i, previous + j, start + i, start + i, previous + j, start + j);
+        }
+      }
+      previous = start;
+    }
+    if (cap) {
+      const [, z, , tint] = stations.at(-1);
+      const middle = this.point(face, x, y, z, 0, 0, 1, tint, 0.5, 0.5);
+      for (let i = 0; i < count; i++) this.index.push(middle, previous + i, previous + ((i + 1) % count));
+    }
+  }
+
+  plate(face, x, y, w, h, r, z, tint, steps = 8) {
+    this.profile(face, x, y, w, h, r, [[0, z, 90, tint]], steps);
+  }
+
+  disc(face, x, y, r, z, tint, steps = 8) {
+    this.plate(face, x, y, 2 * r, 2 * r, r, z, tint, steps);
+  }
+
+  mesh(name, material, own) {
+    const geometry = own(new T.BufferGeometry());
+    geometry.setAttribute('position', new T.Float32BufferAttribute(this.position, 3));
+    if (material.vertexColors) geometry.setAttribute('color', new T.Float32BufferAttribute(this.color, 3));
+    if (!material.isMeshBasicMaterial)
+      geometry.setAttribute('normal', new T.Float32BufferAttribute(this.normal, 3));
+    if (material.map || material.isShaderMaterial)
+      geometry.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2));
+    geometry.setIndex(this.index);
+    const mesh = new T.Mesh(geometry, own(material));
+    mesh.name = name;
+    return mesh;
+  }
+}
+
+function titanium() {
+  const metal = new T.MeshPhongMaterial({
+    vertexColors: true,
+    specular: 0x383d45,
+    shininess: 54,
+    fog: false,
+  });
+  // Add broad studio reflections to the scene's lights. The reflected view
+  // direction moves the bands along the rails as the phone turns.
+  metal.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      vec3 eye = normalize(vViewPosition);
+      vec3 reflected = reflect(-eye, normal);
+      float edge = 1.0 - clamp(dot(eye, normal), 0.0, 1.0);
+      float p = reflected.y * 0.83 + reflected.x * 0.31 - 0.21 * vViewPosition.y;
+      float broad = 1.0 - smoothstep(0.0, 0.83, abs(p - 0.41));
+      float strip = 1.0 - smoothstep(0.01, 0.19, abs(p + 0.68));
+      float dark = 1.0 - smoothstep(0.02, 0.27, abs(p + 0.26));
+      float rim = smoothstep(0.52, 0.98, edge);
+      vec3 silver = vec3(0.93, 0.97, 1.0) * (0.26 + 0.52 * broad + 0.58 * strip - 0.21 * dark);
+      outgoingLight = diffuseColor.rgb * silver + 0.35 * min(outgoingLight, vec3(1.6)) + 0.1 * rim;
+      #include <opaque_fragment>
+      `
+    );
+  };
+  return metal;
+}
+
+// Front and rear lenses share one optical surface.
+// Off-axis reflections shift relative to the aperture with the viewing angle.
+function lensGlass() {
+  return new T.ShaderMaterial({
+    toneMapped: false,
+    vertexShader: `
+      varying vec2 disc;
+      varying vec2 shift;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 view = normalize(-mv.xyz);
+        shift = vec2(dot(normalize(modelViewMatrix[0].xyz), view),
+                     dot(normalize(modelViewMatrix[1].xyz), view));
+        disc = 2.0 * uv - 1.0;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying vec2 disc;
+      varying vec2 shift;
+      float band(float x, float centre, float width) {
+        return 1.0 - smoothstep(0.0, width, abs(x - centre));
+      }
+      float spot(vec2 p, vec2 radii) {
+        vec2 q = p / radii;
+        return exp(-dot(q,q));
+      }
+      void main() {
+        vec2 p = disc + shift * 0.14;
+        float r = length(p);
+        float outer = length(disc);
+        vec3 c = vec3(0.034,0.042,0.058);
+        c += vec3(0.047,0.065,0.084) * smoothstep(0.34,0.74,r);
+        c += vec3(0.054,0.068,0.1) * band(r,0.62,0.036);
+        c *= 1.0 - 0.63 * smoothstep(0.71,0.79,outer);
+        c += vec3(0.18,0.19,0.23) * band(outer,0.92,0.024);
+        c += vec3(0.07,0.11,0.21) * band(r,0.31,0.07);
+        c += vec3(0.13,0.26,0.36) * spot(p - vec2(0.16,-0.19),vec2(0.19,0.12));
+        c += vec3(0.12,0.1,0.31) * spot(p + vec2(0.02,0.12),vec2(0.085));
+        vec2 glint = disc - shift * 0.37;
+        float line = glint.y - 0.45 * glint.x;
+        c += vec3(0.39,0.47,0.59) * band(line,0.77,0.22) * smoothstep(0.44,0.9,outer);
+        c += vec3(0.14,0.23,0.28) * band(line,-0.85,0.1);
+        c += vec3(0.48,0.66,0.95) * spot(glint - vec2(-0.2,0.21),vec2(0.098,0.047));
+        gl_FragColor = vec4(pow(c, vec3(2.2)),1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+function chassis(metal, dark) {
+  const outline = [0, 0, 4.17, 8.71, 0.625];
+  metal.profile(
+    front,
+    ...outline,
+    [
+      [0.064, -0.388, -86, 0x737782],
+      [0.04, -0.384, -67, 0xfbfbfa],
+      [0.012, -0.361, -36, 0xe3e3dd],
+      [0, -0.328, -4, 0x94959a],
+      [0, -0.304, 0, 0xe1e2e3],
+      [0, 0.304, 0, 0xd4d3d0],
+      [0, 0.327, 5, 0x989ba0],
+      [0.013, 0.36, 35, 0xd7d9dd],
+      [0.038, 0.384, 66, 0xffffff],
+      [0.062, 0.389, 90, 0x9b9ea5],
+    ],
+    18,
+    false
+  );
+  dark.profile(
+    front,
+    ...outline,
+    [
+      [0.057, 0.388, 0, 0x2a2d33],
+      [0.063, 0.397, 32, 0x646773],
+      [0.071, 0.406, 54, 0x2b3038],
+      [0.084, 0.41, 90, 0x07090c],
+    ],
+    18
+  );
+  metal.profile(
+    rear,
+    ...outline,
+    [
+      [0.061, 0.387, 0, 0x64696f],
+      [0.074, 0.395, 56, 0xb4b7bd],
+      [0.087, 0.4, 90, 0xe1e1dc],
+      [0.123, 0.402, 90, 0xeae9e4],
+    ],
+    18
+  );
+  // Thin antenna breaks extend across the flat part of each metal rail.
+  for (const side of [left, right])
+    for (const y of [3.19, -3.2]) dark.plate(side, 0, y, 0.65, 0.044, 0.007, 2.088, 0x85878c, 2);
+  for (const end of [top, bottom])
+    for (const x of [-1.27, 1.27]) dark.plate(end, x, 0, 0.044, 0.65, 0.007, 4.358, 0x838689, 2);
+
+  function button(side, y, length, width, protrusion) {
+    dark.plate(side, 0, y, width + 0.044, length + 0.044, width / 2 + 0.022, 2.089, 0x292b30);
+    metal.profile(
+      side,
+      0,
+      y,
+      width,
+      length,
+      width / 2,
+      [
+        [0, 2.088, 0, 0x94979d],
+        [0, 2.085 + protrusion - 0.019, 5, 0xdfe1e1],
+        [0.009, 2.085 + protrusion - 0.005, 46, 0xffffff],
+        [0.026, 2.085 + protrusion, 90, 0xbdbfc0],
+      ],
+      6
+    );
+  }
+  button(left, 2.48, 0.42, 0.185, 0.075);
+  button(left, 1.6, 0.779, 0.2, 0.07);
+  button(left, 0.6, 0.779, 0.2, 0.07);
+  button(right, 1.1, 1.237, 0.2, 0.078);
+  button(right, -2.02, 0.98, 0.24, 0.022);
+  dark.plate(right, 0, -2.02, 0.18, 0.92, 0.09, 2.11, 0x484b51);
+
+  // USB-C port, recessed grille and two fasteners.
+  dark.plate(bottom, 0, 0, 0.8, 0.268, 0.134, 4.359, 0x4c5055);
+  dark.plate(bottom, 0, 0, 0.765, 0.232, 0.116, 4.363, 0x0b0c10);
+  dark.plate(bottom, 0, 0, 0.524, 0.048, 0.024, 4.367, 0x827d76);
+  for (const sign of [-1, 1]) {
+    dark.disc(bottom, sign * 0.54, 0, 0.048, 4.36, 0x66696e, 4);
+    dark.disc(bottom, sign * 0.54, 0, 0.022, 4.364, 0x15191d, 2);
+    for (let i = 0; i < 5; i++) {
+      const x = sign * (0.7 + i * 0.12);
+      dark.disc(bottom, x, 0, 0.044, 4.36, 0x45484e, 4);
+      dark.disc(bottom, x, 0, 0.035, 4.364, 0x060809, 4);
+    }
+  }
+  // Front receiver and sensor capsule. It spans panel rows 13 through 45.
+  dark.plate(front, 0, 4.26, 0.78, 0.036, 0.018, 0.414, 0x22262b);
+  dark.plate(front, 0, 4.26, 0.73, 0.019, 0.0095, 0.417, 0x040608);
+  dark.plate(front, 0, 3.93, 1.16, 0.32, 0.16, 0.426, 0x030406, 11);
+  dark.disc(front, 0.421, 3.93, 0.106, 0.429, 0x15181f);
+  dark.disc(front, 0.421, 3.93, 0.089, 0.431, 0x010204);
+}
+
+function cameras(metal, dark, glass) {
+  const bump = [-0.596, 2.769, 2.444, 2.56, 0.59];
+  metal.profile(
+    rear,
+    ...bump,
+    [
+      [0, 0.405, 85, 0xb8b9ba],
+      [0.046, 0.407, 44, 0x95979a],
+      [0.084, 0.436, 20, 0xededeb],
+      [0.093, 0.477, 18, 0xd0d1cf],
+      [0.114, 0.5, 48, 0xffffff],
+      [0.142, 0.511, 90, 0xdbdbd8],
+    ],
+    12
+  );
+
+  function camera(x, y) {
+    const radius = 0.526;
+    const rim = [x, y, radius * 2, radius * 2, radius];
+    metal.profile(
+      rear,
+      ...rim,
+      [
+        [0, 0.512, 82, 0x888c92],
+        [0.013, 0.519, 22, 0x353942],
+        [0.017, 0.536, 0, 0xd1d4d8],
+        [0.017, 0.644, 0, 0xb2b3b5],
+        [0.021, 0.658, 24, 0xf7f9ff],
+        [0.032, 0.67, 70, 0xffffff],
+        [0.055, 0.67, 90, 0xacaeaf],
+        [0.064, 0.664, 126, 0x55565d],
+      ],
+      14,
+      false
+    );
+    dark.profile(
+      rear,
+      ...rim,
+      [
+        [0.063, 0.665, 90, 0x181a20],
+        [0.072, 0.666, 90, 0x050608],
+        [0.085, 0.666, 90, 0x252934],
+        [0.091, 0.666, 90, 0x06080e],
+      ],
+      14
+    );
+    glass.disc(rear, x, y, 0.417, 0.669, 0xffffff, 14);
+  }
+  camera(-1.174, 3.349);
+  camera(-1.174, 2.189);
+  camera(-0.168, 2.769);
+
+  // A warm diffuser with concentric Fresnel ridges and a separate depth sensor.
+  dark.profile(rear, -0.168, 3.59, 0.436, 0.436, 0.218, [
+    [0, 0.514, 90, 0x929391],
+    [0.013, 0.52, 90, 0xfefaf1],
+    [0.029, 0.523, 90, 0xd7d2bf],
+    [0.039, 0.524, 90, 0xfffdf3],
+    [0.072, 0.527, 90, 0xe9e2ca],
+    [0.082, 0.528, 90, 0xfff6d5],
+    [0.15, 0.529, 90, 0xffe8b8],
+    [0.16, 0.53, 90, 0xffffff],
+  ]);
+  dark.disc(rear, -0.168, 1.947, 0.21, 0.518, 0xa3a5a4);
+  dark.disc(rear, -0.168, 1.947, 0.19, 0.523, 0x13151b);
+  dark.disc(rear, -0.168, 1.947, 0.143, 0.527, 0x252831);
+  dark.disc(rear, 0.214, 2.226, 0.043, 0.518, 0x45494d, 4);
+  dark.disc(rear, 0.214, 2.226, 0.033, 0.522, 0x111216, 4);
+}
+
+function brand(surface) {
+  for (const x of [-0.201, 0, 0.201]) {
+    const first = surface.position.length / 3;
+    for (const [dx, dy] of [
+      [-0.128, -0.204],
+      [0.008, -0.204],
+      [0.128, 0.204],
+      [-0.008, 0.204],
+    ])
+      surface.point(rear, x + dx, dy, 0.407, 0, 0, 1, 0x704fe4, 0, 0);
+    surface.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  }
+}
+
+/** Build a portrait handset around a panel texture owned by the calling stage. */
+export function buildPhone(texture, own) {
+  const group = new T.Group();
+  group.name = 'Muser Phone';
+  const metal = new Surface();
+  const dark = new Surface();
+  const glass = new Surface();
+  const display = new Surface();
+  chassis(metal, dark);
+  cameras(metal, dark, glass);
+  brand(dark);
+  glass.disc(front, 0.421, 3.93, 0.077, 0.434, 0xffffff, 8);
+  display.plate(front, 0, 0, 3.9, 8.44, 0.49, 0.418, 0xffffff, 20);
+  const screen = display.mesh(
+    'Display',
+    new T.MeshBasicMaterial({ map: texture, fog: false, toneMapped: false }),
+    own
+  );
+  group.add(
+    screen,
+    metal.mesh('Titanium', titanium(), own),
+    dark.mesh('Trim', new T.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }), own),
+    glass.mesh('Optics', lensGlass(), own)
+  );
+  return { group, screen };
+}

@@ -1,10 +1,10 @@
-[![Muser](doc/muser.png)](https://yamiyang.github.io/muser/?lang=zh)
+[![Muser](site/preview-zh.png)](https://yamiyang.github.io/muser/?lang=zh)
 
 [English](README.md) · **简体中文**　 [官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [文档](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [贡献](CONTRIBUTING_CN.md)
 
-## 把你能画出来的，变成可交互的组件。
+## 界面，不止一面。
 
-**Muser** 用同一棵 TypeScript 组件树驱动 Canvas 2D 界面和 WebGL 场景。把一枚旋钮放到三维设备上，转动视角时复用面板，调节旋钮时再更新它。
+**Muser** 用同一棵 TypeScript 组件树驱动 Canvas 2D 界面和 WebGL 场景。在[官网](https://yamiyang.github.io/muser/?lang=zh)拆下 3D 手机的屏幕，照样能操作里面的天气应用。把它装回去，刚选的城市和时间都还在。
 
 - **自由绘制**　让波形本身成为滑块，让色谱直接响应指尖。
 - **按需重画**　移动组件时可以复用画面，绘制依赖的数据变化时才更新相应图层。

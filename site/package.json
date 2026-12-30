@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
-    "test": "npm run build && node verify.mjs",
+    "test": "npm run build && node verify.mjs && node verify-phone.mjs",
     "setup": "npm --prefix .. run setup"
   },
   "devDependencies": {
