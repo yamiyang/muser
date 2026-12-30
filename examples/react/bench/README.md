@@ -4,6 +4,26 @@
 
 Choose [240 tiles](https://yamiyang.github.io/muser/react/?compare=1&size=240&lang=en) or [2,400 tiles](https://yamiyang.github.io/muser/react/?compare=1&size=2400&lang=en). The live page sends the same values to all three grids and rotates the first renderer every step. The timers stop after a DOM layout read, the Muser frame callback or the synchronous native render. The worker option includes the round trip. None measures when a pixel reaches the screen.
 
+## Commit history · 版本记录
+
+[Performance history](https://yamiyang.github.io/muser/react/trends/) · [Measurement details](trends.md) · [WebGL 2 modes](../../../docs/webgl-2d.md)
+
+The default score is the median time to submit 2,400 changed tiles with default Muser, divided by the same-run React DOM median and expressed as a percentage. Lower is better. The score and raw millisecond values come from the production grid with 28 × 24 tiles, two digits, DPR 1 and 2 px gaps. The separate stress benchmark below uses larger tiles.
+
+默认北极星指标是 2,400 格全量更新时，默认 Muser 提交耗时中位数占同次 React DOM 耗时中位数的百分比。数值越低越好。每条记录还保留绝对耗时、P95、首屏、帧间隔和环境信息。当前口径只衡量这类大网格提交，不能代表所有应用的渲染速度。
+
+### Automatic recording · 自动记录
+
+- Run `npm run setup` once in a trusted clone. For an already installed workspace run `npm run perf:install`. This sets a repository-local hooks directory. A custom hooks manager is left in place. Chain `.githooks/pre-commit` in that case.
+- Stage changes normally, then commit. The hook checks out the index separately and compiles the core and pinned text package. It measures fresh pages and four rounds of 16 warmup plus 40 timed updates. Each successful run stages one new record in [history.json](history.json). A failed build, pixel check or incomplete measurement stops the commit without adding a score. Slow but valid scores are retained.
+- Use `MUSER_PERF_FULL=1 git commit` to include small grids, sparse updates and a separate direct WebGL root. Use `MUSER_PERF_OUTPUT=/absolute/path/run.json` for a local copy of the samples. `npm run perf:staged` explicitly runs the same recording step.
+- The pre-commit record contains the staged tree before adding timings. The site build resolves its commit and title from Git without rewriting commits. The next commit persists that association. The static report uses recorded data only. A browser visit or a Pages rebuild never re-runs the workload.
+- The hook applies to ordinary local commits in configured clones. Web edits, Git clients that skip hooks and `--no-verify` can leave gaps. Compare records from similar environments. A faster React build can increase the ratio even when absolute Muser time is unchanged.
+
+在可信克隆运行 `npm run setup` 后，正常暂存并提交即可。已安装依赖的仓库可单独运行 `npm run perf:install`。若已有 Git 钩子管理器，安装器会保留原配置，请从原钩子调用 `.githooks/pre-commit`。使用 `MUSER_PERF_FULL=1 git commit` 可追加局部更新、小网格与根画布直出数据。测试失败会阻止本次提交，正常的性能回退照实记录。GitHub 网页提交及跳过本地钩子的操作不会产生新记录。
+
+历史点是固定同一份网格业务代码、分别构建当时的内核和 muser-text 后重新测量的结果。早期尚无同步提交接口的版本不参与比较。旧版只补录 2,400 格全量场景，未测场景保留为空。
+
 ## Reproduce locally
 
 From the Muser checkout, run `npm run setup` once. The independent benchmark uses production bundles and headless Chromium. Each mode gets a fresh page at DPR 1. Every tile is visible and draws three digits at 40 × 32 pixels. The 20 × 12 grid uses an 800 × 384 viewport. The 60 × 40 grid uses 2,400 × 1,280. The default run warms up for 12 updates and measures 60. For a balanced run, give each mode the same number of turns going first and report the median across rounds.

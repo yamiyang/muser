@@ -11,7 +11,7 @@ import { Tutorial, guideText } from './tutorial';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
-import { Element as Node, Brush, Muser, useElement, ElementConfig, pickAt } from 'muser';
+import { VERSION, Element as Node, Brush, Muser, useElement, ElementConfig, pickAt } from 'muser';
 import * as UI from 'muser-ui';
 import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'muser-table';
 import { Pen, Action, mono, palettes, canvasPalettes, tokens, sans, wordmark } from './design';
@@ -1285,7 +1285,7 @@ npm run test:visual -- layer-order`,
   [
     t('版本说明', 'Release notes'),
     'changes',
-    '2.0.0-dev.0',
+    VERSION,
     t('当前为开发预览版，尚未发布至 npm。', 'Development preview. Build from the GitHub source.'),
     t(
       '保留 Element、Muse、Muser 和 useElement 入口。created 现在在首次渲染前调用。每层绘制函数负责还原完整画面。旧版内部字段和深层路径不再兼容。',

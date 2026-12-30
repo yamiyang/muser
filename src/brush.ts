@@ -1,4 +1,5 @@
 import type { Rectangles } from './render/webgl';
+import { preparePath, type PreparedPath } from './render/paths';
 import { rgb, roundPath, drawLabel, type Fill, type Label } from './render/sprites';
 import { saved } from './surface';
 import { captureStyle, type Command } from './render/hidden';
@@ -45,6 +46,8 @@ interface Target {
     measureLabel(label: Label): number | undefined;
     deferFill(box: Fill): boolean;
     deferRect(x: number, y: number, w: number, h: number, color: string): boolean;
+    readonly canRecordPath: boolean;
+    recordPath(path: PreparedPath): boolean;
     tryLabel(label: Label): number | undefined;
   };
   context: CanvasRenderingContext2D;
@@ -124,6 +127,10 @@ export function createBrush(target: Target) {
     });
   }
   function lines(segments: readonly Coords[], style: Style = {}) {
+    if (target.view.canRecordPath) {
+      const path = preparePath('lines', segments, style, x, y);
+      if (path && target.view.recordPath(path)) return;
+    }
     styled(style, (ctx) => {
       ctx.beginPath();
       for (const [a, b, c, d] of segments) {
@@ -195,6 +202,10 @@ export function createBrush(target: Target) {
     },
     poly(points: readonly Coords[], style: Style) {
       if (!points.length) return;
+      if (target.view.canRecordPath) {
+        const path = preparePath('poly', points, style, x, y);
+        if (path && target.view.recordPath(path)) return;
+      }
       shape(style, (ctx) => {
         ctx.moveTo(x(points[0][0]), y(points[0][1]));
         for (const [a, b] of points.slice(1)) ctx.lineTo(x(a), y(b));

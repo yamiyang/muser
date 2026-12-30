@@ -35,3 +35,6 @@ for (const dir of ['packages/muser-three', 'examples/react', 'site', 'lab']) {
   npm(dir, 'run', 'build');
 }
 npm('.', 'run', 'test:visual:setup');
+
+// Install only after the compiler, workspace packages and Chromium are ready.
+await import('./install-perf-hook.mjs');

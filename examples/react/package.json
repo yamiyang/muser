@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node admin/build.mjs",
+    "build": "tsc --noEmit && vite build && node admin/build.mjs && node bench/build-trends.mjs",
     "test": "npm run build && node --test tests/*.mjs",
     "bench": "node bench/benchmark.mjs",
     "bench:first": "node bench/first-screen.mjs",

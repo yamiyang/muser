@@ -1,6 +1,6 @@
 [![Muser](site/preview.png)](https://yamiyang.github.io/muser/?lang=en)
 
-**English** · [简体中文](README_CN.md)　 [Website](https://yamiyang.github.io/muser/?lang=en) · [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start) · [Docs](https://yamiyang.github.io/muser/?lang=en#/docs/ecosystem) · [Contribute](CONTRIBUTING.md)
+**English** · [简体中文](README_CN.md)　 [Website](https://yamiyang.github.io/muser/?lang=en) · [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start) · [Docs](https://yamiyang.github.io/muser/?lang=en#/docs/ecosystem) · [Contribute](CONTRIBUTING.md) · [Performance history](https://yamiyang.github.io/muser/react/trends/)
 
 ## A component-based WebGL framework
 

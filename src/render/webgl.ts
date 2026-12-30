@@ -1,17 +1,27 @@
+import type { Presentation } from './presentation';
 import type { Canvas } from '../types';
 import { readyPaint, type Paint, type Fill, type Sprite } from './sprites';
 
 /** Policy for ordinary 2D roots in this JS realm. Keep auto for production.
  * The native diagnostic also records external roots and assumes all painter
- * access goes through Brush (including b.ctx), with no outside clip. */
-export type BatchMode = 'auto' | 'canvas' | 'webgl' | 'native';
+ * access goes through Brush (including b.ctx), with no outside clip.
+ * Direct reserves an unbound root canvas for WebGL2. Select it before
+ * mounting, and use Brush or Element.context for 2D operations. */
+export type BatchMode = 'auto' | 'canvas' | 'webgl' | 'native' | 'direct';
 let policy: BatchMode = 'auto';
 export function configure2DBatching(mode: BatchMode) {
-  if (mode !== 'native' && mode !== 'auto' && mode !== 'canvas' && mode !== 'webgl')
+  if (mode !== 'direct' && mode !== 'native' && mode !== 'auto' && mode !== 'canvas' && mode !== 'webgl')
     throw TypeError('Unknown 2D batch mode');
   policy = mode;
 }
 export interface BatchStats {
+  /** Samples (including repeats) and distinct glyph images used by the GPU. */
+  glyphs: number;
+  glyphEntries: number;
+  paths: number;
+  /** Successful submissions into a root framebuffer, excluding compatibility copies. */
+  directDraws: number;
+  presentUploads: number;
   /** Logical paint operations executed by successful GPU submissions. */
   commands: number;
   /** GPU submissions containing at least one native paint operation. */
@@ -25,6 +35,11 @@ export interface BatchStats {
 }
 const counters = new WeakMap<Canvas, BatchStats>();
 const initial = (): BatchStats => ({
+  glyphs: 0,
+  glyphEntries: 0,
+  paths: 0,
+  directDraws: 0,
+  presentUploads: 0,
   commands: 0,
   commandDraws: 0,
   batches: 0,
@@ -42,12 +57,14 @@ export function get2DBatchStats(canvas: Canvas): Readonly<BatchStats> {
 // samples, or an existing bitmap. One ordered stream, no sorting by color.
 // All positions are in physical pixels. GL blending is off, so transparent
 // writes erase prior fragments and the atlas stays premultiplied.
-const stride = 12;
+const stride = 16;
 const bitmap = 65535;
 const vertex = `#version 300 es
 layout(location=0) in vec4 rect;
 layout(location=1) in vec4 sources;
 layout(location=2) in vec4 style;
+layout(location=3) in vec4 second;
+flat out highp vec4 extra;
 uniform vec2 scale;
 out highp vec2 local;
 flat out highp vec2 extent;
@@ -59,6 +76,7 @@ void main() {
   gl_Position = vec4((rect.xy + local) * scale + vec2(-1.,1.), 0., 1.);
   extent = rect.zw;
   uv = sources;
+  extra = second;
   float r = floor(style.w / 256.);
   band = vec3(style.xy, r);
   ink = r == 255. ? vec4(0.) :
@@ -71,6 +89,7 @@ flat in highp vec2 extent;
 flat in highp vec4 uv;
 flat in highp vec3 band;
 flat in highp vec4 ink;
+flat in highp vec4 extra;
 uniform highp sampler2D atlas;
 out vec4 color;
 void main() {
@@ -79,6 +98,8 @@ void main() {
     color = texelFetch(atlas, ivec2(uv.xy + local), 0);
   else if (local.x >= band.x && local.x < band.y)
     color = texelFetch(atlas, ivec2(uv.zw + local - vec2(band.x,0.)), 0);
+  else if (local.x >= extra.z && local.x < extra.w)
+    color = texelFetch(atlas, ivec2(extra.xy + local - vec2(extra.z,0.)), 0);
   else color = ink;
 }`;
 
@@ -111,8 +132,13 @@ class Atlas {
   private row = 0;
   private data = new Uint16Array(0);
   commands = 0;
+  glyphs = 0;
+  paths = 0;
+  private seen = new WeakSet<Sprite>();
+  private fresh: Sprite[] = [];
   private packed = new Uint32Array(0);
-  private prepared = new WeakMap<Paint, { frame: number; word: number }>();
+  private prepared = new WeakMap<Paint, { frame: number; word: number; key: number; encoded: Uint32Array }>();
+  private generation = 0;
   private frame = 0;
   private width = 0;
   private height = 0;
@@ -123,7 +149,7 @@ class Atlas {
   private scale: WebGLUniformLocation | null;
   private resized = true;
   stalls = 0;
-  constructor(readonly canvas: OffscreenCanvas, readonly gl: GL, private stats: BatchStats) {
+  constructor(readonly canvas: Canvas, readonly gl: GL, private stats: BatchStats, private borrowed = false) {
     const program = gl.createProgram(),
       texture = gl.createTexture(),
       buffer = gl.createBuffer();
@@ -144,7 +170,7 @@ class Atlas {
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, 4, gl.UNSIGNED_SHORT, false, stride * 2, i * 8);
       gl.vertexAttribDivisor(i, 1);
@@ -153,6 +179,7 @@ class Atlas {
   begin(count: number, width: number, height: number) {
     const { gl, canvas } = this;
     if (gl.isContextLost()) throw Error('WebGL context lost');
+    if (this.width !== width || this.height !== height) this.resized = true;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -161,7 +188,7 @@ class Atlas {
     this.width = width;
     this.height = height;
     this.frame++;
-    this.commands = 0;
+    this.commands = this.glyphs = this.paths = this.fresh.length = 0;
     if (this.data.length < count * stride) {
       this.data = new Uint16Array(stride * 2 ** Math.ceil(Math.log2(count)));
       this.packed = new Uint32Array(this.data.buffer);
@@ -210,12 +237,23 @@ class Atlas {
     return true;
   }
 
-  rectangles(data: Uint16Array, count: number) {
+  rectangles(data: Uint16Array, count: number, paths: number) {
+    this.paths = paths;
     this.data.set(data.subarray(0, count * stride));
     this.commands = count;
     return true;
   }
 
+  erase(i: number, x: number, y: number, w: number, h: number) {
+    const d = this.data,
+      p = i * stride;
+    d[p] = x;
+    d[p + 1] = y;
+    d[p + 2] = w;
+    d[p + 3] = h;
+    d[p + 8] = d[p + 9] = d[p + 14] = d[p + 15] = 0;
+    d[p + 11] = 0xff00;
+  }
   append(index: number, x: number, y: number, list: Rectangles) {
     if (
       !Number.isInteger(x) ||
@@ -228,6 +266,7 @@ class Atlas {
       return false;
     list.copy(this.data, index * stride, x, y);
     this.commands += list.count;
+    this.paths += list.paths;
     return true;
   }
 
@@ -240,6 +279,13 @@ class Atlas {
     return true;
   }
 
+  private glyph(offset: number, image: Sprite) {
+    if (!this.seen.has(image)) this.fresh.push(image);
+    return this.sample(offset, image);
+  }
+
+  // The first two glyphs ride in the box instance. Longer runs use extra
+  // image quads immediately following the box, preserving painter order.
   paint(i: number, x: number, y: number, box: Fill, paint: Paint) {
     if (
       !Number.isInteger(x) ||
@@ -256,7 +302,26 @@ class Atlas {
     d[offset++] = y;
     // Positions can differ, but a repeated immutable paint has the same
     // dimensions and samples. Reuse it only within this synchronous pass.
-    this.commands += paint.strip ? 2 : 1;
+    const glyphs = paint.glyphs;
+    this.commands += paint.strip || glyphs ? 2 : 1;
+    if (glyphs) {
+      this.glyphs += glyphs.length;
+      for (let j = 2; j < glyphs.length; j++) {
+        const { left, image } = glyphs[j];
+        if (!this.seen.has(image)) this.fresh.push(image);
+        if (
+          !this.add(
+            i + j - 1,
+            x + left,
+            y,
+            image.canvas,
+            image.region?.sheet.revision ?? image.revision,
+            image.region
+          )
+        )
+          return false;
+      }
+    }
     const source = this.prepared.get(paint);
     const word = offset >>> 1;
     if (source?.frame === this.frame) {
@@ -268,20 +333,42 @@ class Atlas {
     if (source) {
       source.frame = this.frame;
       source.word = word;
-    } else this.prepared.set(paint, { frame: this.frame, word });
+      if (source.key === this.generation) {
+        this.packed.set(source.encoded, word);
+        return true;
+      }
+    }
     d[offset++] = box.width;
     d[offset++] = box.height;
     if (paint.corners && !this.sample(offset, paint.corners)) return false;
-    if (paint.strip) {
+    d[offset + 10] = d[offset + 11] = 0;
+    if (glyphs) {
+      const a = glyphs[0],
+        b = glyphs[1];
+      if (!this.glyph(offset + 2, a.image)) return false;
+      if (b) {
+        if (!this.glyph(offset + 8, b.image)) return false;
+        d[offset + 10] = b.left;
+        d[offset + 11] = b.right;
+      }
+    } else if (paint.strip) {
       if (!this.sample(offset + 2, paint.strip)) return false;
       if (paint.borrowed !== undefined) d[offset + 2] += paint.left;
     }
     offset += 4;
-    d[offset++] = paint.left;
-    d[offset++] = paint.right;
+    d[offset++] = glyphs ? glyphs[0].left : paint.left;
+    d[offset++] = glyphs ? glyphs[0].right : paint.right;
     d[offset++] = paint.rgb >>> 8;
     const radius = paint.corners ? Math.ceil(box.radius!) + 1 : 0;
     d[offset] = (radius << 8) | (paint.rgb & 255);
+    // Pixels already in this immutable subregion never move until a repack.
+    // New entries on the same page still upload via their own first sample.
+    this.prepared.set(paint, {
+      frame: this.frame,
+      word,
+      key: this.generation,
+      encoded: this.packed.slice(word, word + (stride - 2) / 2),
+    });
     return true;
   }
 
@@ -308,6 +395,7 @@ class Atlas {
         this.row = 0;
       }
       if (this.top + h > edge || w > edge) {
+        this.generation++;
         this.slots = new WeakMap();
         this.left = this.top = this.row = 0;
         return false;
@@ -325,10 +413,10 @@ class Atlas {
     }
     return slot;
   }
-  draw(count: number) {
+  draw(count: number, preserve: boolean) {
     const gl = this.gl;
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, count * stride);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!preserve) gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     this.stats.draws++;
     // Checking for silent upload errors may wait for unrelated work on the
@@ -338,6 +426,11 @@ class Atlas {
     if (!this.resized) {
       this.stalls = performance.now() - t >= 8 ? this.stalls + 2 : Math.max(0, this.stalls - 1);
     }
+    for (const image of this.fresh) {
+      if (this.seen.has(image)) continue;
+      this.seen.add(image);
+      this.stats.glyphEntries++;
+    }
     this.resized = false;
     return this.canvas;
   }
@@ -345,7 +438,7 @@ class Atlas {
     this.gl.deleteTexture(this.texture);
     this.gl.deleteBuffer(this.buffer);
     this.gl.deleteProgram(this.program);
-    if (!this.gl.isContextLost()) {
+    if (!this.borrowed && !this.gl.isContextLost()) {
       this.canvas.width = this.canvas.height = 1;
       this.gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
@@ -354,24 +447,31 @@ class Atlas {
 
 // Uploading many distinct mutable canvases can cost more than drawing
 // them in place. Retained sprite pages are shared by many leaf instances.
+export function directMode() {
+  return policy === 'direct';
+}
 export function uploadBudget() {
-  return policy === 'webgl' || policy === 'native' ? limit : 8;
+  return directMode() || policy === 'webgl' || policy === 'native' ? limit : 8;
 }
 export function mayBatch(count: number) {
   return (
     typeof OffscreenCanvas === 'function' &&
     count <= limit &&
-    (policy === 'webgl' || policy === 'native' ? count >= 2 : policy === 'auto' && count >= 384)
+    (directMode()
+      ? count >= 1
+      : policy === 'webgl' || policy === 'native'
+      ? count >= 2
+      : policy === 'auto' && count >= 384)
   );
 }
 
 // A caller can retain a reference to a supplied 2D context outside Muser.
 // Only the explicit diagnostic mode assumes all access goes through Brush.
 export function canRecord(owned: boolean) {
-  return policy === 'native' || (policy === 'auto' && owned);
+  return policy === 'native' || ((policy === 'auto' || directMode()) && owned);
 }
 export function commandMode() {
-  return policy === 'auto' || policy === 'native';
+  return directMode() || policy === 'auto' || policy === 'native';
 }
 
 // Reusable command buffer. Snapshot numeric values at issue time, never
@@ -381,7 +481,18 @@ export class Rectangles {
   constructor(readonly width = 8192, readonly height = 8192) {}
   private data = new Uint16Array(stride * 4);
   private colors: string[] = [];
+  private declare replays?: { start: number; end: number; draw: (ctx: CanvasRenderingContext2D) => void }[];
   count = 0;
+  get paths() {
+    return this.replays?.length ?? 0;
+  }
+  reset() {
+    this.count = 0;
+    if (this.replays) this.replays.length = 0;
+  }
+  recordPath(start: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+    (this.replays ??= []).push({ start, end: this.count, draw });
+  }
   canErase = true;
   push(x: number, y: number, w: number, h: number, color: string, rgb: number) {
     if (
@@ -423,6 +534,7 @@ export class Rectangles {
       target[offset + 1] = d[i + 1] + y;
       target[offset + 2] = d[i + 2];
       target[offset + 3] = d[i + 3];
+      target[offset + 14] = target[offset + 15] = 0;
       target[offset + 8] = target[offset + 9] = 0;
       target[offset + 10] = d[i + 10];
       target[offset + 11] = d[i + 11];
@@ -430,14 +542,26 @@ export class Rectangles {
   }
 
   submit(batch: Batch2D, ctx: CanvasRenderingContext2D) {
-    return batch.run(ctx, this.count, (atlas) => atlas.rectangles(this.data, this.count));
+    return batch.run(ctx, this.count, (atlas) => atlas.rectangles(this.data, this.count, this.paths));
   }
 
-  replay(ctx: CanvasRenderingContext2D) {
+  replay(ctx: CanvasRenderingContext2D, preservePath = false) {
     const d = this.data;
+    // A root shadow receives only the child's pixels. Replaying its
+    // beginPath() would replace the parent's path even under save/restore.
+    const replays = preservePath ? undefined : this.replays;
+    let next = 0;
     ctx.save();
     try {
       for (let i = 0, p = 0; i < this.count; i++, p += stride) {
+        const path = replays?.[next];
+        if (path && path.start === i) {
+          path.draw(ctx);
+          next++;
+          i = path.end - 1;
+          p = i * stride;
+          continue;
+        }
         const color = this.colors[i];
         if (color) {
           ctx.fillStyle = color;
@@ -457,13 +581,14 @@ export class Batch2D {
   private lastPass = 0;
   private policy = policy;
   private stats: BatchStats;
-  constructor(canvas: Canvas) {
+  constructor(canvas: Canvas, private presentation?: Presentation) {
     this.stats = counters.get(canvas) ?? initial();
     counters.set(canvas, this.stats);
   }
   get acceptsCommands() {
     return (
-      commandMode() && (this.policy !== policy || (!this.failed && (policy === 'native' || this.passes >= 8)))
+      commandMode() &&
+      (this.policy !== policy || (!this.failed && (directMode() || policy === 'native' || this.passes >= 8)))
     );
   }
   private lost = () => {
@@ -471,6 +596,7 @@ export class Batch2D {
     this.dispose();
   };
   private create(w: number, h: number) {
+    if (this.presentation) return new Atlas(this.presentation.canvas, this.presentation.gl, this.stats, true);
     const canvas = new OffscreenCanvas(w, h);
     const gl = canvas.getContext('webgl2', {
       alpha: true,
@@ -506,7 +632,7 @@ export class Batch2D {
       this.passes = 0;
       this.policy = policy;
     }
-    if (this.failed) return false;
+    if (this.failed || this.presentation?.gl.isContextLost()) return false;
     const attrs = ctx.getContextAttributes?.() as { colorSpace?: string; colorType?: string } | undefined;
     if (
       (attrs?.colorSpace && attrs.colorSpace !== 'srgb') ||
@@ -537,9 +663,16 @@ export class Batch2D {
         this.stats.fallbacks++;
         return false;
       }
-      const image = atlas.draw(count);
-      clear?.();
-      ctx.drawImage(image, 0, 0);
+      const image = atlas.draw(count, !!this.presentation && !!clear);
+      if (this.presentation) {
+        this.stats.directDraws++;
+        this.presentation.drawn = true;
+      } else {
+        clear?.();
+        ctx.drawImage(image, 0, 0);
+      }
+      this.stats.glyphs += atlas.glyphs;
+      this.stats.paths += atlas.paths;
       this.stats.batches++;
       this.stats.instances += count;
       if (atlas.commands) {
@@ -560,6 +693,14 @@ export class Batch2D {
       this.dispose();
       return false;
     }
+  }
+  present() {
+    if (this.presentation?.present()) this.stats.presentUploads++;
+  }
+  restored() {
+    this.atlas = undefined;
+    this.failed = false;
+    this.present();
   }
   dispose() {
     this.atlas?.canvas.removeEventListener('webglcontextlost', this.lost);

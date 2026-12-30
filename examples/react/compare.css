@@ -367,7 +367,8 @@ main:has(.compare-shell) {
     padding: 16px 0 32px;
   }
   .compare-shell header {
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
     padding-bottom: 14px;
   }
   .compare-shell .intro {

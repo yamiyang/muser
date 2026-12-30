@@ -1,3 +1,6 @@
+import { acceptsGlyphs, GlyphAtlas, glyphsReady, type Glyph } from './glyphs';
+export type { Glyph } from './glyphs';
+
 // Only share complete, position-independent drawings. Never memoize the
 // painter itself: it can read reactive inputs and perform other work.
 export interface Fill {
@@ -155,7 +158,7 @@ abstract class Pictures<T extends { label: Label }> {
     sheet.row = Math.max(sheet.row, height);
     return region;
   }
-  private clear() {
+  protected clear() {
     this.items.clear();
     this.hot.clear();
     this.page = this.opaquePage = undefined;
@@ -167,7 +170,7 @@ abstract class Pictures<T extends { label: Label }> {
   private faces = faceList();
   private area = 0;
   private seen = new Set<string>();
-  private hits = 0;
+  protected hits = 0;
   private attempts = 0;
   private pause = 0;
 
@@ -210,6 +213,9 @@ abstract class Pictures<T extends { label: Label }> {
     return this;
   }
 
+  protected recycleIndex() {
+    return false;
+  }
   protected abstract valid(image: T): boolean;
   protected abstract create(box: Fill, label: Label, opaque: boolean): T | undefined;
 
@@ -264,7 +270,13 @@ abstract class Pictures<T extends { label: Label }> {
       this.seen.add(key);
       return;
     }
-    if (this.items.size >= 1024 || this.area + w * h > 1024 * 1024) return;
+    if (this.items.size >= 1024 || this.area + w * h > 1024 * 1024) {
+      if (w * h > 1024 * 1024 || !this.recycleIndex()) return;
+      this.items.clear();
+      this.hot.clear();
+      this.area = 0;
+      style = undefined;
+    }
     // Read only the declared fields, including inherited and non-enumerable
     // properties. Do not evaluate an unrelated application getter.
     const { font, color, align, baseline, value, x, y, epoch } = label;
@@ -375,6 +387,7 @@ export interface Paint {
   rgb: number;
   corners?: Sprite;
   strip?: Sprite;
+  glyphs?: readonly Glyph[];
   // During warmup the text may still reside inside a complete sprite.
   // Invalidate that subrange after *any* re-rasterization of the source.
   borrowed?: number;
@@ -390,8 +403,30 @@ export function readyPaint(paint: Paint) {
   return (
     (!paint.corners || ready(paint.corners)) &&
     (!paint.strip || ready(paint.strip)) &&
+    (!paint.glyphs || glyphsReady(paint.glyphs, true)) &&
     (paint.borrowed === undefined || paint.strip?.revision === paint.borrowed)
   );
+}
+
+// Restore already committed ink even if a web font has changed since the
+// paint. Corner templates contain the full blank tile, and text samples
+// include their exact, opaque background where they replace that template.
+export function copyPaint(ctx: CanvasRenderingContext2D, box: Fill, paint: Paint, x: number, y: number) {
+  if (!readyPaint(paint)) return false;
+  if (paint.borrowed !== undefined) {
+    copySprite(ctx, paint.strip!, x, y);
+    return true;
+  }
+  if (paint.corners) copySprite(ctx, paint.corners, x, y);
+  else {
+    const previous = ctx.fillStyle;
+    ctx.fillStyle = box.color;
+    ctx.fillRect(x, y, box.width, box.height);
+    ctx.fillStyle = previous;
+  }
+  if (paint.strip) copySprite(ctx, paint.strip, x + paint.left, y);
+  if (paint.glyphs) for (const glyph of paint.glyphs) copySprite(ctx, glyph.image, x + glyph.left, y);
+  return true;
 }
 
 const noText: Label = {
@@ -409,6 +444,19 @@ const noText: Label = {
 // alpha mask cannot reproduce overlapping glyphs or color fonts exactly.
 export class Paints extends Pictures<Paint> {
   private templates = new Sprites();
+  private glyphs = new GlyphAtlas();
+  private recombined = false;
+  protected clear() {
+    super.clear();
+    this.glyphs.clear();
+    this.recombined = false;
+  }
+
+  // A stream of counters can exhaust the word index even when all character
+  // samples fit on one page. Evict the mappings without losing the samples.
+  protected recycleIndex() {
+    return this.recombined;
+  }
   private tile?: Sprite['context'];
   private opaqueTile?: Sprite['context'];
 
@@ -428,6 +476,7 @@ export class Paints extends Pictures<Paint> {
     return (
       image.corners?.revision !== 0 &&
       image.strip?.revision !== 0 &&
+      (!image.glyphs || glyphsReady(image.glyphs, false)) &&
       (image.borrowed === undefined || image.strip?.revision === image.borrowed)
     );
   }
@@ -467,6 +516,116 @@ export class Paints extends Pictures<Paint> {
 
     const safe = radius ? Math.ceil(radius) + 1 : 0;
     const previous = this.warm?.peek(box, label, opaque);
+    const candidate = acceptsGlyphs(label);
+    if (!candidate && previous?.region) {
+      const borrowed = this.borrow(previous, label, w, safe, color, corners);
+      if (borrowed) return borrowed;
+    }
+    try {
+      let tile = opaque ? this.opaqueTile : this.tile;
+      if (!tile || tile.canvas.width !== w || tile.canvas.height !== h || tile.isContextLost?.()) {
+        const canvas = new OffscreenCanvas(w, h);
+        tile = canvas.getContext('2d', { alpha: !opaque }) as Sprite['context'] | undefined;
+        if (!tile || tile.isContextLost?.()) return;
+        if (opaque) this.opaqueTile = tile;
+        else this.tile = tile;
+      }
+
+      if (candidate) {
+        const run = this.glyphs.get(
+          tile,
+          box,
+          label,
+          opaque,
+          safe,
+          (source, left, top, pixels, width, char) =>
+            this.store(source, opaque, left, top, pixels, h, width, char)
+        );
+        if (fonts?.status === 'loading') return;
+        if (run) {
+          this.hits++;
+          this.recombined = true;
+          return { rgb: color, corners, label, ...run };
+        }
+        if (previous?.region) {
+          const borrowed = this.borrow(previous, label, w, safe, color, corners);
+          if (borrowed) return borrowed;
+        }
+      }
+      tile.save();
+      try {
+        tile.font = label.font;
+        tile.textAlign = label.align;
+        tile.textBaseline = label.baseline;
+        const m = tile.measureText(label.value);
+        if (fonts?.status === 'loading' || !hasInk(m)) return;
+        // Include the ink overhang and two extra device pixels for hinting
+        // and subpixel AA. Do not assume vertical font bounds enclose emoji.
+        const left = Math.max(0, Math.floor(label.x - m.actualBoundingBoxLeft) - 2);
+        const right = Math.min(w, Math.ceil(label.x + m.actualBoundingBoxRight) + 2);
+        if (left < safe || right > w - safe || left >= right) return;
+        tile.fillStyle = box.color;
+        tile.fillRect(0, 0, w, h);
+        tile.fillStyle = label.color;
+        tile.fillText(label.value, label.x, label.y);
+        if (tile.isContextLost?.()) return;
+
+        const strip = this.store(tile, opaque, left, 0, right - left, h, m.width, label);
+        if (!strip) return;
+        return { rgb: color, corners, strip, left, right, width: m.width, label };
+      } finally {
+        tile.restore();
+      }
+    } catch {
+      // Optional allocation, text metrics or packing may be unavailable.
+      return;
+    }
+  }
+
+  private store(
+    tile: Sprite['context'],
+    opaque: boolean,
+    left: number,
+    top: number,
+    length: number,
+    h: number,
+    width: number,
+    label: Label
+  ): Sprite | undefined {
+    const region = this.reserve(length, h, opaque, true);
+    if (!region) return;
+    const { sheet } = region;
+    sheet.context.drawImage(tile.canvas, left, top, length, h, region.x, region.y, length, h);
+    if (tile.isContextLost?.() || sheet.context.isContextLost?.()) return;
+    sheet.revision++;
+    const strip: Sprite = {
+      region,
+      revision: 1,
+      label,
+      width,
+      canvas: sheet.canvas,
+      context: sheet.context,
+    };
+    // A restored page is empty. Old views must replay their full command
+    // rather than read a stale slot or remeasure with a different font.
+    sheet.canvas.addEventListener?.(
+      'contextrestored',
+      () => {
+        strip.revision = 0;
+      },
+      { once: true }
+    );
+    return strip;
+  }
+
+  private borrow(
+    previous: Sprite,
+    label: Label,
+    w: number,
+    safe: number,
+    color: number,
+    corners?: Sprite
+  ): Paint | undefined {
     if (
       previous?.region &&
       previous.width > 0 &&
@@ -487,66 +646,6 @@ export class Paints extends Pictures<Paint> {
           label,
         };
       }
-    }
-    try {
-      let tile = opaque ? this.opaqueTile : this.tile;
-      if (!tile || tile.canvas.width !== w || tile.canvas.height !== h || tile.isContextLost?.()) {
-        const canvas = new OffscreenCanvas(w, h);
-        tile = canvas.getContext('2d', { alpha: !opaque }) as Sprite['context'] | undefined;
-        if (!tile || tile.isContextLost?.()) return;
-        if (opaque) this.opaqueTile = tile;
-        else this.tile = tile;
-      }
-
-      tile.save();
-      try {
-        tile.font = label.font;
-        tile.textAlign = label.align;
-        tile.textBaseline = label.baseline;
-        const m = tile.measureText(label.value);
-        if (fonts?.status === 'loading' || !hasInk(m)) return;
-        // Include the ink overhang and two extra device pixels for hinting
-        // and subpixel AA. Do not assume vertical font bounds enclose emoji.
-        const left = Math.max(0, Math.floor(label.x - m.actualBoundingBoxLeft) - 2);
-        const right = Math.min(w, Math.ceil(label.x + m.actualBoundingBoxRight) + 2);
-        if (left < safe || right > w - safe || left >= right) return;
-        tile.fillStyle = box.color;
-        tile.fillRect(0, 0, w, h);
-        tile.fillStyle = label.color;
-        tile.fillText(label.value, label.x, label.y);
-        if (tile.isContextLost?.()) return;
-
-        const length = right - left;
-        const region = this.reserve(length, h, opaque, true);
-        if (!region) return;
-        const { sheet } = region;
-        sheet.context.drawImage(tile.canvas, left, 0, length, h, region.x, region.y, length, h);
-        if (tile.isContextLost?.() || sheet.context.isContextLost?.()) return;
-        sheet.revision++;
-        const strip: Sprite = {
-          region,
-          revision: 1,
-          label,
-          width: m.width,
-          canvas: sheet.canvas,
-          context: sheet.context,
-        };
-        // A restored page is empty. Old views must replay their full command
-        // rather than read a stale slot or remeasure with a different font.
-        sheet.canvas.addEventListener?.(
-          'contextrestored',
-          () => {
-            strip.revision = 0;
-          },
-          { once: true }
-        );
-        return { rgb: color, corners, strip, left, right, width: m.width, label };
-      } finally {
-        tile.restore();
-      }
-    } catch {
-      // Optional allocation, text metrics or packing may be unavailable.
-      return;
     }
   }
 }

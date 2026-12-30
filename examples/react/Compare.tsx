@@ -25,7 +25,7 @@ const Tile = memo(function Tile({ Text, size, index, version }: TileProps) {
 });
 
 type GridProps = { hosts?: Adapter; size: Size; values: number[]; commit?: () => void };
-function Grid({ hosts, size, values, commit }: GridProps) {
+export function Grid({ hosts, size, values, commit }: GridProps) {
   useLayoutEffect(() => {
     commit?.();
   }, [commit]);
@@ -105,6 +105,7 @@ function session(
   const canvas = document.createElement('canvas');
   const pureCanvas = document.createElement('canvas');
   pureCanvas.dataset.race = 'pure';
+  if (query.get('root') === 'webgl2') pureCanvas.dataset.muserRenderer = 'webgl2';
   elements.dataset.race = 'dom';
   canvas.dataset.race = 'muser';
   elements.style.width = width + 'px';
@@ -471,6 +472,7 @@ export default function Compare() {
         <a href={'./?compare=1&lang=' + (en ? 'zh' : 'en') + '&size=' + size + '&load=' + options.load}>
           {en ? '中文' : 'EN'}
         </a>
+        <a href="./trends/">{t('版本趋势', 'Trends')} ↗</a>
         <a href={'./?lang=' + (en ? 'en' : 'zh')}>{t('图层实验', 'Layer lab')} ↗</a>
       </header>
       <div className="intro">

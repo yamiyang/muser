@@ -1,6 +1,6 @@
 [![Muser](site/preview-zh.png)](https://yamiyang.github.io/muser/?lang=zh)
 
-[English](README.md) · **简体中文**　 [官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [文档](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [贡献](CONTRIBUTING_CN.md)
+[English](README.md) · **简体中文**　 [官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [文档](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [贡献](CONTRIBUTING_CN.md) · [性能趋势](https://yamiyang.github.io/muser/react/trends/)
 
 ## 现代组件式 WebGL 框架
 

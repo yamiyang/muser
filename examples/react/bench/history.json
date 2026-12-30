@@ -1,0 +1,1264 @@
+{
+  "schema": 2,
+  "metric": "grid-2400/full/median-submit-ms-vs-react-dom-percent/v1",
+  "backfill": {
+    "fixedWorkload": "5d8e7b95293be659215208a47b14fc0328031024",
+    "excluded": [
+      {
+        "id": "19d58a1",
+        "commit": "19d58a14aa83125b2f93f83987bb3e5e33b417f9",
+        "reason": "Initial Pure Muser ran app.render with row props, had no app.flush or direct count. It cannot meet the current update contract without changing the engine."
+      },
+      {
+        "id": "d60e373",
+        "reason": "Identical core, text package and build configuration to the first 2400-cell release dff9900."
+      }
+    ]
+  },
+  "records": [
+    {
+      "id": "dff9900",
+      "commit": "dff99008320c19b4b84cec4ad029c1223ef4425e",
+      "date": "2026-12-29",
+      "subject": "Compare 240 and 2,400 visible tiles with independent grid and update sizes",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "0e56d90c66d9152c1145520b65575b5e55bca3ca",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 690.7926,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "a4cd7d6b072edfb45c0e223008b006f70d151d450556aac4fd83a8730e4ed306",
+          "gzipBytes": 12867
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 115.19,
+            "fcpMs": 367.83,
+            "fcpP95Ms": 380.1,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 51.205,
+            "p95Ms": 52.7625,
+            "cpuMs": 55.5201,
+            "frameMs": 104.1725,
+            "frameP95Ms": 111.135,
+            "over25": 100,
+            "calls": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "e5b2710",
+      "commit": "e5b271065a46dae258d849ffd2eb388947da9f6d",
+      "date": "2026-12-30",
+      "subject": "Reuse unchanged child surfaces and batch row moves automatically in ordinary Muser trees",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "0e56d90c66d9152c1145520b65575b5e55bca3ca",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 645.1777,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "a8582cac57f089fe3d38efd14ce135c1c9be931e3057b5c43f644fb6181b3a0e",
+          "gzipBytes": 16162
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 108.705,
+            "fcpMs": 369.7825,
+            "fcpP95Ms": 384.335,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 47.8238,
+            "p95Ms": 49.8175,
+            "cpuMs": 51.5432,
+            "frameMs": 104.175,
+            "frameP95Ms": 111.24,
+            "over25": 100,
+            "calls": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "4eca647",
+      "commit": "4eca64720ee53917a241d9b305d9cbe4bacb6684",
+      "date": "2026-12-30",
+      "subject": "Share repeated label bitmaps across direct updates and reduce occlusion checks for ordered layouts",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "2013bc747cc62ae0046f545bd83d865a42254922",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 97.3019,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "6b855d2a903ae1ec22934dbc581425419a9d82fd15a9bbdfcf53181f80dd9677",
+          "gzipBytes": 18231
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 109.875,
+            "fcpMs": 372.725,
+            "fcpP95Ms": 387.34,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.2125,
+            "p95Ms": 7.975,
+            "cpuMs": 8.42,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.9,
+            "over25": 0,
+            "calls": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "988526d",
+      "commit": "988526d212b6336ff40602d0241995e987f1718f",
+      "date": "2026-12-30",
+      "subject": "Materialize private offscreen surfaces on demand and share immutable first-frame labels",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "2013bc747cc62ae0046f545bd83d865a42254922",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 55.5818,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "023c699765dfbea48ec6c93288f391b0b12cf118584e75e0efe2fdd8552390d5",
+          "gzipBytes": 20025
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 47.83,
+            "fcpMs": 138.86,
+            "fcpP95Ms": 150.015,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 4.12,
+            "p95Ms": 4.605,
+            "cpuMs": 5.1519,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.235,
+            "over25": 0,
+            "calls": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "26a5a9c",
+      "commit": "26a5a9c256fc5801edd1d964d24dd9399b58820f",
+      "date": "2026-12-30",
+      "subject": "Preserve native class fields to reduce component construction work on first paint",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "2013bc747cc62ae0046f545bd83d865a42254922",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 56.5774,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "91d187852064876d8e8d515307fca715e74eb156b8189610a2c2d28b6605bf2a",
+          "gzipBytes": 20985
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 35.2525,
+            "fcpMs": 135.6175,
+            "fcpP95Ms": 142.35,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 4.1938,
+            "p95Ms": 4.5275,
+            "cpuMs": 5.0848,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.475,
+            "over25": 0,
+            "calls": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "d734333",
+      "commit": "d7343339ed35439930ab07b520ed9bc76f15de99",
+      "date": "2026-12-30",
+      "subject": "Defer clipped Element pixels without skipping state, hooks or placement tracking",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "2013bc747cc62ae0046f545bd83d865a42254922",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 55.5143,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "6c31b7e51544e66573c1da493e2287208ea7e1976e6c7842b39626d061631bd6",
+          "gzipBytes": 23272
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 35.4625,
+            "fcpMs": 135.7525,
+            "fcpP95Ms": 144.18,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 4.115,
+            "p95Ms": 4.4525,
+            "cpuMs": 5.0082,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.3425,
+            "over25": 0,
+            "calls": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cf729c3",
+      "commit": "cf729c30cf95b4dc191f29fee6d3af5a12b86b52",
+      "date": "2026-12-30",
+      "subject": "Batch ordinary 2D component updates with a WebGL2 atlas and verify Canvas parity",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "2013bc747cc62ae0046f545bd83d865a42254922",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 33.457,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "660e7a79b5d91454757a8dac6bb5c0241d203027ef7d830422decf20662641cc",
+          "gzipBytes": 28434
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 35.33,
+            "fcpMs": 121.59,
+            "fcpP95Ms": 147.86,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.48,
+            "p95Ms": 2.85,
+            "cpuMs": 2.7619,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.0825,
+            "over25": 0,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0.125,
+            "draws": 1,
+            "fallbacks": 0,
+            "calls": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "97c3ce8",
+      "commit": "97c3ce87ad752f29d0f3a317a6bac416f0f04fa3",
+      "date": "2026-12-30",
+      "subject": "Back off on GPU contention and distinguish atlas writes from root updates",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "2013bc747cc62ae0046f545bd83d865a42254922",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 34.0128,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "1ff8231828d2c4b90378a3319dcc65d68fe8fc340300536e8f0503132ea926b8",
+          "gzipBytes": 28485
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 34.765,
+            "fcpMs": 121.5375,
+            "fcpP95Ms": 128.66,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.5212,
+            "p95Ms": 2.9675,
+            "cpuMs": 2.7912,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.255,
+            "over25": 0,
+            "calls": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "cd7d001",
+      "commit": "cd7d0016533a2e400aed7297108008ae29809471",
+      "date": "2026-12-30",
+      "subject": "Batch ordered 2D draw commands in WebGL2 with native Canvas fallback and pixel checks",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "2013bc747cc62ae0046f545bd83d865a42254922",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 36.8472,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "ae2f8d58a4f22b5560f56c91eaa9563da314bd3b626796a2c4df09f1b61479c1",
+          "gzipBytes": 31953
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 36.005,
+            "fcpMs": 121.135,
+            "fcpP95Ms": 124.835,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.7313,
+            "p95Ms": 3.2325,
+            "cpuMs": 3.05,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.535,
+            "over25": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0.075,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "5d8e7b9",
+      "commit": "5d8e7b95293be659215208a47b14fc0328031024",
+      "date": "2026-12-30",
+      "subject": "Stream primitive text runs, invalidate borrowed atlas regions and defer startup under load",
+      "version": "2.0.0-dev.0",
+      "backfill": true,
+      "textRevision": "ad118d08de6d8057902fc54d0778e6e6c975a17f",
+      "recordedAt": "2026-12-30T15:14:10.587Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 6,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 30.168,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "f3048b0adf2dd71bcb144be0106db261c2db25ff7f9acc1840f996daefb53252",
+          "gzipBytes": 32081
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.955,
+            "fcpMs": 82.45,
+            "fcpP95Ms": 92.775
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 34.075,
+            "fcpMs": 121.23,
+            "fcpP95Ms": 145.755,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4125,
+            "p95Ms": 9.36,
+            "cpuMs": 7.8822,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.6675,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.2362,
+            "p95Ms": 2.685,
+            "cpuMs": 2.5841,
+            "frameMs": 6.9425,
+            "frameP95Ms": 7.5075,
+            "over25": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0.075,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "6031b32677",
+      "tree": "6031b32677c389b122a7e81457a8e2964bff8343",
+      "version": "2.0.0-dev.1",
+      "recordedAt": "2026-12-30T15:17:56.796Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 8,
+      "firstRounds": 12,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 31.5541,
+      "scripts": {
+        "dom": {
+          "sha256": "4f2052cad3160ba6b9ce9b8b3c870fa2d0e7f6af1dcce42c337283e3eaef5279",
+          "gzipBytes": 71831
+        },
+        "auto": {
+          "sha256": "a13a1a6a46330699fdf442d6310c809681566d14826dd7f474551b5c8833dc8d",
+          "gzipBytes": 37675
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 240,
+            "mountMs": 7.315,
+            "fcpMs": 67.8925,
+            "fcpP95Ms": 81.61
+          },
+          {
+            "mode": "auto",
+            "size": 240,
+            "mountMs": 13.625,
+            "fcpMs": 79.2025,
+            "fcpP95Ms": 86.355,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          },
+          {
+            "mode": "direct",
+            "size": 240,
+            "mountMs": 31.3375,
+            "fcpMs": 75.76,
+            "fcpP95Ms": 84.86,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 1,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          },
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 17.1025,
+            "fcpMs": 83.3125,
+            "fcpP95Ms": 90.415
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 33.2625,
+            "fcpMs": 119.7675,
+            "fcpP95Ms": 128.09,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          },
+          {
+            "mode": "direct",
+            "size": 2400,
+            "mountMs": 73.155,
+            "fcpMs": 124.775,
+            "fcpP95Ms": 142.545,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 1,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 240,
+            "tiles": 24,
+            "medianMs": 0.7575,
+            "p95Ms": 1.99,
+            "cpuMs": 1.1294,
+            "frameMs": 6.94,
+            "frameP95Ms": 8.155,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 240,
+            "tiles": 24,
+            "medianMs": 0.42,
+            "p95Ms": 0.645,
+            "cpuMs": 0.6771,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.9,
+            "over25": 0,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          },
+          {
+            "mode": "direct",
+            "size": 240,
+            "tiles": 24,
+            "medianMs": 0.4938,
+            "p95Ms": 1.1725,
+            "cpuMs": 0.8549,
+            "frameMs": 6.9375,
+            "frameP95Ms": 8.0175,
+            "over25": 0,
+            "glyphs": 48,
+            "glyphEntries": 0.925,
+            "paths": 0,
+            "directDraws": 1,
+            "presentUploads": 0,
+            "commands": 48,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 24,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          },
+          {
+            "mode": "dom",
+            "size": 240,
+            "tiles": 240,
+            "medianMs": 1.3663,
+            "p95Ms": 1.965,
+            "cpuMs": 1.5275,
+            "frameMs": 6.9437,
+            "frameP95Ms": 8.11,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 240,
+            "tiles": 240,
+            "medianMs": 0.5725,
+            "p95Ms": 0.775,
+            "cpuMs": 0.804,
+            "frameMs": 6.94,
+            "frameP95Ms": 7.9425,
+            "over25": 0,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          },
+          {
+            "mode": "direct",
+            "size": 240,
+            "tiles": 240,
+            "medianMs": 0.6388,
+            "p95Ms": 1.455,
+            "cpuMs": 1.0115,
+            "frameMs": 6.9375,
+            "frameP95Ms": 8.2825,
+            "over25": 0,
+            "glyphs": 480,
+            "glyphEntries": 0.075,
+            "paths": 0,
+            "directDraws": 1,
+            "presentUploads": 0,
+            "commands": 480,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 240,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          },
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 240,
+            "medianMs": 3.595,
+            "p95Ms": 3.82,
+            "cpuMs": 3.7082,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.9875,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 240,
+            "medianMs": 0.8312,
+            "p95Ms": 1.11,
+            "cpuMs": 1.0818,
+            "frameMs": 6.9437,
+            "frameP95Ms": 8.09,
+            "over25": 0,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          },
+          {
+            "mode": "direct",
+            "size": 2400,
+            "tiles": 240,
+            "medianMs": 0.8863,
+            "p95Ms": 1.83,
+            "cpuMs": 1.2127,
+            "frameMs": 6.94,
+            "frameP95Ms": 7.875,
+            "over25": 0,
+            "glyphs": 480,
+            "glyphEntries": 0.175,
+            "paths": 0,
+            "directDraws": 1,
+            "presentUploads": 0,
+            "commands": 480,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 240,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          },
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4675,
+            "p95Ms": 9.575,
+            "cpuMs": 7.9495,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.9125,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.3563,
+            "p95Ms": 2.615,
+            "cpuMs": 2.5934,
+            "frameMs": 6.94,
+            "frameP95Ms": 8.035,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          },
+          {
+            "mode": "direct",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.09,
+            "p95Ms": 2.4625,
+            "cpuMs": 2.264,
+            "frameMs": 6.9425,
+            "frameP95Ms": 8.025,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 1,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "muser",
-  "version": "2.0.0-dev.0",
+  "version": "2.0.0-dev.1",
   "description": "Canvas components, compositing and interaction",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -20,11 +20,13 @@
     "lint": "eslint src --ext .ts",
     "test:visual:setup": "npm ci --prefix test/visual && npm run browser --prefix test/visual",
     "test:visual": "node test/visual/run.mjs",
-    "test:batch": "node --test --test-concurrency=1 test/visual/bitmap-pixels.mjs test/visual/webgl-batch.mjs test/visual/native-commands.mjs test/visual/strip-restores.mjs",
+    "test:batch": "node --test --test-concurrency=1 test/visual/bitmap-pixels.mjs test/visual/webgl-batch.mjs test/visual/native-commands.mjs test/visual/strip-restores.mjs test/visual/glyphs.mjs test/visual/gpu-paths.mjs test/visual/direct-root.mjs",
     "test:cross": "node test/visual/cross.mjs",
     "test:worker": "node --test test/visual/worker-recovery.mjs",
     "test:visual:update": "node test/visual/run.mjs --update",
     "check": "npm run build && tsc -p tsconfig.tests.json && npm run lint && npm test -- --runInBand && npm run test:visual && npm run test:batch && npm run test:worker && npm run test:cross -- chromium",
+    "perf:install": "node scripts/install-perf-hook.mjs",
+    "perf:staged": "node scripts/record-performance.mjs",
     "setup": "node scripts/setup.mjs",
     "verify": "npm run check && npm test --prefix packages/muser-text && npm test --prefix packages/muser-layout && npm test --prefix packages/muser-react && npm test --prefix packages/vite-plugin-muser && npm test --prefix examples/react && npm test --prefix packages/muser-three && npm test --prefix site && npm test --prefix lab"
   },

@@ -1,5 +1,7 @@
 # 参与 Muser 开发
 
+安装时若无其他钩子管理器，Muser 会启用仓库本地的提交前钩子。每次提交时自动对比暂存版本和生产构建的 React DOM，将结果摘要随代码一起提交。详见[测量口径和钩子说明](examples/react/bench/README.md)。
+
 [English](CONTRIBUTING.md) · [工作区准备](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [最近的检查](https://github.com/yamiyang/muser/actions/workflows/canvas.yml)
 
 使用 Node.js 22.12+ 和 npm 10。在核心仓库运行以下命令。首次安装会初始化 packages 下缺少的 Git 子模块，并下载 Chromium。

@@ -1,5 +1,7 @@
 # Contributing to Muser
 
+During setup, Muser installs a repository-local pre-commit hook if you have no conflicting hook manager. It benchmarks the staged SDK against production React DOM and stages a summary alongside your change. See the [measurement protocol and hook instructions](examples/react/bench/README.md).
+
 [简体中文](CONTRIBUTING_CN.md) · [Workspace setup](https://yamiyang.github.io/muser/?lang=en#/docs/ecosystem) · [Latest checks](https://github.com/yamiyang/muser/actions/workflows/canvas.yml)
 
 Use Node.js 22.12+ with npm 10. Run commands in the core repository. Setup initializes missing Git submodules under packages and downloads Chromium.
