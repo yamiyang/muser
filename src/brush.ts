@@ -197,8 +197,14 @@ export function createBrush(target: Target) {
           return measured;
         }
       }
-      const width = target.view.tryLabel(label);
-      if (width !== undefined) return width;
+      if (
+        target.view.recordingFill &&
+        labelFields.every((key) => isDataField(label, key)) &&
+        (!('epoch' in label) || isDataField(label, 'epoch'))
+      ) {
+        const width = target.view.tryLabel(label);
+        if (width !== undefined) return width;
+      }
       const ctx = target.view.brushContext();
       return saved(ctx, () => drawLabel(ctx, label));
     },

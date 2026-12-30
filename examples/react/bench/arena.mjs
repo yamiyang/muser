@@ -1,5 +1,8 @@
 // Compare the actual live tile painter, including rounded corners and its two-digit labels.
+// --webgl --angle=metal --rounds=6 measures Canvas, auto and forced WebGL in balanced order.
+// Pass --baseline=<saved.js> for an earlier Canvas build, or omit it to isolate the backend.
 import { chromium } from 'playwright';
+import { graphics, graphicsFlags } from './graphics.mjs';
 import { build } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
@@ -14,11 +17,13 @@ const { values } = parseArgs({
     save: { type: 'string' },
     baseline: { type: 'string' },
     out: { type: 'string' },
-    rounds: { type: 'string', default: '8' },
+    rounds: { type: 'string' },
     steps: { type: 'string', default: '40' },
     warmup: { type: 'string', default: '12' },
     size: { type: 'string' },
     tiles: { type: 'string' },
+    webgl: { type: 'boolean' },
+    angle: { type: 'string' },
   },
 });
 function positive(value, limit) {
@@ -28,7 +33,7 @@ function positive(value, limit) {
   return n;
 }
 const args = {
-  rounds: positive(values.rounds, 100),
+  rounds: positive(values.rounds ?? (values.webgl ? 6 : 8), 100),
   steps: positive(values.steps, 1000),
   warm: positive(values.warmup, 1000),
 };
@@ -48,8 +53,19 @@ for (const [count, edits] of configs) {
   positive(edits, count);
 }
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
+// The benchmark wrapper configures the framework. The grid has no backend-specific logic.
+const entry =
+  values.webgl && !values.save
+    ? {
+        stdin: {
+          resolveDir: dir,
+          contents: `export * from '../NativeGrid';
+                     export { configure2DBatching, get2DBatchStats } from 'muser';`,
+        },
+      }
+    : { entryPoints: [resolve(dir, '../NativeGrid.ts')] };
 const result = await build({
-  entryPoints: [resolve(dir, '../NativeGrid.ts')],
+  ...entry,
   bundle: true,
   minify: true,
   write: false,
@@ -66,17 +82,19 @@ if (values.save) {
   process.exit(0);
 }
 assert(
-  values.baseline,
+  values.baseline || values.webgl,
   'Save an earlier build with --save=<file.js>, then compare with --baseline=<file.js>'
 );
-const prior = await readFile(values.baseline, 'utf-8');
+const prior = values.baseline ? await readFile(values.baseline, 'utf-8') : next;
 const metrics = async (cdp) =>
   Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
 const median = (arr) => {
   arr = [...arr].sort((a, b) => a - b);
   return (arr[(arr.length - 1) >> 1] + arr[arr.length >> 1]) / 2;
 };
-const browser = await chromium.launch();
+const p95 = (arr) => [...arr].sort((a, b) => a - b)[Math.ceil(arr.length * 0.95) - 1];
+const flags = graphicsFlags(values.angle);
+const browser = await chromium.launch({ args: flags });
 const data = {
   ...args,
   sha: [sha(prior), sha(next)],
@@ -84,22 +102,69 @@ const data = {
   browser: browser.version(),
   records: [],
 };
-async function run(js, count, edits) {
+async function run(js, count, edits, mode) {
   const page = await browser.newPage({ viewport: { width: 1800, height: 1040 }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   try {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');
-    await page.setContent('<!DOCTYPE html><body style="margin:0"><canvas></canvas>');
+    const body = '<!DOCTYPE html><body style="margin:0"><canvas></canvas>';
+    if (values.webgl) {
+      // Sub-millisecond edits are sensitive to 0.1 ms timer quantization.
+      // Use the same cross-origin isolated document for all three paths.
+      await page.route('http://localhost/', (route) =>
+        route.fulfill({
+          body,
+          contentType: 'text/html',
+          headers: {
+            'Cross-Origin-Opener-Policy': 'same-origin',
+            'Cross-Origin-Embedder-Policy': 'require-corp',
+          },
+        })
+      );
+      await page.goto('http://localhost/');
+      assert(await page.evaluate(() => crossOriginIsolated));
+      data.crossOriginIsolated = true;
+    } else await page.setContent(body);
     await page.addScriptTag({ content: js });
-    const mount = await page.evaluate(
-      async ({ count, edits, warm }) => {
+    const initial = await page.evaluate(
+      async ({ count, edits, warm, mode, measure }) => {
         const canvas = document.querySelector('canvas');
+        let n = 0;
+        if (mode) native.configure2DBatching(mode);
+        if (measure) {
+          // Cross-check that the renderer actually submitted instanced draws.
+          let calls = 0;
+          window.firstGlStep = null;
+          const api = WebGL2RenderingContext.prototype;
+          for (const name of ['drawArraysInstanced', 'drawElementsInstanced']) {
+            const submit = api[name];
+            api[name] = function (...args) {
+              // 0 is mount, 1 is the first warmup update. Use the existing
+              // edit counter to avoid polling diagnostics during timing.
+              if (calls++ === 0) window.firstGlStep = n / edits;
+              return submit.apply(this, args);
+            };
+          }
+          window.snapshot = () => {
+            const stats = native.get2DBatchStats?.(canvas);
+            return {
+              batches: stats?.batches ?? 0,
+              instances: stats?.instances ?? 0,
+              uploads: stats?.uploads ?? 0,
+              draws: stats?.draws ?? 0,
+              fallbacks: stats?.fallbacks ?? 0,
+              calls,
+            };
+          };
+        }
         const rows = count === 2400 ? 40 : 12,
           cols = count / rows;
         let values = Array(count).fill(0);
         const grid = native.createNativeGrid(canvas, { cache: true, direct: true, rows, cols });
         const first = grid.render(values);
-        let n = 0;
+        if (first.paints !== rows + count) throw Error('wrong mount count');
         const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
         window.run = async (steps) => {
           const times = [],
@@ -118,21 +183,48 @@ async function run(js, count, edits) {
           }
           return { times, pacing };
         };
-        await window.run(warm);
-        return first.renderMs;
+        const warmup = await window.run(warm);
+        return { mount: first.renderMs, before: window.snapshot?.(), warmup: measure ? warmup : undefined };
       },
-      { count, edits, warm: args.warm }
+      { count, edits, warm: args.warm, mode, measure: values.webgl }
     );
     const start = await metrics(cdp);
     // Observe one update per animation frame, as in the live arena.
     const samples = await page.evaluate((n) => window.run(n), args.steps);
     const end = await metrics(cdp);
+    let diagnostics;
+    if (values.webgl) {
+      const { after, firstGlStep } = await page.evaluate(() => ({
+        after: window.snapshot(),
+        firstGlStep: window.firstGlStep,
+      }));
+      const measured = Object.fromEntries(Object.keys(after).map((k) => [k, after[k] - initial.before[k]]));
+      const { times: warmTimes, pacing: warmPacing } = initial.warmup;
+      diagnostics = {
+        firstGlStep,
+        coldMs: warmTimes[0],
+        warmMax: Math.max(...warmTimes),
+        warmTimes,
+        warmPacing,
+        measured,
+      };
+      if (mode === 'webgl' && count === 2400 && edits === count) {
+        assert(measured.batches > 0 && measured.calls > 0, 'Forced WebGL did not batch the full grid');
+      }
+    }
     // Read back the entire image only after timing, including corners and gaps.
     const image = await page.evaluate(() => document.querySelector('canvas').toDataURL());
+    assert.deepEqual(errors, []);
+    assert(image.startsWith('data:image/png;base64,'), 'No rendered canvas');
     return {
-      mount,
+      mount: initial.mount,
       ...samples,
+      ...diagnostics,
       median: median(samples.times),
+      p95: p95(samples.times),
+      frame: median(samples.pacing),
+      frameP95: p95(samples.pacing),
+      over25: (100 * samples.pacing.filter((ms) => ms > 25).length) / samples.pacing.length,
       mean: samples.times.reduce((a, b) => a + b) / args.steps,
       cpu: ((end.TaskDuration - start.TaskDuration) * 1000) / args.steps,
       digest: sha(image),
@@ -142,21 +234,73 @@ async function run(js, count, edits) {
     await page.close();
   }
 }
+const modes = values.webgl ? ['prior', 'auto', 'webgl'] : ['prior', 'next'];
+const orders = values.webgl
+  ? [
+      ['prior', 'auto', 'webgl'],
+      ['auto', 'webgl', 'prior'],
+      ['webgl', 'prior', 'auto'],
+      ['webgl', 'auto', 'prior'],
+      ['auto', 'prior', 'webgl'],
+      ['prior', 'webgl', 'auto'],
+    ]
+  : [
+      ['prior', 'next'],
+      ['next', 'prior'],
+    ];
 try {
+  if (values.webgl || values.angle) {
+    data.graphics = await graphics(browser, flags);
+    console.log(data.graphics);
+    if (values.webgl) assert(data.graphics.renderer, 'WebGL 2 unavailable on this browser');
+  }
+  if (values.webgl) {
+    data.baseline = values.baseline ? 'saved' : 'canvas';
+    data.orders = orders;
+    console.log('Columns:', modes.join(' '), '(prior = ' + data.baseline + ')');
+  }
   for (const [count, edits] of configs) {
     const spec = count + '/' + edits;
     const results = [];
     for (let r = 0; r < args.rounds; r++) {
-      const pair = { count, edits, r, order: r % 2 };
-      for (const key of r % 2 ? ['next', 'prior'] : ['prior', 'next'])
-        pair[key] = await run(key === 'prior' ? prior : next, count, edits);
-      assert.equal(pair.prior.digest, pair.next.digest);
+      const pair = { count, edits, r, order: r % orders.length };
+      for (const key of orders[pair.order]) {
+        const mode = key === 'prior' ? (values.baseline ? undefined : 'canvas') : key;
+        pair[key] = await run(key === 'prior' ? prior : next, count, edits, values.webgl ? mode : undefined);
+      }
+      for (const key of modes.slice(1))
+        assert.equal(pair.prior.digest, pair[key].digest, `${spec} round ${r + 1}: ${key} pixels differ`);
       results.push(pair);
       data.records.push(pair);
     }
-    for (const key of ['mount', 'median', 'mean', 'cpu']) {
-      const [a, b] = ['prior', 'next'].map((k) => median(results.map((r) => r[k][key])));
-      console.log(spec, key, a.toFixed(3), b.toFixed(3), (100 - (100 * b) / a).toFixed(1) + '%');
+    const fields = values.webgl
+      ? [
+          'mount',
+          'coldMs',
+          'warmMax',
+          'median',
+          'p95',
+          'cpu',
+          'frame',
+          'frameP95',
+          'over25',
+          'calls',
+          'instances',
+          'uploads',
+          'fallbacks',
+        ]
+      : ['mount', 'median', 'mean', 'cpu'];
+    for (const key of fields) {
+      // Counters cover only the timed steps. Report per-update counts and
+      // the pooled fraction of animation frame intervals longer than 25 ms.
+      const numbers = modes.map((mode) => {
+        const samples = results.map((r) => r[mode]);
+        if (key === 'over25') return samples.reduce((sum, s) => sum + s.over25, 0) / samples.length;
+        return median(samples.map((s) => s[key] ?? s.measured[key] / args.steps));
+      });
+      const [a, b] = numbers;
+      const suffix = values.webgl ? [] : [(100 - (100 * b) / a).toFixed(1) + '%'];
+      console.log(spec, key, ...numbers.map((x) => x.toFixed(3)), ...suffix);
     }
     if (values.out) await writeFile(values.out, JSON.stringify(data));
   }

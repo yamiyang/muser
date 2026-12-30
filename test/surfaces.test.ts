@@ -22,6 +22,8 @@ class Surface {
   }
   getContext() {
     return {
+      canvas: this,
+      clearRect() {},
       save() {},
       restore() {},
       drawImage() {},
@@ -74,6 +76,22 @@ test.each([
     expect(!!image).toBe(n < limit);
   }
   expect(count).toBe(limit);
+});
+
+test('sparse edits avoid packing and promotion retains previously published pictures', () => {
+  const pool = new Sprites();
+  const run = (n: number) => pool.get(box, { ...label, value: String(n) }, true)!;
+  const old = Array.from({ length: 12 }, (_, i) => run(i));
+  expect(old.every((image) => !image.region)).toBe(true);
+  expect(run(11)).toBe(old[11]);
+  expect(pool.beginBatch(true)).toBe(pool);
+  const dense = Array.from({ length: 12 }, (_, i) => run(i));
+  expect(dense[11].region).toBeDefined();
+  expect(dense[11].canvas).toBe(dense[10].canvas);
+  expect(dense[11].canvas).not.toBe(old[11].canvas);
+  expect(old[11].canvas.width).toBe(8);
+  expect(pool.beginBatch()).toBe(pool);
+  expect(run(11)).toBe(dense[11]);
 });
 
 test('a continuous stream of unique labels backs off, then samples again', () => {

@@ -12,12 +12,14 @@ import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { graphics, graphicsFlags } from './graphics.mjs';
 import { gridSize } from './trial.mjs';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({
   options: {
     baseline: { type: 'string' },
+    angle: { type: 'string' },
     rounds: { type: 'string' },
     size: { type: 'string' },
     out: { type: 'string' },
@@ -208,8 +210,11 @@ const order = values.baseline
     ];
 const trials = [],
   summary = [];
-const browser = await chromium.launch();
+const flags = graphicsFlags(values.angle);
+const browser = await chromium.launch({ args: flags });
 try {
+  const backend = values.angle ? await graphics(browser, flags) : undefined;
+  if (backend) console.log(backend);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   for (let round = 0; round < rounds; round++) {
@@ -248,6 +253,7 @@ try {
         {
           cpu: cpus()[0].model,
           browser: browser.version(),
+          graphics: backend,
           rounds,
           scripts,
           summary,
