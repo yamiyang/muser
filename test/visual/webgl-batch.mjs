@@ -521,7 +521,7 @@ test('auto in an OffscreenCanvas worker stays lazy, keeps identical pixels and s
         const mount = contexts;
         const frames = [];
         const snapshots = [];
-        for (let i = 1; i <= 12; i++) {
+        for (let i = 1; i <= 14; i++) {
           const items = Object.values(root.childMap);
           for (const item of i === 11 ? items.slice(0, 1) : items) void item.setState({ n: i });
           app.flush();
@@ -533,10 +533,36 @@ test('auto in an OffscreenCanvas worker stays lazy, keeps identical pixels and s
       }
       const auto = run(true);
       const requests = contexts;
+      // Simulate a GPU busy with a second canvas. Keep the real validation
+      // and draw calls, including on software-only CI workers.
+      OffscreenCanvas.prototype.getContext = function (type, ...args) {
+        if (type !== 'webgl2') return get.call(this, type, ...args);
+        const gl = get.call(this, type, { ...args[0], failIfMajorPerformanceCaveat: false });
+        const extension = gl.getExtension.bind(gl);
+        gl.getExtension = (name) => (name === 'WEBGL_debug_renderer_info' ? null : extension(name));
+        const check = gl.getError.bind(gl);
+        gl.getError = () => {
+          const start = performance.now();
+          while (performance.now() - start < 10) {
+            /* simulate synchronous GPU wait */
+          }
+          return check();
+        };
+        return gl;
+      };
+      const busy = run(true);
       configure2DBatching('canvas');
       const ref = run(false);
       const diffs = auto.frames.map((a, i) => a.findIndex((x, j) => x !== ref.frames[i][j]));
-      self.postMessage({ diffs, mount: auto.mount, requests, batches: auto.snapshots.map((s) => s.batches) });
+      const busyDiffs = busy.frames.map((a, i) => a.findIndex((x, j) => x !== ref.frames[i][j]));
+      self.postMessage({
+        diffs,
+        busyDiffs,
+        final: busy.snapshots.at(-1),
+        mount: auto.mount,
+        requests,
+        batches: auto.snapshots.map((s) => s.batches),
+      });
     }
     const url = URL.createObjectURL(
       new Blob([code, ';(' + task.toString() + ')()'], { type: 'text/javascript' })
@@ -552,7 +578,11 @@ test('auto in an OffscreenCanvas worker stays lazy, keeps identical pixels and s
       URL.revokeObjectURL(url);
     }
   }, source);
-  assert.deepEqual(result.diffs, Array(12).fill(-1));
+  assert.deepEqual(result.diffs, Array(14).fill(-1));
+  assert.deepEqual(result.busyDiffs, result.diffs);
+  assert.equal(result.final.batches, 3);
+  assert.equal(result.final.backoffs, 1);
+  assert.equal(result.final.fallbacks, 0);
   assert.equal(result.mount, 0);
   assert.equal(result.requests, 1);
   assert.equal(result.batches[10], result.batches[9]);

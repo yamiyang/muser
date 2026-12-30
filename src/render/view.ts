@@ -849,7 +849,7 @@ export class View {
       // small batch of existing surfaces a private redraw is cheaper.
       const dense = patches.length >= 64;
       const share = dense || patches.some((p) => !p.view.mounted);
-      const pool = share ? (this.pool ??= new Sprites()).beginBatch(dense) : undefined;
+      const pool = share ? (this.pool ??= new Sprites(patches.length < 8)).beginBatch(dense) : undefined;
       for (const { view } of patches) {
         const cfg = view.host.config;
         if (

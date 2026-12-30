@@ -100,8 +100,8 @@ export class Sprites {
   private opaquePage?: Sheet;
   private pages = 0;
   private pack: boolean;
-  constructor(private mounting = false) {
-    this.pack = mounting;
+  constructor(private compact = false) {
+    this.pack = compact;
   }
 
   // Pack only whole unscaled bitmaps. Multiple glyphs/sprites can then
@@ -116,10 +116,10 @@ export class Sprites {
       sheet.row = 0;
     }
     if (!sheet || sheet.y + height > sheet.canvas.height) {
-      // Mounting interleaves writes and reads. Small pages bound the cost
+      // Mounts and isolated edits interleave writes and reads. Small pages bound the cost
       // of copying a still-referenced backing store on software canvases.
-      if (this.pages >= (this.mounting ? 24 : 12)) return;
-      const canvas = this.mounting
+      if (this.pages >= (this.compact ? 24 : 12)) return;
+      const canvas = this.compact
         ? new OffscreenCanvas(Math.max(128, width), Math.max(96, height))
         : new OffscreenCanvas(512, 256);
       const context = canvas.getContext('2d', { alpha: !opaque }) as Sprite['context'] | null;
@@ -151,10 +151,11 @@ export class Sprites {
   private pause = 0;
 
   beginBatch(dense = false) {
-    // Tiny edits cost less as individual bitmaps. On promotion discard the
+    // When switching to larger pages for dense updates, discard the
     // lookup table so hundreds of old tiles cannot trigger individual uploads.
     // Views still hold the last successfully published pixels.
-    if (dense && !this.pack) {
+    if (dense && (!this.pack || this.compact)) {
+      this.compact = false;
       this.clear();
       this.pack = true;
       this.attempts = this.hits = this.pause = 0;

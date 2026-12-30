@@ -84,6 +84,7 @@ npm run bench:first -- --angle=metal --baseline=../before.js --rounds=24 --out=f
 - **Updates.** Six rounds cover every order of `prior`, `auto` and `webgl`. With `--baseline`, `prior` runs the saved bundle unchanged, so the difference includes changes to bitmap caching. Without it, `prior` uses the current core with WebGL batching disabled. Use this second run to isolate the compositor. The harness checks paint counts and compares the final PNGs after timing.
 - **Eligibility.** The root stays Canvas 2D. [Auto](../../../src/render/webgl.ts) considers batches of at least 384 compatible copies at integer pixel positions. It keeps the first eight qualifying updates on Canvas, skips known software renderers and limits uploads of mutable surfaces. WebGL draws eligible copies from a texture atlas and blits the result to the root. Forced `webgl` lowers the threshold but keeps safety checks. Unsupported copies still use Canvas.
 - **Diagnostics.** No application change is required. For experiments, import `configure2DBatching` and `get2DBatchStats` from `muser`. The policy (`auto`, `canvas` or `webgl`) applies to the current window or worker. Counters are cumulative for each root canvas. All three test modes use identical cross-origin isolated pages for higher-resolution timers.
+- **GPU contention.** The compositor checks for silent WebGL errors before publishing. If that check takes at least 8 ms twice in three regular submissions, auto keeps the completed frame and switches this root back to Canvas for later updates. The `backoffs` counter distinguishes contention from a failed batch. The first stalls still count toward latency. Check the live three-panel viewer separately because other canvases can occupy the GPU queue.
 - **Timing.** Compare `median` and `p95` for synchronous submissions, `frameP95` for animation frame spacing and `warmMax` for warmup spikes. `calls` counts actual instanced draws per measured update. Check `firstGlStep` in each JSON record to see when batching began. For the independent first screen, compare `baseline` and `pure` using `fcpMs` and `mountMs`. This run checks the two initial images separately from update timing.
 
 ### Where reuse applies
@@ -126,6 +127,7 @@ npm run bench:first -- --angle=metal --baseline=../before.js --rounds=24 --out=f
 - **两种基线。** `--webgl` 轮换测试 `prior`、`auto` 和 `webgl`。指定 `--baseline` 时，`prior` 原样运行保存的旧版，差异包含位图缓存等内核改动。省略时，`prior` 使用新版内核并关闭 WebGL 合批，适合单独评估合成方式。每轮检查绘制次数，计时后比对整张 PNG。
 - **适用范围。** 根画布仍用 Canvas 2D。自动模式只考虑至少 384 个位置对齐到整数像素的合格贴图。前八次符合条件时仍使用 Canvas，之后才尝试 WebGL 2 合批并把结果贴回根画布。自动模式限制可变画布的上传量，跳过已识别的软件渲染器。强制模式降低门槛，无法安全合批时仍用 Canvas。
 - **诊断。** 业务代码无需修改。调试时可从 `muser` 导入 `configure2DBatching`，在当前窗口或 Worker 选择 `auto`、`canvas` 或 `webgl`。用 `get2DBatchStats(canvas)` 读取该根画布的累计计数。三组测试都用相同的跨源隔离页面提高计时精度。
+- **GPU 竞争。** 合成器在发布前检查 WebGL 的静默错误。若三次常规提交中有两次检查耗时达到 8 ms，自动模式保留已成功绘制的帧，该根画布后续用 Canvas 更新。`backoffs` 记录因阻塞退出合批的次数。前几次等待仍计入耗时。其他画布可能占用 GPU 队列，因此要另测三栏同屏页面。
 - **读数。** 同步提交看 `median`、`p95`，帧间隔看 `frameP95`，预热峰值看 `warmMax`。`calls` 是测量期间每步实际的实例化绘制次数，JSON 中的 `firstGlStep` 记录首次合批时机。首屏单独用 `bench:first` 比较 `baseline` 与 `pure` 的 `fcpMs` 和 `mountMs`，脚本还会比对两版首屏图像。
 
 ### 复用与计时

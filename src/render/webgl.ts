@@ -14,9 +14,17 @@ export interface BatchStats {
   uploads: number;
   draws: number;
   fallbacks: number;
+  backoffs: number;
 }
 const counters = new WeakMap<Canvas, BatchStats>();
-const initial = (): BatchStats => ({ batches: 0, instances: 0, uploads: 0, draws: 0, fallbacks: 0 });
+const initial = (): BatchStats => ({
+  batches: 0,
+  instances: 0,
+  uploads: 0,
+  draws: 0,
+  fallbacks: 0,
+  backoffs: 0,
+});
 export function get2DBatchStats(canvas: Canvas): Readonly<BatchStats> {
   return { ...(counters.get(canvas) ?? initial()) };
 }
@@ -73,6 +81,7 @@ class Atlas {
   private buffer: WebGLBuffer;
   private scale: WebGLUniformLocation | null;
   private resized = true;
+  stalls = 0;
   constructor(readonly canvas: OffscreenCanvas, readonly gl: GL, private stats: BatchStats) {
     const program = gl.createProgram(),
       texture = gl.createTexture(),
@@ -181,8 +190,13 @@ class Atlas {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     this.stats.draws++;
-    // Allocation/upload errors must never replace the last correct root.
+    // Checking for silent upload errors may wait for unrelated work on the
+    // GPU queue. Keep the check and leave a congested device to other roots.
+    const t = performance.now();
     if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Batch failed');
+    if (!this.resized) {
+      this.stalls = performance.now() - t >= 8 ? this.stalls + 2 : Math.max(0, this.stalls - 1);
+    }
     this.resized = false;
     return this.canvas;
   }
@@ -289,6 +303,13 @@ export class Batch2D {
       ctx.drawImage(image, 0, 0);
       this.stats.batches++;
       this.stats.instances += count;
+      // Two stalls in three regular submissions exceed half a frame each.
+      // This batch succeeded. Fall back on subsequent frames only.
+      if (this.policy === 'auto' && atlas.stalls >= 3) {
+        this.stats.backoffs++;
+        this.failed = true;
+        this.dispose();
+      }
       return true;
     } catch {
       this.stats.fallbacks++;

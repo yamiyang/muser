@@ -276,7 +276,7 @@ test('React DOM, React + Muser and pure Muser agree with and without layer cachi
 
 // The two canvas renderers share a thread. Follow only the source surfaces
 // reachable from the requested root. Each row can feed multiple root copies.
-async function traceStep(page, renderer = 'pure') {
+async function traceStep(page, renderer = 'pure', edits = 0) {
   await page.evaluate((renderer) => {
     const root = document.querySelector('canvas[data-race="' + renderer + '"]');
     const sources = new Map();
@@ -292,23 +292,38 @@ async function traceStep(page, renderer = 'pure') {
         Context.prototype.drawImage = original;
       });
     }
-    window.finishTrace = () => {
+    window.finishTrace = (edits) => {
       for (const reset of restore) reset();
       delete window.finishTrace;
       const seen = new Set([root]);
       let total = 0;
+      let packed = 0;
       for (const target of seen) {
         for (const source of sources.get(target) ?? []) {
           seen.add(source);
+          if (target.width === 512 && target.height === 256 && source.width === 28 && source.height === 24)
+            packed++;
           total++;
         }
+      }
+      // Packing a unique bitmap costs one extra copy, independently of
+      // how many cells reuse it. Derive that budget from the DOM reference.
+      if (edits >= 64) {
+        const cells = document.querySelectorAll('[data-race=dom] span');
+        const keys = new Set();
+        for (let i = 0; i < edits; i++) {
+          const cell = cells[(i * 73) % cells.length];
+          keys.add([cell.textContent, cell.style.color, cell.style.backgroundColor].join('/'));
+        }
+        // The first eight distinct sprites have individual backing stores.
+        return { root: sources.get(root)?.length ?? 0, total, packed, expected: Math.max(0, keys.size - 8) };
       }
       return { root: sources.get(root)?.length ?? 0, total };
     };
   }, renderer);
   await page.locator('#race-step').click();
   await ready(page, 1);
-  return page.evaluate(() => window.finishTrace());
+  return page.evaluate((edits) => window.finishTrace(edits), edits);
 }
 
 test('React + Muser patches 240 isolated tiles across all 40 rows and recomposes a full update', async (t) => {
@@ -367,7 +382,10 @@ test('The 2,400-tile grid renders every tile and resets cleanly at 240', async (
     const choice = page.locator(`#race-load [data-load="${load}"]`);
     if ((await choice.getAttribute('aria-pressed')) !== 'true') await choice.click();
     await ready(page, 0);
-    assert.deepEqual(await traceStep(page), { root: load, total: load });
+    const { root, total, packed = 0, expected: expectedPacked = 0 } = await traceStep(page, 'pure', load);
+    assert.equal(root, load);
+    assert.equal(packed, expectedPacked);
+    assert.equal(total, load + expectedPacked, 'no row recomposition or duplicate packing');
     const labels = await grid(page, large);
     if (load === 1) assert.deepEqual(labels, composed);
     const edits = Array.from({ length: load }, (_, i) => (i * 73) % 2400);

@@ -155,6 +155,7 @@ async function run(js, count, edits, mode) {
               uploads: stats?.uploads ?? 0,
               draws: stats?.draws ?? 0,
               fallbacks: stats?.fallbacks ?? 0,
+              backoffs: stats?.backoffs ?? 0,
               calls,
             };
           };
