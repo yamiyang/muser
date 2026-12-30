@@ -68,4 +68,6 @@
 
 [个人资料](https://yamiyang.github.io/muser/?lang=zh#/examples/profile) 只在点击保存后写入本机存储。[表格](https://yamiyang.github.io/muser/?lang=zh#/examples/table) 用原生滚动连续浏览 10 万行数据。表头保持固定，滑块可快速定位，行号与绘制行数来自 TableElement.range。[图形工坊](https://yamiyang.github.io/muser/?lang=zh#/examples/studio) 支持实时调节绘制参数。
 
-像素比对失败时检查 `site/visual/results`。重新构建并确认四张图形基准都符合预期后，才在 site 目录执行 `node verify.mjs --update-images`。另见[部署说明](../CONTRIBUTING_CN.md)。
+[山水画面测试](verify-landscape.mjs)会交错重绘三地五个时段的 15 幅画，检查画面差异、重复绘制的一致性和裁切边界。
+
+像素比对失败时检查 `site/visual/results`。Linux x64 上 Chromium 合成下拉菜单的阴影时会有一级色值的舍入差异，因此该场景在此平台单独使用 `select-open-linux-x64.png`。所有平台仍逐像素比较 RGBA。重新构建并确认四张图形基准都符合预期后，才在 site 目录执行 `node verify.mjs --update-images`。另见[部署说明](../CONTRIBUTING_CN.md)。

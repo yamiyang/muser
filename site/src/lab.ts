@@ -388,11 +388,11 @@ export class CanvasLab {
     const y = h - bh - (compact ? 18 : 26);
     const x = (w - bw) / 2;
     const col = (bw - 56) / 3;
-    const bg = '#1b1b19';
+    const bg = '#15171c';
     const c = g.c;
     this.tag(g, hint, w / 2, y - 23, w, h);
     c.save();
-    c.shadowColor = '#160f0636';
+    c.shadowColor = '#10162a36';
     c.shadowBlur = 26;
     c.shadowOffsetY = 8;
     g.box(x, y, bw, bh, bh / 2, bg);
@@ -401,7 +401,7 @@ export class CanvasLab {
     this.buttons = names.map((label, i) => {
       const bx = x + 6 + i * col;
       const active = this.mode === tools[i];
-      if (active) g.box(bx, y + 6, col, bh - 12, (bh - 12) / 2, '#f35b21');
+      if (active) g.box(bx, y + 6, col, bh - 12, (bh - 12) / 2, '#163fff');
       const center = bx + col / 2;
       const cy = y + bh / 2;
       const iconX = center - g.width(label, compact ? 12 : 14, 550) / 2 - 7;
