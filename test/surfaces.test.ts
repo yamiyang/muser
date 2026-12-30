@@ -1,4 +1,4 @@
-import { Element, Muser, type Brush } from '../src';
+import { Element, Muser, useElement, type Brush } from '../src';
 import { Sprites, type Label } from '../src/render/sprites';
 
 const label: Label = {
@@ -22,6 +22,9 @@ class Surface {
   }
   getContext() {
     return {
+      save() {},
+      restore() {},
+      drawImage() {},
       fillRect() {},
       fillText() {},
       measureText: () => ({ width: 4 }),
@@ -123,4 +126,34 @@ test('loss rejects the pending frame and restoration invalidates a cached root; 
   const raf = jest.spyOn(window, 'requestAnimationFrame');
   canvas.dispatchEvent(new Event('contextrestored'));
   expect(raf).not.toHaveBeenCalled();
+});
+
+test('a lost deferred picture and unavailable fallback reject publication; retained pixels allow retry', () => {
+  class LabelTile extends Element {
+    render() {
+      return (b: Brush) => {
+        b.rect([0, 0, 8, 8], { fillStyle: box.color });
+        b.paintLabel(label);
+      };
+    }
+    rendered() {
+      lost = true;
+    }
+  }
+  class Board extends Element {
+    render() {
+      const tile = useElement(LabelTile, { alpha: true, width: 8, height: 8 });
+      return () => tile({}).paste();
+    }
+  }
+  const canvas = document.createElement('canvas');
+  const ctx = { save() {}, restore() {}, clearRect() {}, drawImage: jest.fn() };
+  Object.defineProperty(canvas, 'getContext', { value: () => ctx });
+  const root = new Board({ canvas, width: 8, height: 8, pixelRatio: 1 });
+  expect(() => root.init({})).toThrow(/context lost/);
+  expect(ctx.drawImage).not.toHaveBeenCalled();
+  lost = false;
+  root.init({});
+  expect(ctx.drawImage).toHaveBeenCalledTimes(1);
+  root.destroy();
 });

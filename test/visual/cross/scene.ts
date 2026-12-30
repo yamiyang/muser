@@ -1,3 +1,4 @@
+import { groups, changedSources, aliasedSurfaces } from './groups';
 import { lazy } from './lazy';
 import { failures } from './failures';
 import { Element, Muser, useElement, type Brush } from '../../../src';
@@ -95,6 +96,7 @@ async function composition(pixelRatio: number) {
     blocked = 0,
     probes = 0;
   const frames = 512;
+  let exposed: HTMLCanvasElement | OffscreenCanvas | undefined;
   for (let step = 1; step <= frames; step++) {
     const where = 'DPR ' + pixelRatio + ', frame ' + step;
     const color = step % 4;
@@ -115,11 +117,23 @@ async function composition(pixelRatio: number) {
     if (step % 2) {
       const covered = overlay >= 0 && overlay < start + 20 && start < overlay + 20;
       const aligned = Number.isInteger(x * pixelRatio) && Number.isInteger(left * pixelRatio);
-      if (copies !== (aligned && !covered ? 1 : 0)) throw Error(where + ': unsafe or missed direct path');
+      if (copies !== (aligned && !covered && !exposed ? 1 : 0))
+        throw Error(where + ': unsafe or missed direct path');
       if (copies) direct++;
       else blocked++;
     }
-    if (step % 31 === 0) void group.canvas;
+    if (step === 480) exposed = group.canvas;
+    if (exposed) {
+      // The caller may retain a reference without going through the getter again.
+      const ctx = exposed.getContext('2d') as CanvasRenderingContext2D;
+      const sample = ctx.getImageData(
+        Math.floor((left + color * 4 + 2) * pixelRatio),
+        8 * pixelRatio,
+        1,
+        1
+      ).data;
+      if (!sample[3]) throw Error(where + ': stale external surface');
+    }
     const before = expected(x, left, color, overlay);
     const after = actual.getImageData(0, 0, canvas.width, canvas.height).data;
     const byte = after.findIndex((v, i) => v !== before[i]);
@@ -228,6 +242,9 @@ async function teardown() {
 }
 
 export async function run() {
+  await groups();
+  await changedSources();
+  await aliasedSurfaces();
   await failures();
   await recovery(paper());
   ordered(paper());

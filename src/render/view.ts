@@ -11,6 +11,10 @@ import { haveOverlay, orderedDisjoint, type Placement } from './renderTree';
 import { OcclusionIndex } from './occlusion';
 
 export type Slot = (target: Element) => void;
+const pixels = Symbol('private composition source');
+// Distinct components can be bound to the same externally supplied canvas.
+// Such a source must be painted immediately before each paste.
+const bindings = new WeakMap<Canvas, number>();
 const emptySlots = new Map<string, Slot>();
 interface DirectPatch {
   view: View;
@@ -78,6 +82,8 @@ export class View {
   private declare pool?: Sprites;
   private declare mounting?: Sprites | null;
   private declare fresh?: boolean;
+  private declare readsPixels?: boolean;
+  private declare replayRequired?: boolean;
   private declare batch?: Sprites;
   private escaped = false;
   private declare fill?: Fill;
@@ -142,6 +148,11 @@ export class View {
     ctx.closePath();
     this.untraced = undefined;
   }
+  private checkContext() {
+    const ctx = this.mountedContext as (CanvasRenderingContext2D & { isContextLost?(): boolean }) | undefined;
+    if (ctx?.isContextLost?.()) throw new Error('Canvas 2D context lost');
+  }
+
   private realize() {
     const fill = this.fill;
     if (!fill) return;
@@ -155,6 +166,9 @@ export class View {
         if (sprite) drawLabel(ctx, sprite.label);
       }
     });
+    // A deferred copy may run after the child painter already returned.
+    // Leave the recorded commands intact if even the fallback context failed.
+    this.checkContext();
     this.fill = this.sprite = undefined;
   }
 
@@ -165,18 +179,26 @@ export class View {
     return this.mounted?.height ?? Math.round(this.host.config.height * this.host.PR);
   }
   private surface() {
-    if (!this.mounted && this.owned)
+    if (!this.mounted && this.owned) {
       this.mounted = createSurface(this.host.config.width, this.host.config.height, this.host.PR);
+      bindings.set(this.mounted, 1);
+    }
     const canvas = this.active ?? this.mounted;
     if (!canvas) throw new Error('Attach the worker canvas before rendering');
     return canvas;
   }
   // Internal blits can consume immutable pixels. Public canvas/context
   // access first materializes a private copy, preserving identity and paths.
-  get source() {
+  private get [pixels]() {
     if (this.sprite && !this.sprite.context.isContextLost?.()) return this.sprite.canvas;
     return this.canvas;
   }
+  blit(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+    const source = this[pixels];
+    if (source.width === w && source.height === h) ctx.drawImage(source, x, y);
+    else ctx.drawImage(source, x, y, w, h);
+  }
+
   get canvas() {
     this.realize();
     return this.surface();
@@ -212,9 +234,18 @@ export class View {
     return '@' + this.layerIndex + ':' + this.sequence++;
   }
 
+  private alias() {
+    return (!this.owned || this.escaped) && this.mounted && (bindings.get(this.mounted) ?? 0) > 1;
+  }
+
+  private detach() {
+    this.mounted?.removeEventListener?.('contextrestored', this);
+    if (this.mounted) bindings.set(this.mounted, (bindings.get(this.mounted) ?? 1) - 1);
+  }
+
   attach(canvas?: Canvas) {
     this.queuedBy?.release();
-    this.mounted?.removeEventListener?.('contextrestored', this);
+    this.detach();
     this.batch = this.fill = this.sprite = this.untraced = undefined;
     this.mountedContext = undefined;
     this.opaque = false;
@@ -225,6 +256,7 @@ export class View {
       return;
     }
     this.mounted = canvas;
+    bindings.set(canvas, (bindings.get(canvas) ?? 0) + 1);
     this.resize();
   }
   resize() {
@@ -254,13 +286,13 @@ export class View {
     return dirty;
   }
 
-  private bubble(): View {
+  private bubble(stop?: View): View {
     const parent = this.parent?.view;
-    if (!parent) return this;
+    if (!parent || parent === stop) return this;
     for (const layer of parent.layers) {
       if (!layer.dirty && layer.placements.some((p) => p.child === this.host)) layer.dirty = true;
     }
-    return parent.bubble();
+    return parent.bubble(stop);
   }
 
   update(patch: Values) {
@@ -336,8 +368,28 @@ export class View {
 
   // A raw context can be clipped, transformed, or painted anywhere. A normal
   // brush command instead forms a barrier for previously placed children.
+  private samplePixels(root: View) {
+    root.readsPixels = true;
+    if (root.drawing && !root.staging) {
+      // New children can still be absent from committed placements.
+      for (let node: View | undefined = this; node && node !== root; node = node.parent?.view)
+        if (node.drawing) node.replayRequired = true;
+    }
+  }
+
+  // Brush.image can receive a previously saved reference. The public
+  // canvas getter alone cannot observe that dependency.
+  sampleImage(source: CanvasImageSource | OffscreenCanvas) {
+    if (this.drawing && bindings.get(source as Canvas)) this.samplePixels(this.root());
+  }
+
   expose() {
-    if (this.fresh) this.ensureContext();
+    const reader = getCurrentRenderElement()?.view;
+    if (reader && reader !== this && reader.drawing) {
+      const root = this.root();
+      if (root === reader.root()) reader.samplePixels(root);
+    }
+    if (this.fresh || (this.painted && this.owned && !this.mountedContext)) this.ensureContext();
     this.escaped = true;
     this.batch = undefined;
     this.realize();
@@ -382,6 +434,7 @@ export class View {
       !this.parent ||
       !this.painted ||
       target.disposed ||
+      this.alias() ||
       !target.config.direct ||
       !target.config.cache ||
       width <= 0 ||
@@ -404,6 +457,8 @@ export class View {
         !cfg.direct ||
         !cfg.cache ||
         view.rawOutsidePainter ||
+        view.readsPixels ||
+        (view.parent && (view.escaped || view.alias())) ||
         view.layers.length !== 1 ||
         view.layers[0].dirty ||
         parent.PR !== ratio
@@ -442,25 +497,150 @@ export class View {
     return { view: this, placement: first, x: box.x * ratio, y: box.y * ratio };
   }
 
+  private topChild(view: View) {
+    while (view.parent && view.parent.view !== this) view = view.parent.view;
+    return view;
+  }
+
+  // Only replay a committed, plain root composition. A dirty root can
+  // change geometry and arbitrary brush calls cannot be replayed from it.
+  private partition(blocked: View[], patches: DirectPatch[]) {
+    const layer = this.layers[0];
+    if (
+      !patches.length ||
+      this.layers.length !== 1 ||
+      layer.dirty ||
+      layer.barrier !== -1 ||
+      this.escaped ||
+      this.rawOutsidePainter ||
+      !this.plainSurface(this.ctx)
+    )
+      return;
+    const order = layer.order!;
+    const affected = new Set<Placement>();
+    for (const view of blocked) {
+      if (view.host.disposed || !view.host.config.direct || !view.host.config.cache || view.alias()) return;
+      const owner = order.locate(this.topChild(view).host);
+      if (!owner) return;
+      affected.add(owner);
+    }
+    const ratio = this.host.PR;
+    // Fractional or transformed sampling can extend past a nominal edge.
+    for (const p of layer.placements) {
+      if (
+        !p.plain ||
+        p.radians ||
+        !Number.isInteger(p.x * ratio) ||
+        !Number.isInteger(p.y * ratio) ||
+        !Number.isInteger(p.w * ratio) ||
+        !Number.isInteger(p.h * ratio)
+      )
+        return;
+    }
+    if (!order.connected(affected) || affected.size === layer.placements.length) return;
+    const group = layer.placements.filter((p) => affected.has(p));
+    for (const p of group) {
+      const child = p.child,
+        view = child.view;
+      if (
+        order.locate(child) !== p ||
+        child.disposed ||
+        !child.config.cache ||
+        !child.config.direct ||
+        !view.owned ||
+        view.escaped ||
+        child.PR !== ratio ||
+        p.w <= 0 ||
+        p.h <= 0 ||
+        p.w !== child.config.width ||
+        p.h !== child.config.height ||
+        view.pixelWidth !== p.w * ratio ||
+        view.pixelHeight !== p.h * ratio
+      )
+        return;
+    }
+    const direct: DirectPatch[] = [];
+    for (const patch of patches) {
+      const top = order.locate(this.topChild(patch.view).host);
+      if (!top) return;
+      if (affected.has(top)) blocked.push(patch.view);
+      else direct.push(patch);
+    }
+    if (!direct.length) return;
+    for (const view of blocked) view.bubble(this);
+    return { group, direct };
+  }
+
+  private replay(ctx: CanvasRenderingContext2D, group: Placement[]) {
+    const ratio = this.host.PR,
+      background = this.host.config.backgroundColor;
+    saved(ctx, () => {
+      if (background) ctx.fillStyle = background;
+      // All resets precede all blits. A translucent layer is applied once.
+      for (const p of group) {
+        const x = p.x * ratio,
+          y = p.y * ratio,
+          w = p.w * ratio,
+          h = p.h * ratio;
+        ctx.clearRect(x, y, w, h);
+        if (background) ctx.fillRect(x, y, w, h);
+      }
+      for (const p of group) ctx.drawImage(p.child.view[pixels], p.x * ratio, p.y * ratio);
+    });
+    for (const p of group) {
+      p.revision = p.child.view.revision;
+      p.nested = p.child.view.placements;
+    }
+  }
+
+  private matchesSource(p: Placement) {
+    const child = p.child,
+      view = child.view;
+    return (
+      !child.disposed &&
+      !!view.parent &&
+      child.PR === this.host.PR &&
+      p.w === child.config.width &&
+      p.h === child.config.height &&
+      view.pixelWidth === p.w * child.PR &&
+      view.pixelHeight === p.h * child.PR &&
+      !view.alias()
+    );
+  }
+
   private commitDirect() {
     const pending = this.pending!;
     this.pending = undefined;
-    const patches: DirectPatch[] = [];
-    // Validate the whole batch before drawing anything. A dirty ancestor, a
-    // shared child or an occluded update sends the batch through normal paint.
+    let patches: DirectPatch[] = [];
+    let blocked: View[] | undefined;
+    let group: Placement[] | undefined;
     for (const view of pending) {
       const patch = view.route();
-      if (!patch) {
+      if (patch) patches.push(patch);
+      else (blocked ??= []).push(view);
+    }
+    if (blocked) {
+      const plan = this.partition(blocked, patches);
+      if (!plan) {
         for (const item of pending) item.bubble();
         return;
       }
-      patches.push(patch);
+      group = plan.group;
+      patches = plan.direct;
     }
     try {
       const ctx = this.ctx;
-      // For small batches a private redraw is cheaper than looking up
-      // identical bitmaps. Only native, unexposed alpha leaves can share.
-      const pool = patches.length >= 64 ? (this.pool ??= new Sprites()).beginBatch() : undefined;
+      if (group) {
+        this.retained = undefined;
+        for (const p of group) {
+          const view = p.child.view;
+          if (view.stale || view.layers.some((layer) => layer.dirty)) view.paint();
+        }
+      }
+      // Keep unmaterialized leaves eligible even for sparse writes. For a
+      // small batch of existing surfaces a private redraw is cheaper.
+      const share = patches.length >= 64 || patches.some((p) => !p.view.mounted);
+      const pool = share ? (this.pool ??= new Sprites()).beginBatch() : undefined;
       for (const { view } of patches) {
         const cfg = view.host.config;
         if (
@@ -484,7 +664,24 @@ export class View {
           view.batch = undefined;
         }
       }
+      if (this.host.disposed) return;
+      // Painters may expose, resize or reattach a surface. Never let an
+      // outdated plan overwrite an unrelated sibling or its hit geometry.
+      if (
+        this.readsPixels ||
+        this.rawOutsidePainter ||
+        this.mountedContext !== ctx ||
+        this.layers[0].dirty ||
+        (group && (!this.plainSurface(ctx) || !group.every((p) => this.matchesSource(p)))) ||
+        !patches.every((p) => this.matchesSource(p.placement))
+      ) {
+        this.retained = undefined;
+        for (const item of pending) item.bubble();
+        this.layers[0].dirty = true;
+        return;
+      }
       // Finish every user painter before publishing any child to the root.
+      if (group) this.replay(ctx, group);
       for (const { view, placement, x, y } of patches) {
         placement.nested = view.placements;
         if (view.parent?.view === this) placement.revision = view.revision;
@@ -492,7 +689,7 @@ export class View {
         // rebuilds each stale intermediate surface from its current children.
         for (let parent = view.parent; parent && parent.view !== this; parent = parent.view.parent)
           parent.view.stale = true;
-        const source = view.source;
+        const source = view[pixels];
         if (view.host.config.alpha) ctx.clearRect(x, y, source.width, source.height);
         ctx.drawImage(source, x, y);
       }
@@ -508,7 +705,7 @@ export class View {
   render(props: object, slots = emptySlots) {
     this.queuedBy?.release();
     this.invalidate(this.props.patch(props));
-    if (slots.size || this.slots.size || !this.host.config.cache)
+    if (slots.size || this.slots.size || !this.host.config.cache || this.alias())
       this.layers.forEach((layer) => {
         layer.dirty = true;
       });
@@ -586,8 +783,8 @@ export class View {
         const y = Math.max(p.y, cover.y) * scale;
         const w = Math.min(p.x + p.w, cover.x + cover.w) * scale - x;
         const h = Math.min(p.y + p.h, cover.y + cover.h) * scale - y;
-        ctx.drawImage(p.child.view.source, x - p.x * scale, y - p.y * scale, w, h, x, y, w, h);
-      } else ctx.drawImage(p.child.view.source, p.x * scale, p.y * scale);
+        ctx.drawImage(p.child.view[pixels], x - p.x * scale, y - p.y * scale, w, h, x, y, w, h);
+      } else ctx.drawImage(p.child.view[pixels], p.x * scale, p.y * scale);
     }
   }
   private release() {
@@ -598,7 +795,7 @@ export class View {
       const entries = this.staging!;
       for (const p of entries) p.child.view.queuedBy = undefined;
       this.reset(ctx, this.host.config.backgroundColor);
-      for (const p of entries) ctx.drawImage(p.child.view.source, p.x * ratio, p.y * ratio);
+      for (const p of entries) ctx.drawImage(p.child.view[pixels], p.x * ratio, p.y * ratio);
       return;
     }
     if (!this.reusing) return;
@@ -645,6 +842,7 @@ export class View {
       !p.radians &&
       !child.config.alpha &&
       view.owned &&
+      !view.alias() &&
       view.opaque &&
       child.config.cache &&
       child.config.direct &&
@@ -950,6 +1148,13 @@ export class View {
         this.layers.forEach((layer, i) => {
           if (layer.dirty) this.drawLayer(layer, i);
         });
+        if (this.replayRequired) {
+          // This speculative pass sampled a different surface. Only the
+          // ordered retry may publish placements and completion hooks.
+          for (const layer of this.layers) layer.dirty = true;
+          this.retained = undefined;
+          return;
+        }
         // Composite all cached layers in declaration order, even after a partial update.
         if (this.layers[0]?.buffer) {
           const ctx = this.ctx;
@@ -967,12 +1172,7 @@ export class View {
           this.host.rendered?.();
         } else this.host.updated?.();
       });
-      if (
-        (
-          this.mountedContext as (CanvasRenderingContext2D & { isContextLost?(): boolean }) | undefined
-        )?.isContextLost?.()
-      )
-        throw new Error('Canvas 2D context lost');
+      this.checkContext();
     } catch (error) {
       // Also covers hooks and compositing. A failed frame may have changed
       // its input dependencies or only partially updated cached pixels.
@@ -984,6 +1184,7 @@ export class View {
       }
       throw error;
     } finally {
+      if (this.replayRequired) this.replayRequired = false;
       if (!this.parent) this.mounting = undefined;
       this.drawing = false;
     }
@@ -994,7 +1195,7 @@ export class View {
   }
   dispose() {
     this.queuedBy?.release();
-    this.mounted?.removeEventListener?.('contextrestored', this);
+    this.detach();
     this.fill = this.sprite = this.pool = this.batch = this.untraced = undefined;
     this.frameQueue?.stop();
     this.pending = undefined;

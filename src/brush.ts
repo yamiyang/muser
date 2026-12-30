@@ -30,6 +30,7 @@ export type Style = Partial<
 interface Target {
   view: {
     brushContext(): CanvasRenderingContext2D;
+    sampleImage(source: CanvasImageSource | OffscreenCanvas): void;
     readonly recordingFill: boolean;
     deferFill(box: Fill): boolean;
     tryLabel(label: Label): number | undefined;
@@ -183,6 +184,7 @@ export function createBrush(target: Target) {
       return styled(style, (ctx) => ctx.measureText(value).width / target.PR);
     },
     image(source: CanvasImageSource | OffscreenCanvas, coords: Coords, style: Style = {}) {
+      target.view.sampleImage(source);
       styled(style, (ctx) => {
         if (coords.length === 2) ctx.drawImage(source, x(coords[0]), y(coords[1]));
         else ctx.drawImage(source, ...box(coords));

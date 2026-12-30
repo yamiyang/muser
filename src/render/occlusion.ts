@@ -57,6 +57,28 @@ export class OcclusionIndex {
     return rank === undefined || rank < 0 ? undefined : this.items[rank];
   }
 
+  // Close the dirty set over intersections in both directions. A later
+  // transparent cover may itself overlap a third, initially clean surface.
+  // Abort pathological dense graphs rather than doing unbounded pair tests.
+  connected(seeds: Set<Placement>) {
+    if (this.disjoint) return seeds;
+    let budget = Math.max(512, this.items.length * 16);
+    for (const p of seeds) {
+      const visit = (i: number) => {
+        if (--budget < 0) return true;
+        const other = this.items[i];
+        if (!seeds.has(other) && haveOverlay(p, other)) seeds.add(other);
+        return false;
+      };
+      const grid = this.grid;
+      if (grid && this.large.some(visit)) return;
+      const result = grid && buckets(p, (key) => grid.get(key)?.some(visit) ?? false);
+      if (result) return;
+      if (result === undefined) for (let i = 0; i < this.items.length; i++) if (visit(i)) return;
+    }
+    return seeds;
+  }
+
   // box is the updated descendant's footprint in this parent's coordinates.
   // Earlier siblings only matter when clearing a transparent target.
   exposed(placement: Placement, target: Element, box: Position, transparent: boolean) {

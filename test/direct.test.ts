@@ -185,3 +185,39 @@ test('an opaque intermediate context cannot be bypassed by a transparent descend
   expect(scene.row.tile.canRenderDirect()).toBe(false);
   scene.destroy();
 });
+
+test('grouping follows translucent overlap chains through grid buckets and oversized items', () => {
+  const items: Placement[] = Array.from({ length: 420 }, (_, i) => ({
+    x: (i % 7) * 18 + 60,
+    y: Math.floor(i / 7) * 64,
+    w: 20,
+    h: 9,
+    child: {} as Element,
+    radians: 0,
+    plain: true,
+    nested: [],
+  }));
+  items[12].w = 9000;
+  const index = new OcclusionIndex(items, -1);
+  for (const seed of [0, 6, 8, 12, 77, 400]) {
+    const expected = new Set([items[seed], items[40]]);
+    for (const p of expected) for (const q of items) if (haveOverlay(p, q)) expected.add(q);
+    const result = index.connected(new Set([items[seed], items[40]]));
+    expect(result).toEqual(expected);
+    expect(result?.size).toBe(14);
+  }
+});
+
+test('an extremely dense cluster abandons grouping instead of returning a partial closure', () => {
+  const items: Placement[] = Array.from({ length: 160 }, () => ({
+    x: 1,
+    y: 1,
+    w: 512,
+    h: 516,
+    child: {} as Element,
+    radians: 0,
+    plain: true,
+    nested: [],
+  }));
+  expect(new OcclusionIndex(items, -1).connected(new Set([items[0]]))).toBeUndefined();
+});

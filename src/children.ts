@@ -46,17 +46,13 @@ export class Child<P extends object> {
     const ctx = parent.view.ctx;
     if (!radians && !effects) {
       if (width && height) {
-        const source = element.view.source,
-          w = width * scale,
-          h = height * scale;
-        if (source.width === w && source.height === h) ctx.drawImage(source, x * scale, y * scale);
-        else ctx.drawImage(source, x * scale, y * scale, w, h);
+        element.view.blit(ctx, x * scale, y * scale, width * scale, height * scale);
       }
     } else
       saved(ctx, () => {
         ctx.translate(x * scale, y * scale);
         if (radians) ctx.rotate(radians);
-        if (width && height) ctx.drawImage(element.view.source, 0, 0, width * scale, height * scale);
+        if (width && height) element.view.blit(ctx, 0, 0, width * scale, height * scale);
         if (effects) {
           for (const draw of effects) draw(parent);
           placement.nested = element.view.placements;
