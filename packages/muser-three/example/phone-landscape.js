@@ -1,8 +1,37 @@
-// Two-ink landscapes. All paths share the same 390 × 300 print area.
-const ink = '#101010',
-  paper = '#ffffff',
-  blue = '#163fff',
-  ash = '#bcbcbc';
+// Ink washes from the horizon to the foreground, in local time.
+//          Sky        Haze       Far        Middle     Near       Water
+const washes = [
+  ['#ccdeef', '#fff0df', '#bacbd7', '#82a0b6', '#41657e', '#9dbed1'],
+  ['#b5def8', '#eff9fc', '#adcedd', '#70a1b9', '#336482', '#75b9d4'],
+  ['#a8d4f6', '#eaf4ff', '#9ebed7', '#6796bc', '#2b5678', '#82b4da'],
+  ['#c1ceef', '#fff1e7', '#b6bfd9', '#8196bc', '#395778', '#90aed3'],
+  ['#193663', '#8fa8c9', '#53739e', '#2c4a75', '#162d4c', '#22416a'],
+];
+const ink = '#132731',
+  paper = '#fffffb',
+  ash = '#b2c8d4';
+export function skyColor(time) {
+  return washes[time][0];
+}
+
+function wash(c, start, end, ...colors) {
+  const g = c.createLinearGradient(0, start, 0, end);
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+  return g;
+}
+
+function glow(c, x, y, w, h, color) {
+  c.save();
+  c.translate(x, y);
+  c.scale(w, h);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, color);
+  g.addColorStop(1, color.slice(0, 7) + '00');
+  c.fillStyle = g;
+  c.fillRect(-1, -1, 2, 2);
+  c.restore();
+}
+
 const turn = Math.PI * 2;
 function random(seed) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -30,7 +59,7 @@ function stamp(c, x, y, scale, draw) {
   c.restore();
 }
 
-// The coarse contours are fixed. Short chisel cuts add texture without
+// Fine brushwork varies only along the ridge, without
 // moving a landmark or changing its outline as the hour changes.
 function contour(points, roughness, rand) {
   const p = new Path2D();
@@ -54,94 +83,92 @@ function contour(points, roughness, rand) {
 }
 
 function sky(c, city, time) {
-  const night = time === 4,
-    day = time === 1 || time === 2;
-  const bg = night ? '#333333' : day ? paper : blue;
-  const sun = day ? blue : paper;
+  const night = time === 4;
+  const [sky, mist, ridge, stone, near, river] = washes[time];
   const x = [
-    [172, 138, 255, 242, 215],
-    [163, 180, 243, 233, 205],
-    [194, 145, 311, 295, 178],
+    [180, 164, 255, 237, 222],
+    [163, 191, 228, 220, 205],
+    [167, 152, 308, 304, 168],
   ][city][time];
-  const y = [124, 60, 48, 91, 69][time];
-  c.fillStyle = bg;
+  const y = [100, 61, 44, 76, 52][time];
+  const r = [31, 23, 19, 37, 24][time];
+  // Begin with a level strip matching the sky above the landscape.
+  c.fillStyle = wash(c, 4, 167, sky, mist);
   c.fillRect(0, 0, 390, 300);
   if (night) {
     const rand = random(17);
-    c.fillStyle = paper;
-    for (let i = 0; i < 49; i++) {
-      const r = 0.6 + rand() * 1.2;
-      c.fillRect(rand() * 390, rand() * 156, r, r);
-    }
+    for (let i = 0; i < 39; i++) disc(c, '#e0f4ffae', rand() * 390, 5 + rand() * 122, 0.2 + rand() * 0.8);
   }
-  disc(c, sun, x, y, [51, 35, 28, 62, 33][time]);
-  if (time === 0 || time === 3) {
-    stamp(c, x, y, 1, () => shape(c, bg, 'M-74 18L-2 19L-16 21H-74ZM8 33H65V36L34 35ZM-60 41L16 42L-41 44Z'));
-  }
-  if (time === 0 || time === 1)
-    shape(
-      c,
-      day ? ash : paper,
-      'M-2 63L112 60L87 63L168 65L-2 67ZM267 79L400 75V80L321 82ZM25 87H169L91 89Z'
-    );
+  glow(c, x, y, r * 1.6, r * 1.6, night ? '#d3e8ff55' : '#fff9e5ab');
+  disc(c, paper, x, y, r);
   if (!night) {
-    const birds = [
-      [143, 49],
-      [150, 91],
-      [74, 40],
+    const [u, v] = [
+      [132, 41],
+      [156, 72],
+      [86, 39],
     ][city];
-    stamp(c, birds[0], birds[1], 1, () => {
-      for (const [u, v, s] of [
-        [-30, 13, 0.54],
-        [0, 0, 1],
-        [27, -10, 0.66],
-        [43, -7, 0.42],
-        [-13, 10, 0.4],
-      ])
-        stamp(c, u, v, s, () => shape(c, ink, 'M-13 -3Q-6 -5 0 0Q4 -7 11 -7Q4 -4 1 3L-1 3Q-4 -1 -13 -3'));
-    });
+    for (const [dx, dy, s] of [
+      [-21, 11, 0.47],
+      [0, 0, 0.8],
+      [21, -7, 0.53],
+      [35, -5, 0.3],
+      [-11, 8, 0.3],
+    ])
+      stamp(c, u + dx, v + dy, s, () =>
+        shape(c, '#304e6d', 'M-13 -3Q-6 -5 0 0Q4 -7 11 -7Q4 -4 1 2L-1 2Q-4 -2 -13 -3')
+      );
+    glow(c, 75, 81, 176, 8, '#fffbefa1');
+    glow(c, 295, 105, 180, 13, '#fffaf8b8');
   }
-  return { x, night, day, far: night ? blue : ash, middle: night ? ink : blue };
+  return { x, night, mist, ridge, stone, near, river, far: wash(c, 75, 161, ridge, mist) };
 }
 
-// Share the same screen between all of the etched mountain faces.
-let screen;
-function halftone() {
-  if (!screen) {
-    screen = new Path2D();
-    for (let row = 0; row < 62; row++)
-      for (let x = (row % 2) * 1.65; x < 390; x += 3.3) screen.rect(x, row * 3.3, 1.25, 1.25);
-  }
-  return screen;
+function fog(c, y, color) {
+  c.fillStyle = wash(c, y - 32, y + 4, color + '00', color);
+  c.fillRect(0, y - 32, 390, 332 - y);
+  glow(c, 119, y - 14, 181, 8, color + 'c9');
+  glow(c, 304, y - 22, 134, 9, color + 'dc');
 }
 
-// Engrave narrow, broken channels down the lit sides of limestone or granite.
+// Build up translucent ink on the lit and shaded sides of the rock.
 function crags(c, outline, faces, color, highlight, seed) {
   const rand = random(seed);
-  const ridge = contour(outline, 3.6, rand);
+  const ridge = contour(outline, 2.7, rand);
   shape(c, color, ridge);
   c.save();
   c.clip(ridge);
   const cuts = new Path2D();
+  const shade = new Path2D();
   for (const [x, y, span, slope] of faces) {
-    for (let j = 0; j < 128; j++) {
+    glow(c, x + 40 * slope, y + 43, Math.abs(span) * 1.7, 106, highlight + '57');
+    for (let j = 0; j < 106; j++) {
       const t = rand(),
-        offset = t * span;
+        offset = (t * 2 - 0.71) * span;
       const h = rand() ** 1.55 * 116;
       const u = x + offset + h * slope,
         v = y + h + Math.abs(offset) * 0.7;
       const len = 4 + rand() ** 2 * 52,
         w = (0.3 + rand() * 2.25) * (0.16 + t);
       const m = u + slope * len * 0.6 + rand() * 5 - 2;
-      cuts.moveTo(u, v);
-      cuts.lineTo(m, v + len * 0.56);
-      cuts.lineTo(u + slope * len, v + len);
-      cuts.lineTo(m + Math.sign(span) * w, v + len * 0.43);
-      cuts.closePath();
+      const brush = t > 0.37 ? cuts : shade;
+      brush.moveTo(u, v);
+      brush.lineTo(m, v + len * 0.56);
+      brush.lineTo(u + slope * len, v + len);
+      brush.lineTo(m + Math.sign(span) * w, v + len * 0.43);
+      brush.closePath();
     }
   }
-  if (color !== ink) shape(c, ink, halftone());
-  shape(c, highlight, cuts);
+  shape(c, '#14345321', shade);
+  shape(c, highlight + '3a', cuts);
+  for (let i = 0; i < 208; i++) {
+    const f = faces[i % faces.length];
+    const y = rand() * 132;
+    const u = f[0] + y * f[3] + (rand() - 0.77) * f[2] * 2.5;
+    c.beginPath();
+    c.ellipse(u, f[1] + y, 1 + rand() * 4, 3 + rand() * 13, -f[3], 0, turn);
+    c.fillStyle = '#24476810';
+    c.fill();
+  }
   c.restore();
 }
 
@@ -153,7 +180,7 @@ function bank(c, points, color, seed) {
       y = points[i - 1],
       width = points[i] - x;
     for (let j = 0; j < width; j += 2) {
-      const r = 1 + rand() ** 2 * 4;
+      const r = 0.6 + rand() ** 2 * 2.6;
       land.moveTo(x + j + r, y + ((points[i + 1] - y) * j) / width);
       land.arc(x + j, y + ((points[i + 1] - y) * j) / width, r, 0, turn);
     }
@@ -161,36 +188,44 @@ function bank(c, points, color, seed) {
   shape(c, color, land);
 }
 
-// Broken strips of reflected ink pull the shoreline into the water.
+// Reflect the shoreline in layered washes, broken by fine ripples.
 function water(c, light, top, banks, seed) {
+  const { x, night, mist, river, near } = light;
   const rand = random(seed);
-  c.fillStyle = light.night ? blue : paper;
+  c.fillStyle = wash(c, top, 295, mist, river);
   c.fillRect(0, top, 390, 300 - top);
-  for (const [x, span, depth, color] of banks) {
-    c.fillStyle = color;
-    for (let j = 0; j < depth; j += 1.3) {
-      const w = span * (1 - j / depth) * (0.65 + rand() * 0.55);
-      const u = x - w / 2 + (rand() - 0.5) * (11 + j * 0.4);
-      c.fillRect(u, top + j, w, rand() * 1.65 + 0.45);
+  c.save();
+  c.beginPath();
+  c.rect(0, top, 390, 300 - top);
+  c.clip();
+  for (const [u, span, depth] of banks) {
+    glow(c, u, top, span / 2, depth, near + 'c3');
+    c.fillStyle = wash(c, top, top + depth, near + '55', near + '00');
+    for (let j = 0; j < depth; j += 1.8) {
+      const w = span * (1 - j / depth) * (0.58 + rand() * 0.33);
+      const left = u - w / 2 + (rand() - 0.5) * (8 + j * 0.2);
+      c.fillRect(left, top + j, w, 0.3 + rand() * 0.91);
     }
   }
-  const shine = light.night ? paper : blue;
-  for (let i = 0; i < 230; i++) {
+  glow(c, x, top, 64, 124, night ? '#d5efff7d' : '#fff9eeeb');
+  for (let i = 0; i < 176; i++) {
     const u = rand() * 390,
-      v = rand() ** 1.5 * (300 - top);
-    c.fillStyle = Math.abs(u - light.x) < rand() * 59 ? paper : i % 4 ? shine : ink;
-    c.fillRect(u, top + v, 2 + rand() ** 2 * (7 + 0.35 * v), 0.5 + rand() * (0.8 + v * 0.012));
+      v = rand() ** 1.5 * (298 - top);
+    c.fillStyle = i % 3 ? '#f5ffff7c' : near + '45';
+    c.fillRect(u, top + v, 1 + rand() ** 2 * (6 + 0.24 * v), 0.2 + rand() * 0.75);
   }
-  for (let i = 0; i < 55; i++) {
-    c.fillStyle = paper;
-    c.fillRect(light.x + (rand() - 0.5) * 70, top + rand() * (300 - top), 3 + rand() * 15, 0.8 + rand() * 2);
+  c.fillStyle = '#fffffada';
+  for (let i = 0; i < 88; i++) {
+    const v = rand() * (298 - top);
+    c.fillRect(x + (rand() - 0.5) * (19 + v * 0.48), top + v, 1 + rand() ** 2 * 13, 0.4 + rand() * 0.88);
   }
+  c.restore();
 }
 
 function raft(c, night) {
   const rand = random(67);
-  c.fillStyle = ink;
-  for (let i = 0; i < 42; i++)
+  c.fillStyle = '#1c3e604f';
+  for (let i = 0; i < 32; i++)
     c.fillRect(-57 + rand() * 101, 4 + rand() ** 2 * 19, 3 + rand() * 16, 1 + rand());
   shape(c, ink, 'M-74 -8Q-57 -4 -49 -5L56 -5L72 -10Q70 -3 54 2H-47Q-63 1 -74 -8');
   stroke(c, paper, 0.8, 'M-60 -3Q-54 -1 -45 -1L56 -2');
@@ -214,10 +249,10 @@ function raft(c, night) {
   }
 }
 function guilin(c, light) {
-  const { far, middle, night } = light;
-  const stone = light.day ? blue : '#555555';
-  const mist = night ? blue : paper;
-  shape(c, mist, 'M-1 134L391 122V225H-1Z');
+  const { far, night, mist, near } = light;
+  const stone = wash(c, 73, 178, light.stone, light.ridge, mist);
+  const close = wash(c, 20, 195, near, near, light.stone);
+  const middle = wash(c, 170, 206, light.stone, light.ridge);
   shape(
     c,
     far,
@@ -231,7 +266,7 @@ function guilin(c, light) {
       random(88)
     )
   );
-  shape(c, mist, 'M72 148L200 150L131 152L176 154L170 157L284 156L317 172L126 170ZM231 146L330 142L302 148Z');
+  fog(c, 148, mist);
   crags(
     c,
     [
@@ -243,7 +278,7 @@ function guilin(c, light) {
       [171, 130, 12, 0.14],
     ],
     stone,
-    night ? ash : paper,
+    mist,
     17
   );
   crags(
@@ -257,14 +292,10 @@ function guilin(c, light) {
       [245, 146, -8, -0.22],
     ],
     stone,
-    night ? ash : paper,
+    mist,
     72
   );
-  shape(
-    c,
-    mist,
-    'M-2 177L170 169L115 176H302L263 182L391 171V211H-2ZM79 159L192 158L129 162ZM232 167L359 161L329 166Z'
-  );
+  fog(c, 171, mist);
   crags(
     c,
     [
@@ -275,8 +306,8 @@ function guilin(c, light) {
       [36, 12, 21, 0.23],
       [73, 101, 18, 0.32],
     ],
-    ink,
-    ash,
+    close,
+    mist,
     26
   );
   crags(
@@ -289,10 +320,11 @@ function guilin(c, light) {
       [373, 35, -18, -0.19],
       [329, 96, -11, -0.25],
     ],
-    ink,
-    ash,
+    close,
+    mist,
     346
   );
+  fog(c, 195, mist);
   bank(
     c,
     [
@@ -302,26 +334,27 @@ function guilin(c, light) {
     middle,
     432
   );
-  shape(c, mist, 'M-2 198L179 202L106 205L332 199L390 218H-2Z');
-  bank(c, [-2, 180, 32, 190, 56, 189, 77, 196, 124, 203, 170, 209, -2, 218], ink, 44);
-  bank(c, [237, 210, 291, 202, 324, 192, 347, 194, 391, 176, 391, 218, 237, 218], ink, 89);
+  glow(c, 201, 202, 118, 10, mist);
+  const trees = wash(c, 182, 205, near, ink);
+  bank(c, [-2, 180, 32, 190, 56, 189, 77, 196, 124, 203, 170, 209, -2, 218], trees, 44);
+  bank(c, [237, 210, 291, 202, 324, 192, 347, 194, 391, 176, 391, 218, 237, 218], trees, 89);
   water(
     c,
     light,
     210,
     [
-      [27, 245, 117, ink],
-      [96, 106, 53, blue],
-      [327, 156, 66, blue],
-      [391, 175, 125, ink],
+      [27, 245, 117],
+      [96, 106, 53],
+      [327, 156, 66],
+      [391, 175, 125],
     ],
     45
   );
-  stamp(c, 200, 262, 1.05, () => raft(c, night));
+  stamp(c, 205, 247, 0.76, () => raft(c, night));
 }
 
 function leifeng(c, night) {
-  const lit = night ? paper : ash;
+  const lit = night ? '#fff5cf' : ash;
   stroke(c, ink, 2, 'M0 -108V-89');
   shape(c, ink, 'M-4 -91L-1 -103H1L4 -91Z');
   for (let i = 0; i < 5; i++) {
@@ -342,16 +375,12 @@ function leifeng(c, night) {
 
 function willow(c) {
   const rand = random(1624);
-  shape(
-    c,
-    ink,
-    'M-2 92L13 62L43 41L55 23L101 16L132 -4H119L94 7L53 10L33 29L17 36L33 13L37 -2H21L12 20L-2 29Z'
-  );
+  shape(c, ink, 'M-2 81Q32 41 53 29L80 24Q106 23 136 -5Q111 9 87 12L55 17L25 35L47 7Q25 10 -2 34Z');
   for (const [u, v, count] of [
     [30, 13, 5],
     [49, 24, 4],
-    [92, 12, 7],
-    [130, -4, 5],
+    [92, 12, 6],
+    [127, 1, 4],
   ]) {
     for (let i = 0; i < count; i++) {
       let x = u,
@@ -360,13 +389,13 @@ function willow(c) {
       for (let j = 0; j < n; j++) {
         const dx = ((i - count / 2) * 3.1) / (j + 1) + Math.sin(j * 0.35);
         const dy = j === 0 ? rand() * 3 : 5.5;
-        stroke(c, ink, 1, `M${x} ${y}l${dx} ${dy}`);
+        stroke(c, '#234b62', 0.85, `M${x} ${y}l${dx} ${dy}`);
         x += dx;
         y += dy;
         if (j === 0) continue;
         const side = j % 2 ? -1 : 1;
         const length = 10 + rand() * 11;
-        shape(c, ink, `M${x} ${y}q${side * 8} 5 ${side * 5} ${length}Z`);
+        shape(c, '#183e54df', `M${x} ${y}q${side * 8} 5 ${side * 5} ${length}Z`);
       }
     }
   }
@@ -377,8 +406,8 @@ function lantern(c, x, y, scale, night) {
     for (let i = 0; i < 3; i++) {
       c.beginPath();
       c.ellipse(0, i * 2, 24 + i * 10, 2 + i * 3, 0, 0, turn);
-      c.strokeStyle = ink;
-      c.lineWidth = 1.4;
+      c.strokeStyle = '#22486d57';
+      c.lineWidth = 1;
       c.stroke();
     }
     shape(c, ink, 'M-17 0L-15 -5H-8L-6 -10H6L8 -5H15L17 0ZM-16 -31Q-7 -29 -3 -38H3Q7 -29 16 -31L10 -26H-10Z');
@@ -387,7 +416,7 @@ function lantern(c, x, y, scale, night) {
     disc(c, ink, 0, -44, 2.5);
     for (const u of [-8, 0, 8]) disc(c, night ? paper : u ? ash : paper, u, -19, u ? 2.3 : 3.5);
     for (let i = 0; i < 5; i++) {
-      c.fillStyle = ink;
+      c.fillStyle = '#16355150';
       c.fillRect(-12 + i, 4 + i * 4, 22 - 2 * i, 2);
     }
   });
@@ -407,8 +436,8 @@ function westLake(c, light) {
       random(938)
     )
   );
-  shape(c, night ? blue : paper, 'M-2 144L239 148L104 154L240 162L390 129V201H-2Z');
-  const hill = light.day ? blue : '#555555';
+  fog(c, 157, light.mist);
+  const hill = wash(c, 132, 185, light.stone, light.ridge);
   bank(
     c,
     [
@@ -418,34 +447,34 @@ function westLake(c, light) {
     hill,
     261
   );
-  stamp(c, 285, 159, 1, () => leifeng(c, night));
+  stamp(c, 285, 159, 0.91, () => leifeng(c, night));
   bank(
     c,
     [
       -2, 172, 69, 179, 104, 183, 154, 175, 187, 173, 220, 157, 250, 161, 273, 154, 310, 156, 346, 171, 395,
       149, 395, 201, -2, 201,
     ],
-    ink,
+    wash(c, 158, 196, light.near, light.stone),
     243
   );
-  shape(c, paper, 'M-2 189L139 190L70 192L197 191L284 193H-2ZM251 185L391 181V184Z');
+  glow(c, 89, 189, 241, 11, light.mist + 'bb');
   water(
     c,
     light,
     196,
     [
-      [24, 146, 53, ink],
-      [190, 378, 25, ink],
-      [315, 210, 41, ink],
-      [285, 46, 123, ink],
-      [391, 135, 97, blue],
+      [24, 146, 53],
+      [190, 378, 25],
+      [315, 210, 41],
+      [285, 46, 123],
+      [391, 135, 97],
     ],
     182
   );
-  lantern(c, 167, 226, 0.55, night);
-  lantern(c, 88, 248, 0.82, night);
-  lantern(c, 212, 270, 1.16, night);
-  willow(c);
+  lantern(c, 166, 218, 0.46, night);
+  lantern(c, 81, 237, 0.69, night);
+  lantern(c, 211, 253, 0.93, night);
+  stamp(c, -10, 25, 0.84, () => willow(c));
 }
 
 // A pine bough fans into flattened, overlapping tufts of needles.
@@ -455,7 +484,7 @@ function pine(c) {
     ink,
     'M-26 6Q-6 -6 -10 -22Q-21 -55 -12 -78L-24 -102Q-12 -121 4 -126L16 -120L2 -119Q-9 -113 -14 -102L0 -86Q-7 -64 -4 -51L6 -20Q7 -5 26 4Z'
   );
-  shape(c, paper, 'M-7 -49L3 -14L-5 -30ZM-10 -67L-6 -85L-8 -68Z');
+  shape(c, ash, 'M-7 -49L3 -14L-5 -30ZM-10 -67L-6 -85L-8 -68Z');
   shape(
     c,
     ink,
@@ -494,12 +523,13 @@ function pine(c) {
       foliage.moveTo(a + 3, b + 2);
       foliage.arc(a, b + 2, 3, 0, turn);
     }
-    shape(c, ink, foliage);
+    shape(c, '#173843', foliage);
   }
 }
 
 function huangshan(c, light) {
-  const mist = light.night ? blue : paper;
+  const { mist, near } = light;
+  const close = wash(c, 68, 223, near, light.stone, light.ridge);
   shape(
     c,
     light.far,
@@ -512,7 +542,7 @@ function huangshan(c, light) {
       random(750)
     )
   );
-  shape(c, mist, 'M-2 130Q10 118 67 140L180 153L171 135L267 154L380 155V259H-2Z');
+  fog(c, 150, mist);
   crags(
     c,
     [
@@ -526,15 +556,11 @@ function huangshan(c, light) {
       [218, 103, -8, -0.09],
       [281, 100, 6, 0.15],
     ],
-    light.day ? blue : '#555555',
-    paper,
+    wash(c, 17, 184, light.stone, light.stone, mist),
+    mist,
     821
   );
-  shape(
-    c,
-    mist,
-    'M-2 151Q54 156 108 138T212 169L292 173L264 178L366 187L394 169V306H-2ZM223 141L385 145L270 151L321 147Z'
-  );
+  fog(c, 188, mist);
   crags(
     c,
     [
@@ -546,18 +572,16 @@ function huangshan(c, light) {
       [327, 122, -6, -0.29],
       [354, 74, 6, 0.08],
     ],
-    ink,
-    ash,
+    close,
+    mist,
     234
   );
   stamp(c, 345, 71, 0.22, () => pine(c));
   stamp(c, 322, 131, 0.14, () => pine(c));
-  shape(c, mist, 'M94 260Q170 239 210 226Q265 210 330 210L308 221L397 193V301H132ZM208 187L326 183L286 191Z');
-  shape(
-    c,
-    light.night ? ink : blue,
-    'M-1 182L42 192Q127 215 220 193Q150 216 160 215L240 210Q180 218 118 240L-2 244ZM134 303Q187 282 224 272L193 272Q230 245 330 241L273 256Q366 241 390 227V302Z'
-  );
+  fog(c, 232, mist);
+  glow(c, 312, 207, 160, 17, mist);
+  glow(c, 181, 276, 226, 70, light.ridge);
+  glow(c, 315, 245, 134, 21, mist);
   crags(
     c,
     [-2, 177, 24, 198, 58, 208, 96, 202, 116, 212, 120, 231, 133, 245, 136, 277, 156, 304, -2, 305],
@@ -566,8 +590,8 @@ function huangshan(c, light) {
       [60, 202, -19, -0.28],
       [31, 199, -10, -0.22],
     ],
-    ink,
-    ash,
+    wash(c, 200, 300, ink, near),
+    light.stone,
     217
   );
   stamp(c, 83, 209, 1.03, () => pine(c));
@@ -581,8 +605,8 @@ function huangshan(c, light) {
       [326, 232, -18, -0.37],
       [311, 276, -14, -0.37],
     ],
-    ink,
-    ash,
+    wash(c, 200, 300, ink, near),
+    light.stone,
     433
   );
 }

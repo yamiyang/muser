@@ -261,9 +261,14 @@ function draw<T extends object>(
     ctx.restore();
   }
 }
+// Keep the edge clear of the left column when the content grid hits its maximum width.
+function coverEdge() {
+  return Math.round(Math.max(W() * 0.46, W() / 2 - 64));
+}
 function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
-  g.box(0, 0, W(), y * 2, 0, p.bg);
+  const cover = route === 'home' && w >= 690 && scrollY <= 0;
+  g.box(0, 0, cover ? coverEdge() : W(), y * 2, 0, p.bg);
   if (scrollY > 0) g.line(0, y * 2 - 0.5, W(), y * 2 - 0.5, p.line);
   if (route !== 'home') g.logo(x, y);
   else {
@@ -300,7 +305,7 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const toggle = (cx: number, name: string, tip: string, run: () => void) => {
     const hot = g.action(cx - 18, y - 18, 36, 36, tip, run);
     if (hot) g.box(cx - 17, y - 17, 34, 34, 9, g.down(tip) ? p.pale : p.soft);
-    g.icon(name, cx, y, p.ink, 20);
+    g.icon(name, cx, y, cover && !hot ? '#fff' : p.ink, 20);
   };
   const dark = () => {
     mode = 1 - mode;
@@ -330,6 +335,7 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     }
   } else {
     const cx = W() / 2;
+    if (cover) g.surface(cx - (en ? 226 : 186), y - 24, en ? 436 : 372, 48, 24, p.surface, p.line);
     labels.forEach((name, i) => {
       const left = cx - (en ? 220 : 180) + i * (en ? 106 : 90);
       const hot = g.action(left, y - 21, en ? 106 : 90, 42, name, () => go(routes[i]));
@@ -341,9 +347,9 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
           y - 18,
           size,
           36,
-          9,
-          g.down(name) ? p.pale : routes[i] === route ? p.surface : p.soft,
-          routes[i] === route ? p.line : ''
+          cover ? 18 : 9,
+          g.down(name) || (cover && routes[i] === route) ? p.pale : routes[i] === route ? p.surface : p.soft,
+          !cover && routes[i] === route ? p.line : ''
         );
       g.text(
         name,
@@ -411,15 +417,21 @@ const phone = new PhoneDemo(
   (y) => strip.localY(y),
   (y) => route !== 'home' || !!lab.mode || header(y)
 );
-function intro(g: Pen, x: number, y: number, w: number) {
+function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p, c } = g;
   const narrow = w < 690;
   const gap = narrow ? 14 : 24;
   const unit = (w + gap) / 12;
   const span = narrow ? w : unit * 5 - gap;
-  const right = narrow ? x : x + 5 * unit;
-  const artW = narrow ? w : 7 * unit - gap;
-  const area = narrow ? Math.min(532, Math.max(356, w * 1.245)) : Math.min(647, Math.max(502, w * 0.54));
+  const right = narrow ? 0 : coverEdge();
+  const artW = W() - right;
+  const inset = narrow ? 0 : 60;
+  // Let the chassis run below the fold. On tall, narrow displays keep its sides in view.
+  const viewport = Math.max(620, innerHeight);
+  const frame = Math.round(Math.min(viewport * 1.12, artW * 1.84));
+  const area = narrow
+    ? Math.min(670, Math.round(artW * 1.39) + 61)
+    : Math.max(viewport + 53, inset + frame + 61);
   const height = narrow ? Math.min(124, w * 0.288) : Math.min(142, span * 0.274);
   const markWidth = narrow ? Math.min(span, height * 3.5) : span - unit * 0.18;
   const fs = narrow ? Math.min(30, Math.max(22, span / 19)) : Math.min(43, span / 10.8);
@@ -431,22 +443,26 @@ function intro(g: Pen, x: number, y: number, w: number) {
       );
   const body = narrow ? Math.min(16, Math.max(14, span / 35)) : Math.min(18, span / 22);
   const copy = g.layout(description, span, body * 1.44, body, 400);
-  // Centre the complete text and action group on the visible print, excluding
-  // the controls below it. A wrapped translation grows evenly in both directions.
+  // Centre the complete text and action group in the visible viewport, even
+  // when the bottom of the device extends past it or a translation wraps.
   const bh = narrow ? 40 : 51;
   const headline = height + (narrow ? 23 : fs) + fs / 2;
   const paragraph = headline + fs * 0.85 + body * 0.65;
   const buttons = paragraph + copy.height - copy.lineHeight / 2 + (narrow ? 24 : fs);
   const group = buttons + bh;
-  const top = y + (narrow ? 38 : 27 + Math.round((area - 53 - group) / 2));
+  const origin = y - (mobile ? 65 : 78);
+  // Keep the copy in place while scrolling to the controls. Release it with
+  // the rest of the hero once the two rows of actions align.
+  const pinned = Math.min(0, origin + area - viewport + 32);
+  const top = narrow ? y + 38 : pinned + Math.round((viewport - group) / 2);
   const by = top + buttons;
-  const posterTop = narrow ? by + bh + 24 : y + 27;
+  const posterTop = narrow ? by + bh + 24 : origin;
   const end = posterTop + area + (narrow ? 16 : 33);
   if (!g.visible(y, end - y)) {
     phone.hide();
     return end;
   }
-  const { city, time } = phone.prepare(site.PR);
+  const { city, time } = phone.prepare(site.PR * (narrow ? 1 : 1.8));
   if (g.visible(top, (narrow ? by + bh : posterTop + area) - top)) {
     // Fit the ink bounds, not the em box. The outside stems align with the columns.
     c.save();
@@ -483,7 +499,7 @@ function intro(g: Pen, x: number, y: number, w: number) {
     g.text(second, sx + secondary / 2 - 12, by + bh * 0.5, scale, ink2, 540, 'center');
     g.icon('grid', sx + secondary - 22, by + bh * 0.5, ink2, 16);
     if (!narrow) {
-      const footer = posterTop + area - 22;
+      const footer = pinned + viewport - 54;
       const label = t('按住空格，让页面散成粒子', 'Hold Space for particles');
       const active = g.action(x, footer - 20, 244, 40, label, () => lab.open());
       const shade = active ? p.accent : p.body;
@@ -496,13 +512,8 @@ function intro(g: Pen, x: number, y: number, w: number) {
       if (span > 380) g.text('Canvas 2D  +  WebGL', x + span, footer, 13, p.body, 500, 'right', mono);
     }
   }
-  c.save();
-  c.beginPath();
-  c.roundRect(right, posterTop, Math.round(artW), Math.round(area - 53), narrow ? 15 : 21);
-  c.clip();
-  draw(Panorama, 'panorama', { city, time }, right, posterTop, Math.round(artW), Math.round(area - 53));
-  c.restore();
-  phone.paint(g, right, posterTop, artW, area);
+  draw(Panorama, 'panorama', { city, time }, right, posterTop, artW, area - 53);
+  phone.paint(g, right, posterTop + inset, artW, area - inset);
   return end;
 }
 
@@ -611,7 +622,7 @@ class Cover extends Node<{ idx: number }> {
   }
 }
 function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
-  y = intro(g, x, y, w);
+  y = intro(g, x, y, w, mobile);
   const { p } = g;
   const ty = y + (mobile ? 46 : 56);
   const motionLabel = t('组件交互', mobile && w < 305 ? 'Controls' : 'Try the controls');
@@ -1841,6 +1852,7 @@ class Website extends Node<{ version: number }> {
       const header = strip.header?.getContext('2d');
       if (header) {
         header.setTransform(this.PR, 0, 0, this.PR, 0, 0);
+        header.clearRect(0, 0, w, bar);
         const nav = new Pen(header, p, mouse, bar, pressed);
         navigate(nav, x, bar / 2, tw, mobile);
         navigation = nav.actions;

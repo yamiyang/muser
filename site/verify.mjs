@@ -301,7 +301,7 @@ test('The ecosystem guide connects submodule setup, controls and the sortable gr
 // The sculpture now follows the controls, below the first viewport. Anchor
 // both the image comparison and the controls to the visible caption.
 async function revealSculpture(p) {
-  await p.evaluate(() => scrollTo(0, 1220));
+  await p.evaluate(() => scrollTo(0, 1660));
   await settle(p);
   await painted(p, '01 / 03');
   const [x, y] = await p.evaluate(() => window.labels.get('01 / 03'));
@@ -328,12 +328,14 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
     await p.evaluate(() => [...document.body.children].filter((e) => e.offsetWidth).map((e) => e.tagName)),
     ['CANVAS']
   );
-  await painted(p, '全部 ' + demos.length + ' 个组件');
+  await painted(p, '互动教程');
   const background = () =>
     p.evaluate(() => Array.from(document.querySelector('#site').getContext('2d').getImageData(0, 0, 1, 1).data));
   assert.deepEqual(await background(), [245, 245, 242, 255]);
   await click(p, 1127, 38);
   assert.deepEqual(await background(), [16, 16, 16, 255]);
+  await p.evaluate(() => scrollTo(0, 480));
+  await painted(p, '全部 ' + demos.length + ' 个组件');
   const { next, y } = await revealSculpture(p);
   await click(p, next, y);
   await painted(p, '波浪');
@@ -398,8 +400,8 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
       if (this.canvas.id === 'site') {
         window.faces[text] = this.font;
-        if (text === 'Muser') window.markTop = this.getTransform().f;
-        if (text === '互动教程' || text === 'Start building') window.actionCenter = args[1];
+        if (text === 'Muser') window.markTop ??= this.getTransform().f;
+        if (text === '互动教程' || text === 'Start building') window.actionCenter ??= args[1];
       }
       return fill.call(this, text, ...args);
     };
@@ -409,16 +411,17 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     ['en', 'From Canvas to 3D', 'Try the controls', 'Components'],
   ]) {
     await p.goto(url + '?lang=' + lang + '#/');
+    await painted(p, title);
+    await p.evaluate(() => scrollTo(0, 480));
     await painted(p, section);
     const { faces, markTop, actionCenter } = await p.evaluate(() => ({
       faces: window.faces,
       markTop: window.markTop,
       actionCenter: window.actionCenter,
     }));
-    // On the 1360px desktop, the print spans y=105…689. Compare the top
-    // and bottom margins even when the translated copy needs another line.
-    const above = markTop - 105;
-    const below = 689 - actionCenter - 25.5;
+    // Centre the entire group in the first viewport, including translated lines.
+    const above = markTop;
+    const below = p.viewportSize().height - actionCenter - 25.5;
     assert.ok(above > 80 && Math.abs(above - below) < 2, JSON.stringify({ lang, above, below }));
     assert.match(faces.Muser, /italic.*Georgia/i);
     for (const name of [title, section]) assert.match(faces[name], /sans-serif$/i);
@@ -920,7 +923,7 @@ async function ink(p, x, y, w, h) {
 
 // Isolate the fitted Latin wordmark. Its ink bounds are fixed even when the
 // browser substitutes fonts for the localized copy below it.
-const wordmark = { x: 84, y: 198, width: 480, height: 166 };
+const wordmark = { x: 84, y: 256, width: 480, height: 166 };
 const readWordmark = (p) => ink(p, wordmark.x, wordmark.y, wordmark.width, wordmark.height);
 function assertWordmark({ black, white }) {
   assert.ok(black > 9000 && white > 16000, JSON.stringify({ black, white }));
@@ -940,8 +943,8 @@ test('First paint reveals the title and phone, then only the sculpture tilts und
   await advance(p, 1800);
   const final = await readWordmark(p);
   assertWordmark(final);
-  const phone = await ink(p, 700, 120, 560, 530);
-  assert.ok(phone.white > 30000 && phone.black > 4000 && phone.blue > 90000, JSON.stringify(phone));
+  const phone = await ink(p, 627, 82, 733, 818);
+  assert.ok(phone.white > 30000 && phone.black > 4000 && phone.blue > 175000, JSON.stringify(phone));
   const heading = () => p.screenshot({ clip: wordmark });
   const still = await heading();
   const hit = await p.evaluate(({ x, y, width, height }) => {

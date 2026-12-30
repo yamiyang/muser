@@ -6,9 +6,11 @@ Every visible site element is painted on canvas. The HTML shell owns scrolling a
 
 ## From Canvas to 3D
 
-[Open the homepage](https://yamiyang.github.io/muser/?lang=en) and tap the phone's sky or slide along its hourly forecast. Switch from the Li River in Guilin to West Lake in Hangzhou, then choose Huangshan at 22:00 to see the weather app and the poster behind it switch to night. Weather data is illustrative. Drag to rotate the device, then choose Detach and keep using the app.
+[Open the homepage](https://yamiyang.github.io/muser/?lang=en) and tap the phone's sky or slide along its hourly forecast. Switch from the Li River in Guilin to West Lake in Hangzhou, then choose Huangshan at 22:00 to see the weather app and the poster behind it switch to night. Weather data is illustrative. Drag to rotate the device. Scroll down a little and choose Detach to keep using the app beside the phone.
 
 The [phone](../packages/muser-three/example/phone.js) binds a [weather component](../packages/muser-three/example/phone-app.js) to a mesh with `ThreeStage.panel`. The [input layer](src/phone.ts) uses `pickPanel` to map a hit on the visible surface back to the 2D component. Detaching moves the same mesh. Rotating the device reuses the texture. A change of place or time updates both the forecast and the [poster](src/panorama.ts).
+
+Choosing a location slides the next landscape into view. Changing the hour fades the light. The temperature and selection move over 280 ms, starting from the visible frame if you change direction. A Muser child caches the landscape throughout the transition. Reduced motion switches straight to the new forecast.
 
 Without WebGL 2, the same Canvas app accepts place and time changes in 2D. [Browser tests](verify-phone.mjs) cover touch and mouse input, rear occlusion, detaching and reattaching the screen, scenery updates and the 2D fallback.
 

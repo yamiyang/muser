@@ -30,6 +30,7 @@ function observe(flat) {
       if (this.canvas.width === 780 && this.canvas.height === 1688) {
         if (y === 91) phone.city = s;
         if (y === 172) {
+          phone.panel ??= this.canvas;
           phone.degrees = String(s);
           phone.paints++;
         }
@@ -61,7 +62,7 @@ function observe(flat) {
 
 // Project a point on the physical display independently of Three's raycaster.
 // The phone rotates around Y, then X, then Z. The camera is 19 units away.
-const front = [-0.39, 0.1, -0.115];
+const front = [-0.29, 0.055, -0.105];
 const back = [Math.PI - 0.28, -0.06, 0.085];
 function point(rect, u, v, pose) {
   let x, y;
@@ -73,7 +74,7 @@ function point(rect, u, v, pose) {
     const { sin, cos } = Math;
     const X = (u - 195) / 100,
       Y = (422 - v) / 100,
-      Z = 0.418;
+      Z = 0.19;
     const x1 = X * cos(yaw) + Z * sin(yaw);
     const z1 = Z * cos(yaw) - X * sin(yaw);
     const y2 = Y * cos(pitch) - z1 * sin(pitch);
@@ -109,8 +110,37 @@ async function open(t, touch, flat) {
   await page.addInitScript(observe, flat);
   await page.goto(url.href);
   await page.waitForFunction(() => window.phoneTest.frame && window.phoneTest.paints);
-  // Exercise the scrolling strip as well as the fixed desktop canvas.
   if (touch) await page.evaluate(() => scrollTo(0, 130));
+  else {
+    const hero = await page.evaluate(() => {
+      const { frame, rect, flip } = window.phoneTest;
+      const site = document.querySelector('#site');
+      // Allow the white contour lines to cross the far-right column.
+      const edge = site.getContext('2d').getImageData(site.width - 1, 0, 1, innerHeight).data;
+      let blue = 0;
+      for (let i = 0; i < edge.length; i += 4) {
+        if (edge[i + 2] > 210 && edge[i + 2] - edge[i] > 140 && edge[i + 2] - edge[i + 1] > 100) blue++;
+      }
+      // Measure the actual chassis, excluding the transparent frame padding.
+      const pixels = frame.getContext('2d').getImageData(0, 0, frame.width, frame.height).data;
+      let last = pixels.length - 1;
+      while (last >= 0 && pixels[last] < 220) last -= 4;
+      const bottom = rect.y + ((Math.floor(last / (4 * frame.width)) + 1) * rect.h) / frame.height;
+      const controls = Math.max(flip?.y ?? 0, rect.y + rect.h + 48);
+      return {
+        blue: blue / innerHeight,
+        overflow: (bottom - innerHeight) / innerHeight,
+        scroll: controls + 72 - innerHeight,
+      };
+    });
+    assert.ok(hero.blue > 0.8, 'The blue artwork must reach the right edge: ' + JSON.stringify(hero));
+    if (!flat)
+      assert.ok(
+        hero.overflow > 0 && hero.overflow < 0.15,
+        'Expected a small cut below the fold: ' + JSON.stringify(hero)
+      );
+    await page.evaluate((y) => scrollTo(0, y), hero.scroll);
+  }
   const settle = () =>
     page.evaluate(
       () =>
@@ -119,7 +149,7 @@ async function open(t, touch, flat) {
         )
     );
   await settle();
-  if (touch) assert.ok(await page.evaluate(() => scrollY > 0));
+  assert.ok(await page.evaluate(() => scrollY > 0));
   const tap = async ([x, y]) => {
     if (touch) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
@@ -165,7 +195,7 @@ async function exercise(t, touch, flat = false) {
   // and remain unchanged when only the phone rotates.
   const sky = () =>
     page.screenshot({
-      clip: touch ? { x: 326, y: 465, width: 48, height: 75 } : { x: 1160, y: 385, width: 116, height: 125 },
+      clip: touch ? { x: 4, y: 435, width: 30, height: 70 } : { x: 650, y: 300, width: 52, height: 100 },
     });
   const sunset = await sky();
   const initial = await read();
@@ -243,7 +273,11 @@ async function exercise(t, touch, flat = false) {
   assert.notEqual(detached.hash, lateMorning.hash);
   assert.deepEqual([detached.city, detached.degrees], ['安徽 · 黄山', '5']);
   // The detached canvas stays live on the left of the three-dimensional shell.
-  await tap([rect.x + rect.w / 4, rect.y + rect.h / 2]);
+  const display = detached.rect;
+  // At full separation the panel extends 38% of the frame above and below its centre.
+  assert.ok(display.y + display.h * 0.12 > (touch ? 65 : 78), 'Panel hidden behind navigation');
+  assert.ok(display.y + display.h * 0.88 < detached.screen.y, 'Panel overlaps the action row');
+  await tap([display.x + display.w / 4, display.y + display.h / 2]);
   const afternoon = await read();
   assert.deepEqual([afternoon.city, afternoon.degrees], ['安徽 · 黄山', '7']);
   assert.notEqual(afternoon.hash, detached.hash);
@@ -262,3 +296,112 @@ async function exercise(t, touch, flat = false) {
 test('Desktop weather controls, rear occlusion and picking after rotation', (t) => exercise(t, false));
 test('Touch weather controls and horizontal rotation after scrolling', (t) => exercise(t, true));
 test('Without WebGL 2 the high-resolution weather panel remains interactive', (t) => exercise(t, true, true));
+
+// Read the rendered 2× texture. A transition can composite cached artwork
+// and text without calling fillText, so text alone cannot prove it moved.
+function samplePanel() {
+  const { panel, draws } = window.phoneTest;
+  const ctx = panel.getContext('2d');
+  function highlight(y, blue) {
+    // Sample inside the rail, between the labels and icons.
+    const row = ctx.getImageData(0, 2 * y, panel.width, 1).data;
+    let sum = 0,
+      count = 0;
+    for (let x = 54; x < 726; x++) {
+      const i = x * 4;
+      if (blue ? row[i + 2] - row[i] > 120 : row[i] > 250 && row[i + 1] > 250 && row[i + 2] > 250) {
+        sum += x;
+        count++;
+      }
+    }
+    return Math.round(sum / count / 2);
+  }
+  // Read unscaled points. Downsampling through another canvas can change
+  // the interpolation when Chromium switches to CPU readback.
+  const pixels = ctx.getImageData(0, 550, 780, 606).data;
+  let landscape = 0;
+  for (let y = 10; y < 606; y += 20) {
+    for (let x = 10; x < 780; x += 20) {
+      const i = (780 * y + x) * 4;
+      landscape = Math.imul(31, landscape) + pixels[i] + 3 * pixels[i + 1] + 7 * pixels[i + 2];
+    }
+  }
+  return { time: highlight(633, true), city: highlight(751, false), landscape, draws };
+}
+
+async function animate(t, flat) {
+  const { page, tap, read, settle } = await open(t, false, flat);
+  // Skip only the entrance. Drive elapsed time, leaving the browser's RAF,
+  // pointer dispatch and Muser's actual frame scheduling intact.
+  await page.evaluate(() => {
+    const phone = window.phoneTest;
+    phone.now = performance.now();
+    Object.defineProperty(performance, 'now', { value: () => phone.now });
+    const ctx = phone.panel.getContext('2d');
+    const draw = ctx.drawImage;
+    phone.draws = 0;
+    ctx.drawImage = function (...args) {
+      phone.draws++;
+      return draw.call(this, ...args);
+    };
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await settle();
+  const advance = async (ms) => {
+    await page.evaluate((dt) => {
+      window.phoneTest.now += dt;
+    }, ms);
+    await settle();
+    return page.evaluate(samplePanel);
+  };
+  const { rect, copies, hash } = await read();
+  assert.equal(copies > 0, !flat);
+  const select = (x, y) => tap(point(rect, x, y, flat ? null : front));
+  const start = await page.evaluate(samplePanel);
+  assert.deepEqual([start.time, start.city], [263, 81]);
+  await select(127, 654); // 18:00 → 10:00
+  const moving = await advance(125);
+  assert.ok(moving.time > 127 && moving.time < start.time, JSON.stringify(moving));
+  assert.notEqual(moving.landscape, start.landscape);
+  assert.ok(moving.draws > start.draws);
+  assert.notEqual((await read()).hash, hash, 'The intermediate texture must reach the visible phone');
+
+  // Reverse while moving. A new target must start at the visible position.
+  await select(331, 654); // 22:00
+  const retarget = await page.evaluate(samplePanel);
+  assert.ok(Math.abs(retarget.time - moving.time) <= 1, JSON.stringify({ moving, retarget }));
+  const returning = await advance(125);
+  assert.ok(returning.time > moving.time && returning.time < 331, JSON.stringify(returning));
+  const night = await advance(200);
+  assert.equal(night.time, 331);
+  assert.notEqual(returning.landscape, night.landscape);
+  assert.equal((await read()).degrees, '14');
+
+  await select(309, 766); // Guilin → Huangshan
+  const crossing = await advance(130);
+  assert.ok(crossing.city > 81 && crossing.city < 309, JSON.stringify(crossing));
+  assert.equal(crossing.time, 331);
+  assert.notEqual(crossing.landscape, night.landscape);
+  const final = await advance(200);
+  assert.deepEqual([final.time, final.city], [331, 309]);
+  assert.notEqual(crossing.landscape, final.landscape);
+  const frame = await read();
+  assert.deepEqual([frame.city, frame.degrees], ['安徽 · 黄山', '1']);
+  assert.deepEqual(await advance(1000), final, 'Panel must stop painting at rest');
+  assert.equal((await read()).copies, frame.copies);
+  if (flat) return;
+
+  const [x, y] = point(rect, 195, 400, front);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + rect.w * 0.16, y, { steps: 2 });
+  await page.mouse.up();
+  await settle();
+  const rotated = await read();
+  assert.notEqual(rotated.hash, frame.hash);
+  assert.ok(rotated.copies > frame.copies);
+  assert.deepEqual(await page.evaluate(samplePanel), final, 'Rotation must reuse the finished texture');
+}
+
+test('WebGL phone animates weather, reverses and reuses the settled panel', (t) => animate(t, false));
+test('The 2D fallback animates the same weather controls and stops when settled', (t) => animate(t, true));

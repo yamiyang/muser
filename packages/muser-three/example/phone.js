@@ -8,12 +8,12 @@ import { WeatherApp } from './phone-app.js';
 const width = 490,
   height = 620;
 const size = { width: 390, height: 844, pixelRatio: 2, alpha: false };
-const initial = { city: 0, time: 3, split: 0, yaw: -0.39, pitch: 0.1, roll: -0.115 };
+const initial = { city: 0, time: 3, split: 0, yaw: -0.29, pitch: 0.055, roll: -0.105 };
 export function createPhone(en, ratio, notify) {
   const target = document.createElement('canvas');
   const frame = document.createElement('canvas');
   const ctx = frame.getContext('2d');
-  const dpr = Math.min(2.5, Math.max(1.5, ratio));
+  const dpr = Math.min(3, Math.max(1.5, Math.ceil(ratio * 10) / 10));
   // Initialize the viewport before probing WebGL. A context opened on a
   // default canvas would keep its 300 x 150 viewport after a resize.
   target.width = frame.width = Math.round(width * dpr);
@@ -78,6 +78,7 @@ export function createPhone(en, ratio, notify) {
   return {
     frame,
     spatial: true,
+    weather: device.childMap.weather,
     get state() {
       return device.state;
     },
@@ -104,18 +105,17 @@ function flat(frame, ctx, en, notify) {
   const props = { en, act: change };
   function change(patch) {
     Object.assign(state, patch);
-    draw();
-    notify();
-  }
-  function draw() {
     app.render({ ...props, city: state.city, time: state.time });
+  }
+  // Retained panel updates also reach the 2D view between user inputs.
+  weather.rendered = weather.updated = () => {
     ctx.setTransform(frame.width / width, 0, 0, frame.height / height, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(118.25, 35.7);
     ctx.scale(0.65, 0.65);
     ctx.beginPath();
-    ctx.roundRect(-10, -10, 410, 864, 59);
+    ctx.roundRect(-7, -7, 404, 858, 56);
     ctx.fillStyle = '#16171a';
     ctx.fill();
     ctx.beginPath();
@@ -124,14 +124,16 @@ function flat(frame, ctx, en, notify) {
     ctx.drawImage(screen, 0, 0, 390, 844);
     ctx.fillStyle = '#060609';
     ctx.beginPath();
-    ctx.roundRect(140, 12, 110, 34, 17);
+    ctx.roundRect(156, 16, 78, 22, 11);
     ctx.fill();
     ctx.restore();
-  }
-  draw();
+    notify();
+  };
+  change({});
   return {
     frame,
     spatial: false,
+    weather,
     state,
     change,
     pick(x, y) {
