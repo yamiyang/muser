@@ -4,19 +4,23 @@ interface Stripe extends Region {
   id: number;
 }
 
+function paintStripe(ctx: CanvasRenderingContext2D, { id, w, h }: Stripe) {
+  ctx.fillStyle = id % 2 ? '#206968b0' : '#e87838b0';
+  // Paint across the left edge to check clipping. The transparent
+  // remainder must replace, rather than blend with, the row below.
+  ctx.fillRect(-2, 2, 8 + ((id * 7) % (w - 8)), h - 4);
+}
+
 class List extends Element<{ items: Stripe[] }> {
   paints = 0;
   targets = new Set<HTMLCanvasElement>();
   render() {
     return regions(
       () => this.props.items,
-      (ctx, { id, w, h }) => {
+      (ctx, item) => {
         this.paints++;
         this.targets.add(ctx.canvas);
-        ctx.fillStyle = id % 2 ? '#206968b0' : '#e87838b0';
-        // Paint across the left edge to check clipping. The transparent
-        // remainder must replace, rather than blend with, the row below.
-        ctx.fillRect(-2, 2, 8 + ((id * 7) % (w - 8)), h - 4);
+        paintStripe(ctx, item);
       },
       (item) => item.id
     );
@@ -74,7 +78,65 @@ export default function draw(canvas: HTMLCanvasElement) {
   for (const root of [list, full]) root.resize(128, 100);
   compare('resize surface');
   frame('scroll after resize', rows([3, 9, 5, 6, 7, 8], 76), 1);
+  clippedRows();
   largeRows();
+}
+
+function clippedRows() {
+  const canvas = document.createElement('canvas');
+  const ratio = 1.25;
+  const list = new List({ canvas, width: 26, height: 26, pixelRatio: ratio, alpha: true });
+  const reference = document.createElement('canvas');
+  reference.width = canvas.width;
+  reference.height = canvas.height;
+  const ctx = reference.getContext('2d')!;
+  const pixels = (c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  function frame(step: string, items: Stripe[], paints: number) {
+    list.paints = 0;
+    list.init({ items });
+    if (list.paints !== paints) throw Error(step + ' painted ' + list.paints + ' regions');
+    // The reference uses native Canvas clipping for every item, including
+    // off-canvas ones. It deliberately does not share regions()'s culling.
+    ctx.clearRect(0, 0, reference.width, reference.height);
+    for (const item of items) {
+      ctx.save();
+      ctx.translate(item.x * ratio, item.y * ratio);
+      ctx.scale(ratio, ratio);
+      ctx.beginPath();
+      ctx.rect(0, 0, item.w, item.h);
+      ctx.clip();
+      if (item.fill) {
+        ctx.fillStyle = item.fill;
+        ctx.fillRect(0, 0, item.w, item.h);
+      }
+      paintStripe(ctx, item);
+      ctx.restore();
+    }
+    const expected = pixels(reference);
+    const byte = pixels(canvas).findIndex((v, i) => v !== expected[i]);
+    if (byte !== -1) throw Error(step + ' differs from native Canvas at RGBA byte ' + byte);
+  }
+  const windowAt = (top: number) =>
+    Array.from({ length: 12 }, (_, id) => ({ id, x: 0, y: (id - top) * 8, w: 24, h: 8 }));
+  // 26 logical pixels round up to 33 backing pixels. Keep the sliver at
+  // x = 26, the reversed clip and partial rows on both sides of the strip.
+  frame(
+    'fractional edges',
+    [
+      ...windowAt(3.5),
+      { id: 21, x: 26, y: 0, w: 10, h: 18, fill: '#f5e222' },
+      { id: 22, x: 31, y: 32, w: -12, h: -13, fill: '#84237684' },
+      { id: 23, x: 51, y: 0, w: -12, h: 18, fill: '#fff' },
+    ],
+    6
+  );
+  frame('all rows outside', windowAt(20), 0);
+  frame('return to rows', windowAt(4), 4);
+  list.resize(26, 24, ratio);
+  reference.height = canvas.height;
+  frame('aligned scroll', windowAt(5), 1);
+  frame('reverse scroll', windowAt(4), 1);
+  list.destroy();
 }
 
 function largeRows() {

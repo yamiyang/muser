@@ -9,6 +9,7 @@ export interface Region extends Position {
 }
 
 interface Cell extends Region {
+  index: number;
   content: unknown;
 }
 interface Band {
@@ -175,10 +176,31 @@ function backup(ctx: CanvasRenderingContext2D, top: Cell, ratio: number, last?: 
 
 const opaqueHex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
+// Test the clip in backing pixels. Rounding a fractional DPR can leave a
+// visible sliver beyond the logical width or height. A negative extent draws
+// back toward the origin, and invalid canvas transforms may be ignored.
+function outside(x: number, y: number, w: number, h: number, width: number, height: number) {
+  const endX = x + w;
+  const endY = y + h;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(endX) || !Number.isFinite(endY))
+    return false;
+  return (
+    width === 0 ||
+    height === 0 ||
+    w === 0 ||
+    h === 0 ||
+    (x <= 0 && endX <= 0) ||
+    (x >= width && endX >= width) ||
+    (y <= 0 && endY <= 0) ||
+    (y >= height && endY >= height)
+  );
+}
+
 /**
  * Render a flat list of immutable regions in local CSS pixels. A custom
  * content token must identify all paint inputs besides size and fill.
  * The callback is a pure local canvas drawing, independent of screen position.
+ * Both paint and content can be skipped for regions outside the canvas.
  */
 export function regions<T extends Region>(
   read: () => readonly T[],
@@ -187,12 +209,18 @@ export function regions<T extends Region>(
 ) {
   return new RegionPainter((ctx, ratio, background, reset, previous) => {
     const items = read();
-    const cells = items.map((item) => {
-      const { x, y, w, h, fill } = item;
-      return { x, y, w, h, fill, content: content(item) };
-    });
+    const identity = ctx.getTransform?.()?.isIdentity;
+    const { width, height } = ctx.canvas;
+    const cells: Cell[] = [];
+    for (let index = 0; index < items.length; index++) {
+      const item = items[index];
+      const { x, y, w, h } = item;
+      if (identity && outside(x * ratio, y * ratio, w * ratio, h * ratio, width, height)) continue;
+      cells.push({ index, x, y, w, h, fill: item.fill, content: content(item) });
+    }
     const old = previous?.cells;
     const partial =
+      identity &&
       old &&
       ratio === previous.ratio &&
       background === previous.background &&
@@ -202,7 +230,7 @@ export function regions<T extends Region>(
         return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
       });
     function draw(i: number, replace: boolean, target = ctx, top?: number) {
-      const { x, y, w, h, fill } = cells[i];
+      const { index, x, y, w, h, fill } = cells[i];
       saved(target, () => {
         target.translate(top === undefined ? x * ratio : 0, top ?? y * ratio);
         target.scale(ratio, ratio);
@@ -222,7 +250,7 @@ export function regions<T extends Region>(
           target.fillStyle = fill;
           target.fillRect(0, 0, w, h);
         }
-        paint(target, items[i]);
+        paint(target, items[index]);
       });
     }
     if (partial && old) {
@@ -254,6 +282,6 @@ export function regions<T extends Region>(
       reset();
       for (let i = 0; i < cells.length; i++) draw(i, false);
     }
-    return reusable(cells, ctx, ratio) ? { cells, ratio, background } : undefined;
+    return identity && reusable(cells, ctx, ratio) ? { cells, ratio, background } : undefined;
   });
 }
