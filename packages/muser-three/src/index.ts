@@ -16,19 +16,38 @@ import {
   WebGLRenderer,
   Raycaster,
   type Group,
+  type Intersection,
   type Mesh,
   type Object3D,
   type Texture,
 } from 'three';
 
-import { SceneOwner, type Resources } from './components';
+import { componentOf, SceneOwner, type Resources, type ThreeComponent } from './components';
 import { Batches } from './batches';
 
 export type { DrawStats } from './batches';
 export { ThreeComponent, type ObjectContext, type Resources } from './components';
+export { BarSeries3D, type BarSeries3DProps } from './bar-series';
+export { Label3D, type Label3DProps } from './label';
+export {
+  bindControls,
+  Button3D,
+  Knob3D,
+  Switch3D,
+  type Button3DProps,
+  type Knob3DProps,
+  type Switch3DProps,
+} from './controls';
+
 export interface SceneContext extends Resources {
   scene: Scene;
   camera: PerspectiveCamera;
+}
+
+export interface ObjectPick {
+  hit: Intersection<Mesh>;
+  mesh: Mesh;
+  component: ThreeComponent | undefined;
 }
 
 declare module 'muser' {
@@ -217,9 +236,7 @@ export abstract class ThreeStage<P extends object = object> extends ThreeElement
   private readonly targets = new WeakMap<Texture, Element>();
   private readonly ray = new Raycaster();
 
-  /** Pick the first visible mesh, respecting solid occluders in the given subtree.
-   * Use logical stage coordinates. Geometry must use a standard map with UV0. */
-  pickPanel(x: number, y: number, scope?: Object3D) {
+  private pickMesh(x: number, y: number, scope?: Object3D) {
     const { width, height } = this.config;
     if (!this.projection || this.disposed || !(x >= 0 && y >= 0 && x < width && y < height)) return;
     const { camera, scene } = this.projection;
@@ -229,23 +246,47 @@ export abstract class ThreeStage<P extends object = object> extends ThreeElement
     const depth = -ray.ray.direction.clone().transformDirection(camera.matrixWorldInverse).z;
     ray.near = camera.near / depth;
     ray.far = camera.far / depth;
-    hits: for (const hit of ray.intersectObject(scope ?? scene, true)) {
-      const mesh = hit.object as Mesh;
+    hits: for (const hit of ray.intersectObject<Mesh>(scope ?? scene, true)) {
+      const mesh = hit.object;
       if (!mesh.isMesh) continue;
       for (let node: Object3D | null = mesh; node; node = node.parent) if (!node.visible) continue hits;
       const material = Array.isArray(mesh.material)
         ? mesh.material[hit.face?.materialIndex ?? 0]
         : mesh.material;
-      if (!material?.visible) continue;
-      const map = (material as { map?: Texture }).map;
-      if (!map || !hit.uv || map.channel !== 0) return;
-      const panel = this.targets.get(map);
-      if (!panel) return;
-      const uv = map.transformUv(hit.uv);
-      const result = pickAt(panel, uv.x * panel.config.width, uv.y * panel.config.height);
-      if (result) return { ...result, panel, mesh };
-      return;
+      if (material?.visible) return { hit, mesh, material };
     }
+  }
+
+  /** Pick the nearest visible mesh in logical stage coordinates. Automatic
+   * batching preserves the source mesh and its nearest owning ThreeComponent.
+   * Bare meshes have no component. Explicit InstancedMesh hits retain hit.instanceId. */
+  pickObject(x: number, y: number, scope?: Object3D): ObjectPick | undefined {
+    if (scope) {
+      // A caller may still hold the mesh of a retired key.
+      const scene = this.projection?.scene;
+      let node: Object3D | null = scope;
+      while (node && node !== scene) node = node.parent;
+      if (!node) return;
+    }
+    const result = this.pickMesh(x, y, scope);
+    if (!result) return;
+    const { hit, mesh } = result;
+    return { hit, mesh, component: componentOf(mesh) };
+  }
+
+  /** Pick the first visible mesh, respecting solid occluders in the given subtree.
+   * Use logical stage coordinates. Geometry must use a standard map with UV0. */
+  pickPanel(x: number, y: number, scope?: Object3D) {
+    const surface = this.pickMesh(x, y, scope);
+    if (!surface) return;
+    const { hit, mesh, material } = surface;
+    const map = (material as { map?: Texture }).map;
+    if (!map || !hit.uv || map.channel !== 0) return;
+    const panel = this.targets.get(map);
+    if (!panel) return;
+    const uv = map.transformUv(hit.uv);
+    const result = pickAt(panel, uv.x * panel.config.width, uv.y * panel.config.height);
+    if (result) return { ...result, panel, mesh };
   }
 
   /** Bind a fixed-resolution 2D component to a texture on this stage. */

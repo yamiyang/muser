@@ -17,6 +17,48 @@ npm run example --prefix packages/muser-three
 
 用浏览器直接打开 `packages/muser-three/dist/index.html`，离线也能运行。在仓库根目录运行 `npm test --prefix packages/muser-three` 即可执行浏览器测试。
 
+## 三维组件
+
+打开 [3D 组件库](https://yamiyang.github.io/muser/three/components/?lang=zh)，拖动蓝色旋钮，点选屏幕上的柱子，或按下黑色按键。旋转机身后也能直接操作。[完整示例](example/console.js)把五种组件组合成一台仪表。离线版位于 `dist/components/index.html`。
+
+- `Knob3D` 和 `Switch3D` 分别接收 `value`（0 到 1）和 `checked`。在 `onChange` 中把新值写回状态。
+- `Button3D` 支持 `label` 和 `onPress`。按下并在同一按键内松开才会触发，移出松开或取消不会触发。
+- `Label3D` 显示单行文字。改变颜色或高度时复用文字纹理，标签不拦截点击。
+- `BarSeries3D` 接收归一化的 `values` 和可选的 `highlight` 索引。更新时传入新数组。一次绘制可以显示整组柱子，单个数值变化只需更新对应的实例数据。
+
+将下面的代码保存为 `example/panel.js`，按下文立方体示例的方式打包。控件正面朝向局部 +Z 轴，旋钮、开关、按键和柱状图都需要光源。每个舞台绑定一次指针事件，退出时调用 `app.destroy()` 释放监听器和资源。
+
+```js
+import { Muser } from 'muser'
+import { HemisphereLight } from 'three'
+import { ThreeStage, Knob3D, Label3D, bindControls } from '../src/index.ts'
+
+const canvas = document.body.appendChild(document.createElement('canvas'))
+canvas.style.cssText = 'width:320px;height:240px;touch-action:none'
+
+class Panel extends ThreeStage {
+  state = { gain: 0.72 }
+
+  render({ scene, camera, own }) {
+    camera.position.z = 2.5
+    scene.add(new HemisphereLight(0xffffff, 0xb6c8e6, 3))
+    own(bindControls(this, canvas))
+    const onChange = gain => this.setState({ gain })
+    return () => {
+      const value = this.state.gain
+      this.child(Knob3D, 'gain', { value, onChange })
+      const label = this.child(Label3D, 'level', { text: Math.round(value * 100) + '%' })
+      label.group.position.y = -0.76
+    }
+  }
+}
+
+const app = new Muser([new Panel({ canvas, width: 320, height: 240 })])
+app.render()
+```
+
+自定义交互可以调用 `stage.pickObject(x, y)`，传入舞台逻辑坐标。命中结果的 `component` 是最近的所属组件，独立网格的这个字段为空。柱状图的 `hit.instanceId` 对应原数组下标。拾取按几何表面判断，不读取透明贴图的像素。
+
 ## 选择渲染方式
 
 | 组件 | 适用场景 | 渲染成本 |

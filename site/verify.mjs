@@ -194,6 +194,22 @@ for (const [lang, width] of [['zh', 1360], ['en', 390]]) {
     assert.deepEqual(await p.evaluate(() => [...window.galleryTitles]), expected);
   });
 }
+test('the 3D kit opens on demand from the catalog and appears in search', async (t) => {
+  const p = await open(t, 'components', 390, 844, true);
+  await p.evaluate(() => {
+    window.open = (href) => { window.openedKit = href; };
+  });
+  await tapLabel(p, '3D 组件');
+  await p.waitForFunction(() => window.openedKit);
+  const target = new URL(await p.evaluate(() => window.openedKit));
+  assert.ok(target.pathname.endsWith('/three/components/'));
+  assert.equal(target.searchParams.get('lang'), 'zh');
+  await p.keyboard.press('Control+k');
+  await p.waitForSelector('textarea', { state: 'attached' });
+  await p.keyboard.insertText('BarSeries3D');
+  await painted(p, 'muser-three');
+});
+
 test('the component directory links every group and supports keyboard search across languages', async (t) => {
   const p = await open(t, 'components');
   const clickText = async (word) => {

@@ -954,7 +954,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       ? 'Try ' + all.length + ' controls. Open a title for code.'
       : '试用 ' + all.length + ' 个组件，点击名称查看代码。',
     mobile,
-    mobile ? 116 : 407
+    mobile ? 116 : 535
   );
   const toggle = overview ? t('交互预览', 'Previews') : t('分类索引', 'Directory');
   const tx = x + w - (mobile ? 103 : 391),
@@ -973,7 +973,16 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.text(toggle, tx + tw / 2 + 11, ty + 21, 14, ink, 560, 'center');
   }
   const sy = mobile ? yy - 18 : y + 48,
-    sw = mobile ? w : 260;
+    threeWidth = mobile ? 93 : 113,
+    sw = mobile ? w - threeWidth - 10 : 260,
+    threeX = mobile ? x + w - threeWidth : tx - threeWidth - 14;
+  if (g.visible(sy, 43)) {
+    const label = t('3D 组件', '3D Kit');
+    const hot = g.action(threeX, sy, threeWidth, 42, label, () => stageLink('three/components/'));
+    const color = g.face(threeX, sy, threeWidth, 42, label, hot, 'primary');
+    g.text(label, threeX + threeWidth / 2 - 10, sy + 21, 14, color, 580, 'center');
+    g.arrow(threeX + threeWidth - (mobile ? 16 : 22), sy + 21, -Math.PI / 4, color, 5);
+  }
   if (sy + 43 > 0)
     draw(
       UI.Input,
@@ -987,7 +996,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         },
         theme: tokens(p),
       },
-      x + w - sw,
+      mobile ? x : x + w - sw,
       sy,
       sw,
       43
@@ -1010,12 +1019,13 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     const hot = g.action(x + w - 155, start - 56, 155, 35, replay, playPreview);
     g.text('↻  ' + replay, x + w - 4, start - 38, 14, hot ? p.accent : p.body, 550, 'right');
   }
+  const follow = (path: string) => path === 'three/components/' ? stageLink(path) : go(path);
   if (overview && list.length) {
     const bottom = directory(g, x, start, w, list, go);
-    return companionLinks(g, x, bottom + 12, w, go, query) + 36;
+    return companionLinks(g, x, bottom + 12, w, follow, query) + 36;
   }
   if (!list.length && term) {
-    const bottom = companionLinks(g, x, start, w, go, query);
+    const bottom = companionLinks(g, x, start, w, follow, query);
     if (bottom > start) return bottom + 36;
   }
   if (!list.length) {
@@ -1053,7 +1063,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   } else {
     // Search stays compact even when several groups each have only one match.
     bottom = gallery(g, x, bottom, w, group, list);
-    if (!group && term) bottom = companionLinks(g, x, bottom, w, go, term);
+    if (!group && term) bottom = companionLinks(g, x, bottom, w, follow, term);
   }
   return bottom + 35;
 }

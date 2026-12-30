@@ -74,6 +74,18 @@ class Pool {
 type Node = ThreeComponent<object>;
 type Constructor<C extends Node> = new (config: ElementConfig) => C;
 
+// Associate only component boundaries. A mesh may move between groups, and
+// its draw slot may change without changing its logical owner.
+const owners = new WeakMap<Object3D, Node>();
+
+/** @internal */
+export function componentOf(object: Object3D) {
+  for (let node: Object3D | null = object; node; node = node.parent) {
+    const component = owners.get(node);
+    if (component) return component;
+  }
+}
+
 // Both the WebGL root and a nested object can own keyed descendants.
 // Nothing here knows about draw order, materials or instance buffer slots.
 export abstract class SceneOwner<P extends object> extends Element<P> {
@@ -311,6 +323,7 @@ export abstract class ThreeComponent<P extends object = object> extends SceneOwn
 
   constructor(config: ElementConfig = {}) {
     super(config, false);
+    owners.set(this.group, this);
   }
 
   /** @deprecated Implement render(context) in new components. */
@@ -330,6 +343,7 @@ export abstract class ThreeComponent<P extends object = object> extends SceneOwn
 
   destroy() {
     if (this.disposed) return;
+    owners.delete(this.group);
     try {
       super.destroy();
     } finally {

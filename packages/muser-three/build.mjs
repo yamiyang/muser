@@ -23,3 +23,4 @@ async function page(entry, template, destination) {
 
 await page('example/main.js', 'example/index.html', 'dist');
 await page('example/fleet-page.js', 'example/fleet.html', 'dist/fleet');
+await page('example/components.js', 'example/components.html', 'dist/components');

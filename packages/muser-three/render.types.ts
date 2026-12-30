@@ -1,7 +1,19 @@
 // Type-check the public declarations emitted by the package build.
 import { Element, Muser, type Painter } from 'muser';
 import { Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
-import { ThreeComponent, ThreeElement, ThreeStage, type ObjectContext, type SceneContext } from './dist';
+import {
+  ThreeComponent,
+  ThreeElement,
+  ThreeStage,
+  type ObjectContext,
+  type SceneContext,
+  BarSeries3D,
+  Button3D,
+  Knob3D,
+  Label3D,
+  Switch3D,
+  bindControls,
+} from './dist';
 
 const material = () => new MeshBasicMaterial();
 class Part extends ThreeComponent<{ x: number }> {
@@ -53,3 +65,18 @@ class Label extends Element<{ text: string }> {
 }
 
 new Muser([new Stage(), new Miniature(), new LegacyStage(), new Label()]);
+
+class Console extends ThreeStage {
+  render({ own }: SceneContext) {
+    if (this.canvas instanceof HTMLCanvasElement) own(bindControls(this, this.canvas));
+    return () => {
+      this.child(Knob3D, 'gain', { value: 0.2, onChange: (gain) => this.setState({ gain }) });
+      this.child(Switch3D, 'power', { checked: true });
+      this.child(Label3D, 'caption', { text: '增益' });
+      this.child(Button3D, 'key', { label: 'OK' });
+      this.child(BarSeries3D, 'bars', { values: [0.1, 0.25, 0.9] as const });
+      // @ts-expect-error checked must be a boolean.
+      this.child(Switch3D, 'invalid', { checked: 'no' });
+    };
+  }
+}

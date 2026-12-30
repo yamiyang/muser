@@ -71,7 +71,8 @@ jobs:
       - name: Package only the tested site and its revisions
         if: inputs.publish
         run: |
-          mkdir -p public/blocks public/three/fleet
+          mkdir -p public/blocks public/three/fleet public/three/components
+          cp muser/packages/muser-three/dist/components/index.html public/three/components/
           cp muser/packages/muser-three/dist/fleet/index.html public/three/fleet/
           cp muser/packages/muser-three/dist/index.html public/three/
           cp muser/examples/blocks/index.html public/blocks/

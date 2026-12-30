@@ -17,6 +17,48 @@ npm run example --prefix packages/muser-three
 
 Open `packages/muser-three/dist/index.html` directly in a browser. It works offline. Run the browser tests from the repository root with `npm test --prefix packages/muser-three`.
 
+## 3D components
+
+Open the [3D Kit](https://yamiyang.github.io/muser/three/components/?lang=en). Drag the blue knob, select a bar or press the black key. Rotate the case and try again. The [instrument source](example/console.js) combines five components. The offline build is at `dist/components/index.html`.
+
+- `Knob3D` takes a normalized `value`. `Switch3D` takes a boolean `checked`. Write the new value back to state in `onChange`.
+- `Button3D` takes an optional `label`. Press and release on the same key to trigger `onPress`. Dragging off the key and releasing cancels the action.
+- `Label3D` draws one line of text. Changing its color or height reuses the texture. Picks pass through the label.
+- `BarSeries3D` takes normalized `values` and an optional `highlight` index. Pass a new array when editing. The series draws in one call and can upload a single changed height.
+
+Save this as `example/panel.js` and bundle it like the cube example below. The front faces point along local +Z. The controls and bars need a light. Bind pointers once per stage and call `app.destroy()` on teardown to release listeners and resources.
+
+```js
+import { Muser } from 'muser'
+import { HemisphereLight } from 'three'
+import { ThreeStage, Knob3D, Label3D, bindControls } from '../src/index.ts'
+
+const canvas = document.body.appendChild(document.createElement('canvas'))
+canvas.style.cssText = 'width:320px;height:240px;touch-action:none'
+
+class Panel extends ThreeStage {
+  state = { gain: 0.72 }
+
+  render({ scene, camera, own }) {
+    camera.position.z = 2.5
+    scene.add(new HemisphereLight(0xffffff, 0xb6c8e6, 3))
+    own(bindControls(this, canvas))
+    const onChange = gain => this.setState({ gain })
+    return () => {
+      const value = this.state.gain
+      this.child(Knob3D, 'gain', { value, onChange })
+      const label = this.child(Label3D, 'level', { text: Math.round(value * 100) + '%' })
+      label.group.position.y = -0.76
+    }
+  }
+}
+
+const app = new Muser([new Panel({ canvas, width: 320, height: 240 })])
+app.render()
+```
+
+For custom interaction, call `stage.pickObject(x, y)` in logical stage coordinates. A hit includes the nearest owning `component` if one exists. For bars, `hit.instanceId` maps to the input index. Picking tests geometry and does not sample texture alpha.
+
 ## Choose a renderer
 
 | Component | Use it for | Rendering cost |

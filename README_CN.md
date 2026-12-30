@@ -16,7 +16,7 @@
 | 项目 | 用途 |
 | --- | --- |
 | [Muser](src) | 组件、事件、动画和图层合成 |
-| [Muser Three](packages/muser-three/README_CN.md) | 用嵌套组件搭建 Three.js 场景，自动合批绘制 · [千车试验场](https://yamiyang.github.io/muser/three/fleet/) · [交互面板](https://yamiyang.github.io/muser/three/) |
+| [Muser Three](packages/muser-three/README_CN.md) | 用嵌套组件搭建 Three.js 场景，自动合批绘制 · [3D 组件库](https://yamiyang.github.io/muser/three/components/?lang=zh) · [千车试验场](https://yamiyang.github.io/muser/three/fleet/) · [交互面板](https://yamiyang.github.io/muser/three/) |
 | [Muser React](packages/muser-react) | [接入 React](https://yamiyang.github.io/muser/?lang=zh#/docs/react)，复用图层，支持 Worker 绘制 · [三种渲染方式同屏对比](https://yamiyang.github.io/muser/react/?compare=1&lang=zh) |
 | [Muser Layout](packages/muser-layout) | 弹性行列布局、文字测量与图层定位 |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | 在[现有 React 应用](https://yamiyang.github.io/muser/react/?lang=zh)中按需转换 JSX |

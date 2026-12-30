@@ -4,6 +4,12 @@ import { en, t } from './locale';
 
 const companions = [
   {
+    name: 'muser-three',
+    label: t('3D 组件', '3D Kit'),
+    words: 'three.js threejs webgl 3d 三维 旋钮 开关 按键 标签 柱状图 knob3d switch3d button3d label3d barseries3d',
+    path: 'three/components/',
+  },
+  {
     name: 'muser-table',
     label: t('虚拟表格', 'Virtual table'),
     words: 'table 表格 数据网格 virtual datagrid',
@@ -32,7 +38,7 @@ export function companionLinks(g: Pen, x: number, y: number, w: number, go: Go, 
   const links = companions.filter(({ name, words }) => (name + words).replace(/[\s_-]/g, '').includes(term));
   if (!links.length) return y;
   const { p } = g,
-    columns = w < 680 ? 1 : links.length;
+    columns = w < 540 ? 1 : w < 980 ? Math.min(2, links.length) : links.length;
   g.text(t('生态包', 'Ecosystem'), x, y + 17, 18, p.ink, 640);
   const width = (w + 14) / columns - 14;
   links.forEach(({ name, label, path }, i) => {
