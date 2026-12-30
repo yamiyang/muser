@@ -167,6 +167,7 @@ let tutorial: Tutorial | undefined;
 function readRoute() {
   strip.reset();
   showcase.destroy();
+  mediaPreview?.player.pause();
   pageLength = 0;
   sculptureLayer.clear();
   localPreview = false;
@@ -183,8 +184,8 @@ function readRoute() {
   dragging = false;
   display = route === '2d' ? displays.canvas : route === 'home' ? displays.home : displays.studio;
   detail = sub ?? '';
-  if (route === 'components' && (!detail || detail === 'canvas')) {
-    group = detail === 'canvas' ? 6 : 0;
+  if (route === 'components' && (!detail || detail === 'canvas' || detail === 'media')) {
+    group = detail === 'canvas' ? 6 : detail === 'media' ? 7 : 0;
     if (group === 6 && !new URL(location.href).searchParams.has('lab')) playPreview();
     query = '';
   }
@@ -568,6 +569,64 @@ function studioFeature(g: Pen, x: number, y: number, w: number, mobile: boolean)
   return end;
 }
 
+declare const SITE_MEDIA: Record<string, string>;
+const fitOptions = [
+  { value: 'cover', label: t('裁切', 'Cover') },
+  { value: 'contain', label: t('适应', 'Fit') },
+  { value: 'fill', label: t('拉伸', 'Fill') },
+  { value: 'none', label: t('原图', '1:1') },
+];
+const rateOptions = [0.5, 1, 1.5, 2].map((n) => ({ value: String(n), label: n + '×' }));
+let imageFit = 'cover', videoSpeed = '1';
+let mediaPreview: { player: UI.Video; y: number; h: number } | undefined;
+function pauseHiddenMedia() {
+  if (!mediaPreview) return;
+  const { player, y, h } = mediaPreview;
+  const top = strip.localY(0);
+  if (document.hidden || y + h <= top + (strip.header ? 65 : 0) || y >= top + innerHeight)
+    player.pause();
+}
+
+// The detail page and the media gallery use the same live component and props.
+function mediaPanel(g: Pen, d: Example, x: number, y: number, w: number, withTitle: boolean) {
+  const image = d.key === 'Image';
+  const props = { ...d.props, ...(image ? { fit: imageFit } : { playbackRate: Number(videoSpeed) }) };
+  const width = Math.min(736, Math.floor(w - 40));
+  const height = Math.round(width / 2.3);
+  const head = withTitle ? 56 : 20;
+  const size = head + height + 72;
+  const left = x + (w - width) / 2;
+  const top = y + head;
+  const example = { ...d, props, w: width, h: height };
+  if (g.visible(y, size)) {
+    const { p } = g;
+    const hot = withTitle && g.action(x + 14, y + 5, w - 28, 46, d.label + t('文档', 'Docs'), () =>
+      go('components/' + d.key)
+    );
+    g.surface(x, y, w, size, 16, p.surface, hot ? p.accent : p.line, hot ? 2 : 0.75);
+    if (withTitle) {
+      const len = g.text(d.label, x + 21, y + 29, 17, hot ? p.accent : p.ink, 610);
+      if (!en) g.text(d.key, x + 31 + len, y + 30, 13, p.muted, 450, 'left', mono);
+      g.arrow(x + w - 29, y + 29, -Math.PI / 4, hot ? p.accent : p.muted, 6);
+    }
+    renderExample(g, example, left, top + height / 2, width);
+    const controls = Math.min(324, width);
+    const row = top + height + 16;
+    if (width > controls + 115)
+      g.text(image ? t('适配方式', 'Image fit') : t('播放速度', 'Speed'), left, row + 18, 14, p.body, 530);
+    draw(UI.Segmented, 'media-' + d.key, {
+      theme: tokens(p), options: image ? fitOptions : rateOptions,
+      value: image ? imageFit : videoSpeed,
+      onChange: (value: string) => {
+        if (image) imageFit = value;
+        else videoSpeed = value;
+        request();
+      },
+    }, left + (width > controls + 115 ? width - controls : (width - controls) / 2), row, controls, 36);
+  }
+  return { bottom: y + size, example };
+}
+
 function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   const { p } = g;
   const id = d.key,
@@ -585,9 +644,17 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   if (id === 'Collapse') props.open = val;
   if (en) props.locale = locale;
   if (id === 'Dialog') props.onConfirm = () => toast(t('已确认', 'Confirmed'));
-  const width = Math.min(d.w, w - 42);
+  const width = Math.min(d.w, w);
   const dx = x + (w - width) / 2;
-  draw(ctor(d), 'demo-' + id, props, dx, y - d.h / 2, width, d.h);
+  if (d.group === 7) {
+    for (const name of ['src', 'poster']) {
+      const path = props[name];
+      if (typeof path === 'string') props[name] = SITE_MEDIA[path] ?? path;
+    }
+  }
+  if (id === 'Image') props.background = p.soft;
+  const node = draw(ctor(d), 'demo-' + id, props, dx, y - d.h / 2, width, d.h);
+  if (node instanceof UI.Video) mediaPreview = { player: node, y: y - d.h / 2, h: d.h };
 }
 function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = false) {
   const { p } = g;
@@ -601,7 +668,7 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
   const l = g.text(d.label, x + 23, y + 31, 16, ink, 610);
   if (!en) g.text(d.key, x + l + 33, y + 32, 12, p.muted, 450, 'left', mono);
   g.arrow(x + w - 30, y + 31, -Math.PI / 4, hot ? p.accent : p.muted, 6);
-  renderExample(g, d, x, y + (expanded ? 119 : 106), w);
+  renderExample(g, d, x + 21, y + (expanded ? 119 : 106), w - 42);
   if (expanded && d.hint) g.text(d.hint, x + w / 2, y + 200, 13, p.muted, 450, 'center', sans, w - 30);
   if (d.key === 'Slider')
     g.text(String(values.get('Slider')) + '%', x + w - 28, y + 149, 12, p.muted, 500, 'right', mono);
@@ -759,7 +826,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   if (example) {
     let back = y + 44;
     const hot = g.action(x, back - 17, 130, 34, t('返回组件库', 'All controls'), () =>
-      go(example.group === 6 ? 'components/canvas' : 'components')
+      go(example.group === 7 ? 'components/media' : example.group === 6 ? 'components/canvas' : 'components')
     );
     g.arrow(x + 8, back, Math.PI, hot ? p.accent : p.body);
     g.text(t('返回组件库', 'All controls'), x + 27, back, 14, hot ? p.accent : p.body);
@@ -777,8 +844,12 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         w - len - 15
       );
     back = guideText(g, example.description, x, back + 118, w) - 118;
+    if (example.group === 7) {
+      const demo = mediaPanel(g, example, x, back + 155, w, false);
+      return code(g, x, demo.bottom + 24, w, snippet(demo.example)) + 32;
+    }
     g.box(x, back + 155, w, 175, 15, p.surface, p.line);
-    renderExample(g, example, x, back + 242, w);
+    renderExample(g, example, x + 21, back + 242, w - 42);
     return code(g, x, back + 362, w, snippet(example)) + 32;
   }
   const yy = title(
@@ -786,8 +857,10 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     x,
     y,
     w,
-    group === 6 ? t('Canvas 动效', 'Canvas Motion') : t('组件库', 'Components'),
-    group === 6
+    group === 7 ? t('媒体组件', 'Media') : group === 6 ? t('Canvas 动效', 'Canvas Motion') : t('组件库', 'Components'),
+    group === 7
+      ? t('切换图片适配方式，或点击画面播放视频。', 'Change image fit or play a video.')
+      : group === 6
       ? t(
           '在画布上直接拖动、旋转或点按。点击名称查看源码示例。',
           'Drag, turn or tap a control. Open its title for code.'
@@ -819,7 +892,8 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     );
   const start = chips(g, x, mobile ? sy + 60 : yy - 10, w, categories, group, (i) => {
     if (i === 6) return go('components/canvas');
-    if (detail === 'canvas') {
+    if (i === 7) return go('components/media');
+    if (detail === 'canvas' || detail === 'media') {
       detail = '';
       history.replaceState(null, '', '#/components');
     }
@@ -851,6 +925,16 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       false
     );
     return start + 258;
+  }
+  if (group === 7) {
+    const sideBySide = w >= 720 && list.length > 1;
+    const span = sideBySide ? (w - gap) / 2 : w;
+    let next = start;
+    for (const [i, d] of list.entries()) {
+      const cx = sideBySide ? x + i * (span + gap) : x;
+      next = mediaPanel(g, d, cx, sideBySide ? start : next, span, true).bottom + gap;
+    }
+    return next + 35;
   }
   const stride = group === 6 ? 244 : 195;
   const first = Math.max(0, Math.floor(-start / stride)) * cols;
@@ -1831,8 +1915,12 @@ class Website extends Node<{ version: number }> {
           ? examples
           : home;
       const footer = route === 'examples' && sample === 1 ? 0 : 85;
+      const previousMedia = mediaPreview;
+      mediaPreview = undefined;
       const end = Math.max(innerHeight - footer - top, pageFn(g, x, y, tw, mobile)),
         len = Math.ceil(end + top + footer);
+      if (previousMedia && !mediaPreview) previousMedia.player.pause();
+      pauseHiddenMedia();
       if (len !== pageLength) {
         pageLength = len;
         document.body.style.height = len + 'px';
@@ -2146,6 +2234,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('pagehide', () => {
   finishOpening();
+  mediaPreview?.player.pause();
   showcase.destroy();
   sculptureLayer.clear();
   if (lab.mode) lab.close(true);
@@ -2154,12 +2243,14 @@ window.addEventListener('pageshow', (event) => {
   if (event.persisted) request();
 });
 document.addEventListener('visibilitychange', () => {
+  pauseHiddenMedia();
   if (document.hidden) showcase.pause();
 });
 window.addEventListener('hashchange', readRoute);
 window.addEventListener(
   'scroll',
   () => {
+    if (strip.header) pauseHiddenMedia();
     lastScroll = performance.now();
     focus = -1;
     dragging = false;

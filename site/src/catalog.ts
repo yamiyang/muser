@@ -10,6 +10,7 @@ export const categories = [
   t('展示', 'Display'),
   t('反馈', 'Feedback'),
   t('Canvas 动效', 'Canvas Motion'),
+  t('媒体', 'Media'),
 ];
 export const colors = ['#f35b21', '#f0a424', '#1c976d', '#3682ed', '#7950db', '#de5181'];
 export const choices = [
@@ -508,11 +509,42 @@ export const demos: Example[] = [
       'Choose Docs or Demos to expand the bar. Choose Home to restore the capsule. The site sets expanded on scroll and value on navigation.'
     ),
   },
+  {
+    key: 'Image',
+    label: t('图片', 'Image'),
+    group: 7,
+    w: 276,
+    h: 120,
+    initial: null,
+    props: { src: 'media/peaks.webp', fit: 'cover', radius: 12, alt: t('漓江晨光', 'Morning on the Li River') },
+    description: t(
+      '切换适配方式，观察同一张图片如何裁切或缩放。src 也可以传入 Canvas 或 ImageBitmap。',
+      'Change how the image fits its frame. You can also pass a canvas or ImageBitmap as src.'
+    ),
+  },
+  {
+    key: 'Video',
+    label: t('视频', 'Video'),
+    group: 7,
+    w: 276,
+    h: 120,
+    initial: null,
+    props: { src: 'media/river.webm', poster: 'media/river-poster.webp', muted: true, showMute: false, radius: 12, playbackRate: 1 },
+    description: t(
+      '点击画面播放或暂停，拖动进度条定位。也可以用空格控制播放，用左右方向键快进或后退。',
+      'Click or press Space to play and pause. Drag the timeline or use the arrow keys to seek.'
+    ),
+  },
 ];
 export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => Element<any>;
 export function snippet(d: Example) {
   const { key, w, h, initial, props, event } = d;
-  const config = Object.entries(props).map(([k, v]) => '  ' + k + ': ' + JSON.stringify(v) + ',');
+  // Keep copied examples runnable outside the website's media directory.
+  const config = Object.entries(props).map(([k, v]) => {
+    const asset = d.group === 7 && (k === 'src' || k === 'poster');
+    return '  ' + k + ': ' + JSON.stringify(asset ? 'https://yamiyang.github.io/muser/' + v : v) + ',';
+  });
+  if (d.group === 7) config.push("  crossOrigin: 'anonymous',");
   if (
     [
       'Input', 'Textarea', 'Select', 'MultiSelect', 'Slider', 'Switch',
@@ -522,7 +554,7 @@ export function snippet(d: Example) {
     config.push("  theme: { appearance: 'web' },");
   if (key === 'NavigationBar') config.push('  expanded: value !== ' + JSON.stringify(initial) + ',');
   const controlled = initial !== null && !event && key !== 'Progress';
-  if (en && ['Select', 'MultiSelect', 'TimePicker', 'DatePicker', 'Dialog'].includes(key))
+  if (en && ['Select', 'MultiSelect', 'TimePicker', 'DatePicker', 'Dialog', 'Image', 'Video'].includes(key))
     config.push("  locale: 'en',");
   if (event) config.push('  ' + event + ': () => console.log("ok"),');
   if (initial !== null && !event)

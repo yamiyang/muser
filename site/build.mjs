@@ -2,7 +2,7 @@ import '../examples/blocks/build.mjs';
 import { fileURLToPath } from 'node:url';
 import muser from '../packages/vite-plugin-muser/src/index.mjs';
 import { build } from 'esbuild';
-import { readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 // Inline the worker as well so the same artifact works from Pages and file://.
 const worker = await build({
   entryPoints: ['src/render.worker.ts'],
@@ -72,9 +72,8 @@ const app = await build({
   supported: { 'class-field': true },
 });
 const html = await readFile('src/shell.html', 'utf8');
-await writeFile(
-  'index.html',
-  html.replace(
+function page(media) {
+  return html.replace(
     '/*bundle*/',
     () =>
       '/*' +
@@ -85,6 +84,20 @@ await writeFile(
       'function loadReactDemo(){' +
       demo.outputFiles[0].text +
       '\nreturn ReactDemo;}\n' +
+      'const SITE_MEDIA = ' + JSON.stringify(media) + ';\n' +
       app.outputFiles[0].text
-  )
-);
+  );
+}
+
+// file:// media can taint the canvas and break pixel inspection. Inline only
+// in the standalone artifact. Pages loads each asset when its demo mounts.
+const inline = {};
+await mkdir('dist/media', { recursive: true });
+for (const name of ['peaks.webp', 'river.webm', 'river-poster.webp']) {
+  const path = 'media/' + name;
+  const type = name.endsWith('.webm') ? 'video/webm' : 'image/webp';
+  inline[path] = 'data:' + type + ';base64,' + (await readFile(path)).toString('base64');
+  await copyFile(path, 'dist/' + path);
+}
+await writeFile('dist/index.html', page({}));
+await writeFile('index.html', page(inline));

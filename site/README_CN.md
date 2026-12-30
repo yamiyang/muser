@@ -44,6 +44,12 @@
 
 按钮按下时加深底色，松开后恢复。开关用圆点的位置表示开关状态，分段控件用滑动的底色标记当前选项。设置 `motion: false` 或开启系统减少动态效果即可跳过过渡。
 
+## [图片与视频](https://yamiyang.github.io/muser/?lang=zh#/components/media)
+
+切换山水图的适配方式，或点击短片播放、拖动进度条、选择倍速。打开组件名称可复制当前参数对应的 TypeScript 代码。播放器离开可视区域、切换页面或隐藏标签页时暂停播放。
+
+[媒体测试](verify-media.mjs)会比对高分屏裁切、Worker 解码和真实视频帧，并检查暂停、换源与释放。直接打开的 `site/index.html` 内嵌示例素材，以便离线读取画布像素。部署到 Pages 的 `site/dist/` 按需加载 [media](media) 中的原创素材。
+
 ## [Canvas 动效](https://yamiyang.github.io/muser/?lang=zh#/components/canvas)
 
 进入动效页时，六个控件会联动演示一次。按键或点按可以打断演示。演示值和用户输入分开存放，系统开启减少动态效果时会跳过演示。[浏览器测试](verify.mjs)固定时钟，在第 85 毫秒对比磁吸选项的图像，再反向切换并检查重绘是否停止。
@@ -74,7 +80,7 @@
 | --- | --- |
 | [main.ts](src/main.ts) | 导航、组件组合、指南、表单和虚拟表格 |
 | [locale.ts](src/locale.ts) | 依次读取 ?lang=zh 或 ?lang=en、已保存设置、浏览器语言 |
-| [catalog.ts](src/catalog.ts) | 39 个组件的演示参数和 TypeScript 代码 |
+| [catalog.ts](src/catalog.ts) | 41 个组件的演示参数和 TypeScript 代码 |
 | [design.ts](src/design.ts) 与 [art.ts](src/art.ts) | 字体、主题和首页交互动效，支持减少动态效果 |
 | [verify.mjs](verify.mjs) | 示例类型检查、路由、交互与 PNG 对比 |
 

@@ -44,6 +44,12 @@ Editing resets the caret blink and the tint marks the exact selection. Dropdowns
 
 Buttons change shade while pressed. A switch moves a single round thumb between positions. A segmented control slides its highlight to the selected option. Pass `motion: false` or enable reduced motion to skip transitions.
 
+## [Images and video](https://yamiyang.github.io/muser/?lang=en#/components/media)
+
+Change the image fit, play the clip, drag the timeline or select a speed. Open a component title to copy the TypeScript example with its current settings. The demo pauses when it leaves the viewport, the route changes or the tab becomes hidden.
+
+[Media tests](verify-media.mjs) compare high-DPI crops, worker decoding and decoded video pixels. They also cover pauses, source changes and disposal. The standalone `site/index.html` embeds the original samples to preserve offline pixel access. The Pages build in `site/dist/` loads [media](media) on demand.
+
 ## [Canvas Motion](https://yamiyang.github.io/muser/?lang=en#/components/canvas)
 
 The six controls move together once on entry. Press a key or touch a control to interrupt. Preview values stay separate from saved edits. Reduced motion skips the sequence. The [browser suite](verify.mjs) freezes the clock, compares the tab highlight at 85 ms, reverses direction and checks that painting stops.
@@ -74,7 +80,7 @@ Follow the [workspace setup](../CONTRIBUTING.md) and run `npm test --prefix site
 | --- | --- |
 | [main.ts](src/main.ts) | Navigation, composition, guide pages, forms and a virtual table |
 | [locale.ts](src/locale.ts) | Resolve ?lang=en or ?lang=zh, then a saved choice, then browser language |
-| [catalog.ts](src/catalog.ts) | Demo props and the TypeScript samples for all 39 controls |
+| [catalog.ts](src/catalog.ts) | Demo props and the TypeScript samples for all 41 controls |
 | [design.ts](src/design.ts) and [art.ts](src/art.ts) | Typography, themes and the animated hero with reduced motion support |
 | [verify.mjs](verify.mjs) | Example type checks, route and interaction tests, and PNG comparisons |
 

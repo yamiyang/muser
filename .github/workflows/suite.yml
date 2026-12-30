@@ -75,7 +75,7 @@ jobs:
           cp muser/packages/muser-three/dist/fleet/index.html public/three/fleet/
           cp muser/packages/muser-three/dist/index.html public/three/
           cp muser/examples/blocks/index.html public/blocks/
-          cp muser/site/index.html public/
+          cp -R muser/site/dist/. public/
           cp -R muser/examples/react/dist public/react
           for repo in muser muser/packages/muser-ui muser/packages/muser-table muser/packages/muser-text muser/packages/muser-layout muser/packages/muser-react muser/packages/vite-plugin-muser; do
             echo "${repo##*/} $(git -C "$repo" rev-parse HEAD)"
