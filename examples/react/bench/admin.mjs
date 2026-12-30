@@ -39,6 +39,7 @@ const { values } = parseArgs({
     warmup: { type: 'string', default: '1' },
     dist: { type: 'string', default: 'dist' },
     baseline: { type: 'string' },
+    dpr: { type: 'string', default: '1' },
     out: { type: 'string' },
     page: { type: 'string' },
     scroll: { type: 'boolean' },
@@ -61,6 +62,8 @@ if (values.scroll) {
 }
 const pages = values.page ? [values.page] : Object.keys(actions);
 if (!Object.hasOwn(actions, pages[0])) throw new Error('--page must be overview, orders or inventory');
+const dpr = positive('dpr');
+if (dpr > 2) throw new RangeError('--dpr must be 1 or 2');
 const viewport = { width: 1440, height: 900 };
 const modes = values.baseline === undefined ? ['dom', 'muser'] : ['baseline', 'muser'];
 const ms = (n) => Number(n.toFixed(3));
@@ -241,7 +244,7 @@ async function measure(page, url, ids) {
 async function trial(browser, url, ids) {
   const page = await browser.newPage({
     viewport,
-    deviceScaleFactor: 1,
+    deviceScaleFactor: dpr,
     locale: 'zh-CN',
     timezoneId: 'UTC',
     reducedMotion: 'reduce',
@@ -312,7 +315,7 @@ try {
     warmup,
     scroll: !!values.scroll,
     viewport,
-    dpr: 1,
+    dpr,
     browser: browser.version(),
     platform: platform(),
     arch: arch(),

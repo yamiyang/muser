@@ -60,8 +60,9 @@ export default function draw(canvas: HTMLCanvasElement) {
 | child-update | 同一组件贴到两个位置，更新后两处同步变化 |
 | moved-child | 同一任务内连续移动和变色，旧位置不应再出现 |
 | direct-auto | 逐帧对照关闭直绘的参考画布，覆盖透明格子、同帧更新、遮挡和父层移动 |
+| auto-compose | 对照关闭缓存的普通组件树，逐帧检查滚动、直接更新、重复贴图、遮挡、读取与更换画布、尺寸变化和绘制失败重试 |
 | direct-slot | 显式 DPR 2 下，首次出现的插槽和不触发父级重画的直接更新 |
-| regions | DPR 2 下，逐帧对照无缓存重绘，验证透明行双向滚动、内容替换、遮挡和尺寸变化 |
+| regions | DPR 2 下，逐帧对照无缓存重绘，验证透明行双向滚动、内容替换、遮挡、尺寸变化及大画布循环复用 |
 | layer-order | 底层更新后，缓存的前景仍按声明顺序覆盖在上方 |
 
 逻辑测试保留在 `test/runtime.test.ts`、`test/render.test.ts` 和 `test/rect.test.ts`。安装根目录开发依赖后运行 `npm test -- --runInBand`，检查绘制顺序、条件依赖、异常恢复、帧调度与鼠标事件。像素比较验证最终画面，逻辑断言验证中间执行过程。

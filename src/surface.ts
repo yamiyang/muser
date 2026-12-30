@@ -6,9 +6,20 @@ export function allocate(): Canvas {
   throw new Error('Rendering requires a canvas or OffscreenCanvas');
 }
 
-export function resize(canvas: Canvas, width: number, height: number, scale: number) {
+function checkSize(width: number, height: number, scale: number) {
   if (![width, height, scale].every(Number.isFinite) || width < 0 || height < 0 || scale <= 0)
     throw new RangeError('Invalid canvas dimensions or pixel ratio');
+}
+export function createSurface(width: number, height: number, scale: number) {
+  checkSize(width, height, scale);
+  if (typeof OffscreenCanvas === 'function')
+    return new OffscreenCanvas(Math.round(width * scale), Math.round(height * scale));
+  const canvas = allocate();
+  resize(canvas, width, height, scale);
+  return canvas;
+}
+export function resize(canvas: Canvas, width: number, height: number, scale: number) {
+  checkSize(width, height, scale);
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   if (isDOM(canvas)) {

@@ -1,3 +1,4 @@
+import { findMove, copyMove } from './moves';
 import { isDOM, type Canvas } from '../types';
 import { allocate, context, saved } from '../surface';
 import { haveOverlay, type Position } from './renderTree';
@@ -10,7 +11,14 @@ export interface Region extends Position {
 interface Cell extends Region {
   content: unknown;
 }
+interface Band {
+  start: number;
+  count: number;
+  canvas: Canvas;
+  offset: number;
+}
 export interface RegionFrame {
+  band?: Band;
   cells: Cell[];
   ratio: number;
   background?: string;
@@ -60,72 +68,89 @@ function reusable(cells: Cell[], ctx: CanvasRenderingContext2D, ratio: number) {
   return true;
 }
 
-// Choose one vertical run only. A second self-copy could read pixels already
-// overwritten by the first. Disjoint slots and exact matches make either
-// direction safe even when source and destination overlap.
-function moveRun(ctx: CanvasRenderingContext2D, ratio: number, old: Cell[], cells: Cell[], dirty: number[]) {
-  const sources = new Map<unknown, Cell>();
-  for (const i of dirty) sources.set(old[i].content, old[i]);
-  let start = 0,
-    best = 0,
-    length = 0,
-    height = 0,
-    bestHeight = 0;
-  let source: Cell | undefined, dest: Cell | undefined;
-  for (let k = 0; k < dirty.length; k++) {
-    const b = cells[dirty[k]],
-      a = sources.get(b.content);
-    if (!a || a.x !== b.x || !matches(a, b)) {
-      source = undefined;
-      continue;
-    }
-    if (
-      !source ||
-      !dest ||
-      source.x !== a.x ||
-      source.w !== a.w ||
-      a.y !== source.y + height ||
-      b.y !== dest.y + height
-    ) {
-      start = k;
-      height = 0;
-      source = a;
-      dest = b;
-    }
-    height += b.h;
-    if (k - start + 1 > length) {
-      best = start;
-      length = k - start + 1;
-      bestHeight = height;
-    }
+type DrawCell = (index: number, replace: boolean, target?: CanvasRenderingContext2D, top?: number) => void;
+
+function contiguous(a: Cell, b: Cell) {
+  return a.x === b.x && a.w === b.w && a.h === b.h && a.y + a.h === b.y;
+}
+
+// Large canvas self-copies can snapshot the entire surface. Hold a circular
+// strip of equally sized, opaque rows instead. After the first move only
+// entering or changed rows need painting. Two blits handle the wrap point.
+function rotateBand(
+  ctx: CanvasRenderingContext2D,
+  previous: RegionFrame,
+  cells: Cell[],
+  dirty: number[],
+  draw: DrawCell,
+  anchor: number,
+  distance: number
+): Band | undefined {
+  const { cells: old, ratio, band } = previous;
+  if (ctx.getContextAttributes?.().alpha !== false) return;
+  let start = anchor,
+    end = anchor;
+  while (start > 0 && contiguous(cells[start - 1], cells[start])) start--;
+  while (end + 1 < old.length && contiguous(cells[end], cells[end + 1])) end++;
+  const first = cells[start],
+    count = end - start + 1;
+  const shift = distance / first.h;
+  if (!Number.isInteger(shift) || Math.abs(shift) >= count) return;
+  for (let i = start; i <= end; i++) {
+    const fill = cells[i].fill;
+    if (!fill || !opaqueHex.test(fill)) return;
   }
-  if (length < 2) return;
-  const to = cells[dirty[best]],
-    from = sources.get(to.content)!;
-  const x = to.x * ratio,
-    y = to.y * ratio,
-    w = to.w * ratio,
-    h = bestHeight * ratio;
-  // Clipping bounds the effect of 'copy' on transparent canvases.
-  saved(ctx, () => {
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    ctx.globalCompositeOperation = 'copy';
-    ctx.drawImage(ctx.canvas, x, from.y * ratio, w, h, x, y, w, h);
-  });
-  dirty.splice(best, length);
+  const reuse = band?.start === start && band.count === count;
+  const canvas = reuse
+    ? band.canvas
+    : backup(ctx, { ...first, h: count * first.h }, ratio, undefined, 2 ** 22);
+  if (!canvas) return;
+  const offset = ((reuse ? band.offset : 0) + shift + count) % count;
+  const row = first.h * ratio;
+  const target = context(canvas, false);
+  for (let i = start; i <= end; i++) {
+    const source = i + shift;
+    if (source < start || source > end || !matches(cells[i], old[source]))
+      draw(i, false, target, ((i - start + offset) % count) * row);
+  }
+  const x = first.x * ratio,
+    y = first.y * ratio,
+    w = first.w * ratio;
+  const h = (count - offset) * row;
+  ctx.drawImage(canvas, 0, offset * row, w, h, x, y, w, h);
+  if (offset) ctx.drawImage(canvas, 0, 0, w, offset * row, x, y + h, w, offset * row);
+  for (let i = dirty.length - 1; i >= 0; i--) if (dirty[i] >= start && dirty[i] <= end) dirty.splice(i, 1);
+  return { start, count, canvas, offset };
+}
+
+function moveRun(
+  ctx: CanvasRenderingContext2D,
+  previous: RegionFrame,
+  cells: Cell[],
+  dirty: number[],
+  draw: DrawCell
+) {
+  const { cells: old, ratio } = previous;
+
+  const move = findMove(old, cells, dirty, (c) => c.content, matches);
+  if (!move) return;
+  const { to, from, best } = move;
+  if (to.w * move.height * ratio * ratio > 2 ** 20 || previous.band) {
+    const band = rotateBand(ctx, previous, cells, dirty, draw, dirty[best], from.y - to.y);
+    if (band) return band;
+  }
+  copyMove(ctx, ratio, dirty, move);
 }
 
 // Use the same canvas backend as the source. Transferring a DOM surface
 // through an OffscreenCanvas can force a readback on the next frame.
-// Only one covered rectangle is retained, up to 8 MiB of RGBA8 pixels.
-function backup(ctx: CanvasRenderingContext2D, top: Cell, ratio: number, last?: Canvas) {
+// Limit scratch memory to 8 MiB per overlay or 16 MiB per strip for RGBA8.
+function backup(ctx: CanvasRenderingContext2D, top: Cell, ratio: number, last?: Canvas, limit = 2 ** 21) {
   const x = top.x * ratio,
     y = top.y * ratio,
     w = top.w * ratio,
     h = top.h * ratio;
-  if (w * h > 2 ** 21 || !reusable([top], ctx, ratio)) return;
+  if (w * h > limit || !reusable([top], ctx, ratio)) return;
   const attrs = ctx.getContextAttributes?.();
   if (attrs?.colorSpace && attrs.colorSpace !== 'srgb') return;
   try {
@@ -174,28 +199,28 @@ export function regions<T extends Region>(
         const b = cells[i];
         return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
       });
-    function draw(i: number, replace: boolean) {
+    function draw(i: number, replace: boolean, target = ctx, top?: number) {
       const { x, y, w, h, fill } = cells[i];
-      saved(ctx, () => {
-        ctx.translate(x * ratio, y * ratio);
-        ctx.scale(ratio, ratio);
-        ctx.beginPath();
-        ctx.rect(0, 0, w, h);
-        ctx.clip();
-        ctx.beginPath();
-        if (!fill && background) ctx.fillStyle = background;
+      saved(target, () => {
+        target.translate(top === undefined ? x * ratio : 0, top ?? y * ratio);
+        target.scale(ratio, ratio);
+        target.beginPath();
+        target.rect(0, 0, w, h);
+        target.clip();
+        target.beginPath();
+        if (!fill && background) target.fillStyle = background;
         if (replace && !(fill && opaqueHex.test(fill))) {
-          ctx.clearRect(0, 0, w, h);
+          target.clearRect(0, 0, w, h);
           if (background) {
-            ctx.fillStyle = background;
-            ctx.fillRect(0, 0, w, h);
+            target.fillStyle = background;
+            target.fillRect(0, 0, w, h);
           }
         }
         if (fill) {
-          ctx.fillStyle = fill;
-          ctx.fillRect(0, 0, w, h);
+          target.fillStyle = fill;
+          target.fillRect(0, 0, w, h);
         }
-        paint(ctx, items[i]);
+        paint(target, items[i]);
       });
     }
     if (partial && old) {
@@ -207,7 +232,7 @@ export function regions<T extends Region>(
       }
       const dirty: number[] = [];
       for (let i = 0; i < old.length; i++) if (!matches(old[i], cells[i])) dirty.push(i);
-      if (dirty.length > 1) moveRun(ctx, ratio, old, cells, dirty);
+      const band = dirty.length > 1 ? moveRun(ctx, previous, cells, dirty, draw) : undefined;
       for (const i of dirty) draw(i, true);
       // Draw additional regions last. Back up the covered pixels of a
       // single overlay only after updating the layers behind it.
@@ -222,7 +247,7 @@ export function regions<T extends Region>(
         }
       }
       for (let i = old.length; i < cells.length; i++) draw(i, false);
-      if (old.length === cells.length) return { cells, ratio, background, underlay };
+      if (old.length === cells.length) return { cells, ratio, background, underlay, band };
     } else {
       reset();
       for (let i = 0; i < cells.length; i++) draw(i, false);

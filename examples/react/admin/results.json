@@ -10,48 +10,48 @@
   "values": {
     "overview": {
       "dom": {
-        "fcp": 44,
-        "start": 37.867,
-        "update": 0.899,
+        "fcp": 48,
+        "start": 40.963,
+        "update": 1.05,
         "gzip": 82.6025390625
       },
       "muser": {
-        "fcp": 28,
-        "start": 22.675,
-        "update": 0.51,
-        "gzip": 23.8955078125
+        "fcp": 36,
+        "start": 31.002,
+        "update": 0.938,
+        "gzip": 26.056640625
       }
     },
     "orders": {
       "dom": {
-        "fcp": 44,
-        "start": 37.001,
-        "update": 1.175,
-        "scroll": 0.875,
+        "fcp": 48,
+        "start": 40.597,
+        "update": 1.333,
+        "scroll": 1.079,
         "gzip": 82.6025390625
       },
       "muser": {
-        "fcp": 28,
-        "start": 21.881,
-        "update": 0.762,
-        "scroll": 0.482,
-        "gzip": 23.8955078125
+        "fcp": 36,
+        "start": 30.666,
+        "update": 1.188,
+        "scroll": 0.837,
+        "gzip": 26.056640625
       }
     },
     "inventory": {
       "dom": {
-        "fcp": 40,
-        "start": 33.582,
-        "update": 1.385,
-        "scroll": 0.899,
+        "fcp": 44,
+        "start": 36.159,
+        "update": 1.5,
+        "scroll": 1.091,
         "gzip": 82.6025390625
       },
       "muser": {
-        "fcp": 24,
-        "start": 17.799,
-        "update": 0.777,
-        "scroll": 0.48,
-        "gzip": 23.8955078125
+        "fcp": 32,
+        "start": 26.059,
+        "update": 1.253,
+        "scroll": 0.796,
+        "gzip": 26.056640625
       }
     }
   }

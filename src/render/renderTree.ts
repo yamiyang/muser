@@ -12,6 +12,7 @@ export function haveOverlay(a: Position, b: Position) {
 
 export interface Placement extends Position {
   child: Element;
+  revision?: number;
   radians: number;
   plain: boolean;
   nested: readonly Placement[];

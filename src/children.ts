@@ -5,16 +5,16 @@ import type { Slot } from './render/view';
 import type { ElementConfig, Offset } from './types';
 
 export class Child<P extends object> {
-  private slots = new Map<string, Slot>();
-  private effects: Slot[] = [];
+  private slots?: Map<string, Slot>;
+  private effects?: Slot[];
   private radians = 0;
   constructor(readonly element: Element<P>, private props: P, private parent: Element) {}
   process(effect: Slot) {
-    this.effects.push(effect);
+    (this.effects ??= []).push(effect);
     return this;
   }
   slot(draw: Slot, name = 'default') {
-    this.slots.set(name, draw);
+    (this.slots ??= new Map()).set(name, draw);
     return this;
   }
   rotate({ angle }: { angle: number }) {
@@ -23,27 +23,48 @@ export class Child<P extends object> {
   }
   paste({ x = 0, y = 0 }: Offset = {}) {
     const { parent, element, radians } = this;
-    const effects = this.effects.splice(0);
+    const effects = this.effects;
+    this.effects = undefined;
     element.view.render(this.props, this.slots);
-    const ctx = parent.view.ctx;
     const scale = parent.PR;
-    saved(ctx, () => {
-      ctx.translate(x * scale, y * scale);
-      if (radians) ctx.rotate(radians);
-      const { width, height } = element.config;
-      if (width && height) ctx.drawImage(element.view.canvas, 0, 0, width * scale, height * scale);
-      effects.forEach((draw) => draw(parent));
-    });
-    parent.view.place({
+    const { width, height } = element.config;
+    const placement = {
       child: element,
+      revision: element.view.revision,
       w: element.config.width,
       h: element.config.height,
       x,
       y,
       radians,
-      plain: !effects.length && !this.slots.size,
+      plain: !effects && !this.slots?.size,
       nested: element.view.placements,
-    });
+    };
+    if (parent.view.deferCopy(placement)) {
+      parent.view.place(placement);
+      return this;
+    }
+    const ctx = parent.view.ctx;
+    if (!radians && !effects) {
+      if (width && height) {
+        const source = element.view.canvas,
+          w = width * scale,
+          h = height * scale;
+        if (source.width === w && source.height === h) ctx.drawImage(source, x * scale, y * scale);
+        else ctx.drawImage(source, x * scale, y * scale, w, h);
+      }
+    } else
+      saved(ctx, () => {
+        ctx.translate(x * scale, y * scale);
+        if (radians) ctx.rotate(radians);
+        if (width && height) ctx.drawImage(element.view.canvas, 0, 0, width * scale, height * scale);
+        if (effects) {
+          for (const draw of effects) draw(parent);
+          placement.nested = element.view.placements;
+          placement.w = element.config.width;
+          placement.h = element.config.height;
+        }
+      });
+    parent.view.place(placement);
     return this;
   }
 }

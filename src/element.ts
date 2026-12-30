@@ -4,7 +4,6 @@ import { Factory, factory } from './children';
 import { connect, Events, Listener } from './events';
 import { View } from './render/view';
 import { Motion } from './render/frames';
-import { allocate } from './surface';
 import { Canvas, ElementConfig, isDOM, Painter, Values } from './types';
 
 export abstract class Element<P extends object = object> {
@@ -38,10 +37,13 @@ export abstract class Element<P extends object = object> {
   readonly brush: Brush;
   disposed = false;
   private disconnect?: () => void;
-  private motion = new Motion(
-    () => this.state,
-    (patch) => this.setState(patch)
-  );
+  private animation?: Motion;
+  private get motion() {
+    return (this.animation ??= new Motion(
+      () => this.state,
+      (patch) => this.setState(patch)
+    ));
+  }
 
   constructor(config: ElementConfig = {}) {
     const { canvas } = config;
@@ -57,7 +59,10 @@ export abstract class Element<P extends object = object> {
       pixelRatio: scale,
     };
     this.brush = createBrush(this);
-    if (typeof canvas !== 'string') this.attach(provided ?? allocate());
+    if (typeof canvas !== 'string') {
+      this.view.attach(provided);
+      this.disconnect = connect(this);
+    }
   }
 
   abstract render(element: this): Painter | Painter[] | RegionPainter;
@@ -120,7 +125,7 @@ export abstract class Element<P extends object = object> {
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
-    this.motion.stop();
+    this.animation?.stop();
     this.disconnect?.();
     this.events.clear();
     this.view.dispose();

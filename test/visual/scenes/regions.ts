@@ -6,11 +6,13 @@ interface Stripe extends Region {
 
 class List extends Element<{ items: Stripe[] }> {
   paints = 0;
+  targets = new Set<HTMLCanvasElement>();
   render() {
     return regions(
       () => this.props.items,
       (ctx, { id, w, h }) => {
         this.paints++;
+        this.targets.add(ctx.canvas);
         ctx.fillStyle = id % 2 ? '#206968b0' : '#e87838b0';
         // Paint across the left edge to check clipping. The transparent
         // remainder must replace, rather than blend with, the row below.
@@ -72,4 +74,59 @@ export default function draw(canvas: HTMLCanvasElement) {
   for (const root of [list, full]) root.resize(128, 100);
   compare('resize surface');
   frame('scroll after resize', rows([3, 9, 5, 6, 7, 8], 76), 1);
+  largeRows();
+}
+
+function largeRows() {
+  // Keep the reference image small. These two detached surfaces exercise
+  // scrolling more than a megapixel in one overlapping run at DPR 2.
+  const config = { width: 1124, height: 580, pixelRatio: 2, alpha: false };
+  const list = new List({ ...config, canvas: document.createElement('canvas') });
+  const full = new List({ ...config, canvas: document.createElement('canvas'), cache: false });
+  const marker = { id: 61, x: 704, y: 40, w: 392, h: 470, fill: '#efc072' };
+  function scroll(offset: number, edited = false, covered = false) {
+    const items = Array.from({ length: 10 }, (_, i) => {
+      const n = offset + i;
+      const id = edited && n === 6 ? 73 : n;
+      const fill = id % 2 ? '#d6eae2' : '#e4eaf8';
+      return { id, x: 12, y: 10 + i * 56, w: 1100, h: 56, fill };
+    });
+    if (covered) items.push(marker);
+    for (const root of [list, full]) root.init({ items });
+  }
+  function pixels(root: List) {
+    const c = root.context;
+    return new Uint32Array(c.getImageData(0, 0, c.canvas.width, c.canvas.height).data.buffer);
+  }
+  function compare(step: string) {
+    const a = pixels(list),
+      b = pixels(full);
+    for (let i = 0; i < a.length; i++)
+      if (a[i] !== b[i]) throw Error('Large ' + step + ' differs from a full repaint at pixel ' + i);
+  }
+
+  scroll(0);
+  list.targets.clear();
+  list.paints = 0;
+  scroll(1);
+  scroll(3);
+  if (list.paints !== 3 || list.targets.size !== 1 || list.targets.has(list.canvas as HTMLCanvasElement))
+    throw Error('Large shifts should draw three incoming rows on one reusable strip');
+  compare('forward shift');
+  scroll(2);
+  compare('reverse shift');
+  scroll(2, true);
+  compare('single edit');
+  scroll(3, true);
+  scroll(4, true, true);
+  compare('overlay');
+  scroll(5, true);
+  scroll(3, true);
+  compare('scroll after uncovering');
+  for (let i = 4; i <= 15; i++) scroll(i);
+  compare('circular strip wrap');
+  for (let i = 14; i >= 1; i--) scroll(i);
+  compare('reverse wrap');
+  list.destroy();
+  full.destroy();
 }

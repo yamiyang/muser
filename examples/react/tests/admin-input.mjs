@@ -31,6 +31,7 @@ test('Saved Muser builds run through the paired scroll harness', { skip: !!remot
   const { stdout } = await promisify(execFile)(process.execPath, [
     'bench/admin.mjs',
     '--baseline=dist',
+    '--dpr=2',
     '--page=orders',
     '--rounds=2',
     '--steps=1',
@@ -204,9 +205,10 @@ test('Scrolling one line retains visible DOM labels and repaints only the incomi
     else {
       assert.deepEqual(proof.changed, [proof.last.at(-1)[0]]);
       assert.equal(proof.fullClears, 0);
-      assert.equal(proof.copies.length, 1);
-      assert.ok(proof.copies[0].self);
-      const [sx, sy, sw, sh, dx, dy, dw, dh] = proof.copies[0].coords;
+      const moves = proof.copies.filter((copy) => copy.self);
+      assert.equal(moves.length, 1);
+      assert.equal(proof.copies.length, 4);
+      const [sx, sy, sw, sh, dx, dy, dw, dh] = moves[0].coords;
       assert.deepEqual([sx, sw, sh], [dx, dw, dh]);
       assert.ok(sy > dy);
       assert.equal(sh, (sy - dy) * (proof.first.length - 1));
