@@ -468,7 +468,9 @@ test('touch navigation and responsive form on a narrow screen', async (t) => {
   await p.touchscreen.tap(340, 31);
   await painted(p, '组件库');
   await p.touchscreen.tap(48, 190);
-  await painted(p, '输入框');
+  // The homepage can already have painted the input just below the viewport.
+  await p.waitForURL(/#\/components$/);
+  await painted(p, '搜索组件名称…');
   await p.touchscreen.tap(121, 476);
   await p.keyboard.insertText('小屏');
   await painted(p, '小屏');
@@ -977,7 +979,7 @@ test('Editing keeps the border still and highlights only the selected text', asy
 
 const menuPixels = (p) =>
   p
-    .locator('canvas')
+    .locator('canvas:not(#navigation)')
     .nth(1)
     .evaluate((c) => {
       const ctx = c.getContext('2d');
@@ -1052,13 +1054,13 @@ test('Select opens upward in a narrow viewport and reverses a close without dupl
   const closing = await menuPixels(p);
   assert.ok(closing.first > 30 && closing.last >= 189);
   await tap();
-  assert.equal(await p.locator('canvas').count(), 2);
+  assert.equal(await p.locator('canvas:not(#navigation)').count(), 2);
   assert.deepEqual(await menuPixels(p), closing);
   await advance(200);
   assert.ok((await menuPixels(p)).first < 3);
   await p.keyboard.press('Escape');
   await advance(160);
-  assert.equal(await p.locator('canvas').count(), 1);
+  assert.equal(await p.locator('canvas:not(#navigation)').count(), 1);
 });
 test('Slider stays straight and shows pointer and keyboard changes without lag', async (t) => {
   const p = await open(t, 'components', 1360, 900, false, true);
@@ -1348,4 +1350,83 @@ test('Mobile table resamples retained children when only the pixel ratio changes
   const y = await p.evaluate(() => window.rows.y / devicePixelRatio);
   await p.touchscreen.tap(70, y + 20);
   await painted(p, '商品编号 11 · 机械键盘');
+});
+
+test('Fractional mobile DPR preserves one-to-one copies of worker and control pixels', async (t) => {
+  const p = await browser.newPage({
+    viewport: { width: 412, height: 839 }, locale: 'zh-CN', deviceScaleFactor: 2.625,
+    isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  });
+  t.after(() => p.close());
+  await p.addInitScript(() => {
+    const ctx = CanvasRenderingContext2D.prototype, draw = ctx.drawImage;
+    window.copies = [];
+    ctx.drawImage = function (src, x, y, ...args) {
+      if (this.canvas.id === 'site' && (src instanceof ImageBitmap || src instanceof OffscreenCanvas)) {
+        const { a, d, e, f } = this.getTransform();
+        const [w = src.width, h = src.height] = args;
+        window.copies.push({
+          worker: src instanceof ImageBitmap,
+          error: Math.max(Math.abs(x * a + e - Math.round(x * a + e)), Math.abs(y * d + f - Math.round(y * d + f)),
+            Math.abs(w * a - src.width), Math.abs(h * d - src.height)),
+        });
+      }
+      return draw.call(this, src, x, y, ...args);
+    };
+  });
+  await p.goto(url + '?lang=zh#/home');
+  await p.waitForFunction(() => window.copies.some((c) => c.worker));
+  await route(p, 'components');
+  const copies = await p.evaluate(() => window.copies);
+  assert.ok(copies.some((c) => !c.worker));
+  assert.ok(copies.every((c) => c.error < 0.001), JSON.stringify(copies));
+});
+
+test('Phone gestures scroll prepainted pixels and keep the header and content hit targets aligned', async (t) => {
+  const p = await open(t, 'components', 390, 844, true);
+  const session = await p.context().newCDPSession(p);
+  await p.waitForSelector('#navigation');
+  const limit = await p.evaluate(() => {
+    const proto = CanvasRenderingContext2D.prototype, clear = proto.clearRect;
+    window.clears = 0;
+    proto.clearRect = function (...args) {
+      if (this.canvas.id === 'site') {
+        window.clears++;
+        // Keep only the current slice's label positions for the tap below.
+        window.labels.clear();
+      }
+      return clear.apply(this, args);
+    };
+    return document.documentElement.scrollHeight - innerHeight;
+  });
+  await session.send('Input.synthesizeScrollGesture', {
+    x: 10, y: 715, yDistance: -320, speed: 800, gestureSourceType: 'touch', preventFling: true,
+  });
+  await settle(p);
+  assert.ok(await p.evaluate(() => scrollY > 200));
+  assert.equal(await p.evaluate(() => window.clears), 0);
+  for (const y of [limit, 1250, 820, 1100]) {
+    await p.evaluate((y) => scrollTo(0, y), y);
+    await settle(p);
+    const [top, bottom, bar, actual] = await p.evaluate(() => {
+      const rect = document.querySelector('#site').getBoundingClientRect();
+      return [rect.top, rect.bottom, document.querySelector('#navigation').getBoundingClientRect().top, scrollY];
+    });
+    assert.ok(top <= 0 && bottom >= 844);
+    assert.equal(bar, 0);
+    assert.equal(actual, y);
+  }
+  const link = await p.evaluate((keys) => {
+    const y = document.querySelector('#site').getBoundingClientRect().top;
+    for (const [key, label] of keys) {
+      const pos = window.labels.get(label);
+      if (pos && pos[1] + y > 120 && pos[1] + y < 760) return [key, pos[0], pos[1] + y];
+    }
+  }, demos.map(({ key, label }) => [key, label]));
+  assert.ok(link);
+  await p.touchscreen.tap(link[1], link[2]);
+  await p.waitForURL((u) => u.hash === '#/components/' + link[0]);
+  await settle(p);
+  await p.touchscreen.tap(354, 32);
+  await painted(p, 'GitHub ↗');
 });

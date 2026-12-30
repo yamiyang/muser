@@ -3,6 +3,7 @@ import { drawRuns } from 'muser-text';
 import { typography } from './typography';
 import { ParticleField } from './particles';
 import { RemoteLayer } from './remote';
+import { ScrollWindow } from './scroll';
 import { Tutorial, guideText } from './tutorial';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
@@ -54,6 +55,7 @@ let angle = 0.18,
   playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let dragging = false,
   dragStart = 0,
+  dragTop = 0,
   angleStart = 0;
 const values = new Map(demos.map((d) => [d.key, d.initial]));
 let version = 0,
@@ -97,19 +99,47 @@ function finishOpening() {
   introLayer.clear();
   request();
 }
-const request = () => {
-  if (!frame)
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const width = W(),
-        height = innerHeight,
-        ratio = devicePixelRatio || 1;
-      // resize() synchronously repaints the tree, including inherited layers.
-      if (site.config.width !== width || site.config.height !== height || site.PR !== ratio)
-        site.resize(width, height, ratio);
-      else site.init({ version: ++version });
-    });
-};
+const strip = new ScrollWindow(canvas);
+const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+let pageLength = 0;
+let navigation: Action[] = [];
+let dirty = false;
+function paintViewport() {
+  const width = W(),
+    ratio = devicePixelRatio || 1,
+    height = strip.height;
+  // resize() synchronously repaints the tree, including inherited layers.
+  if (site.config.width !== width || site.config.height !== height || site.PR !== ratio)
+    site.resize(width, height, ratio);
+  else site.init({ version: ++version });
+}
+function schedule() {
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    const update = dirty;
+    dirty = false;
+    // The lab samples a single viewport. The inventory and editor also need
+    // viewport coordinates, as do transient overlays and keyboard focus.
+    if (
+      touchScreen &&
+      W() < 920 &&
+      route !== 'examples' &&
+      !lab.mode &&
+      !mobileMenu &&
+      !notice &&
+      focus < 0 &&
+      !(document.activeElement instanceof HTMLTextAreaElement)
+    ) {
+      if (strip.follow(W(), devicePixelRatio || 1, pageLength) && !update) return;
+    } else strip.reset();
+    paintViewport();
+  });
+}
+function request() {
+  dirty = true;
+  schedule();
+}
 const sculptureLayer = new RemoteLayer('sculpture', canvas, request);
 const introLayer = new RemoteLayer('entrance', canvas, request);
 const lab = new CanvasLab(canvas, request, () => {
@@ -128,6 +158,8 @@ const go = (path: string) => {
 let reactPreview: ReactPreview | undefined;
 let tutorial: Tutorial | undefined;
 function readRoute() {
+  strip.reset();
+  pageLength = 0;
   sculptureLayer.clear();
   localPreview = false;
   reactPreview?.destroy();
@@ -195,10 +227,12 @@ function draw<T extends object>(
   w: number,
   h: number
 ) {
+  const left = Math.round(x),
+    top = Math.round(y);
   if (lab.mode)
     lab.regions.push({
-      x: Math.round(x),
-      y: Math.round(y),
+      x: left,
+      y: top,
       w,
       h,
       label: key.startsWith('demo-') ? key.slice(5) : key,
@@ -206,9 +240,19 @@ function draw<T extends object>(
   const ctx = site.context;
   const child = useElement(component, { width: w, height: h, key, alpha: true });
   ctx.save();
-  ctx.resetTransform();
   try {
-    return child(props).paste({ x: Math.round(x), y: Math.round(y) }).element;
+    const pr = site.PR;
+    if (Number.isInteger(pr) || !w || !h) ctx.resetTransform();
+    else {
+      // Keep logical bounds for input. Only the copy is snapped to match the
+      // rounded backing dimensions, so scrolling never resamples the layer.
+      const px = left * pr,
+        py = top * pr,
+        sx = Math.round(w * pr) / (w * pr),
+        sy = Math.round(h * pr) / (h * pr);
+      ctx.setTransform(sx, 0, 0, sy, Math.round(px) - px * sx, Math.round(py) - py * sy);
+    }
+    return child(props).paste({ x: left, y: top }).element;
   } finally {
     ctx.restore();
   }
@@ -281,7 +325,7 @@ let localPreview = false;
 let artBounds = { x: 0, y: 0, w: 0, h: 0 };
 function scene(g: Pen, x: number, y: number, w: number, h: number) {
   artBounds = { x, y, w, h: h - 43 };
-  if (y + h < 0 || y > innerHeight) return;
+  if (y + h < 0 || y > strip.height) return;
   const landing = opening && started !== undefined ? Entrance.landing(performance.now() - started) : 0;
   const props = { angle, form, dark: !!mode, density, hue, fan, landing };
   const renderer = localPreview ? 'local' : sculptureLayer.paint(g.c, x, y, w, h - 43, site.PR, props);
@@ -456,7 +500,7 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
 function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = false) {
   const { p } = g;
   const h = expanded ? 226 : 177;
-  if (y + h < 0 || y > innerHeight + 40) return;
+  if (y + h < 0 || y > strip.height + 40) return;
   g.box(x, y, w, h, 15, p.surface, p.line);
   const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () =>
     go('components/' + d.key)
@@ -517,7 +561,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const next = top + 195 * (mobile ? 6 : 2) + 30;
   const height = mobile ? 190 : 148;
   function preview(top: number, icon: string, title: string, sub: string, label: string, run: () => void) {
-    if (top + height < 0 || top > innerHeight) return;
+    if (top + height < 0 || top > strip.height) return;
     g.box(x, top, w, height, 16, p.soft);
     g.icon(icon, x + 36, top + 40, p.accent, 24);
     g.text(title, x + 60, top + 40, mobile ? 17 : 21, p.ink, 630, 'left', sans, w - (mobile ? 78 : 260));
@@ -1621,13 +1665,14 @@ class Website extends Node<{ version: number }> {
         x = Math.round((w - tw) / 2),
         bar = mobile ? 65 : 78;
       const p = palettes[mode],
-        g = new Pen(c, p, mouse);
+        g = new Pen(c, p, strip.header ? { x: mouse.x, y: strip.localY(mouse.y) } : mouse);
       lab.regions = [];
       if (lab.mode === 'bounds') g.record = (region) => lab.regions.push(region);
       c.scale(this.PR, this.PR);
       c.fillStyle = p.bg;
       c.fillRect(0, 0, w, h);
-      const y = bar - scrollY;
+      const top = strip.top;
+      const y = bar - top;
       artBounds = { x: 0, y: 0, w: 0, h: 0 };
       const pageFn =
         route === 'components'
@@ -1638,9 +1683,13 @@ class Website extends Node<{ version: number }> {
           ? examples
           : home;
       const footer = route === 'examples' && sample === 1 ? 0 : 85;
-      const end = Math.max(h - footer - scrollY, pageFn(g, x, y, tw, mobile)),
-        len = Math.ceil(end + scrollY + footer);
-      if (document.body.style.height !== len + 'px') document.body.style.height = len + 'px';
+      const end = Math.max(innerHeight - footer - top, pageFn(g, x, y, tw, mobile)),
+        len = Math.ceil(end + top + footer);
+      if (len !== pageLength) {
+        pageLength = len;
+        document.body.style.height = len + 'px';
+        if (touchScreen && mobile && route !== 'examples') schedule();
+      }
       if (pageBackground !== p.bg) document.body.style.background = pageBackground = p.bg;
       if (footer) {
         g.line(x, end, x + tw, end);
@@ -1661,13 +1710,21 @@ class Website extends Node<{ version: number }> {
       g.actions = g.actions.filter((a) => a.y >= bar - 1 && a.y < h);
       if (mobileMenu) g.actions = [];
       if (lab.mode) lab.regions = lab.regions.filter((r) => r.y + r.h > bar);
-      navigate(g, x, bar / 2, tw, mobile);
+      const header = strip.header?.getContext('2d');
+      if (header) {
+        header.setTransform(this.PR, 0, 0, this.PR, 0, 0);
+        const nav = new Pen(header, p, mouse);
+        navigate(nav, x, bar / 2, tw, mobile);
+        navigation = nav.actions;
+      } else navigate(g, x, bar / 2, tw, mobile);
       if (notice) {
         const ww = Math.min(w - 18, g.width(notice, 14) + 44);
         g.box((w - ww) / 2, h - 79, ww, 46, 12, p.ink);
         g.text(notice, w / 2, h - 56, 14, p.bg, 520, 'center', sans, ww - 20);
       }
       if (opening) {
+        // The opening wave covers the visible screen, never the extra scroll area.
+        const viewport = innerHeight;
         const now = performance.now();
         started ??= now;
         const time = now - started;
@@ -1678,17 +1735,17 @@ class Website extends Node<{ version: number }> {
             0,
             0,
             w,
-            h,
+            viewport,
             this.PR,
             { kind: 'entrance', time, bg: p.bg },
-            () => ({ pixels: ParticleField.sample(canvas, w, h), bar })
+            () => ({ pixels: ParticleField.sample(canvas, w, viewport), bar })
           );
           if (renderer === 'local') {
-            entrance ??= new Entrance(ParticleField.sample(canvas, w, h), w, h, bar);
+            entrance ??= new Entrance(ParticleField.sample(canvas, w, viewport), w, viewport, bar);
             entrance.paint(c, p.bg, time);
           } else if (renderer === 'loading') {
             // Keep the header live and the initial wave visible during worker startup.
-            new Entrance(undefined, w, h, bar).paint(c, p.bg, time);
+            new Entrance(undefined, w, viewport, bar).paint(c, p.bg, time);
           }
           request();
         }
@@ -1711,6 +1768,7 @@ canvas.addEventListener(
     if (insideArt(t.clientX, t.clientY)) {
       dragging = true;
       dragStart = t.clientX;
+      dragTop = t.clientY;
       angleStart = angle;
     }
   },
@@ -1720,7 +1778,10 @@ canvas.addEventListener(
   'touchmove',
   (e) => {
     if (dragging) {
-      angle = angleStart + (e.touches[0].clientX - dragStart) / 70;
+      const dx = e.touches[0].clientX - dragStart;
+      const dy = e.touches[0].clientY - dragTop;
+      if (Math.abs(dy) > Math.abs(dx) || !dx) return;
+      angle = angleStart + dx / 70;
       request();
     }
   },
@@ -1738,11 +1799,22 @@ const site = new Website({
   passiveWheel: true,
 });
 const app = new Muser([site]);
+window.addEventListener(
+  'keydown',
+  () => {
+    if (strip.reset()) paintViewport();
+  },
+  true
+);
 function hit(x: number, y: number) {
-  return [...actions].reverse().find((a) => x >= a.x && y >= a.y && x < a.x + a.w && y < a.y + a.h);
+  const fixed = strip.header && header(y);
+  const targets = fixed ? navigation : actions;
+  if (!fixed) y = strip.localY(y);
+  return [...targets].reverse().find((a) => x >= a.x && y >= a.y && x < a.x + a.w && y < a.y + a.h);
 }
 function insideArt(x: number, y: number) {
   const b = artBounds;
+  y = strip.localY(y);
   return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
 }
 function header(y: number) {
@@ -1802,7 +1874,7 @@ canvas.addEventListener(
         mobileMenu = false;
         request();
       }
-      a?.run(e.clientX, e.clientY);
+      a?.run(e.clientX, header(e.clientY) ? e.clientY : strip.localY(e.clientY));
     }
   },
   true
@@ -1844,11 +1916,12 @@ window.addEventListener(
   () => {
     lastScroll = performance.now();
     focus = -1;
-    request();
+    dragging = false;
+    schedule();
   },
   { passive: true }
 );
-window.addEventListener('resize', request);
+window.addEventListener('resize', schedule);
 // A monitor change or browser zoom can change DPR without changing CSS size.
 function watchResolution() {
   matchMedia('(resolution: ' + (devicePixelRatio || 1) + 'dppx)').addEventListener(
@@ -1907,8 +1980,8 @@ function loop(now: number) {
       playing &&
       !dragging &&
       artBounds.h &&
-      artBounds.y + artBounds.h > 0 &&
-      artBounds.y < innerHeight
+      artBounds.y + artBounds.h > strip.localY(0) &&
+      artBounds.y < strip.localY(innerHeight)
     ) {
       angle += Math.min(65, now - last) * 0.00033;
       if (!sculptureLayer.advance({ angle, fan })) request();

@@ -147,7 +147,17 @@ export class RemoteLayer {
       if (!this.bridge) this.start({ width: w, height: h, pr, ...sample?.() });
       this.submit(props);
       if (!this.bitmap) return 'loading';
-      ctx.drawImage(this.bitmap, Math.round(x), Math.round(y), w, h);
+      const left = Math.round(x),
+        top = Math.round(y);
+      if (Number.isInteger(pr)) ctx.drawImage(this.bitmap, left, top, w, h);
+      else
+        ctx.drawImage(
+          this.bitmap,
+          Math.round(left * pr) / pr,
+          Math.round(top * pr) / pr,
+          this.bitmap.width / pr,
+          this.bitmap.height / pr
+        );
       return 'worker';
     } catch {
       this.fail();

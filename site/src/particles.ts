@@ -22,7 +22,17 @@ export class ParticleField {
     sample.height = ny;
     const c = sample.getContext('2d', { willReadFrequently: true })!;
     c.imageSmoothingQuality = 'high';
-    c.drawImage(source, 0, 0, nx, ny);
+    c.drawImage(
+      source,
+      0,
+      0,
+      source.width,
+      Math.min(source.height, Math.round(height * devicePixelRatio)),
+      0,
+      0,
+      nx,
+      ny
+    );
     return c.getImageData(0, 0, nx, ny);
   }
 
