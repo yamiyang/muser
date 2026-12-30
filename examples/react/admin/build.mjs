@@ -15,6 +15,7 @@ for (const mode of ['dom', 'muser', 'index']) {
     metafile: true,
     jsx: 'automatic',
     target: 'es2020',
+    supported: { 'class-field': true },
     define: { 'process.env.NODE_ENV': '"production"' },
     format: 'iife',
   });

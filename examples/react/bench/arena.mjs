@@ -56,6 +56,7 @@ const result = await build({
   format: 'iife',
   globalName: 'native',
   target: 'es2020',
+  supported: { 'class-field': true },
   define: { 'process.env.NODE_ENV': '"production"' },
 });
 const next = result.outputFiles[0].text;

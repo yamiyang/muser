@@ -40,6 +40,7 @@ async function compile(file, globalName) {
     globalName,
     jsx: 'automatic',
     target: 'es2020',
+    supported: { 'class-field': true },
     define: { 'process.env.NODE_ENV': '"production"' },
   });
   const inputs = Object.keys(built.metafile.inputs);

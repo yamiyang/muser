@@ -10,6 +10,7 @@ const worker = await build({
   write: false,
   minify: true,
   target: 'es2020',
+  supported: { 'class-field': true },
 });
 // Compile the same opted-in JSX as Vite. Delay React initialization until the guide opens.
 const demo = await build({
@@ -19,6 +20,7 @@ const demo = await build({
   minify: true,
   write: false,
   target: 'es2020',
+  supported: { 'class-field': true },
   format: 'iife',
   globalName: 'ReactDemo',
   alias: {
@@ -51,6 +53,7 @@ const app = await build({
   write: false,
   minify: true,
   target: 'es2020',
+  supported: { 'class-field': true },
 });
 const html = await readFile('src/shell.html', 'utf8');
 await writeFile(
