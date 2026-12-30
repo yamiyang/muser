@@ -93,16 +93,7 @@ export class Entrance {
       for (let i = 0; i <= 10; i++) {
         const u = i / 10;
         const alpha = fade * (portrait ? 1 : ease(unit((u - front) * 3)));
-        ink.addColorStop(
-          u,
-          'rgba(' +
-            Math.round(171 + 20 * Math.sin(u * 9 - time * 7)) +
-            ',' +
-            Math.round(186 - 18 * Math.sin(u * 9 - time * 7)) +
-            ',255,' +
-            alpha +
-            ')'
-        );
+        ink.addColorStop(u, 'rgba(22,63,255,' + alpha + ')');
       }
       c.lineWidth = portrait ? 0.68 : 0.9;
       c.strokeStyle = ink;
@@ -119,7 +110,7 @@ export class Entrance {
       c.globalAlpha = 1;
     }
     const drift = scale * 0.065;
-    const ember = '#bfa8ff';
+    const ember = '#163fff';
     for (const ink of this.batches) {
       // Group in-flight dots by tint to avoid changing fill state for each pixel.
       for (const landed of [false, true]) {

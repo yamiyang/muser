@@ -266,7 +266,7 @@ export class Tutorial {
       "block({ color: '" + color + "' })",
       '  .paste({ x: ' + (bx + 10) + ', y: ' + (by + 10) + ' });',
     ];
-    const accent = '#ff9c6b';
+    const accent = '#a1b7ff';
     const stacked = !minHeight;
     const description = stacked ? (inner < 315 ? 147 : inner < 420 ? 123 : 95) : 0;
     const height = stacked ? description + 245 : Math.max(minHeight, inner < 400 ? 385 : 365);

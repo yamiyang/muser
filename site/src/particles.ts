@@ -40,7 +40,7 @@ export class ParticleField {
     const step = spacing(width, height);
     const { width: nx, height: ny, data } = pixels;
     const inks = new Map<number, Ink>();
-    const bg = dark ? [9, 11, 24] : [246, 247, 252];
+    const bg = dark ? [16, 16, 16] : [245, 245, 242];
     for (let y = 0; y < ny; y++)
       for (let x = 0; x < nx; x++) {
         const k = (y * nx + x) * 4;

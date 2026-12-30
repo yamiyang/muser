@@ -4,11 +4,11 @@
 
 Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
 
-## Interfaces with depth.
+## From Canvas to 3D
 
-[Open the homepage](https://yamiyang.github.io/muser/?lang=en) and tap the phone's sky or slide along its hourly forecast. Try Iceland at 22:00 to see the aurora inside and outside the phone. Weather data is illustrative. Drag to rotate the device, then choose Detach and keep using the app.
+[Open the homepage](https://yamiyang.github.io/muser/?lang=en) and tap the phone's sky or slide along its hourly forecast. Choose Iceland at 22:00 to see the weather app and the poster behind it switch to night. Weather data is illustrative. Drag to rotate the device, then choose Detach and keep using the app.
 
-The [phone](../packages/muser-three/example/phone.js) binds a [weather component](../packages/muser-three/example/phone-app.js) to a mesh with `ThreeStage.panel`. The [input layer](src/phone.ts) uses `pickPanel` to map a hit on the visible surface back to the 2D component. Detaching moves the same mesh. Rotating the device reuses the texture. A change of place or time updates both the forecast and the [panorama](src/panorama.ts).
+The [phone](../packages/muser-three/example/phone.js) binds a [weather component](../packages/muser-three/example/phone-app.js) to a mesh with `ThreeStage.panel`. The [input layer](src/phone.ts) uses `pickPanel` to map a hit on the visible surface back to the 2D component. Detaching moves the same mesh. Rotating the device reuses the texture. A change of place or time updates both the forecast and the [poster](src/panorama.ts).
 
 Without WebGL 2, the same Canvas app accepts place and time changes in 2D. [Browser tests](verify-phone.mjs) cover touch and mouse input, rear occlusion, detaching and reattaching the screen, scenery updates and the 2D fallback.
 
@@ -22,7 +22,7 @@ The interactive mixer runs the [same React component](../examples/react/Track.ts
 
 ## First paint
 
-On a direct visit to the home page, the [opening sequence](src/entrance.ts) samples the positions of text, controls and graphics from the first frame. A blue and violet ribbon resolves into those pixels in 1.68 seconds. Navigation stays available. A tap, scroll or keystroke ends the sequence. In-page navigation does not replay it.
+On a direct visit to the home page, the [opening sequence](src/entrance.ts) samples the positions of text, controls and graphics from the first frame. A cobalt blue ribbon resolves into those pixels in 1.68 seconds. Navigation stays available. A tap, scroll or keystroke ends the sequence. In-page navigation does not replay it.
 
 After the entrance, the heading stays still. Move the pointer across the stack to tilt its layers. Reduced motion skips the entrance and tilt. Direct links to Canvas Lab also skip the entrance.
 

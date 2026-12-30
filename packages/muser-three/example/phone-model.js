@@ -354,7 +354,7 @@ function brand(surface) {
       [0.128, 0.204],
       [-0.008, 0.204],
     ])
-      surface.point(rear, x + dx, dy, 0.407, 0, 0, 1, 0x704fe4, 0, 0);
+      surface.point(rear, x + dx, dy, 0.407, 0, 0, 1, 0x163fff, 0, 0);
     surface.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
 }

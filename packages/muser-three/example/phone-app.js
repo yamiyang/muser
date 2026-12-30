@@ -29,142 +29,140 @@ const weather = {
   mist: ['薄雾', 'Light mist'],
   cloud: ['多云', 'Cloudy'],
 };
-const sans = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC", sans-serif';
-const white = '#ffffff';
-const gold = '#ffdb77';
+const sans = '"Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif';
+const black = '#101010';
+const blue = '#163fff';
+const paper = '#ffffff';
 const full = Math.PI * 2;
 
-function label(c, value, x, y, size, weight, color = white) {
+function label(c, value, x, y, size, weight, color = black, align = 'center') {
   c.font = weight + ' ' + size + 'px ' + sans;
-  c.textAlign = 'center';
+  c.textAlign = align;
   c.textBaseline = 'middle';
   c.fillStyle = color;
   c.fillText(value, x, y);
 }
 
-function panel(c, x, y, w, h, radius, fill, border) {
-  c.beginPath();
-  c.roundRect(x, y, w, h, radius);
-  c.fillStyle = fill;
-  c.fill();
-  if (border) {
-    c.lineWidth = 1;
-    c.strokeStyle = border;
-    c.stroke();
-  }
-}
-
-function stroke(c, x, y, u, v, color, width) {
-  c.beginPath();
-  c.moveTo(x, y);
-  c.lineTo(u, v);
-  c.lineWidth = width;
-  c.lineCap = 'round';
-  c.strokeStyle = color;
-  c.stroke();
+function rule(c, x, y, width, height, color = black) {
+  c.fillStyle = color;
+  c.fillRect(x, y, width, height);
 }
 
 function statusBar(c) {
-  label(c, '9:41', 61, 29, 17, 650);
-  for (let i = 0; i < 4; i++) panel(c, 276 + 4.6 * i, 31 - i * 2.6, 3.3, 4 + i * 2.6, 1, white);
-  c.strokeStyle = white;
+  label(c, '9:41', 61, 29, 17, 700);
+  for (let i = 0; i < 4; i++) rule(c, 276 + 4.6 * i, 31 - i * 2.6, 3.3, 4 + i * 2.6);
+  c.strokeStyle = black;
   c.lineWidth = 2.4;
   for (const radius of [3, 7, 11]) {
     c.beginPath();
     c.arc(310, 35, radius, -Math.PI * 0.75, -Math.PI * 0.25);
     c.stroke();
   }
-  panel(c, 325, 23, 24, 12, 3.5, 'transparent', '#ffffffb0');
-  panel(c, 327, 25, 20, 8, 2, white);
-  panel(c, 350.5, 27, 1.8, 4, 1, '#ffffffb0');
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.roundRect(325, 23, 24, 12, 3);
+  c.stroke();
+  rule(c, 327, 25, 20, 8);
+  rule(c, 350.5, 27, 1.8, 4);
 }
 
-function headline(c, place, time, en, ratio) {
+// Use the visible glyph bounds to align every temperature with the place name.
+function temperature(c, degrees) {
   c.save();
-  c.shadowColor = 'rgba(13,22,48,.24)';
-  c.shadowBlur = 12 * ratio;
-  c.shadowOffsetY = 2 * ratio;
-  label(c, place.name[+en], 195, 91, en ? 27 : 29, 550);
-  // Keep the digits optically centred even for a single-digit temperature.
-  const value = String(place.degrees[time]);
-  c.save();
-  c.letterSpacing = '-4px';
-  label(c, value, 187, 172, 119, 250);
-  const edge = 187 + c.measureText(value).width / 2;
+  c.font = '700 166px ' + sans;
+  c.letterSpacing = '-12px';
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+  const value = String(degrees);
+  const metrics = c.measureText(value);
+  const x = 24 + metrics.actualBoundingBoxLeft;
+  c.fillStyle = black;
+  c.fillText(value, x, 172);
   c.beginPath();
-  c.arc(edge + 17, 139, 10.5, 0, full);
-  c.strokeStyle = white;
-  c.lineWidth = 4.5;
+  c.arc(x + metrics.actualBoundingBoxRight + 24, 172 - metrics.actualBoundingBoxAscent + 17, 13, 0, full);
+  c.strokeStyle = black;
+  c.lineWidth = 8;
   c.stroke();
   c.restore();
-  label(c, weather[place.skies[time]][+en], 195, 246, 21, 550);
-  const hi = Math.max(...place.degrees),
-    lo = Math.min(...place.degrees);
-  const range = en ? 'High ' + hi + '°    Low ' + lo + '°' : '最高 ' + hi + '°    最低 ' + lo + '°';
-  label(c, range, 195, 275, 16, 500, '#fffffff0');
-  c.restore();
 }
 
-function sun(c, x, y, radius, color) {
-  c.fillStyle = color;
+function headline(c, place, time, en) {
+  rule(c, 24, 59, 342, 2);
+  c.save();
+  c.letterSpacing = '-0.9px';
+  label(c, place.name[+en], 24, 91, en ? 27 : 30, 700, black, 'left');
+  label(c, hours[time], 366, 92, 25, 700, blue, 'right');
+  c.restore();
+  temperature(c, place.degrees[time]);
+
+  const sky = place.skies[time];
+  icon(c, sky, 327, 174, 2.4, blue);
+  label(c, weather[sky][+en], 24, 253, 19, 700, black, 'left');
+  const hi = Math.max(...place.degrees);
+  const lo = Math.min(...place.degrees);
+  const range = en ? 'High ' + hi + '°    Low ' + lo + '°' : '最高 ' + hi + '°    最低 ' + lo + '°';
+  label(c, range, 366, 254, 15, 500, black, 'right');
+}
+
+function sun(c) {
   c.beginPath();
-  c.arc(x, y, radius, 0, full);
+  c.arc(0, 0, 8.5, 0, full);
   c.fill();
   for (let i = 0; i < 8; i++) {
-    const dx = Math.cos((i * full) / 8),
-      dy = Math.sin((i * full) / 8);
-    stroke(
-      c,
-      x + dx * (radius + 3),
-      y + dy * (radius + 3),
-      x + dx * (radius + 6.5),
-      y + dy * (radius + 6.5),
-      color,
-      2.2
-    );
+    c.fillRect(-1.3, -16, 2.6, 5);
+    c.rotate(full / 8);
   }
 }
 
-function icon(c, sky) {
+function icon(c, sky, x, y, scale, color) {
   c.save();
-  c.translate(34, 63);
-  if (sky === 'sun') sun(c, 0, 0, 8.5, gold);
-  if (sky === 'moon') {
-    c.fillStyle = '#fff3cc';
+  c.translate(x, y);
+  c.scale(scale, scale);
+  c.fillStyle = color;
+  c.strokeStyle = color;
+  if (sky === 'sun') {
+    sun(c);
+  } else if (sky === 'moon') {
     c.beginPath();
-    c.moveTo(12, 6);
-    c.bezierCurveTo(-2, 11, -9, -4, -3, -14);
-    c.bezierCurveTo(-21, -8, -14, 15, 1, 14);
-    c.quadraticCurveTo(9, 14, 12, 6);
+    c.moveTo(13, 6);
+    c.bezierCurveTo(0, 10, -8, -3, -2, -14);
+    c.bezierCurveTo(-21, -9, -15, 15, 1, 14);
+    c.quadraticCurveTo(9, 14, 13, 6);
     c.fill();
-    stroke(c, 8, -12, 8, -5, white, 1.8);
-    stroke(c, 4.5, -8.5, 11.5, -8.5, white, 1.8);
-  }
-  if (sky === 'dawn' || sky === 'dusk') {
+    c.fillRect(7, -13, 2, 9);
+    c.fillRect(3.5, -9.5, 9, 2);
+  } else if (sky === 'dawn' || sky === 'dusk') {
     c.save();
     c.beginPath();
-    c.rect(-18, -20, 36, 23);
+    c.rect(-16, -16, 32, 18);
     c.clip();
-    sun(c, 0, 3, 9.5, sky === 'dawn' ? gold : '#ffab70');
+    c.translate(0, 2);
+    if (sky === 'dawn') sun(c);
+    else {
+      c.beginPath();
+      c.arc(0, 0, 13, 0, full);
+      c.fill();
+    }
     c.restore();
-    stroke(c, -15, 6, 15, 6, white, 2.2);
-    stroke(c, -8, 11, 8, 11, '#ffffffc0', 2);
-  }
-  if (sky === 'cloud' || sky === 'partly' || sky === 'mist') {
-    if (sky === 'partly') sun(c, 6, -5, 6, gold);
-    if (sky === 'mist') c.translate(0, -6);
-    c.fillStyle = '#eff8ff';
+    c.fillRect(-16, 4, 32, 2.5);
+    c.fillRect(-9, 9, 18, 2.5);
+  } else if (sky === 'mist') {
+    for (let i = 0; i < 4; i++) c.fillRect(i % 2 ? -11 : -16, i * 6 - 10.5, 27, 3);
+  } else {
+    if (sky === 'partly') {
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.arc(7, -6, 7, 0, full);
+      c.stroke();
+      c.translate(0, 3);
+    }
     c.beginPath();
-    c.moveTo(-9, 11);
-    c.bezierCurveTo(-18, 11, -18, -3, -10, -3);
-    c.bezierCurveTo(-7, -13, 7, -11, 8, -2);
-    c.bezierCurveTo(18, -2, 18, 11, 9, 11);
+    c.moveTo(-9, 10);
+    c.bezierCurveTo(-18, 10, -18, -4, -10, -4);
+    c.bezierCurveTo(-7, -14, 7, -12, 8, -3);
+    c.bezierCurveTo(18, -3, 18, 10, 9, 10);
     c.closePath();
     c.fill();
-    if (sky === 'mist') {
-      stroke(c, -12, 15, 12, 15, '#deefff', 2);
-      stroke(c, -7, 20, 7, 20, '#deefffb0', 2);
-    }
   }
   c.restore();
 }
@@ -182,13 +180,14 @@ class Choice extends Element {
       const c = b.ctx;
       c.scale(this.PR, this.PR);
       if (field === 'time') {
-        if (active) panel(c, 4, 4, 60, 118, 24, '#ffffff30', '#ffffff66');
-        label(c, title, 34, 26, 15, active ? 650 : 500, active ? white : '#ffffffdb');
-        icon(c, sky);
-        label(c, degrees + '°', 34, 101, 22, 550);
+        const color = active ? paper : black;
+        if (active) rule(c, 0, 0, 68, 126, blue);
+        label(c, title, 34, 24, 15, 700, color);
+        icon(c, sky, 34, 62, 1, color);
+        label(c, degrees + '°', 34, 102, 24, 700, color);
       } else {
-        if (active) panel(c, 3, 5, 108, 46, 23, '#fffaf3');
-        label(c, title, 57, 29, 16, active ? 650 : 500, active ? '#27304a' : '#fffffff0');
+        rule(c, 0, 0, 114, active ? 5 : 1, active ? blue : black);
+        label(c, title, 57, 31, 17, 700, active ? blue : black);
       }
     };
   }
@@ -209,26 +208,18 @@ export class WeatherApp extends Element {
       const c = b.ctx;
       c.save();
       c.scale(this.PR, this.PR);
-      c.save();
-      paintLandscape(c, city, time);
-      c.restore();
-      const veil = c.createLinearGradient(0, 0, 0, 844);
-      veil.addColorStop(0, 'rgba(15,25,55,.32)');
-      veil.addColorStop(0.26, 'rgba(26,30,62,.33)');
-      veil.addColorStop(0.43, 'rgba(26,30,62,0)');
-      veil.addColorStop(0.61, 'rgba(12,21,45,0)');
-      veil.addColorStop(1, 'rgba(12,21,45,.44)');
-      c.fillStyle = veil;
-      c.fillRect(0, 0, 390, 844);
+      rule(c, 0, 0, 390, 844, paper);
       statusBar(c);
-      headline(c, place, time, en, this.PR);
+      headline(c, place, time, en);
+      c.save();
+      paintLandscape(c, city, time, 0, 275, 390, 303);
+      c.restore();
 
-      const glass = c.createLinearGradient(30, 580, 360, 800);
-      glass.addColorStop(0, 'rgba(72,82,118,.68)');
-      glass.addColorStop(1, 'rgba(21,29,54,.76)');
-      panel(c, 17, 578, 356, 224, 34, glass, '#ffffff52');
-      stroke(c, 39, 729, 351, 729, '#ffffff38', 1);
-      panel(c, 128, 826, 134, 5, 2.5, white);
+      for (let i = 1; i < 5; i++) rule(c, 25 + 68 * i, 603, 1, 102, '#cccccc');
+      c.beginPath();
+      c.roundRect(128, 826, 134, 5, 2.5);
+      c.fillStyle = black;
+      c.fill();
       c.restore();
 
       times.forEach((cell, i) =>

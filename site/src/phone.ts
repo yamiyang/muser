@@ -30,9 +30,6 @@ export class PhoneDemo {
   private previous?: State;
   private destination?: Pose;
   private suppressClick = false;
-  get spatial() {
-    return !!this.phone?.spatial;
-  }
   constructor(
     private canvas: HTMLCanvasElement,
     private render: () => void,
@@ -200,14 +197,23 @@ export class PhoneDemo {
   paint(g: Pen, x: number, y: number, w: number, h: number) {
     const p = this.phone!;
     const cx = x + w * 0.5,
-      cy = y + (h - 40) * 0.5;
-    const height = Math.min(h - 32, w * 1.33);
+      cy = y + (h - 53) * 0.5;
+    const height = Math.min(h - 61, w * 1.28);
     const width = (height * 490) / 620;
     const b = (this.bounds = { x: cx - width / 2, y: cy - height / 2, w: width, h: height });
 
+    g.c.save();
+    g.c.beginPath();
+    g.c.rect(x, y, w, h - 53);
+    g.c.clip();
+    g.c.shadowColor = '#00000040';
+    g.c.shadowOffsetX = height * 0.028 * g.c.getTransform().a;
+    g.c.shadowOffsetY = height * 0.033 * g.c.getTransform().a;
+    g.c.shadowBlur = height * 0.024 * g.c.getTransform().a;
     g.c.drawImage(p.frame, b.x, b.y, b.w, b.h);
+    g.c.restore();
     g.record?.({ ...b, label: 'ThreeStage / WeatherApp' });
-    const row = y + h - 21;
+    const row = y + h - 22;
     if (!p.spatial) {
       g.text(
         t('轻触屏幕，切换地点与时段', 'Tap the screen to explore the forecast'),
@@ -227,16 +233,7 @@ export class PhoneDemo {
     const button = (x: number, label: string, detach: boolean, run: () => void) => {
       const bw = en ? (detach ? 112 : 92) : 110;
       const hot = g.action(x - bw / 2, row - 21, bw, 42, label, run);
-      g.box(
-        x - bw / 2,
-        row - 18,
-        bw,
-        36,
-        18,
-        hot ? g.p.ink : g.p.surface + 'b9',
-        hot ? g.p.ink : g.p.ink + '4a'
-      );
-      const ink = hot ? g.p.bg : g.p.ink;
+      const ink = hot ? g.p.accent : g.p.ink;
       if (detach) g.icon('layers', x - bw / 2 + 20, row, ink, 16);
       else {
         const c = g.c;
@@ -257,16 +254,25 @@ export class PhoneDemo {
       }
       g.text(label, x + 11, row, 13, ink, 540, 'center');
     };
+    const note = split
+      ? t('点击左侧屏幕切换时段', 'Tap the display to change time')
+      : back
+      ? t('拖动旋转，点击回正', 'Drag to turn or tap to reset')
+      : t('点击屏幕，拖动旋转', 'Tap the screen or drag to rotate');
+    const wide = w > 454;
+    if (wide) g.text(note, x, row, 13, g.p.body, 460);
+    const center = wide ? x + w - 107 : cx;
     if (split) {
-      button(cx, t('装回屏幕', 'Reattach'), true, () => this.turn(home));
+      button(wide ? x + w - 51 : cx, t('装回屏幕', 'Reattach'), true, () => this.turn(home));
       const labelY = cy + height * 0.427;
-      g.text('Canvas 2D', cx - width * 0.242, labelY, 12, g.p.ink, 580, 'center');
-      g.text('Three.js', cx + width * 0.242, labelY, 12, g.p.ink, 580, 'center');
+      for (const dx of [-1, 1]) g.box(cx + dx * width * 0.242 - 41, labelY - 11, 82, 22, 0, '#101010');
+      g.text('Canvas 2D', cx - width * 0.242, labelY, 12, '#fff', 580, 'center');
+      g.text('Three.js', cx + width * 0.242, labelY, 12, '#fff', 580, 'center');
     } else if (back) {
-      button(cx, t('回到正面', 'Front'), false, () => this.turn(home));
+      button(wide ? x + w - 51 : cx, t('回到正面', 'Front'), false, () => this.turn(home));
     } else {
-      button(cx - 60, t('分离屏幕', 'Detach'), true, () => this.turn({ ...home, split: 1 }));
-      button(cx + 60, t('翻转手机', 'Flip'), false, () =>
+      button(center - 60, t('分离屏幕', 'Detach'), true, () => this.turn({ ...home, split: 1 }));
+      button(center + 60, t('翻转手机', 'Flip'), false, () =>
         this.turn({ split: 0, yaw: Math.PI - 0.28, pitch: -0.06, roll: 0.085 })
       );
     }

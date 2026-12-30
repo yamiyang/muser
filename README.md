@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README_CN.md)　 [Website](https://yamiyang.github.io/muser/?lang=en) · [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start) · [Docs](https://yamiyang.github.io/muser/?lang=en#/docs/ecosystem) · [Contribute](CONTRIBUTING.md)
 
-## Interfaces with depth.
+## From Canvas to 3D
 
 **Muser** is a TypeScript framework for Canvas 2D and WebGL. Build a 2D interface and its 3D scene in one component tree. [Detach the phone screen](https://yamiyang.github.io/muser/?lang=en), change the forecast and put the screen back. The same app stays live throughout.
 

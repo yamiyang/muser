@@ -289,7 +289,7 @@ export class CanvasLab {
     } else {
       for (const box of regions) {
         if (box === target || (box.y + box.h <= bar && box.y < 0)) continue;
-        g.box(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, 0, '', dark ? '#ffad7d88' : '#eb622e88');
+        g.box(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, 0, '', dark ? '#7998ff88' : '#163fff88');
       }
       if (target) {
         const { x: tx, y: ty, w: tw, h: th } = target;

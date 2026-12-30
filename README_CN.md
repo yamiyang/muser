@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**　 [官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [文档](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [贡献](CONTRIBUTING_CN.md)
 
-## 界面，不止一面。
+## 从画布到三维空间
 
 **Muser** 用同一棵 TypeScript 组件树驱动 Canvas 2D 界面和 WebGL 场景。在[官网](https://yamiyang.github.io/muser/?lang=zh)拆下 3D 手机的屏幕，照样能操作里面的天气应用。把它装回去，刚选的城市和时间都还在。
 

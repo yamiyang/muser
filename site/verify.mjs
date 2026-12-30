@@ -36,7 +36,10 @@ const { demos } = catalog('zh');
 
 let browser;
 before(async () => {
-  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  // Keep WebGL software-backed and 2D rasterization deterministic on headless hosts.
+  browser = await chromium.launch({
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-accelerated-2d-canvas'],
+  });
 });
 after(async () => browser?.close());
 
@@ -328,9 +331,9 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await painted(p, '全部 ' + demos.length + ' 个组件');
   const background = () =>
     p.evaluate(() => Array.from(document.querySelector('#site').getContext('2d').getImageData(0, 0, 1, 1).data));
-  assert.deepEqual(await background(), [9, 11, 24, 255]);
+  assert.deepEqual(await background(), [245, 245, 242, 255]);
   await click(p, 1127, 38);
-  assert.deepEqual(await background(), [246, 247, 252, 255]);
+  assert.deepEqual(await background(), [16, 16, 16, 255]);
   const { next, y } = await revealSculpture(p);
   await click(p, next, y);
   await painted(p, '波浪');
@@ -763,7 +766,7 @@ test('Worker startup failure falls back without losing the visible canvas', asyn
   });
   await p.goto(url + '?lang=zh#/home');
   const { clip, next, y } = await revealSculpture(p);
-  assert.ok((await ink(p, clip.x, clip.y, clip.width, clip.height)).violet > 28000);
+  assert.ok((await ink(p, clip.x, clip.y, clip.width, clip.height)).blue > 28000);
   await click(p, next, y);
   await painted(p, '波浪');
   await p.keyboard.down('Space');
@@ -810,94 +813,102 @@ async function ink(p, x, y, w, h) {
       const ctx = document.querySelector('canvas').getContext('2d');
       const px = ctx.getImageData(x, y, w, h).data;
       let white = 0,
-        violet = 0,
-        orange = 0;
+        blue = 0,
+        black = 0;
       for (let i = 0; i < px.length; i += 4) {
-        if (px[i] > 220 && px[i + 1] > 220 && px[i + 2] > 220) white++;
-        if (px[i + 2] - px[i] > 40 && px[i + 2] - px[i + 1] > 65) violet++;
-        if (px[i] - px[i + 1] > 60) orange++;
+        if (px[i + 3] < 240) continue;
+        if (px[i] > 238 && px[i + 1] > 238 && px[i + 2] > 238) white++;
+        if (px[i + 2] - px[i] > 90 && px[i + 2] - px[i + 1] > 65) blue++;
+        if (px[i] < 80 && px[i + 1] < 80 && px[i + 2] < 80) black++;
       }
-      return { white, violet, orange };
+      return { white, blue, black };
     },
     [x, y, w, h]
   );
 }
+
+// Isolate the fitted Latin wordmark. Its ink bounds are fixed even when the
+// browser substitutes fonts for the localized copy below it.
+const wordmark = { x: 84, y: 98, width: 480, height: 151 };
+const readWordmark = (p) => ink(p, wordmark.x, wordmark.y, wordmark.width, wordmark.height);
+function assertWordmark({ black, white }) {
+  assert.ok(black > 9000 && white > 16000, JSON.stringify({ black, white }));
+}
+
 test('First paint reveals the title and phone, then only the sculpture tilts under the pointer', async (t) => {
   const p = await firstVisit(t);
-  const title = () => ink(p, 88, 212, 560, 218);
-  const header = await ink(p, 88, 14, 124, 45);
+  const header = await ink(p, 88, 14, 50, 45);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
   await settle(p);
   const wave = await ink(p, 0, 80, 1360, 790);
-  assert.ok(header.white > 40 && wave.violet > 5000 && wave.white < 30);
+  assert.ok(header.black > 250 && wave.blue > 5000 && wave.black < 30, JSON.stringify({ header, wave }));
   await advance(p, 920);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 920);
   await settle(p);
-  assert.ok((await title()).white > 1400);
+  assert.ok((await readWordmark(p)).black > 6000);
   await advance(p, 1800);
-  const final = await title();
-  assert.ok(final.white > 2000 && final.violet > 100);
-  const phone = await ink(p, 700, 120, 560, 440);
-  assert.ok(phone.white > 1000 && phone.orange > 10000, JSON.stringify(phone));
-  const heading = () => p.screenshot({ clip: { x: 88, y: 212, width: 560, height: 218 } });
+  const final = await readWordmark(p);
+  assertWordmark(final);
+  const phone = await ink(p, 700, 120, 560, 530);
+  assert.ok(phone.white > 30000 && phone.black > 4000 && phone.blue > 90000, JSON.stringify(phone));
+  const heading = () => p.screenshot({ clip: wordmark });
   const still = await heading();
-  const hit = await p.evaluate(() => {
-    const pixels = document.querySelector('#site').getContext('2d').getImageData(160, 326, 330, 88).data;
+  const hit = await p.evaluate(({ x, y, width, height }) => {
+    const pixels = document.querySelector('#site').getContext('2d').getImageData(x, y, width, height).data;
     for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i + 2] > 220 && pixels[i + 2] - pixels[i + 1] > 65)
-        return [160 + ((i / 4) % 330), 326 + Math.floor(i / 4 / 330)];
+      if (pixels[i + 2] < 40 && pixels[i + 3] === 255)
+        return [x + ((i / 4) % width), y + Math.floor(i / 4 / width)];
     }
-  });
+  }, wordmark);
   assert.ok(hit);
   await p.mouse.move(...hit);
   await settle(p);
   assert.ok(still.equals(await heading()));
-  await p.mouse.move(576, 328, { steps: 10 });
+  await p.mouse.move(535, 213, { steps: 10 });
   assert.ok(still.equals(await heading()));
   await advance(p, 2500);
-  assert.deepEqual(await title(), final);
+  assert.deepEqual(await readWordmark(p), final);
   // Pause the turntable. Any subsequent displacement now comes from pointer tilt.
   const { clip, pause, y } = await revealSculpture(p);
   await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 0);
   await click(p, pause, y);
   await advance(p, 2750); // The scrolling guard delays pointer tilt for 120 ms.
   const stack = await ink(p, clip.x, clip.y, 270, clip.height);
-  assert.ok(stack.violet > 10000);
+  assert.ok(stack.blue > 10000);
   await p.mouse.move(clip.x + clip.width - 60, clip.y + clip.height / 2);
   await p.waitForFunction(({ before, clip }) => {
     const ctx = document.querySelector('#site').getContext('2d');
     const bytes = ctx.getImageData(clip.x, clip.y, 270, clip.height).data;
     let n = 0;
     for (let i = 0; i < bytes.length; i += 4)
-      if (bytes[i + 2] - bytes[i] > 40 && bytes[i + 2] - bytes[i + 1] > 65) n++;
+      if (bytes[i + 2] - bytes[i] > 90 && bytes[i + 2] - bytes[i + 1] > 65) n++;
     return Math.abs(n - before) > 100;
-  }, { before: stack.violet, clip });
+  }, { before: stack.blue, clip });
 });
 test('Portrait entrance can be interrupted with the first tap or keystroke', async (t) => {
   const p = await firstVisit(t, 375, 812);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
   await settle(p);
-  assert.ok((await ink(p, 0, 66, 375, 735)).violet > 1500);
+  assert.ok((await ink(p, 0, 66, 375, 735)).blue > 1500);
   await p.touchscreen.tap(339, 32);
   await settle(p);
   await p.touchscreen.tap(50, 188);
   await p.waitForURL(/#\/components$/);
   await p.goto(url + '?lang=zh');
   await settle(p);
-  assert.ok((await ink(p, 0, 66, 375, 735)).white < 30);
+  assert.ok((await ink(p, 0, 66, 375, 735)).black < 30);
   await p.keyboard.press('Escape');
   await settle(p);
-  assert.ok((await ink(p, 15, 119, 345, 56)).white > 600);
+  assert.ok((await ink(p, 20, 75, 335, 112)).black > 4500);
 });
 
 test('Reduced motion keeps the first frame and heading static', async (t) => {
   const p = await open(t, 'home');
-  const read = () => ink(p, 88, 212, 560, 218);
-  const title = await read();
-  assert.ok(title.white > 2000 && title.violet > 100);
-  await p.mouse.move(220, 260);
+  const title = await readWordmark(p);
+  assertWordmark(title);
+  await p.mouse.move(220, 190);
   await settle(p);
-  assert.deepEqual(await read(), title);
+  assert.deepEqual(await readWordmark(p), title);
 });
 
 const motionRoute = 'components/canvas';
@@ -1005,12 +1016,12 @@ test('Editing keeps the border still and highlights only the selected text', asy
   const p = await open(t, 'components', 1360, 900, false, true);
   const advance = await holdClock(p);
   await click(p, 210, 392);
-  const caret = async () => (await ink(p, 151, 384, 4, 15)).violet;
+  const caret = async () => (await ink(p, 151, 384, 4, 15)).blue;
   assert.ok((await caret()) > 8);
   await p.keyboard.insertText('Canvas');
   await settle(p);
   assert.equal(await caret(), 0);
-  assert.ok((await ink(p, 183, 384, 50, 15)).violet > 8);
+  assert.ok((await ink(p, 183, 384, 50, 15)).blue > 8);
   for (let i = 0; i < 6; i++) await p.keyboard.press('Shift+ArrowLeft');
   await settle(p);
   assert.deepEqual(await p.locator('textarea').evaluate((el) => [el.selectionStart, el.selectionEnd]), [0, 6]);
@@ -1021,7 +1032,7 @@ test('Editing keeps the border still and highlights only the selected text', asy
     })
   );
   await advance(80);
-  assert.equal((await ink(p, 144, 405, 256, 6)).violet, 0);
+  assert.equal((await ink(p, 144, 405, 256, 6)).blue, 0);
 });
 
 const menuPixels = (p) =>
@@ -1036,7 +1047,7 @@ const menuPixels = (p) =>
       for (let y = 0; y < c.height; y++) {
         if (data[y * 4 + 3] < 230) continue;
         rows.push(y);
-        // The pale violet highlight (#e6e5ff) moves over a white menu surface.
+        // The pale blue highlight (#dee6ff) moves over a white menu surface.
         if (data[y * 4 + 1] < 250 && data[y * 4 + 2] > 250) fill.push(y);
       }
       return { first: rows[0], last: rows.at(-1), center: (fill[0] + fill.at(-1)) / 2, height: fill.length };
@@ -1116,19 +1127,19 @@ test('Slider stays straight and shows pointer and keyboard changes without lag',
   await p.mouse.move(1010, 392);
   await settle(p);
   await advance(800);
-  assert.equal((await ink(p, 990, 379, 40, 9)).violet, 0);
+  assert.equal((await ink(p, 990, 379, 40, 9)).blue, 0);
   await p.mouse.down();
   await p.mouse.move(1182, 389);
   await settle(p);
   await painted(p, '92%');
-  assert.equal((await ink(p, 990, 379, 160, 9)).violet, 0);
-  assert.ok((await ink(p, 1174, 384, 17, 17)).violet > 35);
+  assert.equal((await ink(p, 990, 379, 160, 9)).blue, 0);
+  assert.ok((await ink(p, 1174, 384, 17, 17)).blue > 35);
   await p.mouse.up();
   await p.keyboard.press('Home');
   await settle(p);
   await painted(p, '0%');
-  assert.ok((await ink(p, 949, 384, 17, 17)).violet > 30);
-  assert.equal((await ink(p, 990, 379, 210, 26)).violet, 0);
+  assert.ok((await ink(p, 949, 384, 17, 17)).blue > 30);
+  assert.equal((await ink(p, 990, 379, 210, 26)).blue, 0);
 });
 test('Button fill is uniform, darkens while held and recovers on release', async (t) => {
   const p = await open(t, 'components', 1360, 900, false, true);
@@ -1346,13 +1357,13 @@ test('home opens the three-way rendering comparison with the current language', 
   await p.evaluate(() => {
     window.open = (href) => { window.opened = href; };
   });
-  const pos = () => p.evaluate(() => window.labels.get('同屏对比'));
   // The card is culled until it reaches the viewport.
   await p.mouse.move(200, 440);
   await p.mouse.wheel(0, await p.evaluate(() => document.documentElement.scrollHeight));
   await p.waitForFunction(() => window.labels.get('同屏对比')?.[1] < innerHeight - 10);
   await settle(p);
-  await click(p, ...await pos());
+  const [x, y] = await p.evaluate(() => window.labels.get('同屏对比'));
+  await click(p, x + 20, y);
   const href = new URL(await p.evaluate(() => window.opened));
   assert.ok(href.pathname.endsWith('/react/'));
   assert.equal(href.searchParams.get('compare'), '1');
@@ -1364,13 +1375,13 @@ test('home opens the linked operations dashboards in the selected language', asy
   await p.evaluate(() => {
     window.open = (href) => { window.opened = href; };
   });
-  const pos = () => p.evaluate(() => window.labels.get('管理端对比'));
   // The card is culled until it reaches the viewport.
   await p.mouse.move(200, 440);
   await p.mouse.wheel(0, await p.evaluate(() => document.documentElement.scrollHeight));
   await p.waitForFunction(() => window.labels.get('管理端对比')?.[1] < innerHeight - 10);
   await settle(p);
-  await click(p, ...await pos());
+  const [x, y] = await p.evaluate(() => window.labels.get('管理端对比'));
+  await click(p, x + 20, y);
   const href = new URL(await p.evaluate(() => window.opened));
   assert.ok(href.pathname.endsWith('/react/admin/'));
   assert.equal(href.searchParams.get('lang'), 'zh');

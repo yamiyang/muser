@@ -2,7 +2,6 @@ import { poster } from './gallery';
 import { Panorama } from './panorama';
 import { PhoneDemo } from './phone';
 import { ReactPreview } from './react';
-import { drawRuns } from 'muser-text';
 import { typography } from './typography';
 import { ParticleField } from './particles';
 import { RemoteLayer } from './remote';
@@ -38,7 +37,7 @@ const labels = [t('首页', 'Home'), t('文档', 'Docs'), t('组件库', 'Compon
 const W = () => document.documentElement.clientWidth;
 let route = 'home',
   detail = '',
-  mode = /^#?\/?(home)?$/.test(location.hash) ? 1 : 0,
+  mode = 0,
   mobileMenu = false,
   query = '',
   group = 0;
@@ -189,7 +188,7 @@ function readRoute() {
   scrollTo(0, 0);
   document.title =
     route === 'home'
-      ? t('Muser · 界面，不止一面。', 'Muser · Interfaces with depth.')
+      ? t('Muser · 从画布到三维空间', 'Muser · One component model for Canvas and 3D')
       : labels[routes.indexOf(route)] + ' · Muser';
   request();
 }
@@ -264,16 +263,30 @@ function draw<T extends object>(
 function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
   g.box(0, 0, W(), y * 2, 0, p.bg);
-  if (route !== 'home' || scrollY > 1) g.line(0, y * 2 - 0.5, W(), y * 2 - 0.5);
-  g.logo(x, y);
-  g.action(x, y - 22, 123, 44, 'Muser', () => go('home'));
-  const labX = x + (mobile ? (w < 301 ? 114 : 126) : 139);
-  const iconOnly = mobile || w < (en ? 980 : 900);
+  g.line(x, y * 2 - 0.5, x + w, y * 2 - 0.5, p.ink);
+  if (route !== 'home') g.logo(x, y);
+  else {
+    for (let i = 0; i < 3; i++) {
+      const start = x + 12 * i;
+      const c = g.c;
+      c.beginPath();
+      c.moveTo(start, y + 13);
+      c.lineTo(start + 8, y - 13);
+      c.lineTo(start + 17, y - 13);
+      c.lineTo(start + 9, y + 13);
+      c.fillStyle = p.ink;
+      c.fill();
+    }
+  }
+  g.action(x, y - 22, route === 'home' ? 48 : 123, 44, 'Muser', () => go('home'));
+  const labX =
+    x + (route === 'home' ? (mobile ? 54 : Math.round((w + 24) / 12)) : mobile ? (w < 301 ? 114 : 126) : 139);
+  const iconOnly = route === 'home' ? w < 337 : mobile || w < (en ? 980 : 900);
   const labW = iconOnly ? 29 : 119;
   const labHot = g.action(labX, y - 17, labW, 34, 'Canvas Lab', () => lab.open());
-  g.box(labX, y - 14, labW, 28, 14, labHot ? p.ink : p.pale);
-  dotMark(g, labX + (iconOnly ? 14.5 : 17), y, labHot ? p.bg : p.accent);
-  if (!iconOnly) g.text('Canvas Lab', labX + 32, y + 0.5, 13, labHot ? p.bg : p.accent, 610);
+
+  dotMark(g, labX + (iconOnly ? 14.5 : 17), y, labHot ? p.accent : p.ink);
+  if (!iconOnly) g.text('Canvas Lab', labX + 32, y + 0.5, 13, labHot ? p.accent : p.ink, 610);
   const toggle = (cx: number, name: string, tip: string, run: () => void) => {
     if (g.action(cx - 18, y - 18, 36, 36, tip, run)) g.circle(cx, y, 18, p.soft);
     g.icon(name, cx, y, p.ink, 20);
@@ -285,7 +298,7 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const languageX = x + w - (mobile ? 109 : 191);
   const language = t('EN', '中文');
   const languageHot = g.action(languageX - 21, y - 18, 42, 36, language, switchLanguage);
-  g.box(languageX - 20, y - 13, 40, 26, 7, languageHot ? p.soft : p.bg, p.line);
+
   g.text(language, languageX, y + 0.5, 12, languageHot ? p.accent : p.ink, 600, 'center');
   toggle(x + w - (mobile ? 62 : 143), mode ? 'sun' : 'moon', t('切换主题', 'Toggle theme'), dark);
   if (mobile) {
@@ -316,9 +329,9 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         routes[i] === route ? 650 : 450,
         'center'
       );
-      if (route === routes[i]) g.circle(left + (en ? 53 : 45), y + 18, 2.25, p.accent);
+      if (route === routes[i]) g.box(left + (en ? 31 : 27), 2 * y - 3, en ? 44 : 36, 3, 0, p.accent);
     });
-    g.box(x + w - 105, y - 18, 105, 36, 18, p.soft);
+
     const hot = g.action(x + w - 104, y - 21, 105, 42, 'GitHub', () => external());
     const ink = hot ? p.accent : p.ink;
     g.text('GitHub', x + w - 88, y + 1, 15, ink, 600, 'left', 'Arial');
@@ -331,7 +344,7 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
   artBounds = { x, y, w, h: h - 43 };
   if (y + h < 0 || y > strip.height) return;
   const landing = opening && started !== undefined ? Entrance.landing(performance.now() - started) : 0;
-  const props = { angle, form, dark: !!mode, density, hue: route === 'home' ? 255 : hue, fan, landing };
+  const props = { angle, form, dark: !!mode, density, hue: route === 'home' ? 230 : hue, fan, landing };
   const renderer = localPreview ? 'local' : sculptureLayer.paint(g.c, x, y, w, h - 43, site.PR, props);
   // First paint must be complete before sampling the page for the opening wave.
   if (renderer !== 'worker') draw(Sculpture, 'sculpture', props, x, y, w, h - 43);
@@ -377,134 +390,85 @@ const phone = new PhoneDemo(
 function intro(g: Pen, x: number, y: number, w: number) {
   const { p, c } = g;
   const narrow = w < 745;
-  const area = narrow
-    ? Math.min(550, Math.max(375, w * (en ? 1.335 : 1.38)))
-    : Math.min(638, Math.max(520, w * 0.54));
-  const left = narrow ? x : x + Math.round(w * 0.006);
-  const edge = narrow ? w : w * 0.49;
-  const top = y + (narrow ? (en ? 25 : 29) : Math.round((area - 425) * 0.5));
-  const fs = narrow ? Math.min(15, w / 22.6) : Math.min(18, w / 57);
-  const size = narrow
-    ? Math.min(en ? 49 : 55, w / (en ? 6.2 : 7.8))
-    : Math.min(en ? 98 : 97, w / (en ? 12.5 : 12));
-  const a = top + (narrow ? 52 : Math.round(size * 0.86));
-  const b = narrow && !en ? a : a + size * 1.04;
-  const textY = b + size * 0.5 + (narrow ? 24 : 40);
-  const btn = textY + fs * 1.68 + (narrow ? 25 : 38);
-  const by = btn + (narrow ? (en ? 56 : 60) : 86);
-  const phoneTop = narrow ? by : y + 10;
-  const right = narrow ? x : x + w * 0.488;
-  const span = narrow ? w : w * 0.512;
-  const end = phoneTop + area + (narrow ? 22 : 33);
+  const gap = narrow ? 14 : 24;
+  const unit = (w + gap) / 12;
+  const span = narrow ? w : unit * 5 - gap;
+  const right = narrow ? x : x + 5 * unit;
+  const artW = narrow ? w : 7 * unit - gap;
+  const top = y + (narrow ? 15 : 27);
+  const area = narrow ? Math.min(532, Math.max(356, w * 1.245)) : Math.min(647, Math.max(502, w * 0.54));
+  const height = narrow ? Math.min(124, w * 0.288) : Math.min(142, span * 0.274);
+  const point = top + height;
+  const by = point + (narrow ? 101 : area * 0.506);
+  const posterTop = narrow ? by + 58 : top;
+  const end = posterTop + area + (narrow ? 16 : 33);
   if (!g.visible(y, end - y)) {
     phone.hide();
     return end;
   }
   const { city, time } = phone.prepare(site.PR);
-  draw(Panorama, 'panorama', { city, time, narrow, dark: !!mode }, 0, y, W(), Math.ceil(end - y));
-  if (g.visible(y, by - y + 32)) {
-    const eyebrow = 'CANVAS 2D   /   WEBGL';
-    g.icon('layers', left + 9, top, p.accent, 20);
-    g.text(eyebrow, left + 29, top, 13, p.body, 540, 'left', mono);
+  if (g.visible(top, by - top + 76)) {
+    // Fit the ink bounds, not the em box. The outside stems align with the columns.
     c.save();
-    if (en) {
-      // Keep the two words on the same baseline while using a display italic for depth.
-      const font = 'Arial, sans-serif';
-      const tracked = c as CanvasRenderingContext2D & { letterSpacing: string };
-      tracked.letterSpacing = -size * 0.038 + 'px';
-      g.text('Interfaces', left - 3, a, size, p.ink, 700, 'left', font, edge);
-      const start = left - 3 + g.text('with', left - 3, b, size, p.ink, 700, 'left', font) + size * 0.17;
-      tracked.letterSpacing = -size * 0.035 + 'px';
-      g.font(size, 650);
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      drawRuns(
-        c,
-        [
-          {
-            text: 'depth.',
-            font: 'italic ' + size * 1.1 + 'px Georgia, "Times New Roman", serif',
-            color: p.accent,
-          },
-        ],
-        start,
-        b - 2
-      );
-    } else {
-      const x1 = left + g.text('界面', left, a, size, p.ink, 660);
-      g.text('，', x1 - size * 0.07, a, size, p.ink, 660);
-      const x2 = narrow ? x1 + size * 0.61 : left;
-      const tint = c.createLinearGradient(x2, b - size * 0.31, x2 + size * 4, b + size * 0.38);
-      tint.addColorStop(0, mode ? '#a7d8ff' : '#2742ac');
-      tint.addColorStop(0.52, p.accent);
-      tint.addColorStop(1, mode ? '#f9b9e0' : '#993d94');
-      g.font(size, 660);
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillStyle = tint;
-      c.fillText('不止一面', x2, b);
-      const end = x2 + c.measureText('不止一面').width;
-      g.record?.({ x: x2, y: b - size * 0.5, w: end - x2, h: size, label: 'Text' });
-      g.circle(end + size * 0.17, b + size * 0.29, size * 0.077, mode ? '#f9b9e0' : '#993d94');
-    }
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.font = 'bold 200px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    const tracked = c as CanvasRenderingContext2D & { letterSpacing: string };
+    tracked.letterSpacing = '-7px';
+    const measure = c.measureText('Muser');
+    const ink = measure.actualBoundingBoxRight + measure.actualBoundingBoxLeft;
+    const cap = measure.actualBoundingBoxAscent;
+    c.translate(x, top);
+    c.scale((span - (narrow ? 0 : unit * 0.18)) / ink, height / cap);
+    c.fillStyle = p.ink;
+    c.fillText('Muser', measure.actualBoundingBoxLeft, cap);
     c.restore();
-    g.text(
-      t('用同一套组件，构建 2D 界面和 3D 场景。', 'One framework for Canvas and 3D.'),
-      left,
-      textY,
-      fs,
-      p.body,
-      460,
-      'left',
-      sans,
-      edge
+    g.record?.({ x, y: top, w: span, h: height, label: 'Muser' });
+    const fs = narrow ? Math.min(22, span / 12.5) : Math.min(43, span / 10.8);
+    const caption = point + (narrow ? 33 : area * 0.21);
+    g.heading(t('从画布到三维空间', 'From Canvas to 3D'), x, caption, span, fs);
+    const description = narrow
+      ? t('用同一套组件构建 2D 界面和 3D 场景。', 'One component model for 2D and 3D.')
+      : t(
+          '一棵组件树，驱动 Canvas 界面与 Three.js 场景。',
+          'Build Canvas interfaces and Three.js scenes with the same TypeScript components.'
+        );
+    const body = narrow ? Math.min(14, span / 20) : Math.min(18, span / 22);
+    const copy = g.layout(description, span, body * 1.44, body, 400);
+    copy.lines.forEach((line, i) =>
+      g.text(line.text, x, caption + fs * 0.85 + body * 0.65 + i * body * 1.44, body, p.body, 400)
     );
-    g.text(
-      phone.spatial
-        ? t('点按屏幕切换天色，拖动手机转个面。', 'Tap to change the sky. Drag to rotate.')
-        : t('点按手机里的时段，看看天空的变化。', 'Tap a time to change the sky.'),
-      left,
-      textY + fs * 1.68,
-      fs,
-      p.body,
-      460,
-      'left',
-      sans,
-      edge
-    );
-    const bw = Math.min(en ? 173 : 148, (w - 12) / 2);
-    for (const primary of [true, false]) {
-      const x = left + (primary ? 0 : bw + 12);
-      const label = primary
-        ? t('互动教程', 'Try tutorial')
-        : t('浏览组件', bw < 155 ? 'Controls' : 'Components');
-      const hot = g.action(x, btn, bw, 50, label, () => go(primary ? 'docs/start' : 'components'));
-      const ink = primary ? p.bg : p.ink;
-      g.box(
-        x,
-        btn,
-        bw,
-        50,
-        25,
-        primary ? (hot ? p.accent : p.ink) : hot ? p.soft : p.surface + '90',
-        primary ? '' : p.ink + '4a'
-      );
-      g.text(label, x + bw / 2 - 11, btn + 25, 15, ink, 560, 'center');
-      if (primary) g.arrow(x + bw - 25, btn + 25, 0, ink);
-      else g.icon('grid', x + bw - 25, btn + 25, ink, 16);
-    }
+    const first = t('互动教程', span < 330 ? 'Tutorial' : 'Start building'),
+      second = t('浏览组件', span < 304 ? 'Controls' : 'Components');
+    const scale = narrow || span < 355 ? 14 : 16;
+    const bw = narrow ? Math.min(148, span * 0.476) : Math.min(span * 0.49, en ? 195 : 171);
+    const bh = narrow ? 40 : 51;
+    const hot = g.action(x, by, bw, bh, first, () => go('docs/start'));
+    g.box(x, by, bw, bh, 0, hot ? p.ink : '#163fff');
+    const fg = hot ? p.bg : '#fff';
+    g.text(first, x + (narrow ? 13 : 19), by + bh * 0.5, scale, fg, 550);
+    g.arrow(x + bw - 21, by + bh * 0.5, 0, fg, 7);
+    const sx = x + bw + (narrow ? 20 : span < 340 ? 15 : 30);
+    const over = g.action(sx, by, Math.min(span - (sx - x), 147), bh, second, () => go('components'));
+    const ink2 = over ? p.accent : p.ink;
+    const len = g.text(second, sx, by + bh * 0.5, scale, ink2, 550);
+    g.arrow(sx + len + 18, by + bh * 0.5, -Math.PI / 4, ink2, 7);
     if (!narrow) {
-      const title = t('按住空格，让整页化为粒子', 'Hold Space to scatter the page');
-      const hot = g.action(left, by - 16, 298, 32, title, () => lab.open());
-      const ink = hot ? p.accent : p.body;
-      g.box(left, by - 10, 31, 20, 5, p.surface, hot ? p.accent : p.line);
-      g.line(left + 7, by, left + 7, by + 3, ink, 1.25);
-      g.line(left + 7, by + 3, left + 24, by + 3, ink, 1.25);
-      g.line(left + 24, by + 3, left + 24, by, ink, 1.25);
-      g.text(title, left + 42, by, 13, ink, 480);
+      const footer = posterTop + area - 22;
+      const label = t('按住空格，让页面散成粒子', 'Hold Space for particles');
+      const active = g.action(x, footer - 20, 244, 40, label, () => lab.open());
+      const shade = active ? p.accent : p.body;
+      g.line(x, footer - 31, x + span, footer - 31, p.line);
+      g.box(x, footer - 9, 29, 18, 1, '', shade);
+      g.line(x + 6, footer, x + 6, footer + 3, shade);
+      g.line(x + 6, footer + 3, x + 23, footer + 3, shade);
+      g.line(x + 23, footer + 3, x + 23, footer, shade);
+      g.text(label, x + 39, footer, 13, shade, 450);
+      if (span > 380) g.text('Canvas 2D  +  WebGL', x + span, footer, 13, p.body, 500, 'right', mono);
     }
   }
-  phone.paint(g, right, phoneTop, span, area);
+  draw(Panorama, 'panorama', { city, time }, right, posterTop, Math.round(artW), Math.round(area - 53));
+  phone.paint(g, right, posterTop, artW, area);
   return end;
 }
 
@@ -576,7 +540,7 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
   const { p } = g;
   const h = expanded ? 226 : 177;
   if (!g.visible(y, h)) return;
-  g.box(x, y, w, h, 15, p.surface, p.line);
+  g.box(x, y, w, h, 0, p.surface, p.line);
   const hot = g.action(x + 14, y + 10, w - 28, 44, d.label + t('文档', 'Docs'), () =>
     go('components/' + d.key)
   );
@@ -616,6 +580,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   y = intro(g, x, y, w);
   const { p } = g;
   const ty = y + (mobile ? 46 : 56);
+  g.line(x, y, x + w, y, p.ink);
   const motionLabel = t('组件交互', mobile && w < 305 ? 'Controls' : 'Try the controls');
   const motionHot = g.action(x, ty - 20, mobile ? 145 : 260, 42, motionLabel, () => go('components'));
   const labelWidth = g.text(
@@ -672,20 +637,20 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   ] as const;
   const columns = mobile ? 1 : 2;
   const span = (w - gap * (columns - 1)) / columns;
-  const thumb = mobile ? 132 : 162;
+  const thumb = mobile ? 168 : 225;
   const height = thumb + (mobile ? 151 : 137);
-  const leftPad = mobile ? 18 : 25;
+  const leftPad = 0;
   examples.forEach(([title, sub, label, run], idx) => {
     const cx = x + (idx % columns) * (span + gap);
     const y = start + 96 + Math.floor(idx / columns) * (height + gap);
     if (!g.visible(y, height)) return;
     const hot = g.action(cx, y, span, height, label, run);
     g.c.save();
-    g.box(cx, y, span, height, 19, hot ? p.soft : p.surface);
+    g.box(cx, y, span, height, 0, p.bg);
     g.c.clip();
     draw(Cover, 'scene-cover-' + idx, { idx }, cx, y, Math.round(span), thumb);
     g.c.restore();
-    g.box(cx, y, span, height, 19, '', hot ? p.accent : p.line);
+    g.line(cx, y + height, cx + span, y + height, hot ? p.accent : p.line);
     const left = cx + leftPad,
       cap = y + thumb;
     g.heading(title, left, cap + 32, span - leftPad * 2, mobile ? 18 : 21);
@@ -850,8 +815,8 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
   if (g.visible(y, 52)) {
     g.text(language, x + 22, y + 26, 13, '#c5c7bf', 450, 'left', mono);
     const hot = g.action(x + w - 100, y + 8, 87, 36, t('复制代码', 'Copy code'), () => copy(source));
-    g.icon('copy', x + w - 72, y + 26, hot ? '#ff9865' : '#f5f4ec', 16);
-    g.text(t('复制', 'Copy'), x + w - 52, y + 26, 13, hot ? '#ff9865' : '#f5f4ec');
+    g.icon('copy', x + w - 72, y + 26, hot ? '#9cb0ff' : '#f5f4ec', 16);
+    g.text(t('复制', 'Copy'), x + w - 52, y + 26, 13, hot ? '#9cb0ff' : '#f5f4ec');
     g.line(x, y + 52, x + w, y + 52, '#3e403b');
   }
   g.visibleLines(block, y + 78).forEach(({ text: line, y: offset }) =>
@@ -863,7 +828,7 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
       line.trim().startsWith('//')
         ? '#99a49c'
         : /^(import|function|const|class)/.test(line)
-        ? '#ffa572'
+        ? '#a1b7ff'
         : '#f4f2eb',
       420,
       'left',
@@ -1820,7 +1785,15 @@ class Website extends Node<{ version: number }> {
           'right'
         );
       }
-      g.actions = g.actions.filter((a) => a.y >= bar - 1 && a.y < h);
+      // Keep partially visible actions clickable without letting clicks
+      // pass through the fixed navigation to the content underneath.
+      g.actions = g.actions.filter((a) => a.y + a.h > bar && a.y < h);
+      for (const a of g.actions) {
+        if (a.y < bar) {
+          a.h -= bar - a.y;
+          a.y = bar;
+        }
+      }
       if (mobileMenu) g.actions = [];
       if (lab.mode) lab.regions = lab.regions.filter((r) => r.y + r.h > bar);
       const header = strip.header?.getContext('2d');
