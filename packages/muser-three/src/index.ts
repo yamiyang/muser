@@ -20,12 +20,14 @@ import {
   type Texture,
 } from 'three';
 
-type Resource = { dispose(): void };
-export interface SceneContext {
+import { SceneOwner, type Resources } from './components';
+import { Batches } from './batches';
+
+export type { DrawStats } from './batches';
+export { ThreeComponent, type ObjectContext, type Resources } from './components';
+export interface SceneContext extends Resources {
   scene: Scene;
   camera: PerspectiveCamera;
-  /** Transfer ownership of this resource to this component. Shared assets stay caller-owned. */
-  own<T extends Resource>(resource: T): T;
 }
 
 interface Device {
@@ -70,9 +72,14 @@ function release(root: Element, client: Element, device: Device) {
  * A Three scene in a normal Element tree. Only the returned synchronous
  * update function reads props/state. The scene and its resources persist.
  */
-export abstract class ThreeElement<P extends object = object> extends Element<P> {
+export abstract class ThreeElement<P extends object = object> extends SceneOwner<P> {
   protected readonly nativeRoot: boolean = false;
-  protected readonly owned = new Set<Resource>();
+  private readonly compositor = new Batches();
+  /** Diagnostic switch. An invalidated frame will use the ordinary mesh path. */
+  batching = true;
+  get stats() {
+    return this.compositor.stats;
+  }
   protected projection?: { scene: Scene; camera: PerspectiveCamera };
   protected readonly panels = new Map<string, () => void>();
   private device?: Device;
@@ -109,7 +116,7 @@ export abstract class ThreeElement<P extends object = object> extends Element<P>
     if (size.x !== width || size.y !== height) {
       renderer.setSize(width, height, false);
     }
-    renderer.render(scene, camera);
+    this.compositor.render(renderer, scene, camera, this.batching && this.hasObjects);
     this.frames++;
     return renderer.domElement;
   }
@@ -119,13 +126,9 @@ export abstract class ThreeElement<P extends object = object> extends Element<P>
     const camera = new PerspectiveCamera(45, 1, 0.1, 1000);
     camera.position.z = 5;
     if (this.nativeRoot) this.projection = { scene, camera };
-    const own = <T extends Resource>(value: T) => {
-      this.owned.add(value);
-      return value;
-    };
     let update: () => void;
     try {
-      update = this.createScene({ scene, camera, own });
+      update = this.createScene({ scene, camera, ...this.resources() });
       if (typeof update !== 'function')
         throw TypeError('createScene must return a synchronous update function');
     } catch (error) {
@@ -136,14 +139,22 @@ export abstract class ThreeElement<P extends object = object> extends Element<P>
       const { width, height } = this.config;
       camera.aspect = height ? width / height : 1;
       camera.updateProjectionMatrix();
-      update();
+      this.reconcile(scene, update);
       for (const panel of this.panels.values()) panel();
     };
     if (this.nativeRoot)
-      return new RootRenderer((canvas) => {
-        sync();
-        this.submit(scene, camera, canvas.width, canvas.height, canvas);
-      });
+      return new RootRenderer(
+        (canvas) => {
+          sync();
+          this.submit(scene, camera, canvas.width, canvas.height, canvas);
+        },
+        this.panels.size
+          ? undefined
+          : (canvas, refresh) => {
+              this.reconcile(undefined, refresh);
+              this.submit(scene, camera, canvas.width, canvas.height, canvas);
+            }
+      );
     return () => {
       sync();
       const w = Math.round(this.config.width * this.PR);
@@ -158,22 +169,14 @@ export abstract class ThreeElement<P extends object = object> extends Element<P>
   }
 
   private cleanup() {
-    const errors: unknown[] = [];
-    for (const item of Array.from(this.owned).reverse()) {
-      try {
-        item.dispose();
-      } catch (error) {
-        errors.push(error);
-      }
-    }
-    this.owned.clear();
+    this.compositor.dispose();
     this.panels.clear();
     this.projection = undefined;
     if (this.device) {
       release(this.owner!, this, this.device);
       this.device = this.owner = undefined;
     }
-    if (errors.length) throw errors[0];
+    this.releaseResources();
   }
 
   destroy() {
@@ -238,7 +241,7 @@ export abstract class ThreeStage<P extends object = object> extends ThreeElement
     const texture = new CanvasTexture(this.childMap[key].view.canvas);
     this.targets.set(texture, this.childMap[key]);
     texture.colorSpace = SRGBColorSpace;
-    this.owned.add(texture);
+    this.resources().own(texture);
     let revision = -1;
     this.panels.set(key, () => {
       const source = child(props()).surface();

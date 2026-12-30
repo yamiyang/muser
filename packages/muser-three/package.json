@@ -6,13 +6,14 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist/index.js",
-    "dist/index.d.ts"
+    "dist/*.js",
+    "dist/*.d.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "example": "npm run build && node build.mjs",
-    "test": "npm run example && node --test --test-concurrency=1 test.mjs demo.test.mjs"
+    "bench:fleet": "node fleet.bench.mjs",
+    "test": "npm run example && node --test --test-concurrency=1 test.mjs demo.test.mjs nesting.test.mjs batches.test.mjs fleet-page.test.mjs"
   },
   "peerDependencies": {
     "muser": "^2.0.0-dev.0",

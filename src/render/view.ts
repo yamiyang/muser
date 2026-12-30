@@ -1,4 +1,4 @@
-import { RootRenderer } from './root';
+import { ComponentRenderer, RootRenderer } from './root';
 import { Sprites, type Fill, type Label, type Sprite, drawLabel, fillBox, roundPath } from './sprites';
 import { findMove, copyMove } from './moves';
 import { RegionPainter, type RegionFrame } from './regions';
@@ -27,7 +27,7 @@ interface DirectPatch {
 interface Layer {
   order?: OcclusionIndex;
   barrier: number;
-  draw: Painter | RegionPainter | RootRenderer;
+  draw: Painter | RegionPainter | RootRenderer | ComponentRenderer;
   frame?: RegionFrame;
   reads: Reads;
   sources?: Map<View, Reads>;
@@ -673,9 +673,38 @@ export class View {
     );
   }
 
+  // Unrelated logical descendants can update their retained objects directly.
+  // If a parent is also dirty it may remove, move or replace these children,
+  // so defer to the ordinary top-down declarations in that case.
+  private independent(pending: Set<View>) {
+    if (this.layers[0].dirty || this.host.beforeRender || this.stale) return false;
+    for (const item of pending) {
+      let node = item;
+      while (node !== this) {
+        const parent = node.parent?.view;
+        if (
+          !parent ||
+          !(node.layers[0]?.draw instanceof ComponentRenderer) ||
+          !parent.layers[0]?.surfaces?.has(node.host) ||
+          parent.layers[0].dirty ||
+          parent.host.beforeRender ||
+          parent.host.disposed
+        )
+          return false;
+        node = parent;
+      }
+    }
+    return true;
+  }
+
   private commitDirect() {
     const pending = this.pending!;
     this.pending = undefined;
+    if (this.layers[0]?.draw instanceof RootRenderer) {
+      if (this.layers[0].draw.refresh && this.independent(pending)) return pending;
+      for (const view of pending) if (!view.host.disposed) view.bubble();
+      return;
+    }
     let patches: DirectPatch[] = [];
     let blocked: View[] | undefined;
     let group: Placement[] | undefined;
@@ -1029,6 +1058,31 @@ export class View {
     return true;
   }
 
+  // A retained renderer can abandon declarations across several levels.
+  // Keep the next explicit commit responsible for rebuilding those links.
+  retryComposition() {
+    for (const layer of this.layers) layer.dirty = true;
+  }
+
+  // Link a logical child to the invoking layer. Never sample its canvas.
+  compose(child: Element, props: object) {
+    const layer = this.layers[this.layerIndex];
+    if (
+      !layer ||
+      !this.staging ||
+      getCurrentRenderElement() !== this.host ||
+      child.view.parent !== this.host ||
+      child.disposed
+    )
+      throw Error('compose() requires a live child of the active component');
+    (layer.surfaces ??= new Set()).add(child);
+    const view = child.view;
+    view.invalidate(view.props.patch(props, true));
+    if (!view.initialized || view.failed || view.layers.some((l) => l.dirty)) view.paint();
+    if (!(view.layers[0]?.draw instanceof ComponentRenderer))
+      throw Error('compose() requires a ComponentRenderer');
+  }
+
   // A projected surface belongs to the same tree and frame. Its renderer
   // supplies the hit mapping, so it has no rectangular 2D placement.
   project(child: Element, props: object, slots?: Map<string, Slot>) {
@@ -1083,10 +1137,13 @@ export class View {
     const result = host.render(host);
     const painters = Array.isArray(result) ? result : [result];
     this.layers = painters.map((draw) => {
+      if (draw instanceof ComponentRenderer && (!this.parent || painters.length !== 1))
+        throw new Error('ComponentRenderer requires a single child renderer');
       if (draw instanceof RootRenderer && (this.parent || painters.length !== 1))
         throw new Error('RootRenderer requires an exclusive root canvas');
       if (
         typeof draw !== 'function' &&
+        !(draw instanceof ComponentRenderer) &&
         !(draw instanceof RootRenderer) &&
         !(draw instanceof RegionPainter && painters.length === 1)
       )
@@ -1295,8 +1352,10 @@ export class View {
     layer.dirty = false;
     try {
       const painter = layer.draw;
-      if (painter instanceof RootRenderer) {
-        layer.surfaces?.clear();
+      layer.surfaces?.clear();
+      if (painter instanceof ComponentRenderer) {
+        painter.draw();
+      } else if (painter instanceof RootRenderer) {
         painter.draw(this.surface());
       } else if (!(hidden && this.drawHidden(layer)) && (this.mounted || !this.drawFresh(layer))) {
         const ctx = this.ctx;
@@ -1384,18 +1443,29 @@ export class View {
         const initial = !this.initialized;
         if (initial) this.setup();
         this.directCount = 0;
-        if (this.pending) this.commitDirect();
+        const logical = this.pending && this.commitDirect();
         if (this.stale) {
           this.retained = undefined;
           this.stale = false;
           for (const layer of this.layers) layer.dirty = true;
         }
-        if (!initial && !this.layers.some((layer) => layer.dirty)) return;
+        if (!initial && !logical && !this.layers.some((layer) => layer.dirty)) return;
         this.revision++;
         this.host.beforeRender?.();
-        this.layers.forEach((layer, i) => {
-          if (layer.dirty) this.drawLayer(layer, i, hidden);
-        });
+        if (logical) {
+          try {
+            (this.layers[0].draw as RootRenderer).refresh!(this.surface(), () => {
+              for (const view of logical) view.paint();
+            });
+          } catch (error) {
+            for (const view of logical) view.bubble();
+            throw error;
+          }
+        } else {
+          this.layers.forEach((layer, i) => {
+            if (layer.dirty) this.drawLayer(layer, i, hidden);
+          });
+        }
         if (this.replayRequired) {
           // This speculative pass sampled a different surface. Only the
           // ordered retry may publish placements and completion hooks.

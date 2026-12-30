@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Muser × Three.js · 千车试验场</title>
+    <!--three-->
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #252621;
+        --muted: #696961;
+        --line: #d9d7cf;
+        --paper: #f5f3ee;
+        --accent: #d14612;
+        --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+        --gutter: clamp(20px, 3.5vw, 62px);
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--paper);
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      main {
+        max-width: 2100px;
+        margin: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 0 var(--gutter);
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+      header,
+      .brand,
+      .count,
+      .stage-tools,
+      .row,
+      button,
+      .stepper,
+      .actions,
+      .mode {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .stage-tools,
+      .row {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        min-height: 80px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        font-size: 21px;
+        letter-spacing: -0.8px;
+        gap: 11px;
+      }
+      .brand span {
+        font-weight: 400;
+        color: #8a8981;
+      }
+      h1 {
+        font-size: 16px;
+        letter-spacing: 0;
+        line-height: 1.2;
+        margin: 0 0 0 10px;
+        padding-left: 21px;
+        border-left: 1px solid #cccac2;
+        font-weight: 550;
+      }
+      .count {
+        color: #565750;
+        font-size: 13px;
+        gap: 8px;
+      }
+      .count b {
+        font: 600 16px var(--mono);
+        color: var(--ink);
+      }
+      .count b + b {
+        margin-left: 12px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(288px, 23vw, 360px);
+        gap: var(--gutter);
+        padding: clamp(18px, 3.3vh, 42px) 0;
+      }
+      .viewer {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      #stage {
+        position: relative;
+        isolation: isolate;
+        flex: 1;
+        min-height: 320px;
+        overflow: hidden;
+        background: #eae8e2;
+        border-radius: 14px;
+        touch-action: none;
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #stage:active {
+        cursor: grabbing;
+      }
+      #stage:focus-visible,
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      canvas {
+        display: block;
+        position: absolute;
+        inset: 0;
+      }
+      #notice {
+        position: absolute;
+        z-index: 1;
+        inset: 0;
+        background: #eae8e2ee;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding: 24px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      button {
+        border: 1px solid #cfccc3;
+        justify-content: center;
+        gap: 7px;
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 13px;
+        min-height: 38px;
+        padding: 7px 13px;
+        cursor: pointer;
+        transition: background-color 0.14s, border-color 0.14s;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:disabled {
+        cursor: wait;
+      }
+      @media (hover: hover) {
+        button:enabled:hover {
+          background: #fff;
+          border-color: #bcb9b1;
+        }
+      }
+      svg {
+        flex: none;
+      }
+      button svg,
+      .hint svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .hint {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      #home {
+        border-radius: 30px;
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      .mode {
+        background: #e6e4de;
+        border-radius: 11px;
+        padding: 4px;
+        gap: 2px;
+      }
+      .mode button {
+        flex: 1;
+        border-color: transparent;
+        min-height: 40px;
+        font-size: 14px;
+        font-weight: 520;
+      }
+      .mode button[aria-pressed='true'] {
+        background: var(--ink);
+        color: #fff;
+      }
+      .mode button[aria-pressed='true']::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        background: #ff7338;
+        border-radius: 50%;
+      }
+      .primary {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 11px;
+        margin: 13px 0 15px;
+      }
+      #calls {
+        font: 550 clamp(37px, 3.4vw, 56px) / 1.2 var(--mono);
+        letter-spacing: -0.055em;
+        color: var(--accent);
+      }
+      .primary span {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .primary small {
+        font-size: 12px;
+        color: var(--muted);
+        margin-left: auto;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        row-gap: 15px;
+        margin: 0;
+      }
+      dt,
+      p {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 0;
+      }
+      dd {
+        font: 500 19px var(--mono);
+        margin: 3px 0 0;
+      }
+      .test,
+      .controls {
+        border-top: 1px solid var(--line);
+        padding-top: 20px;
+      }
+      h2 {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.2px;
+        margin: 0;
+      }
+      #compare {
+        background: var(--ink);
+        color: white;
+        border-color: var(--ink);
+        min-height: 35px;
+      }
+      #compare:enabled:hover {
+        background: #454640;
+      }
+      #compare svg {
+        stroke: #ff834c;
+      }
+      .results {
+        font-size: 13px;
+        margin: 6px 0;
+      }
+      .result {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1.1fr;
+        align-items: baseline;
+        padding: 3px 0;
+      }
+      .result span:not(:first-child) {
+        text-align: right;
+        font: 500 13px var(--mono);
+        white-space: nowrap;
+      }
+      .result:last-child {
+        color: var(--accent);
+      }
+      .test p {
+        line-height: 1.65;
+        margin-top: 9px;
+      }
+      .stepper {
+        gap: 12px;
+      }
+      .stepper button {
+        border-radius: 50%;
+        min-height: 32px;
+        width: 32px;
+        padding: 0;
+      }
+      #car {
+        font: 550 15px var(--mono);
+      }
+      .actions {
+        gap: 9px;
+        margin-top: 12px;
+      }
+      .actions button {
+        flex: 1;
+      }
+      #focus {
+        width: 100%;
+        margin-top: 16px;
+      }
+      #color {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 1px solid #0001;
+      }
+      #wheel[aria-pressed='true'] {
+        color: var(--accent);
+        background: #f9eadd;
+        border-color: #e9c5ac;
+      }
+      .controls p {
+        margin-top: 12px;
+      }
+      @media (min-width: 850px) and (min-height: 900px) {
+        aside {
+          padding: 6px 0;
+        }
+        .primary {
+          margin: 25px 0 23px;
+        }
+        dl {
+          row-gap: 23px;
+        }
+        .test,
+        .controls {
+          padding-top: 28px;
+        }
+        .actions {
+          margin-top: 16px;
+        }
+        .actions button,
+        #focus {
+          min-height: 44px;
+        }
+        .test p,
+        .controls p {
+          font-size: 13px;
+        }
+      }
+      @media (max-width: 849px) {
+        :root {
+          --gutter: clamp(16px, 4vw, 32px);
+        }
+        header {
+          min-height: 62px;
+        }
+        .brand {
+          font-size: 18px;
+          gap: 8px;
+        }
+        .brand svg {
+          width: 27px;
+        }
+        h1 {
+          font-size: 15px;
+          padding-left: 12px;
+          margin-left: 4px;
+        }
+        .count b {
+          font-size: 14px;
+        }
+        .layout {
+          display: block;
+          padding: 16px 0 24px;
+        }
+        .viewer {
+          gap: 8px;
+        }
+        #stage {
+          flex: none;
+          height: clamp(284px, 40svh, 540px);
+          min-height: 0;
+        }
+        #home {
+          font-size: 12px;
+          min-height: 34px;
+          padding: 5px 10px;
+        }
+        .hint {
+          font-size: 12px;
+          gap: 6px;
+        }
+        .hint svg {
+          width: 16px;
+        }
+        aside {
+          gap: 16px;
+          margin-top: 12px;
+        }
+        .primary {
+          margin: 10px 0;
+          gap: 9px;
+        }
+        .primary span {
+          font-size: 12px;
+        }
+        #calls {
+          font-size: 34px;
+        }
+        dl {
+          grid-template-columns: 1.25fr 1fr 0.87fr 0.94fr;
+        }
+        dd {
+          font-size: 16px;
+        }
+        .test,
+        .controls {
+          padding-top: 14px;
+        }
+        .test p {
+          margin-top: 6px;
+        }
+        .actions {
+          margin-top: 9px;
+        }
+        #focus {
+          margin-top: 12px;
+        }
+        .mode button {
+          min-height: 38px;
+        }
+        .controls p {
+          margin-top: 9px;
+        }
+      }
+      @media (max-width: 575px) {
+        header {
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 13px 0 10px;
+        }
+        h1 {
+          margin-left: auto;
+          border: 0;
+        }
+        .brand {
+          width: 100%;
+        }
+        .count {
+          font-size: 12px;
+          gap: 5px;
+        }
+        .count b {
+          font-size: 13px;
+        }
+        .layout {
+          padding-top: 12px;
+        }
+        .hint svg {
+          display: none;
+        }
+        .stepper {
+          gap: 8px;
+        }
+        .stepper button {
+          min-height: 35px;
+          width: 35px;
+        }
+        .stage-tools {
+          gap: 4px;
+        }
+        #home {
+          padding: 4px 8px;
+          gap: 4px;
+        }
+        #home svg {
+          width: 14px;
+        }
+        .controls {
+          display: grid;
+          grid-template-columns: 1fr 1.14fr 1fr;
+          gap: 9px 6px;
+        }
+        .controls .row,
+        .controls p {
+          grid-column: 1 / -1;
+        }
+        .controls p,
+        .controls #focus {
+          margin: 0;
+        }
+        .controls button {
+          padding: 6px 4px;
+          font-size: 12px;
+        }
+        .actions {
+          display: contents;
+        }
+        .actions button {
+          gap: 4px;
+        }
+        aside {
+          gap: 12px;
+        }
+        .test,
+        .controls {
+          padding-top: 10px;
+        }
+        #stage {
+          height: clamp(252px, 37svh, 420px);
+        }
+      }
+      @media (max-width: 360px) {
+        .actions svg,
+        #home svg {
+          display: none;
+        }
+        .hint,
+        dt {
+          font-size: 11px;
+        }
+        .primary span,
+        .primary small {
+          font-size: 11px;
+        }
+        dd {
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true">
+            <path
+              fill="#ee571c"
+              d="M0 22 6 2h7.3L7.5 22Zm10.2 0L16 2h7.2l-5.7 20Zm10.1 0L26 2h6v5l-4.6 15Z"
+            />
+          </svg>
+          <strong>Muser</strong><span>×</span><strong>Three.js</strong>
+          <h1>千车试验场</h1>
+        </div>
+        <div class="count"><b>1,000</b> 辆车 <b>4,000</b> 个独立车轮</div>
+      </header>
+      <div class="layout">
+        <div class="viewer">
+          <div
+            id="stage"
+            role="group"
+            tabindex="0"
+            aria-label="车队视图。方向键旋转，加减键缩放，Home 键重置视角。"
+          >
+            <div id="notice" role="status">正在装配车队…</div>
+          </div>
+          <div class="stage-tools">
+            <div class="hint">
+              <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M11 7.5c-5.4.2-9 2-9 4.5 0 2.6 4.5 4.5 10 4.5s10-1.9 10-4.5c0-1.4-1.4-2.6-3.6-3.4M8 4l3.5 3.5L8 11"
+                />
+              </svg>
+              拖动旋转　滚轮或双指缩放　点车看特写
+            </div>
+            <button id="home">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 3v4h4M2 7a6 6 0 1 1 .9 4" />
+              </svg>
+              重置视角
+            </button>
+          </div>
+        </div>
+        <aside aria-label="试验控制">
+          <section>
+            <div class="mode" role="group" aria-label="渲染方式">
+              <button id="plain" aria-pressed="false">逐个绘制</button>
+              <button id="batch" aria-pressed="true">自动合批</button>
+            </div>
+            <div class="primary">
+              <b id="calls">—</b>
+              <span>次绘制调用</span>
+              <small>第 <span id="frame">0</span> 帧</small>
+            </div>
+            <dl>
+              <div>
+                <dt>三角形</dt>
+                <dd id="triangles">—</dd>
+              </div>
+              <div>
+                <dt>合批实例</dt>
+                <dd id="instances">—</dd>
+              </div>
+              <div>
+                <dt>批次数</dt>
+                <dd id="batches">—</dd>
+              </div>
+              <div>
+                <dt>更新实例</dt>
+                <dd id="changed">—</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="test">
+            <div class="row">
+              <h2 id="heading">同视角对照</h2>
+              <button id="compare">
+                <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 2l9 6-9 6Z" />
+                </svg>
+                <span id="run">开始实测</span>
+              </button>
+            </div>
+            <div class="results" id="results" aria-live="polite" hidden>
+              <div class="result">
+                <span>逐个绘制</span><span id="singleCalls"></span><span id="singleTime"></span>
+              </div>
+              <div class="result">
+                <span>自动合批</span><span id="batchCalls"></span><span id="batchTime"></span>
+              </div>
+            </div>
+            <p id="note">
+              同一批车固定视角，各预热一帧，再取 5 次 JS 提交耗时的中位数。未主动等待 GPU 完成。
+            </p>
+          </section>
+          <section class="controls">
+            <div class="row">
+              <h2>单车控制</h2>
+              <div class="stepper">
+                <button id="prev" aria-label="上一辆车">
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M10 3 5 8l5 5" />
+                  </svg>
+                </button>
+                <span id="car" aria-live="polite">#0520</span>
+                <button id="next" aria-label="下一辆车">
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m6 3 5 5-5 5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <button id="focus">单车特写</button>
+            <div class="actions">
+              <button id="wheel" aria-pressed="false">
+                <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true">
+                  <circle cx="9" cy="9" r="7.5" />
+                  <path d="M2 8h14M9 8v8" />
+                </svg>
+                转动左前轮
+              </button>
+              <button id="paint"><span id="color"></span>更换车漆</button>
+            </div>
+            <p id="description">每辆车都独立保留车漆和左前轮角度。</p>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <script>
+      /*bundle*/
+    </script>
+  </body>
+</html>

@@ -58,6 +58,73 @@ npx esbuild example/cube.js --bundle --outfile=dist/cube.js
 printf '<!doctype html><body><script src="cube.js"></script>' > dist/cube.html
 ```
 
+## Nesting 3D components
+
+In the [1,000-car playground](https://yamiyang.github.io/muser/three/fleet/), select a car, steer its front left wheel, switch cars and come back. Each car retains its paint and steering angle. Switch between individual draws and automatic batching without replacing the scene. The [full example](example/fleet.js) uses 1,000 cars and 4,000 independent wheels.
+
+Mount `Garage` like the cube above. Every `ThreeComponent` has its own `group`, `props` and `state`. Build the model once in `createObject`. Read changing inputs and declare children in the synchronous function it returns.
+
+```js
+import { Mesh, MeshBasicMaterial, TorusGeometry } from 'three'
+import { ThreeComponent, ThreeStage } from '../src/index.ts'
+
+const tire = () => new TorusGeometry(0.24, 0.085, 8, 24)
+const rubber = () => new MeshBasicMaterial({ color: 0xe85622 })
+
+class Wheel extends ThreeComponent {
+  state = { steer: 0 }
+
+  createObject({ group, shared }) {
+    group.add(new Mesh(shared(tire), shared(rubber)))
+    return () => {
+      group.position.set(this.props.x, 0, this.props.z)
+      group.rotation.y = this.state.steer
+    }
+  }
+}
+
+class Car extends ThreeComponent {
+  createObject({ group }) {
+    return () => {
+      group.position.x = this.props.x
+      this.child(Wheel, 'FL', { x: -0.6, z:  0.4 })
+      this.child(Wheel, 'FR', { x: -0.6, z: -0.4 })
+      this.child(Wheel, 'RL', { x:  0.6, z:  0.4 })
+      this.child(Wheel, 'RR', { x:  0.6, z: -0.4 })
+    }
+  }
+}
+
+class Garage extends ThreeStage {
+  createScene({ camera }) {
+    camera.position.set(0, 3, 6)
+    camera.lookAt(0, 0, 0)
+    return () => {
+      this.child(Car, 'left', { x: -1.2 })
+      this.child(Car, 'right', { x: 1.2 })
+    }
+  }
+}
+```
+
+After mounting, call `await garage.childMap.left.childMap.FL.setState({ steer: 0.5 })` to turn just one wheel. A native stage can update independent descendants without running unrelated parent declarations. Camera movement still requires a scene draw.
+
+- **Identity** follows parent, string key and constructor. Use stable vehicle IDs for reorderable lists. Duplicate keys within one parent throw. Both cars can use `FL`.
+- **Unmount** by omitting a key on the next update. Once the scene declaration succeeds, removed and replaced subtrees are destroyed. Reintroducing a key creates fresh state. If an ancestor declaration throws, the previous identities survive and tentative replacements are disposed. State writes persist for retry. Application side effects in callbacks cannot be rolled back.
+- **Share assets** with stable factories such as `shared(tire)`. A resource is released with its last owner in the scene. Mutating shared material affects every consumer. The fleet selects from five different paint materials for independent colours.
+- **Automatic batching** groups eligible visible opaque leaf meshes across parents when they reference the same geometry and compatible material objects. Separately created assets retain separate identities. Transparent, skinned, custom-drawn, shadow-casting or receiving, mirrored and sheared meshes keep their normal draw path. Buffer slots may change. Always address a component by key.
+
+### Benchmark the fleet
+
+After workspace setup, start in the repository root. The offline playground is at `packages/muser-three/dist/fleet/index.html`.
+
+```sh
+cd packages/muser-three
+npm run bench:fleet -- --hardware --rounds=6 --frames=16 --out=fleet.json
+```
+
+Check the reported `backend` to verify acceleration. Omit `--hardware` to use SwiftShader. Trials alternate between the same scene with `stage.batching` enabled and disabled. The report separates synchronous submission from submission plus a one-pixel readback. Neither measures screen presentation. A fresh page audits native draw counts, buffer update bytes and full-frame pixel differences. Floating-point transform order can yield slightly different edge pixels.
+
 ## Resources and textures
 
 - Wrap resources owned by the component in `own(...)`. Muser disposes them when the component is destroyed. Keep shared resources under their owner's control. Call `app.destroy()` when unmounting.

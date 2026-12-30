@@ -58,6 +58,73 @@ npx esbuild example/cube.js --bundle --outfile=dist/cube.js
 printf '<!doctype html><body><script src="cube.js"></script>' > dist/cube.html
 ```
 
+## 嵌套三维组件
+
+在[千车试验场](https://yamiyang.github.io/muser/three/fleet/)选择一辆车，转动左前轮，切换到另一辆车再回来。每辆车都保有自己的转向角和车漆。切换逐个绘制和自动合批，会沿用同一棵组件树。[完整场景](example/fleet.js)由 1,000 辆车和 4,000 个独立的轮子组成。
+
+最小示例如下。用上面的挂载方式创建 `Garage`。每个 `ThreeComponent` 有自己的 `group`、`props` 和 `state`，在 `createObject` 中构建模型，在返回的同步函数中声明子组件并读取会变化的数据。
+
+```js
+import { Mesh, MeshBasicMaterial, TorusGeometry } from 'three'
+import { ThreeComponent, ThreeStage } from '../src/index.ts'
+
+const tire = () => new TorusGeometry(0.24, 0.085, 8, 24)
+const rubber = () => new MeshBasicMaterial({ color: 0xe85622 })
+
+class Wheel extends ThreeComponent {
+  state = { steer: 0 }
+
+  createObject({ group, shared }) {
+    group.add(new Mesh(shared(tire), shared(rubber)))
+    return () => {
+      group.position.set(this.props.x, 0, this.props.z)
+      group.rotation.y = this.state.steer
+    }
+  }
+}
+
+class Car extends ThreeComponent {
+  createObject({ group }) {
+    return () => {
+      group.position.x = this.props.x
+      this.child(Wheel, 'FL', { x: -0.6, z:  0.4 })
+      this.child(Wheel, 'FR', { x: -0.6, z: -0.4 })
+      this.child(Wheel, 'RL', { x:  0.6, z:  0.4 })
+      this.child(Wheel, 'RR', { x:  0.6, z: -0.4 })
+    }
+  }
+}
+
+class Garage extends ThreeStage {
+  createScene({ camera }) {
+    camera.position.set(0, 3, 6)
+    camera.lookAt(0, 0, 0)
+    return () => {
+      this.child(Car, 'left', { x: -1.2 })
+      this.child(Car, 'right', { x: 1.2 })
+    }
+  }
+}
+```
+
+挂载后，执行 `await garage.childMap.left.childMap.FL.setState({ steer: 0.5 })` 只会转动左车的左前轮。原生舞台上，独立的状态更新可以跳过不依赖该状态的父级声明。相机移动时仍会提交场景绘制。
+
+- **实例身份**由父组件、字符串 key 和构造函数共同确定。列表重排时使用车辆 ID，同一父组件内的重复 key 会报错。不同车辆可以都用 `FL`。
+- **卸载**时让父组件停止声明对应 key。声明成功后，缺席或被换型的实例及其子树会销毁。重新声明会创建新状态。若外层声明抛错，已有实例得以保留，新挂载的替代实例会被清理。状态写入仍然有效，修复后可重试。用户回调的任意外部副作用不在回滚范围内。
+- **共享资源**使用稳定的工厂函数，例如 `shared(tire)`。同一场景中的最后一个持有者销毁时释放资源。共享材质的修改会影响所有引用它的网格。需要独立颜色时可以切换到另一种材质，示例使用五种车漆。
+- **自动合批**默认开启。可见的普通不透明叶子网格若引用同一几何体和同一兼容材质，就能跨父组件合批。分别创建的同值对象保持独立。透明材质、骨骼动画、自定义绘制钩子、投射或接收阴影、镜像或剪切等情况保留常规绘制。GPU 槽位会变化，应用应始终通过组件 key 定位对象。
+
+### 复测千车场景
+
+在仓库根目录完成安装后运行以下命令。离线示例位于 `packages/muser-three/dist/fleet/index.html`。
+
+```sh
+cd packages/muser-three
+npm run bench:fleet -- --hardware --rounds=6 --frames=16 --out=fleet.json
+```
+
+查看报告中的 `backend` 确认是否使用硬件。去掉 `--hardware` 使用 SwiftShader。基准交替测试同一场景的两个模式，仅在对照组关闭 `stage.batching`。分别记录同步提交和包含单像素读回的时间，两者都不代表显示器呈现时间。另开页面记录实际 WebGL 调用、缓冲区更新字节数和完整画面差异。实例变换的浮点计算顺序可能使边缘像素略有变化。
+
 ## 资源和纹理
 
 - 用 `own(...)` 标记由当前组件独占的资源，组件销毁时 Muser 会释放它们。共享资源交给其所有者管理。卸载整个应用时调用 `app.destroy()`。

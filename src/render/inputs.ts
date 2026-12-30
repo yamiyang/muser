@@ -71,11 +71,21 @@ export class Inputs implements ProxyHandler<Values> {
   collect(reads?: Reads) {
     this.recording = reads;
   }
-  patch(values: object) {
+  patch(values: object, replace = false) {
     const changed: string[] = [];
     // Materialize all entries before changing storage. A throwing getter
     // must leave the previous top-level values and pending frame intact.
-    for (const [key, value] of Object.entries(values)) {
+    const entries = Object.entries(values);
+    if (replace) {
+      // A new declaration supplies the full props, unlike a setState patch.
+      for (const key in this.storage) {
+        if (!entries.some(([field]) => field === key)) {
+          delete this.storage[key];
+          changed.push(this.shape, this.prefix + key);
+        }
+      }
+    }
+    for (const [key, value] of entries) {
       if (!(key in this.storage)) changed.push(this.shape);
       else if (Object.is(this.storage[key], value)) continue;
       this.storage[key] = value;

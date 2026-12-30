@@ -1,4 +1,4 @@
-import type { RootRenderer } from './render/root';
+import type { ComponentRenderer, RootRenderer } from './render/root';
 import type { RegionPainter } from './render/regions';
 import { createBrush, Brush } from './brush';
 import { Factory, factory } from './children';
@@ -53,7 +53,10 @@ export abstract class Element<P extends object = object> {
     direct: boolean;
     pixelRatio: number;
   };
-  readonly brush: Brush;
+  private declare tools?: Brush;
+  get brush() {
+    return (this.tools ??= createBrush(this));
+  }
   disposed = false;
   private disconnect?: () => void;
   private animation?: Motion;
@@ -64,7 +67,7 @@ export abstract class Element<P extends object = object> {
     ));
   }
 
-  constructor(config: ElementConfig = {}) {
+  constructor(config: ElementConfig = {}, surface = true) {
     const { canvas } = config;
     const scale = config.pixelRatio ?? globalThis.devicePixelRatio ?? 1;
     const provided = typeof canvas === 'object' ? canvas : undefined;
@@ -77,14 +80,14 @@ export abstract class Element<P extends object = object> {
       direct: config.direct ?? true,
       pixelRatio: scale,
     };
-    this.brush = createBrush(this);
+    if (!surface) return;
     if (typeof canvas !== 'string') {
       this.view.attach(provided);
       if (provided || typeof OffscreenCanvas !== 'function') this.disconnect = connect(this);
     }
   }
 
-  abstract render(element: this): Painter | Painter[] | RegionPainter | RootRenderer;
+  abstract render(element: this): Painter | Painter[] | RegionPainter | RootRenderer | ComponentRenderer;
   created?(): void;
   beforeRender?(): void;
   rendered?(): void;
