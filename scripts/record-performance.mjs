@@ -1,11 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import assert from 'node:assert/strict';
 import { withStaged } from './bench-staged.mjs';
 import { git, root, path, resolveHistory, snapshot, validate } from '../examples/react/bench/history.mjs';
 
 const before = readFileSync(root + path);
+// With a pathspec Git gives pre-commit a throwaway index. The real index
+// will be installed only after the commit succeeds. Never edit it here.
+const partial = /^next-index-\d+\.lock$/.test(basename(git('rev-parse', '--git-path', 'index')));
+const marker = join(git('rev-parse', '--absolute-git-dir'), 'muser-partial-history.json');
+rmSync(marker, { force: true }); // An aborted commit never ran post-commit.
+const previous = partial && git('ls-files', '-sv', '--', path);
 try {
   git('diff', '--quiet', '--', path);
 } catch {
@@ -54,13 +60,24 @@ history.records.push(result);
 validate(history);
 const file = root + path;
 const tmp = file + '.' + process.pid + '.tmp';
+const generated = JSON.stringify(history, null, 2) + '\n';
 try {
-  writeFileSync(tmp, JSON.stringify(history, null, 2) + '\n', { flag: 'wx' });
+  writeFileSync(tmp, generated, { flag: 'wx' });
   renameSync(tmp, file);
   try {
     git('add', '--', path);
+    if (partial) {
+      const state = {
+        previous,
+        tree: git('write-tree'),
+        blob: git('rev-parse', ':' + path),
+        raw: git('hash-object', '--no-filters', '--', path),
+      };
+      assert.equal(readFileSync(file, 'utf8'), generated, 'History changed during staging');
+      writeFileSync(marker, JSON.stringify(state), { flag: 'wx' });
+    }
   } catch (err) {
-    writeFileSync(file, before);
+    if (readFileSync(file, 'utf8') === generated) writeFileSync(file, before);
     throw err;
   }
 } finally {

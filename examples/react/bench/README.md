@@ -14,13 +14,13 @@ The default score is the median time to submit 2,400 changed tiles with default 
 
 ### Automatic recording · 自动记录
 
-- Run `npm run setup` once in a trusted clone. For an already installed workspace run `npm run perf:install`. This sets a repository-local hooks directory. A custom hooks manager is left in place. Chain `.githooks/pre-commit` in that case.
+- Run `npm run setup` once in a trusted clone. For an already installed workspace run `npm run perf:install`. This sets a repository-local hooks directory. A custom hooks manager is left in place. Chain `.githooks/pre-commit` and `.githooks/post-commit` from their respective hooks in that case.
 - Stage changes normally, then commit. The hook checks out the index separately and compiles the core and pinned text package. It measures fresh pages and four rounds of 16 warmup plus 40 timed updates. Each successful run stages one new record in [history.json](history.json). A failed build, pixel check or incomplete measurement stops the commit without adding a score. Slow but valid scores are retained.
 - Use `MUSER_PERF_FULL=1 git commit` to include small grids, sparse updates and a separate direct WebGL root. Use `MUSER_PERF_OUTPUT=/absolute/path/run.json` for a local copy of the samples. `npm run perf:staged` explicitly runs the same recording step.
 - The pre-commit record contains the staged tree before adding timings. The site build resolves its commit and title from Git without rewriting commits. The next commit persists that association. The static report uses recorded data only. A browser visit or a Pages rebuild never re-runs the workload.
 - The hook applies to ordinary local commits in configured clones. Web edits, Git clients that skip hooks and `--no-verify` can leave gaps. Compare records from similar environments. A faster React build can increase the ratio even when absolute Muser time is unchanged.
 
-在可信克隆运行 `npm run setup` 后，正常暂存并提交即可。已安装依赖的仓库可单独运行 `npm run perf:install`。若已有 Git 钩子管理器，安装器会保留原配置，请从原钩子调用 `.githooks/pre-commit`。使用 `MUSER_PERF_FULL=1 git commit` 可追加局部更新、小网格与根画布直出数据。测试失败会阻止本次提交，正常的性能回退照实记录。GitHub 网页提交及跳过本地钩子的操作不会产生新记录。
+在可信克隆运行 `npm run setup` 后，正常暂存并提交即可。已安装依赖的仓库可单独运行 `npm run perf:install`。若已有 Git 钩子管理器，安装器会保留原配置，请分别从原有的提交前、提交后钩子调用 `.githooks/pre-commit` 和 `.githooks/post-commit`。使用 `MUSER_PERF_FULL=1 git commit` 可追加局部更新、小网格与根画布直出数据。测试失败会阻止本次提交，正常的性能回退照实记录。GitHub 网页提交及跳过本地钩子的操作不会产生新记录。
 
 历史点是固定同一份网格业务代码、分别构建当时的内核和 muser-text 后重新测量的结果。早期尚无同步提交接口的版本不参与比较。旧版只补录 2,400 格全量场景，未测场景保留为空。
 

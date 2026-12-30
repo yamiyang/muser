@@ -268,3 +268,51 @@ for (const [digits, dpr] of [
     assert.equal(mixed.draws - seed.draws, 1);
   });
 }
+
+test('conservative font bounds keep exact glyphs, but real ink outside a cell rejects them', async (t) => {
+  const page = await setup(t);
+  const result = await page.evaluate(() => {
+    const { Paints } = window.muser;
+    const proto = OffscreenCanvasRenderingContext2D.prototype;
+    const measure = proto.measureText;
+    const fill = proto.fillText;
+    const box = { width: 28, height: 24, radius: 3, color: '#de4c15' };
+    const sample = () =>
+      new Paints().beginBatch().get(
+        box,
+        {
+          value: '42',
+          font: '400 12px monospace',
+          align: 'center',
+          x: 14,
+          y: 12,
+          baseline: 'middle',
+          color: '#fff',
+        },
+        false
+      );
+    let overhang = false;
+    try {
+      proto.measureText = function (text) {
+        const m = measure.call(this, text);
+        // Some rasterizers round ink bounds outward before adding the
+        // fractional origin. Leave the real advance and all pixels untouched.
+        return text.length === 1
+          ? { width: m.width, actualBoundingBoxLeft: 1, actualBoundingBoxRight: Math.ceil(m.width) }
+          : m;
+      };
+      proto.fillText = function (text, x, y) {
+        fill.call(this, text, x, y);
+        if (overhang && text.length === 1) this.fillRect(x - 3, y, 1, 1);
+      };
+      const clean = sample();
+      overhang = true;
+      const outside = sample();
+      return [clean?.glyphs?.length, !!outside?.strip, !!outside?.glyphs];
+    } finally {
+      proto.fillText = fill;
+      proto.measureText = measure;
+    }
+  });
+  assert.deepEqual(result, [2, true, false]);
+});

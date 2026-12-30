@@ -65,8 +65,9 @@ function layout(tile: Tile, label: Label, w: number, safe: number): Layout | und
   const cells: Cell[] = [];
   for (let i = 0; i < n; i++) {
     const x = origin + step * i;
-    const left = Math.round(x);
-    const right = Math.round(origin + step * (i + 1));
+    const left = i === 0 ? Math.floor(x) : Math.round(x);
+    const end = origin + step * (i + 1);
+    const right = i === n - 1 ? Math.ceil(end) : Math.round(end);
     if (left < safe || right > w - safe || left >= right) return;
     cells.push({ x, left, right, samples: new Map() });
   }
@@ -84,9 +85,10 @@ export class GlyphAtlas {
   }
 
   // Exercise all ten digits at every distinct subpixel origin together. The
-  // left half is the browser's reference, the right half is assembled from
-  // individually rasterized characters. Only one readback per layout is
-  // needed, and neither the reference nor the comparison surface is retained.
+  // first column contains the full run. Each other column contains just
+  // one glyph on the same background, with no clipping at cell boundaries.
+  // A single readback proves both matching pixels and absence of overhang.
+  // Integer font bounds alone are too conservative at fractional origins.
   private validate(tile: Tile, box: Fill, label: Label, line: Layout, digits: boolean, store: Store) {
     const { width: w, height: h } = box;
     const { cells, step } = line;
@@ -94,16 +96,19 @@ export class GlyphAtlas {
     if (!digits && this.words++ >= 8) return false;
     const rows = digits ? 10 : 1;
     if (this.entries + rows * cells.length > 1024) return false;
-    const canvas = new OffscreenCanvas(2 * w, h * rows);
+    // One extra column of background is the exact premultiplied reference.
+    const stride = (cells.length + 1) * w + 1;
+    if (stride > 8192 || stride * h * rows > 2 ** 21) return false;
+    const canvas = new OffscreenCanvas(stride, h * rows);
     const c = canvas.getContext('2d') as Tile | null;
     if (!c || c.isContextLost?.()) return false;
     c.fillStyle = box.color;
-    c.fillRect(0, 0, 2 * w, h * rows);
+    c.fillRect(0, 0, stride, h * rows);
     c.font = label.font;
     c.textAlign = 'left';
     c.textBaseline = label.baseline;
     c.fillStyle = label.color;
-    const additions: [Cell, string, number][] = [];
+    const additions: [Cell, string, number, number][] = [];
     for (let row = 0; row < rows; row++) {
       let text = label.value;
       if (digits) {
@@ -123,37 +128,53 @@ export class GlyphAtlas {
         const cell = cells[i];
         const { x, left, right } = cell;
         const glyph = cell.samples.get(char);
+        const offset = (i + 1) * w;
         if (!glyph?.image.revision) {
-          const m = tile.measureText(char);
-          if (
-            m.width !== step ||
-            !(x - m.actualBoundingBoxLeft >= left && x + m.actualBoundingBoxRight <= right)
-          )
-            return false;
-          // Clip the glyph independently to its destination. It cannot gain
-          // coverage from a neighbour. Validate before writing to the atlas.
+          if (tile.measureText(char).width !== step) return false;
           c.save();
           c.beginPath();
-          c.rect(w + left, row * h, right - left, h);
+          c.rect(offset, row * h, w, h);
           c.clip();
-          c.fillText(char, w + x, row * h + label.y);
+          c.fillText(char, offset + x, row * h + label.y);
           c.restore();
-          additions.push([cell, char, row]);
+          additions.push([cell, char, row, offset]);
           continue;
         }
         const image = glyph.image;
         const region = image.region!;
-        c.drawImage(image.canvas, region.x, region.y, right - left, h, w + left, row * h, right - left, h);
+        c.drawImage(
+          image.canvas,
+          region.x,
+          region.y,
+          right - left,
+          h,
+          offset + left,
+          row * h,
+          right - left,
+          h
+        );
       }
     }
-    const bytes = c.getImageData(0, 0, 2 * w, rows * h).data;
+    const bytes = c.getImageData(0, 0, stride, rows * h).data;
     if (c.isContextLost?.() || tile.isContextLost?.()) return false;
     const pixels = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
-    for (let row = 0; row < pixels.length; row += 2 * w)
-      for (let x = row; x < row + w; x++) if (pixels[x] !== pixels[x + w]) return false;
-    for (const [cell, char, row] of additions) {
+    for (let row = 0; row < pixels.length; row += stride) {
+      const background = pixels[row + stride - 1];
+      for (let x = 0; x < w; x++) {
+        const full = pixels[row + x];
+        let covered = false;
+        for (let i = 0; i < cells.length; i++) {
+          const inside = x >= cells[i].left && x < cells[i].right;
+          const sample = pixels[row + (i + 1) * w + x];
+          if (sample !== (inside ? full : background)) return false;
+          covered ||= inside;
+        }
+        if (!covered && full !== background) return false;
+      }
+    }
+    for (const [cell, char, row, offset] of additions) {
       const { left, right, x } = cell;
-      const image = store(c, w + left, row * h, right - left, step, {
+      const image = store(c, offset + left, row * h, right - left, step, {
         ...label,
         value: char,
         align: 'left',

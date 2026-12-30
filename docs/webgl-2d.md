@@ -2,7 +2,9 @@
 
 [版本趋势](https://yamiyang.github.io/muser/react/trends/) · [复测方法](../examples/react/bench/trends.md) · [GPU 路径](gpu-paths.md)
 
-## 2.0.0-dev.1
+## 2.0.0-dev.2
+
+本版在 dev.1 的基础上改进了字形校验。遇到分数像素起点时，用真实字形像素判断是否超出单个字格，避免不同系统对字体边界的取整影响合批。
 
 已有组件继续使用 `render()`、`Brush` 和 `setState()`。默认的 `auto` 保留外部 Canvas 2D 上下文。持续出现大批量更新时，内核会尝试在离屏 WebGL 2 画布上按绘制顺序合批，再合成到原画布。短时更新、设备能力不足或 GPU 拥塞时，可以继续走 Canvas 2D。
 
