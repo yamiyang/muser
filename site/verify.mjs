@@ -616,8 +616,14 @@ for (const [name, x, y, width, height, point] of [
     else if (point) await click(p, ...point);
     await settle(p);
     const actual = await p.screenshot({ clip: { x, y, width, height } });
-    rmSync(new URL('results/' + name + '/', visualRoot), { recursive: true, force: true });
-    compare(name, actual, process.argv.includes('--update-images'), visualRoot);
+    // Chromium's composited drop-shadow rounds 665 edge pixels one level
+    // differently on Linux x64. Keep exact RGBA matching on both platforms.
+    const reference =
+      name === 'select-open' && process.platform === 'linux' && process.arch === 'x64'
+        ? 'select-open-linux-x64'
+        : name;
+    rmSync(new URL('results/' + reference + '/', visualRoot), { recursive: true, force: true });
+    compare(reference, actual, process.argv.includes('--update-images'), visualRoot);
   });
 }
 
