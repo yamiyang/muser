@@ -1,3 +1,4 @@
+import type { RegionPainter } from './render/regions';
 import { createBrush, Brush } from './brush';
 import { Factory, factory } from './children';
 import { connect, Events, Listener } from './events';
@@ -59,7 +60,7 @@ export abstract class Element<P extends object = object> {
     if (typeof canvas !== 'string') this.attach(provided ?? allocate());
   }
 
-  abstract render(element: this): Painter | Painter[];
+  abstract render(element: this): Painter | Painter[] | RegionPainter;
   created?(): void;
   beforeRender?(): void;
   rendered?(): void;

@@ -38,6 +38,7 @@ const { values } = parseArgs({
     steps: { type: 'string', default: '6' },
     warmup: { type: 'string', default: '1' },
     dist: { type: 'string', default: 'dist' },
+    baseline: { type: 'string' },
     out: { type: 'string' },
     page: { type: 'string' },
     scroll: { type: 'boolean' },
@@ -61,7 +62,7 @@ if (values.scroll) {
 const pages = values.page ? [values.page] : Object.keys(actions);
 if (!Object.hasOwn(actions, pages[0])) throw new Error('--page must be overview, orders or inventory');
 const viewport = { width: 1440, height: 900 };
-const modes = ['dom', 'muser'];
+const modes = values.baseline === undefined ? ['dom', 'muser'] : ['baseline', 'muser'];
 const ms = (n) => Number(n.toFixed(3));
 
 // Preload build outputs once so the first browser does not pay a filesystem
@@ -82,8 +83,8 @@ async function serve(dist) {
       },
     });
   }
-  for (const mode of modes)
-    assert(files.has('/admin/' + mode + '.html'), 'Missing admin build. Run npm run build first.');
+  assert(files.has('/admin/muser.html'), 'Missing Muser build in ' + dir);
+  if (values.baseline === undefined) assert(files.has('/admin/dom.html'), 'Missing DOM build in ' + dir);
   const server = createServer((req, res) => {
     const file = files.get(req.url.split('?')[0]);
     if (!file) return res.writeHead(404).end();
@@ -296,8 +297,14 @@ function summarize(trials) {
 }
 
 const { server, origin } = await serve(resolve(values.dist));
-let browser;
+let browser, baseline;
 try {
+  if (values.baseline !== undefined) baseline = await serve(resolve(values.baseline));
+  const entries = {
+    dom: origin + '/admin/dom.html',
+    muser: origin + '/admin/muser.html',
+    baseline: baseline && baseline.origin + '/admin/muser.html',
+  };
   browser = await chromium.launch();
   const meta = {
     rounds,
@@ -320,7 +327,7 @@ try {
       let expected;
       for (let j = 0; j < modes.length; j++) {
         const mode = modes[(r + index + j) % 2];
-        const url = origin + '/admin/' + mode + '.html?page=' + page;
+        const url = entries[mode] + '?page=' + page;
         const { states, ...data } = await trial(browser, url, actions[page]);
         if (expected) assert.deepStrictEqual(states, expected, 'Different business state on ' + page);
         else expected = states;
@@ -350,5 +357,6 @@ try {
   }
 } finally {
   await browser?.close();
+  baseline?.server.close();
   server.close();
 }

@@ -1,3 +1,4 @@
+import { RegionPainter, type RegionFrame } from './regions';
 import type { Element } from '../element';
 import { allocate, context, resize, saved } from '../surface';
 import { withOwner } from '../store/global';
@@ -17,7 +18,8 @@ interface DirectPatch {
 interface Layer {
   order?: OcclusionIndex;
   barrier: number;
-  draw: Painter;
+  draw: Painter | RegionPainter;
+  frame?: RegionFrame;
   reads: Reads;
   placements: Placement[];
   buffer?: Canvas;
@@ -69,6 +71,7 @@ export class View {
     resize(this.canvas, width, height, this.host.PR);
     for (const layer of this.layers) {
       layer.dirty = true;
+      layer.frame = undefined;
       if (layer.buffer) resize(layer.buffer, width, height, this.host.PR);
     }
   }
@@ -249,6 +252,8 @@ export class View {
   }
   place(placement: Placement) {
     if (!this.staging) throw new Error('paste() must run in a parent painter');
+    if (this.layers[this.layerIndex].draw instanceof RegionPainter)
+      throw new Error('regions() cannot contain child placements');
     this.staging.push(placement);
   }
 
@@ -264,7 +269,8 @@ export class View {
     const result = host.render(host);
     const painters = Array.isArray(result) ? result : [result];
     this.layers = painters.map((draw) => {
-      if (typeof draw !== 'function') throw new TypeError('render() must return a painter or painter array');
+      if (typeof draw !== 'function' && !(draw instanceof RegionPainter && painters.length === 1))
+        throw new TypeError('render() must return a painter or painter array');
       let buffer: Canvas | undefined;
       if (
         painters.length > 1 &&
@@ -301,6 +307,21 @@ export class View {
     try {
       const ctx = this.ctx;
       saved(ctx, () => {
+        if (layer.draw instanceof RegionPainter) {
+          const config = this.host.config;
+          // Never reuse partially written pixels after an exception.
+          const previous = this.rawOutsidePainter ? undefined : layer.frame;
+          layer.frame = undefined;
+          const frame = layer.draw.composite(
+            ctx,
+            this.host.PR,
+            config.backgroundColor,
+            () => this.reset(ctx, config.backgroundColor),
+            config.cache ? previous : undefined
+          );
+          if (config.cache && !this.rawOutsidePainter) layer.frame = frame;
+          return;
+        }
         if (layer.buffer || this.layers.length === 1)
           this.reset(ctx, layer.buffer ? undefined : this.host.config.backgroundColor);
         layer.draw(this.host.brush);

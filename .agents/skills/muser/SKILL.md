@@ -30,6 +30,7 @@ Start with the component that owns each changing value. A parent usually owns pl
 - Mount a root with a real canvas, dimensions and `new Muser([root]).render()`, or initialize a single control with `control.init(props)`. Keep the instance for updates and teardown. `init` merges top-level props. Use `setState` for local state and replace changed object references.
 - Listen once in `created()` or at mount. Event coordinates are local to the receiving component. A parent can distinguish a child hit by `type === 'bubble'`. Remove external listeners and timers in `destroyed()`. Call `app.destroy()` when unmounting.
 - When animating controls, keep value changes and hit targets immediate. Test rapid reversal and reduced motion. For UI overlays, check keyboard focus, dismissal and touch. Use the library’s existing input bridge for IME and selection.
+- For a flat leaf with immutable panels, check whether the installed core exports `regions`. It handles local clipping and DPR. Read reactive values in the list or content selector, and include every drawing change in the content token. Keep paint callbacks pure and use a normal component for children, slots and input. See `examples/react/bench/admin.md` for a runnable pattern and paired `--baseline` measurements.
 - For a large table, pass viewport dimensions and scroll offsets, keep durable row state by record ID outside recycled cells, and synchronize horizontal scrolling with the header. See the table package’s `src/model.ts` and `src/table.ts`.
 
 ## Verify the behavior

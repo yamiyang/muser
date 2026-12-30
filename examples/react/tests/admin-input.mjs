@@ -27,6 +27,22 @@ test(
   }
 );
 
+test('Saved Muser builds run through the paired scroll harness', { skip: !!remote }, async () => {
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    'bench/admin.mjs',
+    '--baseline=dist',
+    '--page=orders',
+    '--rounds=2',
+    '--steps=1',
+    '--scroll',
+  ]);
+  for (const mode of ['baseline', 'muser'])
+    assert.ok(
+      stdout.split('\n').some((line) => line.includes('orders') && line.includes(mode)),
+      mode
+    );
+});
+
 for (const mode of ['dom', 'muser'])
   test('Forma ' + mode + ' handles real pointer, keyboard, wheel and resize events', async (t) => {
     const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
@@ -142,8 +158,21 @@ test('Scrolling one line retains visible DOM labels and repaints only the incomi
       const api = window.admin;
       const first = api.snapshot().visible;
       const changed = new Set();
+      const copies = [];
+      let fullClears = 0;
       const restores = [];
       if (mode === 'muser') {
+        const proto = CanvasRenderingContext2D.prototype;
+        const { drawImage, clearRect } = proto;
+        proto.drawImage = function (source, ...coords) {
+          copies.push({ self: source === this.canvas, coords });
+          return drawImage.call(this, source, ...coords);
+        };
+        proto.clearRect = function (x, y, w, h) {
+          if (!x && !y && w === this.canvas.width && h === this.canvas.height) fullClears++;
+          return clearRect.call(this, x, y, w, h);
+        };
+        restores.push(() => Object.assign(proto, { drawImage, clearRect }));
         for (const ctor of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
           const fill = ctor.prototype.fillText;
           ctor.prototype.fillText = function (text, ...rest) {
@@ -164,13 +193,24 @@ test('Scrolling one line retains visible DOM labels and repaints only the incomi
         first,
         last: api.snapshot().visible,
         changed: [...changed],
+        copies,
+        fullClears,
         kept: labels.filter(([el, text]) => el.isConnected && el.textContent === text).length,
       };
     }, mode);
     assert.ok(proof.first.length > 5);
     assert.deepEqual(proof.first.slice(1), proof.last.slice(0, -1));
     if (mode === 'dom') assert.equal(proof.kept, proof.first.length - 1);
-    else assert.deepEqual(proof.changed, [proof.last.at(-1)[0]]);
+    else {
+      assert.deepEqual(proof.changed, [proof.last.at(-1)[0]]);
+      assert.equal(proof.fullClears, 0);
+      assert.equal(proof.copies.length, 1);
+      assert.ok(proof.copies[0].self);
+      const [sx, sy, sw, sh, dx, dy, dw, dh] = proof.copies[0].coords;
+      assert.deepEqual([sx, sw, sh], [dx, dw, dh]);
+      assert.ok(sy > dy);
+      assert.equal(sh, (sy - dy) * (proof.first.length - 1));
+    }
   }
 });
 
