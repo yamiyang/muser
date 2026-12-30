@@ -120,7 +120,7 @@ export class Inputs extends Reads implements ProxyHandler<Values> {
     const keys = Object.getOwnPropertyNames(source);
     if (keys.length === 1) {
       const key = keys[0];
-      if (!Object.prototype.propertyIsEnumerable.call(source, key)) return;
+      if (!Object.getOwnPropertyDescriptor(source, key)?.enumerable) return;
       const value = source[key];
       const store = this.storage;
       if (key in store) {

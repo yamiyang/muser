@@ -75,6 +75,14 @@ When only part of a batch is covered, Muser can replay the overlapping children 
 
 A full-size transparent layer costs about `width × height × pixelRatio² × 4` bytes for an RGBA buffer, before browser overhead. Split layers when the redraw work saved justifies this memory.
 
+### How 2D commands reach the GPU
+
+The default `auto` policy keeps the public Canvas 2D context and runs compatible batches on a private WebGL 2 surface. Keep using the same painters and state API. Integer, opaque hex fills and compatible clears are encoded in order. A private leaf can contribute several commands. For a rounded label, the shader combines solid pixels with the browser's exact corner and text samples. The final draw copies the result to the original target.
+
+A brush operation that needs the native context first materializes the recorded commands. Gradients, transforms, overlapping effects and unsupported labels can use normal Canvas drawing or cached bitmaps. The renderer never calls the application painter a second time to recover from a rejected GPU batch. Automatic recording skips direct writes to an externally supplied root because other code may retain its context.
+
+For diagnostics, `get2DBatchStats(canvas)` reports logical `commands`, successful `commandDraws`, total `instances`, `uploads` and fallbacks. One instance can combine several commands. `configure2DBatching('canvas')` disables GPU batching in this realm. `'webgl'` tests the bitmap compositor. `'native'` forces command attempts, even on external roots. Use it only in a controlled benchmark with no external clip or out-of-band context access. See [reproducing the measurements](examples/react/bench/README.md#compare-canvas-2d-and-webgl-2).
+
 ## Lifecycle and motion
 
 `created` runs once after subclass fields exist and before the first paint. Use `beforeRender` and `rendered` for drawing hooks and `updated` for later paints. `smoothState(target, ms)` interpolates numeric fields. `infiniteState(steps)` increments them each frame. Save the returned functions to stop motion early.

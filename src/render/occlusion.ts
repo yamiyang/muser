@@ -82,8 +82,7 @@ export class OcclusionIndex {
   // box is the updated descendant's footprint in this parent's coordinates.
   // Earlier siblings only matter when clearing a transparent target.
   exposed(placement: Placement, target: Element, box: Position, transparent: boolean) {
-    const i = this.rank.get(placement.child)!;
-    if (transparent ? this.barrier >= 0 : i < this.barrier) return false;
+    if (this.barrier >= 0 && (transparent || this.rank.get(placement.child)! < this.barrier)) return false;
     if (
       this.disjoint &&
       box.x >= placement.x &&
@@ -93,6 +92,7 @@ export class OcclusionIndex {
     )
       return true;
     // A deeper sub-rectangle can move while this parent stays cached.
+    const i = this.rank.get(placement.child)!;
     const previous = this.memo.get(target);
     if (
       previous &&

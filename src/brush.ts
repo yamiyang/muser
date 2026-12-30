@@ -1,4 +1,5 @@
-import { roundPath, drawLabel, type Fill, type Label } from './render/sprites';
+import type { Rectangles } from './render/webgl';
+import { rgb, roundPath, drawLabel, type Fill, type Label } from './render/sprites';
 import { saved } from './surface';
 import { captureStyle, type Command } from './render/hidden';
 import type { Canvas } from './types';
@@ -38,10 +39,12 @@ interface Target {
     brushContext(): CanvasRenderingContext2D;
     sampleImage(source: CanvasImageSource | OffscreenCanvas): void;
     readonly recordingFill: boolean;
+    readonly boxStream?: Rectangles;
     readonly recording: boolean;
     record(command: Command, path?: Command): void;
     measureLabel(label: Label): number | undefined;
     deferFill(box: Fill): boolean;
+    deferRect(x: number, y: number, w: number, h: number, color: string): boolean;
     tryLabel(label: Label): number | undefined;
   };
   context: CanvasRenderingContext2D;
@@ -59,16 +62,15 @@ export function createBrush(target: Target) {
   const y = (v: Unit) => unit(v, target.config.height);
   const box = ([a, b, w, h]: Coords): [number, number, number, number] => [x(a), y(b), x(w), y(h)];
 
+  function solid(style: Style) {
+    if ('strokeStyle' in style || Object.keys(style).length !== 1) return;
+    const field = Object.getOwnPropertyDescriptor(style, 'fillStyle');
+    if (field?.enumerable && typeof field.value === 'string') return field.value as string;
+  }
   function defer(a: number, b: number, w: number, h: number, radius: number | null, style: Style) {
-    return (
-      a === 0 &&
-      b === 0 &&
-      typeof style.fillStyle === 'string' &&
-      Object.prototype.propertyIsEnumerable.call(style, 'fillStyle') &&
-      style.strokeStyle === undefined &&
-      Object.keys(style).length === 1 &&
-      target.view.deferFill({ width: w, height: h, color: style.fillStyle, radius })
-    );
+    if (a !== 0 || b !== 0) return false;
+    const color = solid(style);
+    return !!color && target.view.deferFill({ width: w, height: h, color, radius });
   }
   function styled<T>(style: Style, draw: (ctx: CanvasRenderingContext2D) => T) {
     const ctx = target.view.brushContext();
@@ -152,11 +154,35 @@ export function createBrush(target: Target) {
       if (target.view.recording) {
         const bounds = box(coords);
         target.view.record((ctx) => ctx.clearRect(...bounds));
-      } else target.view.brushContext().clearRect(...box(coords));
+      } else {
+        const stream = target.view.boxStream;
+        if (stream) {
+          const bounds = box(coords);
+          if (stream !== target.view.boxStream || !stream.push(...bounds, '', 0))
+            target.view.brushContext().clearRect(...bounds);
+        } else target.view.brushContext().clearRect(...box(coords));
+      }
     },
     rect(coords: Coords, style: Style) {
       if (target.view.recording) return recordBox(coords, undefined, style);
-      if (target.view.recordingFill && defer(...box(coords), null, style)) return;
+      const stream = target.view.boxStream;
+      if (stream || target.view.recordingFill) {
+        const color = solid(style);
+        if (color) {
+          const bounds = box(coords);
+          if (stream) {
+            const ink = rgb(color);
+            if (ink >= 0 && stream === target.view.boxStream && stream.push(...bounds, color, ink)) return;
+          } else if (
+            bounds[0] === 0 &&
+            bounds[1] === 0 &&
+            target.view.deferFill({ width: bounds[2], height: bounds[3], color, radius: null })
+          )
+            return;
+          if (!stream && target.view.deferRect(...bounds, color)) return;
+          return styled(style, (ctx) => ctx.fillRect(...bounds));
+        }
+      }
       styled(style, (ctx) => {
         const bounds = box(coords);
         if (style.fillStyle !== undefined) ctx.fillRect(...bounds);
@@ -178,7 +204,11 @@ export function createBrush(target: Target) {
       shape(style, (ctx) => ctx.arc(x(a), y(b), x(r), 0, 2 * Math.PI));
     },
     circleRect(coords: Coords, style: Style) {
-      const [a, b, w, h] = box(coords);
+      const [left, top, width, height] = coords;
+      const a = x(left),
+        b = y(top),
+        w = x(width),
+        h = y(height);
       const r = Math.max(0, Math.min(x(coords[4] ?? 0), w / 2, h / 2));
       if (target.view.recording) return recordBox([a, b, w, h], r, style);
       if (target.view.recordingFill && defer(a, b, w, h, r, style)) return;

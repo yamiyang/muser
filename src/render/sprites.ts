@@ -34,13 +34,30 @@ export function fillBox(ctx: Context, box: Fill) {
     ctx.fill();
   }
 }
-export function drawLabel(ctx: Context, label: Label) {
+function hasInk(m: TextMetrics) {
+  return (
+    Number.isFinite(m.width) &&
+    m.width > 0 &&
+    Number.isFinite(m.actualBoundingBoxLeft) &&
+    Number.isFinite(m.actualBoundingBoxRight) &&
+    m.actualBoundingBoxLeft + m.actualBoundingBoxRight > 0
+  );
+}
+export function drawLabel(ctx: Context, label: Label, image?: Sprite) {
   ctx.font = label.font;
   ctx.fillStyle = label.color;
   ctx.textAlign = label.align;
   ctx.textBaseline = label.baseline;
   if (label.value) ctx.fillText(label.value, label.x, label.y);
-  return ctx.measureText(label.value).width;
+  const metrics = ctx.measureText(label.value);
+  if (image) {
+    image.left = image.right = undefined;
+    if (hasInk(metrics)) {
+      image.left = Math.floor(label.x - metrics.actualBoundingBoxLeft) - 2;
+      image.right = Math.ceil(label.x + metrics.actualBoundingBoxRight) + 2;
+    }
+  }
+  return metrics.width;
 }
 // A page is append-only. Live leaves retain just the pages they still use.
 // Rasterize at (0, 0) before packing. Even integral translations can change
@@ -73,6 +90,8 @@ export function copySprite(ctx: CanvasRenderingContext2D, sprite: Sprite, x: num
 }
 
 export interface Sprite {
+  left?: number;
+  right?: number;
   region?: Region;
   revision: number;
   label: Label;
@@ -91,11 +110,13 @@ let fontVersion = 0;
 fonts?.addEventListener('loadingdone', () => fontVersion++);
 fonts?.addEventListener('loadingerror', () => fontVersion++);
 
-export class Sprites {
-  private items = new Map<string, Sprite>();
+// Sprite and draw-command caches share the font invalidation, packing and
+// admission policies. The values have different validity checks after loss.
+abstract class Pictures<T extends { label: Label }> {
+  private items = new Map<string, T>();
   // Repeated paints often change only the string, not the shape, colors or
   // font. One hot style per background avoids rebuilding long keys on hits.
-  private hot = new Map<string, { box: Fill; label: Label; opaque: boolean; runs: Map<string, Sprite> }>();
+  private hot = new Map<string, { box: Fill; label: Label; opaque: boolean; runs: Map<string, T> }>();
   private page?: Sheet;
   private opaquePage?: Sheet;
   private pages = 0;
@@ -106,10 +127,10 @@ export class Sprites {
 
   // Pack only whole unscaled bitmaps. Multiple glyphs/sprites can then
   // reach the GPU in a single upload without changing the text rasterizer.
-  private reserve(width: number, height: number, opaque: boolean): Region | undefined {
-    if (!this.pack || this.items.size < 8 || width > 256 || height > 256) return;
+  protected reserve(width: number, height: number, opaque: boolean, eager = false): Region | undefined {
+    if ((!eager && (!this.pack || this.items.size < 8)) || width > 256 || height > 256) return;
     let sheet = opaque ? this.opaquePage : this.page;
-    if (sheet && width > sheet.canvas.width) sheet = undefined;
+    if (sheet && (width > sheet.canvas.width || sheet.context.isContextLost?.())) sheet = undefined;
     if (sheet && sheet.x + width > sheet.canvas.width) {
       sheet.x = 0;
       sheet.y += sheet.row;
@@ -189,8 +210,11 @@ export class Sprites {
     return this;
   }
 
-  get(box: Fill, label: Label, unbacked = false, opaque = false) {
-    this.attempts++;
+  protected abstract valid(image: T): boolean;
+  protected abstract create(box: Fill, label: Label, opaque: boolean): T | undefined;
+
+  protected find(box: Fill, label: Label, unbacked: boolean, opaque: boolean, lookupOnly = false) {
+    if (!lookupOnly) this.attempts++;
     const { width: w, height: h } = box;
     let style = this.hot.get(box.color);
     if (style) {
@@ -206,23 +230,24 @@ export class Sprites {
         label.color === l.color &&
         label.align === l.align &&
         label.baseline === l.baseline &&
-        label.epoch === l.epoch &&
+        (label.epoch ?? 0) === (l.epoch ?? 0) &&
         label.font === l.font
       ) {
         const cached = style.runs.get(label.value);
-        if (cached && ready(cached)) {
-          this.hits++;
+        if (cached && this.valid(cached)) {
+          if (!lookupOnly) this.hits++;
           return cached;
         }
       } else style = undefined;
     }
+    if (lookupOnly) return;
     // Colors have fixed syntax. Prefix the arbitrary font string by its
     // length so neither a font name nor a label can collide at the boundary.
     const key =
       `${opaque ? 1 : 0},${w},${h},${box.radius},${box.color},${label.x},${label.y},${label.color},` +
       `${label.align},${label.baseline},${label.epoch ?? 0},${label.font.length}:${label.font}${label.value}`;
     const found = this.items.get(key);
-    if (found && ready(found)) {
+    if (found && this.valid(found)) {
       this.hits++;
       return found;
     }
@@ -240,6 +265,37 @@ export class Sprites {
       return;
     }
     if (this.items.size >= 1024 || this.area + w * h > 1024 * 1024) return;
+    // Read only the declared fields, including inherited and non-enumerable
+    // properties. Do not evaluate an unrelated application getter.
+    const { font, color, align, baseline, value, x, y, epoch } = label;
+    const image = this.create(box, { font, color, align, baseline, value, x, y, epoch }, opaque);
+    if (!image) return;
+    if (!unbacked) this.hits++;
+    this.items.set(key, image);
+    if (!style && !this.hot.has(box.color)) {
+      style = { box: { ...box }, label: image.label, opaque, runs: new Map() };
+      this.hot.set(box.color, style);
+    }
+    style?.runs.set(value, image);
+    this.area += w * h;
+    return image;
+  }
+}
+
+export class Sprites extends Pictures<Sprite> {
+  get(box: Fill, label: Label, unbacked = false, opaque = false) {
+    return this.find(box, label, unbacked, opaque);
+  }
+  // Borrow just the ink band of an existing, immutable packed run. Neither
+  // re-rasterize text nor construct a new surface when switching backends.
+  peek(box: Fill, label: Label, opaque: boolean) {
+    return this.find(box, label, true, opaque, true);
+  }
+  protected valid(image: Sprite) {
+    return ready(image);
+  }
+  protected create(box: Fill, label: Label, opaque: boolean) {
+    const { width: w, height: h } = box;
     // Allocation is optional. An exhausted or unavailable backend should
     // still draw the label onto its original surface.
     let canvas: OffscreenCanvas;
@@ -256,20 +312,18 @@ export class Sprites {
     }
 
     if (!ctx || (ctx as Sprite['context']).isContextLost?.()) return;
-    // Read only the declared fields, including inherited and non-enumerable
-    // properties. Do not evaluate an unrelated application getter.
-    const { font, color, align, baseline, value, x, y, epoch } = label;
     const image: Sprite = {
       canvas,
       context: ctx,
       region,
       revision: 0,
       width: 0,
-      label: { font, color, align, baseline, value, x, y, epoch },
+      label,
     };
+    let generation = 0;
     const paint = () => {
       // A failed restoration must not expose a cleared region as a cache hit.
-      const next = image.revision + 1;
+      const next = ++generation;
       image.revision = 0;
       let c = image.context;
       if (region) {
@@ -290,7 +344,7 @@ export class Sprites {
       }
       try {
         fillBox(c, box);
-        image.width = drawLabel(c, image.label);
+        image.width = drawLabel(c, image.label, region && image);
         if (c.isContextLost?.()) return false;
         if (region) {
           image.context.drawImage(c.canvas, region.x, region.y);
@@ -304,14 +358,184 @@ export class Sprites {
     };
     if (!paint()) return;
     canvas.addEventListener?.('contextrestored', paint);
-    if (!unbacked) this.hits++;
-    this.items.set(key, image);
-    if (!style && !this.hot.has(box.color)) {
-      style = { box: { ...box }, label: image.label, opaque, runs: new Map() };
-      this.hot.set(box.color, style);
-    }
-    style?.runs.set(value, image);
-    this.area += w * h;
     return image;
+  }
+}
+
+/** Only definite, opaque sRGB colors are safe for the solid shader. */
+export function rgb(color: string): number {
+  if (typeof color !== 'string') return -1;
+  if (color.length === 7 && /^#[a-f0-9]{6}$/i.test(color)) return parseInt(color.slice(1), 16);
+  if (color.length !== 4 || !/^#[a-f0-9]{3}$/i.test(color)) return -1;
+  const n = parseInt(color.slice(1), 16);
+  return ((n & 0xf00) * 256 + (n & 0xf0) * 16 + (n & 0xf)) * 17;
+}
+
+export interface Paint {
+  rgb: number;
+  corners?: Sprite;
+  strip?: Sprite;
+  /** A full-height run in the half-open backing-pixel interval [left, right). */
+  left: number;
+  right: number;
+  /** The original Canvas text advance, independent of the cropped width. */
+  width: number;
+  label: Label;
+}
+
+export function readyPaint(paint: Paint) {
+  return (!paint.corners || ready(paint.corners)) && (!paint.strip || ready(paint.strip));
+}
+
+const noText: Label = {
+  value: '',
+  font: '10px sans-serif',
+  color: '#000000',
+  align: 'left',
+  baseline: 'alphabetic',
+  x: 0,
+  y: 0,
+};
+
+// Canvas text compositing rounds differently across backends. Rasterize the
+// whole run once on its real fill, at the original coordinates. A single
+// alpha mask cannot reproduce overlapping glyphs or color fonts exactly.
+export class Paints extends Pictures<Paint> {
+  private templates = new Sprites();
+  private tile?: Sprite['context'];
+  private opaqueTile?: Sprite['context'];
+
+  private warm?: Sprites;
+  beginBatch(dense = true, warm?: Sprites): this | undefined {
+    this.warm = warm;
+    if (super.beginBatch(dense) && this.templates.beginBatch(true)) return this;
+  }
+
+  get(box: Fill, label: Label, opaque: boolean): Paint | undefined {
+    return this.find(box, label, true, opaque);
+  }
+
+  protected valid(image: Paint) {
+    // Check the actual contexts together, after *all* painters have run.
+    // Restores invalidate the corresponding entries in the meantime.
+    return image.corners?.revision !== 0 && image.strip?.revision !== 0;
+  }
+
+  protected create(box: Fill, label: Label, opaque: boolean): Paint | undefined {
+    const { width: w, height: h } = box;
+    const color = rgb(box.color);
+    const radius = box.radius ?? 0;
+    if (
+      color < 0 ||
+      !Number.isInteger(w) ||
+      !Number.isInteger(h) ||
+      w <= 0 ||
+      h <= 0 ||
+      !Number.isFinite(radius) ||
+      radius < 0 ||
+      // The shader reserves 255 for erase commands in its one-byte corner extent.
+      Math.ceil(radius) + 1 >= 255 ||
+      radius * 2 > Math.min(w, h)
+    )
+      return;
+    const corners = radius ? this.templates.get(box, noText, true, opaque) : undefined;
+    if (radius && !corners) return;
+    if (!label.value) return { rgb: color, corners, left: 0, right: 0, width: 0, label };
+
+    if (
+      rgb(label.color) < 0 ||
+      !Number.isFinite(label.x) ||
+      !Number.isFinite(label.y) ||
+      label.value.length > 128 ||
+      label.font.length > 256 ||
+      !/\dpx\s/.test(label.font) ||
+      w > 256 ||
+      h > 256
+    )
+      return;
+
+    const safe = radius ? Math.ceil(radius) + 1 : 0;
+    const previous = this.warm?.peek(box, label, opaque);
+    if (
+      previous?.region &&
+      previous.width > 0 &&
+      previous.left !== undefined &&
+      previous.right !== undefined
+    ) {
+      const left = Math.max(0, previous.left),
+        right = Math.min(w, previous.right);
+      if (left >= safe && right <= w - safe && left < right) {
+        const region = previous.region;
+        const generation = previous.revision;
+        const strip = {
+          ...previous,
+          region: { ...region, x: region.x + left, width: right - left },
+          get revision() {
+            return previous.revision === generation ? generation : 0;
+          },
+        };
+        return { rgb: color, corners, strip, left, right, width: previous.width, label };
+      }
+    }
+    try {
+      let tile = opaque ? this.opaqueTile : this.tile;
+      if (!tile || tile.canvas.width !== w || tile.canvas.height !== h || tile.isContextLost?.()) {
+        const canvas = new OffscreenCanvas(w, h);
+        tile = canvas.getContext('2d', { alpha: !opaque }) as Sprite['context'] | undefined;
+        if (!tile || tile.isContextLost?.()) return;
+        if (opaque) this.opaqueTile = tile;
+        else this.tile = tile;
+      }
+
+      tile.save();
+      try {
+        tile.font = label.font;
+        tile.textAlign = label.align;
+        tile.textBaseline = label.baseline;
+        const m = tile.measureText(label.value);
+        if (fonts?.status === 'loading' || !hasInk(m)) return;
+        // Include the ink overhang and two extra device pixels for hinting
+        // and subpixel AA. Do not assume vertical font bounds enclose emoji.
+        const left = Math.max(0, Math.floor(label.x - m.actualBoundingBoxLeft) - 2);
+        const right = Math.min(w, Math.ceil(label.x + m.actualBoundingBoxRight) + 2);
+        if (left < safe || right > w - safe || left >= right) return;
+        tile.fillStyle = box.color;
+        tile.fillRect(0, 0, w, h);
+        tile.fillStyle = label.color;
+        tile.fillText(label.value, label.x, label.y);
+        if (tile.isContextLost?.()) return;
+
+        const length = right - left;
+        const region = this.reserve(length, h, opaque, true);
+        if (!region) return;
+        const { sheet } = region;
+        sheet.context.drawImage(tile.canvas, left, 0, length, h, region.x, region.y, length, h);
+        if (tile.isContextLost?.() || sheet.context.isContextLost?.()) return;
+        sheet.revision++;
+        const strip: Sprite = {
+          region,
+          revision: 1,
+          label,
+          width: m.width,
+          canvas: sheet.canvas,
+          context: sheet.context,
+        };
+        // A restored page is empty. Old views must replay their full command
+        // rather than read a stale slot or remeasure with a different font.
+        sheet.canvas.addEventListener?.(
+          'contextrestored',
+          () => {
+            strip.revision = 0;
+          },
+          { once: true }
+        );
+        return { rgb: color, corners, strip, left, right, width: m.width, label };
+      } finally {
+        tile.restore();
+      }
+    } catch {
+      // Optional allocation, text metrics or packing may be unavailable.
+      return;
+    }
   }
 }

@@ -12,19 +12,21 @@ import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
-import { graphics, graphicsFlags } from './graphics.mjs';
+import { batchEntry, batchOrders, graphics, graphicsFlags, installBatchProbe } from './graphics.mjs';
 import { gridSize } from './trial.mjs';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({
   options: {
     baseline: { type: 'string' },
+    native: { type: 'boolean' },
     angle: { type: 'string' },
     rounds: { type: 'string' },
     size: { type: 'string' },
     out: { type: 'string' },
   },
 });
+assert(!values.native || values.baseline, '--native requires a frozen --baseline=<file.js>');
 const rounds = Number(values.rounds ?? 12);
 assert(Number.isInteger(rounds) && rounds >= 1 && rounds <= 100, 'Expected 1 to 100 rounds');
 const sizes = values.size === undefined ? [240, 2400] : [Number(values.size)];
@@ -33,7 +35,7 @@ const hash = (v) => createHash('sha256').update(v).digest('hex');
 
 async function compile(file, globalName) {
   const built = await build({
-    entryPoints: [resolve(dir, file)],
+    ...(file ? { entryPoints: [resolve(dir, file)] } : batchEntry(dir)),
     bundle: true,
     minify: true,
     write: false,
@@ -78,6 +80,7 @@ function boot() {
   };
   if (mode === 'dom') dom.mount(host, values, commit);
   else {
+    if (mode === 'auto' || mode === 'native') native.configure2DBatching(mode);
     const grid = native.createNativeGrid(host, { rows, cols, cache: true, direct: true });
     const first = grid.render(values);
     if (first.paints !== rows + size) throw Error('Incomplete grid');
@@ -85,11 +88,17 @@ function boot() {
   }
 }
 
-const sources = {
-  dom: await compile('first-dom.jsx', 'dom'),
-  pure: await compile('../NativeGrid.ts', 'native'),
-};
-if (values.baseline) sources.baseline = await readFile(values.baseline, 'utf8');
+const sources = {};
+if (values.native) {
+  // Keep the same script for both new modes. Only the policy changes.
+  sources.prior = await readFile(values.baseline, 'utf8');
+  sources.auto = await compile(null, 'native');
+  sources.native = sources.auto;
+} else {
+  sources.dom = await compile('first-dom.jsx', 'dom');
+  sources.pure = await compile('../NativeGrid.ts', 'native');
+  if (values.baseline) sources.baseline = await readFile(values.baseline, 'utf8');
+}
 const files = new Map();
 const scripts = {};
 for (const [mode, code] of Object.entries(sources)) {
@@ -128,6 +137,7 @@ async function measure(browser, mode, size) {
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
   try {
+    if (values.native) await page.addInitScript(installBatchProbe, true);
     await page.goto('http://127.0.0.1:' + server.address().port + '/' + mode + '/' + size);
     const stats = await page.evaluate(async () => {
       const [fcp, after] = await Promise.all(
@@ -189,13 +199,16 @@ async function measure(browser, mode, size) {
       },
       { size, columns, viewport }
     );
-    return { ...stats, image: hash(await page.screenshot()) };
+    const measured = values.native ? await page.evaluate(() => window.snapshot()) : undefined;
+    return { ...stats, measured, image: hash(await page.screenshot()) };
   } finally {
     await page.close();
   }
 }
 
-const order = values.baseline
+const order = values.native
+  ? batchOrders('native')
+  : values.baseline
   ? [
       ['dom', 'pure', 'baseline'],
       ['baseline', 'pure', 'dom'],
@@ -213,7 +226,7 @@ const trials = [],
 const flags = graphicsFlags(values.angle);
 const browser = await chromium.launch({ args: flags });
 try {
-  const backend = values.angle ? await graphics(browser, flags) : undefined;
+  const backend = values.angle || values.native ? await graphics(browser, flags) : undefined;
   if (backend) console.log(backend);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -224,6 +237,10 @@ try {
       for (const mode of modes) samples[mode] = await measure(browser, mode, size);
       if (samples.baseline)
         assert.equal(samples.baseline.image, samples.pure.image, 'Muser first frames differ');
+      if (values.native) {
+        for (const mode of ['auto', 'native'])
+          assert.equal(samples.prior.image, samples[mode].image, `${mode} first frame differs from prior`);
+      }
       trials.push({ size, round, modes, samples });
     }
   }
@@ -240,12 +257,19 @@ try {
         .map((r) => r.fcpMs)
         .sort((a, b) => a - b)
         [Math.ceil(0.95 * rounds) - 1].toFixed(3);
+      if (values.native) {
+        for (const key of ['calls', 'commands', 'commandDraws', 'uploads']) {
+          const counts = runs.map((run) => run.measured[key]);
+          row[key] = counts.includes(null) ? null : counts.reduce((sum, n) => sum + n, 0) / rounds;
+        }
+      }
       summary.push(row);
     }
   console.table(summary);
   console.log(
-    'Medians except fcpP95Ms. FCP counts only grid content. frameMs estimates a rendering opportunity.'
+    'Timing medians except fcpP95Ms. FCP counts only grid content. frameMs estimates a rendering opportunity.'
   );
+  if (values.native) console.log('Draw and upload counters are means per initial frame.');
   if (values.out)
     await writeFile(
       values.out,

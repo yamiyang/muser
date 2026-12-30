@@ -1,7 +1,10 @@
-import { Batch2D, mayBatch, uploadBudget } from './webgl';
+import { Batch2D, Rectangles, canRecord, commandMode, mayBatch, uploadBudget } from './webgl';
 import { ComponentRenderer, RootRenderer } from './root';
 import {
   Sprites,
+  Paints,
+  rgb,
+  type Paint,
   type Fill,
   type Label,
   type Sprite,
@@ -109,6 +112,69 @@ export class View {
   revision = 0;
   private declare compositor?: Batch2D;
   private declare pool?: Sprites;
+  private declare paints?: Paints;
+  private declare commands?: Paints;
+  private declare picture?: Paint;
+  private declare rectangles?: Rectangles;
+  private declare recordingRects?: Rectangles;
+  private declare packet?: Rectangles;
+  // A private transparent leaf may contribute several quads to the root.
+  // Keep local bounds, so one child's erases can never reach its siblings.
+  deferRect(x: number, y: number, w: number, h: number, color: string) {
+    if (
+      !this.batch ||
+      !this.painted ||
+      !this.parent ||
+      !this.staging ||
+      this.staging.length ||
+      (!this.host.config.alpha && !this.fill) ||
+      this.escaped ||
+      !commandMode() ||
+      this.sprite ||
+      this.picture ||
+      (!this.fill && this.barrier !== -1) ||
+      (this.fill && this.fill.radius !== null)
+    )
+      return false;
+    const ink = rgb(color);
+    if (ink < 0) return false;
+    const list = (this.rectangles ??= new Rectangles(this.pixelWidth, this.pixelHeight));
+    list.count = 0;
+    list.canErase = this.host.config.alpha;
+    if (
+      this.fill &&
+      !list.push(0, 0, this.fill.width, this.fill.height, this.fill.color, rgb(this.fill.color))
+    )
+      return false;
+    if (!list.push(x, y, w, h, color, ink)) return false;
+    this.fill = undefined;
+    this.packet = list;
+    this.barrier = 0;
+    return true;
+  }
+  get boxStream() {
+    return this.recordingRects ?? (this.staging ? this.packet : undefined);
+  }
+  // A raw read, child paste or unsupported brush operation must observe the
+  // exact prefix synchronously and consume the remaining painter normally.
+  private finishRects(submit = false) {
+    const list = this.recordingRects;
+    this.recordingRects = undefined;
+    if (!list?.count) return;
+    this.barrier = Math.max(0, this.barrier);
+    const ctx = this.ensureContext();
+    const root = this.root();
+    if (
+      submit &&
+      !this.host.disposed &&
+      commandMode() &&
+      mayBatch(list.count) &&
+      this.plainSurface(ctx) &&
+      list.submit((root.compositor ??= new Batch2D(root.surface())), ctx)
+    )
+      return;
+    list.replay(ctx);
+  }
   private declare mounting?: Sprites | null;
   private declare fresh?: boolean;
   private declare readsPixels?: boolean;
@@ -134,13 +200,14 @@ export class View {
       !this.batch ||
       this.fill ||
       this.sprite ||
+      this.picture ||
       !this.staging ||
       this.barrier !== -1 ||
       this.staging.length ||
       box.width !== this.pixelWidth ||
       box.height !== this.pixelHeight ||
       (box.radius !== null && !Number.isFinite(box.radius)) ||
-      !/^#[a-f0-9]{6}$/i.test(box.color)
+      !/^#(?:[a-f0-9]{3}){1,2}$/i.test(box.color)
     )
       return false;
     this.fill = box;
@@ -153,12 +220,24 @@ export class View {
       !this.batch ||
       (!this.fill && (this.barrier !== -1 || !this.staging || this.staging.length)) ||
       this.sprite ||
+      this.picture ||
       label.value.length > 128 ||
-      label.font.length > 256 ||
+      label.font.length > 256
+    )
+      return;
+    if (this.commands && this.fill) {
+      const picture = this.commands.get(this.fill, label, !this.host.config.alpha);
+      if (picture) {
+        this.picture = picture;
+        if (this.fill.radius !== null) this.untraced = this.fill;
+        return picture.width;
+      }
+    }
+    if (
       !Number.isFinite(label.x) ||
       !Number.isFinite(label.y) ||
       !/\dpx\s/.test(label.font) ||
-      !/^#[a-f0-9]{6}$/i.test(label.color)
+      !/^#(?:[a-f0-9]{3}){1,2}$/i.test(label.color)
     )
       return;
     // A standalone label is the same operation on an initially clear tile.
@@ -207,6 +286,12 @@ export class View {
     this.hidden = undefined;
   }
   private realize() {
+    if (this.recordingRects) this.finishRects();
+    if (this.packet) {
+      this.packet.replay(this.ensureContext());
+      this.checkContext();
+      this.packet = undefined;
+    }
     const hidden = this.hidden;
     if (hidden) {
       const ctx = this.ensureContext();
@@ -229,12 +314,13 @@ export class View {
         if (fill.radius !== null) this.untraced = undefined;
         fillBox(ctx, fill);
         if (sprite) drawLabel(ctx, sprite.label);
+        else if (this.picture?.strip) drawLabel(ctx, this.picture.label);
       }
     });
     // A deferred copy may run after the child painter already returned.
     // Leave the recorded commands intact if even the fallback context failed.
     this.checkContext();
-    this.fill = this.sprite = undefined;
+    this.fill = this.picture = this.sprite = undefined;
   }
 
   private get pixelWidth() {
@@ -327,6 +413,8 @@ export class View {
   }
 
   private detach() {
+    this.packet = this.rectangles = this.recordingRects = undefined;
+    this.paints = this.commands = undefined;
     this.compositor?.dispose();
     this.compositor = undefined;
     this.mounted?.removeEventListener?.('contextrestored', this);
@@ -337,7 +425,7 @@ export class View {
     this.queuedBy?.release();
     this.dropHidden();
     this.detach();
-    this.batch = this.fill = this.sprite = this.untraced = undefined;
+    this.batch = this.fill = this.picture = this.sprite = this.untraced = undefined;
     this.mountedContext = undefined;
     this.opaque = false;
     this.owned = !canvas;
@@ -356,9 +444,10 @@ export class View {
     this.queuedBy?.release();
   }
   resize() {
+    this.packet = this.rectangles = this.recordingRects = undefined;
     this.queuedBy?.release();
     this.dropHidden();
-    this.batch = this.fill = this.sprite = this.untraced = undefined;
+    this.batch = this.fill = this.picture = this.sprite = this.untraced = undefined;
     this.retained = undefined;
     this.revision++;
     const { width, height } = this.host.config;
@@ -771,33 +860,53 @@ export class View {
   // Only submit copies after the ordinary paint, dependency tracking and
   // lifecycle work has succeeded. No user callback runs inside the GPU pass.
   private batchDirect(ctx: CanvasRenderingContext2D, patches: DirectPatch[]) {
-    if (!mayBatch(patches.length) || this.escaped || !this.plainSurface(ctx)) return false;
+    if (
+      this.escaped ||
+      (!mayBatch(patches.length) &&
+        (!commandMode() || patches.length < 2 || !patches.some((p) => p.view.packet))) ||
+      !this.plainSurface(ctx)
+    )
+      return false;
     let budget = uploadBudget();
+    let quads = patches.length;
     for (const { view } of patches) {
+      if (view.packet) quads += view.packet.count - 1;
       if (
         !view.owned ||
         view.escaped ||
         view.hidden ||
         view.rawOutsidePainter ||
-        (!view.sprite && (view.fill || --budget < 0 || !(view.mounted instanceof OffscreenCanvas)))
+        (!view.picture &&
+          !view.packet &&
+          !view.sprite &&
+          (view.fill || --budget < 0 || !(view.mounted instanceof OffscreenCanvas)))
       )
         return false;
     }
+    if (!mayBatch(quads)) return false;
     const batch = (this.compositor ??= new Batch2D(ctx.canvas));
     return batch.run(
       ctx,
-      patches.length,
+      quads,
       (atlas) => {
-        for (let i = 0; i < patches.length; i++) {
-          const { view, x, y } = patches[i];
+        let i = 0;
+        for (const { view, x, y } of patches) {
+          if (view.packet) {
+            if (!commandMode() || !atlas.append(i, x, y, view.packet)) return false;
+            i += view.packet.count;
+            continue;
+          }
           const image = view.sprite;
-          if (image) {
+          if (view.picture) {
+            if (!commandMode() || !atlas.paint(i, x, y, view.fill!, view.picture)) return false;
+          } else if (image) {
             if (
               !ready(image) ||
               !atlas.add(i, x, y, image.canvas, image.region?.sheet.revision ?? image.revision, image.region)
             )
               return false;
           } else if (!atlas.add(i, x, y, view.mounted as OffscreenCanvas, view.revision)) return false;
+          i++;
         }
         return true;
       },
@@ -850,6 +959,14 @@ export class View {
       const dense = patches.length >= 64;
       const share = dense || patches.some((p) => !p.view.mounted);
       const pool = share ? (this.pool ??= new Sprites(patches.length < 8)).beginBatch(dense) : undefined;
+      const commands =
+        pool &&
+        !this.escaped &&
+        mayBatch(patches.length) &&
+        commandMode() &&
+        (this.compositor ??= new Batch2D(ctx.canvas)).acceptsCommands
+          ? (this.paints ??= new Paints()).beginBatch(true, pool)
+          : undefined;
       for (const { view } of patches) {
         const cfg = view.host.config;
         if (
@@ -864,12 +981,14 @@ export class View {
           view.pixelWidth * view.pixelHeight <= 16384 &&
           typeof OffscreenCanvas !== 'undefined' &&
           (!view.mounted || view.mounted instanceof OffscreenCanvas)
-        )
+        ) {
           view.batch = pool;
+          view.commands = commands;
+        }
         try {
           view.paint();
         } finally {
-          view.batch = undefined;
+          view.batch = view.commands = undefined;
         }
       }
       if (this.host.disposed) return;
@@ -899,6 +1018,15 @@ export class View {
         for (let parent = view.parent; parent && parent.view !== this; parent = parent.view.parent)
           parent.view.stale = true;
         if (submitted) continue;
+        // A rejected submission must not allocate a private Canvas per leaf.
+        // Recover the same recorded paint through the ordinary sprite cache.
+        if (view.picture && pool) {
+          const image = pool.get(view.fill!, view.picture.label, true, !view.host.config.alpha);
+          if (image) {
+            view.sprite = image;
+            view.picture = undefined;
+          }
+        }
         if (view.sprite?.region && ready(view.sprite)) {
           if (view.host.config.alpha) ctx.clearRect(x, y, view.pixelWidth, view.pixelHeight);
           copySprite(ctx, view.sprite, x, y);
@@ -1046,11 +1174,14 @@ export class View {
         view.hidden ||
         view.escaped ||
         view.stale ||
+        view.packet ||
         view.host.disposed ||
         view.rawOutsidePainter ||
         view.pixelWidth !== p.w * ratio ||
         view.pixelHeight !== p.h * ratio ||
-        (!view.sprite && (view.fill || --budget < 0 || !(view.mounted instanceof OffscreenCanvas)))
+        (!view.picture &&
+          !view.sprite &&
+          (view.fill || --budget < 0 || !(view.mounted instanceof OffscreenCanvas)))
       )
         return false;
       right = x + view.pixelWidth;
@@ -1062,6 +1193,11 @@ export class View {
         const p = entries[i],
           view = p.child.view,
           image = view.sprite;
+        if (view.picture) {
+          if (!commandMode() || !atlas.paint(i, p.x * ratio, p.y * ratio, view.fill!, view.picture))
+            return false;
+          continue;
+        }
         const source = image?.canvas ?? (view.mounted as OffscreenCanvas);
         if (
           (image && !ready(image)) ||
@@ -1304,6 +1440,7 @@ export class View {
   }
 
   checkPlacement() {
+    if (this.recordingRects || this.packet) this.realize();
     if (!this.staging) throw new Error('paste() must run in a parent painter');
     if (this.layers[this.layerIndex].draw instanceof RootRenderer)
       throw new Error('RootRenderer owns its surface exclusively');
@@ -1435,18 +1572,19 @@ export class View {
     this.fresh = true;
     try {
       layer.draw(this.host.brush);
-      if (this.fill && !this.sprite && this.batch) {
-        this.sprite = this.batch.get(this.fill, emptyLabel, !this.mounted, !cfg.alpha);
-        if (this.sprite && this.fill.radius !== null) this.untraced = this.fill;
+      if (this.fill && !this.sprite && !this.picture && this.batch) {
+        this.picture = this.commands?.get(this.fill, emptyLabel, !cfg.alpha);
+        if (!this.picture) this.sprite = this.batch.get(this.fill, emptyLabel, !this.mounted, !cfg.alpha);
+        if ((this.picture || this.sprite) && this.fill.radius !== null) this.untraced = this.fill;
       }
-      if (!this.sprite) {
+      if (!this.sprite && !this.picture && !this.packet) {
         this.realize();
         // An empty opaque component must still materialize its black backing.
         if (!cfg.alpha) this.ensureContext();
       } else if (!cfg.alpha) this.opaque = true;
       return true;
     } catch (error) {
-      this.sprite = this.fill = undefined;
+      this.sprite = this.picture = this.fill = undefined;
       throw error;
     } finally {
       this.fresh = false;
@@ -1565,7 +1703,7 @@ export class View {
     const component = painter instanceof ComponentRenderer;
     if (!component) {
       this.dropHidden();
-      this.fill = this.sprite = undefined;
+      this.packet = this.fill = this.picture = this.sprite = undefined;
       this.active = layer.buffer;
       this.barrier = -1;
     }
@@ -1605,7 +1743,7 @@ export class View {
         layer.barrier = this.barrier;
       }
     } catch (error) {
-      this.fill = this.sprite = undefined;
+      this.packet = this.fill = this.picture = this.sprite = undefined;
       this.retained = undefined;
       layer.dirty = true;
       throw error;
@@ -1675,7 +1813,34 @@ export class View {
             this.plainSurface(ctx);
           if (!this.deferredReset) this.reset(ctx, layer.buffer ? undefined : backgroundColor);
         }
-        painter(this.host.brush);
+        // Erases are transparent writes only on a freshly cleared destination.
+        if (
+          (!this.parent || (!this.batch && this.pixelWidth * this.pixelHeight > 16384)) &&
+          canRecord(this.owned) &&
+          !this.escaped &&
+          !this.rawOutsidePainter &&
+          !this.active &&
+          !this.reusing &&
+          !this.deferredReset &&
+          this.layers.length === 1 &&
+          typeof OffscreenCanvas === 'function' &&
+          !this.alias() &&
+          this.plainSurface(ctx)
+        ) {
+          this.recordingRects = this.rectangles ??= new Rectangles();
+          this.recordingRects.count = 0;
+          this.recordingRects.canErase = !backgroundColor;
+        }
+        try {
+          painter(this.host.brush);
+          if (this.recordingRects) this.finishRects(true);
+          if (this.commands && this.batch && this.fill && !this.sprite && !this.picture) {
+            this.picture = this.commands.get(this.fill, emptyLabel, !this.host.config.alpha);
+            if (this.picture && this.fill.radius !== null) this.untraced = this.fill;
+          }
+        } finally {
+          this.recordingRects = undefined;
+        }
         if (this.reusing && positions.length === this.placements.length) {
           this.reusing = false;
           this.applyPending();
@@ -1816,7 +1981,7 @@ export class View {
     this.dropHidden();
     this.measuring = undefined;
     this.detach();
-    this.fill = this.sprite = this.pool = this.batch = this.untraced = undefined;
+    this.fill = this.picture = this.sprite = this.pool = this.batch = this.untraced = undefined;
     this.frameQueue?.stop();
     this.pending = undefined;
     this.composedIn = this.component = undefined;

@@ -58,39 +58,57 @@ node bench/arena.mjs --save=../before.js
 node bench/arena.mjs --baseline=../before.js --rounds=8 --warmup=12 --steps=40 --out=arena.json
 ```
 
-Add `--size=2400 --tiles=240` for a single case. Each pair opens fresh pages in alternating order. The harness reads the full canvas after timing, compares the two PNGs and checks direct and paint counts. This earlier Canvas 2D comparison shows the median of eight per-round medians in Chromium 148 on an Apple M4 Pro, DPR 1. All timings are in milliseconds.
-
-| Tiles | Edits | Pure Muser at e5b2710 | New core | Main thread per step, before → after |
-| ---: | ---: | ---: | ---: | ---: |
-| 240 | 24 | 0.500 | 0.500 | 0.788 → 0.864 |
-| 240 | 240 | 2.600 | 1.375 | 3.259 → 1.956 |
-| 2,400 | 1 | 0.200 | 0.200 | 0.556 → 0.503 |
-| 2,400 | 24 | 0.600 | 0.500 | 0.939 → 0.831 |
-| 2,400 | 240 | 3.300 | 1.600 | 4.040 → 2.335 |
-| 2,400 | 2,400 | 23.200 | 8.100 | 26.859 → 10.959 |
-
-In the three-way viewer, the median of four runs of at least 48 steps each changed from 3.40 to 1.55 ms for 240 edits, and 24.40 to 8.55 ms for 2,400 edits. React + Muser went from 18.15 to 16.70 ms and from 41.15 to 41.10 ms respectively. The full batch still pays React reconciliation and full composition costs. The viewer waits for all three renderers. Its animation rate depends on the combined workload. Browser timer precision limits conclusions about small edits.
+Add `--size=2400 --tiles=240` for a single case. Each pair opens fresh pages in alternating order. The harness checks direct and paint counts, then compares the full Canvas PNGs after timing.
 
 ### Compare Canvas 2D and WebGL 2
 
-Run these commands from `examples/react` after saving the earlier Canvas build with `--save=../before.js` as above and rebuilding the current core. On macOS, `--angle=metal` requests Metal. Omit it for the browser default. Check `graphics.renderer` in the JSON before comparing machines. SwiftShader runs on the CPU.
+The [2D compositor](../../../src/render/webgl.ts) keeps the application's Canvas 2D root. `auto` can combine compatible drawing commands and bitmap copies in a single WebGL 2 submission. A solid rectangle can use position and color alone. Rounded corners and labels can sample a shared texture atlas. A command draw can still upload textures.
+
+**Save the previous default.** Run this from the repository root. The temporary worktree builds the [previous revision](https://github.com/yamiyang/muser/commit/97c3ce87ad752f29d0f3a317a6bac416f0f04fa3) separately. Save its grid bundle before changing that checkout. The archive supplies the same revision's TypeScript sources for the rectangle test. If working directly in the earlier checkout, save the bundle there before rebuilding with the new core.
 
 ```sh
-node bench/arena.mjs --webgl --angle=metal --baseline=../before.js --rounds=6 --warmup=16 --steps=60 --out=upgrade.json
-node bench/arena.mjs --webgl --angle=metal --size=2400 --tiles=2400 --rounds=6 --warmup=16 --steps=60 --out=backend.json
-npm run bench:first -- --angle=metal --baseline=../before.js --rounds=24 --out=first-ab.json
+previous=97c3ce87ad752f29d0f3a317a6bac416f0f04fa3
+benchdir=$(mktemp -d)
+echo "$benchdir"
+git archive "$previous" src | tar -xf - -C "$benchdir"
+git worktree add --detach "$benchdir/old" "$previous"
+(
+  cd "$benchdir/old" &&
+  npm run setup &&
+  node examples/react/bench/arena.mjs --save="$benchdir/prior.js"
+)
 ```
 
-- **Updates.** Six rounds cover every order of `prior`, `auto` and `webgl`. With `--baseline`, `prior` runs the saved bundle unchanged, so the difference includes changes to bitmap caching. Without it, `prior` uses the current core with WebGL batching disabled. Use this second run to isolate the compositor. The harness checks paint counts and compares the final PNGs after timing.
-- **Eligibility.** The root stays Canvas 2D. [Auto](../../../src/render/webgl.ts) considers batches of at least 384 compatible copies at integer pixel positions. It keeps the first eight qualifying updates on Canvas, skips known software renderers and limits uploads of mutable surfaces. WebGL draws eligible copies from a texture atlas and blits the result to the root. Forced `webgl` lowers the threshold but keeps safety checks. Unsupported copies still use Canvas.
-- **Diagnostics.** No application change is required. For experiments, import `configure2DBatching` and `get2DBatchStats` from `muser`. The policy (`auto`, `canvas` or `webgl`) applies to the current window or worker. Counters are cumulative for each root canvas. All three test modes use identical cross-origin isolated pages for higher-resolution timers.
-- **GPU contention.** The compositor checks for silent WebGL errors before publishing. If that check takes at least 8 ms twice in three regular submissions, auto keeps the completed frame and switches this root back to Canvas for later updates. The `backoffs` counter distinguishes contention from a failed batch. The first stalls still count toward latency. Check the live three-panel viewer separately because other canvases can occupy the GPU queue.
-- **Timing.** Compare `median` and `p95` for synchronous submissions, `frameP95` for animation frame spacing and `warmMax` for warmup spikes. `calls` counts actual instanced draws per measured update. Check `firstGlStep` in each JSON record to see when batching began. For the independent first screen, compare `baseline` and `pure` using `fcpMs` and `mountMs`. This run checks the two initial images separately from update timing.
+**Run the current checkout.** Continue in the same shell after `npm run setup` in the current checkout. On macOS, `--angle=metal` requests Metal. Omit it for the default backend. Check `graphics.renderer` in the JSON. SwiftShader runs on the CPU.
+
+```sh
+npm run build
+cd examples/react
+node bench/arena.mjs --native --baseline="$benchdir/prior.js" --angle=metal --rounds=6 --warmup=16 --steps=60 --out="$benchdir/grid.json"
+npm run bench:first -- --native --baseline="$benchdir/prior.js" --angle=metal --rounds=24 --out="$benchdir/first.json"
+node bench/arena.mjs --rectangles --prior="$benchdir/src/index.ts" --count=2400 --angle=metal --rounds=6 --warmup=16 --steps=60 --out="$benchdir/rectangles.json"
+node bench/arena.mjs --rectangles --nested --prior="$benchdir/src/index.ts" --count=2400 --angle=metal --rounds=6 --warmup=16 --steps=60 --out="$benchdir/nested.json"
+node bench/arena.mjs --webgl --angle=metal --size=2400 --tiles=2400 --rounds=6 --warmup=16 --steps=60 --out="$benchdir/atlas.json"
+```
+
+Six rounds cover all orders of the three modes. Each update trial uses a fresh, cross-origin isolated document. Keep the browser, backend and workload fixed across comparisons.
+
+| Flag | `prior` | Other two modes |
+| --- | --- | --- |
+| `--native` | Frozen grid bundle with its original policy. This revision already supports atlas batching. | Current `auto` and forced `native` commands. The independent first-screen run uses the same three modes and compares initial screenshots. |
+| `--rectangles` | The [same painter](rectangles.ts) compiled against the archived core via `--prior`. | Current `auto` and `native`. One painter changes solid colors and integer bounds every frame, including gaps and overlaps. Use `--nested` to move it from the external root into a private child. Use `--count=10000` for a larger run. |
+| `--webgl` | Current `canvas` with GPU batching disabled. Adding `--baseline` replaces this control with the saved bundle. | Current `auto` and forced `webgl` bitmap batching. Compare `prior` without a snapshot against `webgl` to isolate atlas compositing. |
+
+- **Eligibility.** `auto` can batch compatible leaves and rectangle commands on a private child. It draws direct rectangle writes to an externally supplied root immediately on Canvas so that outside code can observe them during painting. Forced `native` also tests command batching on that root. Only use it when all context access goes through the brush and no external clip is installed.
+- **Startup and contention.** `auto` considers batches of at least 384 compatible items, keeps the first eight qualifying passes on Canvas, limits mutable uploads and skips recognized software renderers. It can back off when repeated WebGL error checks stall. Forced modes lower thresholds and retain safety checks. Unsupported work continues on Canvas.
+- **Submission and display.** Compare `median` and `p95` for synchronous updates, `frameP95` for animation frame intervals and `warmMax` for warmup spikes. Check `firstGlStep` in the JSON for the first observed draw (0 means mount). Measure navigation to `fcpMs` separately from `mountMs`. A first screen with zero command draws is possible.
+- **GPU work.** `commands` counts logical paint operations, `commandDraws` counts submissions containing them, and `uploads` counts atlas writes. `calls` independently observes browser draw calls, limited to instanced calls in the atlas test. Full 2,400-item forced command updates must show actual draws and nonzero command counters. `fallbacks` counts failed batch attempts and `backoffs` records GPU contention. In the update JSON, `measured` totals exclude warmup. Console counters are per update. Missing diagnostics in a frozen bundle appear as `null` or `n/a`.
+- **Application diagnostics.** Import `configure2DBatching` and `get2DBatchStats` from `muser` to inspect the same behavior. The policy applies to the current window or worker. Counters accumulate per root canvas. The benchmark leaves application code unchanged.
 
 ### Where reuse applies
 
 - Ordered rows and columns need only one pass to prove sibling bounds do not overlap. Irregular layouts still use overlap checks. For the React backend, try 136, 137 and 240 edits on 2,400 tiles. The former 137-edit cutoff no longer applies. An update of 240 isolated labels copies 480 images instead of 2,440. Full updates still compose whole rows.
-- [The core](../../../src/render/sprites.ts) can share a complete background and single label between private transparent leaf canvases. It still executes every painter. It checks the actual backing dimensions, colors, corner radius, text and typography. Accessing a raw canvas or adding drawing commands restores private pixels before proceeding.
+- [The core](../../../src/render/sprites.ts) can share a solid fill, a single label or both between compatible private leaf canvases. It still executes every painter. It checks the actual backing dimensions, colors, corner radius, text and typography. Accessing a raw canvas or adding drawing commands restores private pixels before proceeding.
 - Small direct batches skip the shared lookup when every target already has its own canvas. Unmaterialized leaves can share the first occurrence. Repeatedly drawing new labels may allocate new bitmaps on each update. The root can admit up to 1,024 repeated images and 1,048,576 backing pixels, excluding the component surfaces and any still-displayed images. A low hit rate suspends lookups for eight batches. Many repeated appearances make this particular grid a good case for sharing. Unique labels and custom context work can have quite different costs.
 
 ### Reading the results
@@ -116,23 +134,23 @@ npm run bench:first -- --angle=metal --baseline=../before.js --rounds=24 --out=f
 
 同屏页启动 React DOM，同时加载 React + Muser 适配器。DOM 提交后就可以绘制纯 Muser，无需等待适配器。如果 DOM 已经用完 60 Hz 的一帧时间，先让浏览器有机会处理输入和绘制。最后运行 React + Muser。浏览器可能在同一帧显示多张图，比较渲染器自身首屏请看独立测试。面板列出各图的排队等待、首次提交和三图完成后的首帧估计。网页 FCP 可能只代表标题。完成仓库的像素测试环境安装并构建示例后，可用上方 `grid-first.mjs` 命令采集完整网格首次出现的时间。脚本以每张网格的最终截图逐像素匹配浏览器捕获帧。采集可能漏帧或影响性能，也无法测量物理屏幕刷新。
 
-在 `examples/react` 下使用上方的 `arena.mjs` 命令。在旧版保存受信任的本地脚本，重新构建待测包后指定 `--baseline`。它调用同屏页原有的纯 Muser 组件，使用 28 × 24 圆角格和两位数字。每轮交替先跑新旧版本，预热 12 步后测 40 步，计时结束才比对整张画布。上表是此前 Canvas 2D 的八轮中位数，主线程耗时按每轮动作数取平均后再取中位数。
-
-在独立页面上，2,400 格中改 240 格和改全部格子时，纯 Muser 同步提交耗时分别下降 51.5% 和 65.1%。同屏页另测四轮，每轮至少 48 步，两档分别从 3.40 降至 1.55 ms、从 24.40 降至 8.55 ms。React + Muser 对应从 18.15 降至 16.70 ms、从 41.15 降至 41.10 ms。默认只改 1 格时两版纯 Muser 都约为 0.20 ms。播放时三方相互等待，单方提交时间无法直接换算成整页帧率。
+在 `examples/react` 使用上方的 `arena.mjs` 命令。旧版先保存一份受信任的本地脚本，新版构建后再传给 `--baseline`。测试直接使用同屏页的纯 Muser 组件，每格为 28 × 24 圆角矩形和两位数字。每轮检查组件绘制与直绘次数，计时后比对最终整张 PNG。
 
 ### 对比 Canvas 2D 与 WebGL 2
 
-在 `examples/react` 运行上方 [WebGL 对比命令](#compare-canvas-2d-and-webgl-2)。macOS 可用 `--angle=metal`，省略时采用浏览器默认后端。先核对 JSON 中的 `graphics.renderer`，SwiftShader 使用 CPU 渲染。
+按上方 [复测命令](#compare-canvas-2d-and-webgl-2)在仓库根目录创建临时工作树，先从 `97c3ce8` 保存旧版网格脚本，再用当前版本运行对照。矩形测试使用 `git archive` 导出的同版 `src`。两组命令共用当前终端的 `$benchdir`。macOS 可请求 `--angle=metal`，省略时使用浏览器默认后端。请核对 JSON 的 `graphics.renderer`，SwiftShader 使用 CPU 渲染。
 
-- **两种基线。** `--webgl` 轮换测试 `prior`、`auto` 和 `webgl`。指定 `--baseline` 时，`prior` 原样运行保存的旧版，差异包含位图缓存等内核改动。省略时，`prior` 使用新版内核并关闭 WebGL 合批，适合单独评估合成方式。每轮检查绘制次数，计时后比对整张 PNG。
-- **适用范围。** 根画布仍用 Canvas 2D。自动模式只考虑至少 384 个位置对齐到整数像素的合格贴图。前八次符合条件时仍使用 Canvas，之后才尝试 WebGL 2 合批并把结果贴回根画布。自动模式限制可变画布的上传量，跳过已识别的软件渲染器。强制模式降低门槛，无法安全合批时仍用 Canvas。
-- **诊断。** 业务代码无需修改。调试时可从 `muser` 导入 `configure2DBatching`，在当前窗口或 Worker 选择 `auto`、`canvas` 或 `webgl`。用 `get2DBatchStats(canvas)` 读取该根画布的累计计数。三组测试都用相同的跨源隔离页面提高计时精度。
-- **GPU 竞争。** 合成器在发布前检查 WebGL 的静默错误。若三次常规提交中有两次检查耗时达到 8 ms，自动模式保留已成功绘制的帧，该根画布后续用 Canvas 更新。`backoffs` 记录因阻塞退出合批的次数。前几次等待仍计入耗时。其他画布可能占用 GPU 队列，因此要另测三栏同屏页面。
-- **读数。** 同步提交看 `median`、`p95`，帧间隔看 `frameP95`，预热峰值看 `warmMax`。`calls` 是测量期间每步实际的实例化绘制次数，JSON 中的 `firstGlStep` 记录首次合批时机。首屏单独用 `bench:first` 比较 `baseline` 与 `pure` 的 `fcpMs` 和 `mountMs`，脚本还会比对两版首屏图像。
+- **网格与首屏。** `--native --baseline=...` 比较旧版默认策略 `prior`、新版自动策略 `auto` 和强制指令合批 `native`，六轮覆盖所有顺序。旧版本身已有图集合批。首屏用 `bench:first` 单独比较三组初始截图、`fcpMs` 和 `mountMs`。首帧可能仍在 Canvas 上完成。
+- **动态矩形。** `--rectangles --prior=...` 用两版内核分别编译同一份[绘制代码](rectangles.ts)，比较同样三种策略。同一个绘制函数逐帧改变实色矩形的颜色和整数边界，覆盖留白与局部重叠。默认直接画在外部根画布上，加 `--nested` 则画在私有子组件上。用 `--count=2400` 或 `--count=10000` 控制每帧数量。
+- **位图合批。** `--webgl` 比较新版的 `canvas`、`auto` 和强制位图合批 `webgl`。省略 `--baseline` 时，直接比较 `prior` 和 `webgl` 可评估同一内核的图集合成开销。加入旧版快照后，结果也包含版本间的其他改动。
+- **适用范围。** 根画布保留 Canvas 2D。自动模式可以合批叶子组件和私有子画布的矩形指令。直接写入外部根画布的矩形仍由 Canvas 立即绘制，便于外部代码在绘制过程中读取。强制 `native` 也会测试这些根画布矩形的指令合批，仅适用于统一通过画笔访问上下文且没有外部裁剪的测试。实色矩形可直接使用位置和颜色，圆角和文字仍可采样共享纹理。
+- **启动与回退。** 自动模式从 384 个合格项目起评估合批，前八次符合条件时仍走 Canvas。它限制可变画布上传，跳过已识别的软件渲染器，在 GPU 持续阻塞时可退回 Canvas。强制模式降低门槛，保留安全检查。
+- **读数。** 同步提交看 `median` 和 `p95`，帧间隔看 `frameP95`，预热峰值看 `warmMax`。`firstGlStep` 表示首次观察到 GPU 绘制的步数，0 表示挂载。`commands` 统计逻辑绘制指令，`commandDraws` 统计含这些指令的 GPU 提交，`uploads` 统计图集写入次数，`calls` 独立记录浏览器绘制调用。`fallbacks` 表示合批失败，`backoffs` 表示因阻塞退出。更新测试的 JSON 中，`measured` 是去掉预热后的累计值，控制台按每步报告。旧版缺失的统计显示为 `null` 或 `n/a`。
+- **应用调试。** 可以从 `muser` 导入 `configure2DBatching` 选择当前窗口或 Worker 的策略，使用 `get2DBatchStats(canvas)` 读取每个根画布的累计计数。业务代码无需配合基准做修改。
 
 ### 复用与计时
 
-有序行列通过一次扫描判断是否相交，其他布局继续检查遮挡。密集直绘中，私有透明子层的背景和文字完全相同时可以共享位图。未创建私有画布的叶子从第一次出现就可复用位图。每次都绘制新标签时，分配成本可能转移到后续更新。连续低命中时暂停查找。组件的状态和事件保持独立。React 适配层按传播到各祖先的贴图总数选择合成方式。可以对照 2,400 格中改 136、137 和 240 格，原先 137 格时的整行回退已经消除。改 240 格时贴图由 2,440 次降到 480 次，全量仍按整行合成。
+有序行列通过一次扫描判断是否相交，其他布局继续检查遮挡。密集直绘中，兼容的私有子层可以共享实色背景、单个标签或两者组成的位图。未创建私有画布的叶子从第一次出现就可复用位图。每次都绘制新标签时，分配成本可能转移到后续更新。连续低命中时暂停查找。组件的状态和事件保持独立。React 适配层按传播到各祖先的贴图总数选择合成方式。可以对照 2,400 格中改 136、137 和 240 格，原先 137 格时的整行回退已经消除。改 240 格时贴图由 2,440 次降到 480 次，全量仍按整行合成。
 
 - `dom` 是 React DOM。`react-root` 直接把 React 组件挂载到 Muser 画布，与同屏页一致。`cached` 通过 React DOM 应用里的 `<Canvas>` 挂载。`worker` 把后者交给 Worker，回退会使基准失败。`uncached` 关闭其图层缓存。
 - [纯 Muser 网格](../NativeGrid.ts)的 `pure` 默认开启直绘，`pure-composed` 仅关闭直绘，`pure-uncached` 同时关闭缓存与直绘。网格直接使用 `Element` 和 `useElement`。独立构建会检查依赖，确保没有加载 React。三组使用同一份更新逻辑，计时结束后检查 DOM 布局、文字、颜色和 Canvas 全部像素。

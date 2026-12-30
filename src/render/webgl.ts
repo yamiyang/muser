@@ -1,14 +1,21 @@
 import type { Canvas } from '../types';
+import { readyPaint, type Paint, type Fill, type Sprite } from './sprites';
 
-/** Policy for ordinary 2D roots in this JS realm. Even forced WebGL keeps the
- * normal Canvas path whenever the copies cannot be reproduced exactly. */
-export type BatchMode = 'auto' | 'canvas' | 'webgl';
+/** Policy for ordinary 2D roots in this JS realm. Keep auto for production.
+ * The native diagnostic also records external roots and assumes all painter
+ * access goes through Brush (including b.ctx), with no outside clip. */
+export type BatchMode = 'auto' | 'canvas' | 'webgl' | 'native';
 let policy: BatchMode = 'auto';
 export function configure2DBatching(mode: BatchMode) {
-  if (mode !== 'auto' && mode !== 'canvas' && mode !== 'webgl') throw TypeError('Unknown 2D batch mode');
+  if (mode !== 'native' && mode !== 'auto' && mode !== 'canvas' && mode !== 'webgl')
+    throw TypeError('Unknown 2D batch mode');
   policy = mode;
 }
 export interface BatchStats {
+  /** Logical paint operations executed by successful GPU submissions. */
+  commands: number;
+  /** GPU submissions containing at least one native paint operation. */
+  commandDraws: number;
   batches: number;
   instances: number;
   uploads: number;
@@ -18,6 +25,8 @@ export interface BatchStats {
 }
 const counters = new WeakMap<Canvas, BatchStats>();
 const initial = (): BatchStats => ({
+  commands: 0,
+  commandDraws: 0,
   batches: 0,
   instances: 0,
   uploads: 0,
@@ -29,24 +38,49 @@ export function get2DBatchStats(canvas: Canvas): Readonly<BatchStats> {
   return { ...(counters.get(canvas) ?? initial()) };
 }
 
-// Only the compositor uses this canvas. The app keeps its original 2D root,
-// current path, clip, event target and readback semantics.
+// Each quad is one of: solid/erase, a box with optional edge and text
+// samples, or an existing bitmap. One ordered stream, no sorting by color.
+// All positions are in physical pixels. GL blending is off, so transparent
+// writes erase prior fragments and the atlas stays premultiplied.
+const stride = 12;
+const bitmap = 65535;
 const vertex = `#version 300 es
-layout(location=0) in vec4 dstSrc;
-layout(location=1) in vec2 size;
+layout(location=0) in vec4 rect;
+layout(location=1) in vec4 sources;
+layout(location=2) in vec4 style;
 uniform vec2 scale;
-out highp vec2 pixel;
+out highp vec2 local;
+flat out highp vec2 extent;
+flat out highp vec4 uv;
+flat out highp vec3 band;
+flat out highp vec4 ink;
 void main() {
-  vec2 delta = vec2(gl_VertexID & 1, gl_VertexID >> 1) * size;
-  gl_Position = vec4((dstSrc.xy + delta) * scale + vec2(-1.,1.), 0., 1.);
-  pixel = dstSrc.zw + delta;
+  local = vec2(gl_VertexID & 1, gl_VertexID >> 1) * rect.zw;
+  gl_Position = vec4((rect.xy + local) * scale + vec2(-1.,1.), 0., 1.);
+  extent = rect.zw;
+  uv = sources;
+  float r = floor(style.w / 256.);
+  band = vec3(style.xy, r);
+  ink = r == 255. ? vec4(0.) :
+      vec4(floor(style.z / 256.), mod(style.z,256.), mod(style.w,256.), 255.) / 255.;
 }`;
 const fragment = `#version 300 es
 precision highp float;
-in highp vec2 pixel;
+in highp vec2 local;
+flat in highp vec2 extent;
+flat in highp vec4 uv;
+flat in highp vec3 band;
+flat in highp vec4 ink;
 uniform highp sampler2D atlas;
 out vec4 color;
-void main() { color = texelFetch(atlas, ivec2(pixel), 0); }`;
+void main() {
+  vec2 d = min(local, extent - local);
+  if (band.x == 65535. || (band.z < 255. && max(d.x,d.y) < band.z))
+    color = texelFetch(atlas, ivec2(uv.xy + local), 0);
+  else if (local.x >= band.x && local.x < band.y)
+    color = texelFetch(atlas, ivec2(uv.zw + local - vec2(band.x,0.)), 0);
+  else color = ink;
+}`;
 
 type GL = WebGL2RenderingContext;
 const edge = 2048;
@@ -76,8 +110,15 @@ class Atlas {
   private top = 0;
   private row = 0;
   private data = new Uint16Array(0);
+  commands = 0;
+  private packed = new Uint32Array(0);
+  private prepared = new WeakMap<Paint, { frame: number; word: number }>();
+  private frame = 0;
+  private width = 0;
+  private height = 0;
   private program: WebGLProgram;
   private texture: WebGLTexture;
+  private allocated = false;
   private buffer: WebGLBuffer;
   private scale: WebGLUniformLocation | null;
   private resized = true;
@@ -98,15 +139,14 @@ class Atlas {
     this.scale = gl.getUniformLocation(program, 'scale');
     gl.disable(gl.DITHER);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, edge, edge);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    // A complete sampler for untextured draws without a 16 MiB atlas.
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, i ? 2 : 4, gl.UNSIGNED_SHORT, false, 12, i * 8);
+      gl.vertexAttribPointer(i, 4, gl.UNSIGNED_SHORT, false, stride * 2, i * 8);
       gl.vertexAttribDivisor(i, 1);
     }
   }
@@ -118,8 +158,13 @@ class Atlas {
       canvas.height = height;
       this.resized = true;
     }
-    if (this.data.length < count * 6) {
-      this.data = new Uint16Array(6 * 2 ** Math.ceil(Math.log2(count)));
+    this.width = width;
+    this.height = height;
+    this.frame++;
+    this.commands = 0;
+    if (this.data.length < count * stride) {
+      this.data = new Uint16Array(stride * 2 ** Math.ceil(Math.log2(count)));
+      this.packed = new Uint32Array(this.data.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
     }
     if (this.resized) {
@@ -151,6 +196,107 @@ class Atlas {
       y + (region?.height ?? h) > this.canvas.height
     )
       return false;
+    const slot = this.slot(source, revision);
+    if (!slot) return false;
+    const d = this.data;
+    let offset = i * stride;
+    d[offset++] = x;
+    d[offset++] = y;
+    d[offset++] = region?.width ?? w;
+    d[offset++] = region?.height ?? h;
+    d[offset++] = slot.x + (region?.x ?? 0);
+    d[offset++] = slot.y + (region?.y ?? 0);
+    d[offset + 2] = bitmap;
+    return true;
+  }
+
+  rectangles(data: Uint16Array, count: number) {
+    this.data.set(data.subarray(0, count * stride));
+    this.commands = count;
+    return true;
+  }
+
+  append(index: number, x: number, y: number, list: Rectangles) {
+    if (
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      x < 0 ||
+      y < 0 ||
+      x + list.width > this.width ||
+      y + list.height > this.height
+    )
+      return false;
+    list.copy(this.data, index * stride, x, y);
+    this.commands += list.count;
+    return true;
+  }
+
+  private sample(offset: number, image: Sprite) {
+    const r = image.region;
+    const slot = this.slot(image.canvas, r?.sheet.revision ?? image.revision);
+    if (!slot) return false;
+    this.data[offset] = slot.x + (r?.x ?? 0);
+    this.data[offset + 1] = slot.y + (r?.y ?? 0);
+    return true;
+  }
+
+  paint(i: number, x: number, y: number, box: Fill, paint: Paint) {
+    if (
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      x < 0 ||
+      y < 0 ||
+      x + box.width > this.width ||
+      y + box.height > this.height
+    )
+      return false;
+    const d = this.data;
+    let offset = i * stride;
+    d[offset++] = x;
+    d[offset++] = y;
+    // Positions can differ, but a repeated immutable paint has the same
+    // dimensions and samples. Reuse it only within this synchronous pass.
+    this.commands += paint.strip ? 2 : 1;
+    const source = this.prepared.get(paint);
+    const word = offset >>> 1;
+    if (source?.frame === this.frame) {
+      const words = this.packed;
+      for (let j = 0; j < (stride - 2) / 2; j++) words[word + j] = words[source.word + j];
+      return true;
+    }
+    if (!readyPaint(paint)) return false;
+    if (source) {
+      source.frame = this.frame;
+      source.word = word;
+    } else this.prepared.set(paint, { frame: this.frame, word });
+    d[offset++] = box.width;
+    d[offset++] = box.height;
+    if (paint.corners && !this.sample(offset, paint.corners)) return false;
+    if (paint.strip && !this.sample(offset + 2, paint.strip)) return false;
+    offset += 4;
+    d[offset++] = paint.left;
+    d[offset++] = paint.right;
+    d[offset++] = paint.rgb >>> 8;
+    const radius = paint.corners ? Math.ceil(box.radius!) + 1 : 0;
+    d[offset] = (radius << 8) | (paint.rgb & 255);
+    return true;
+  }
+
+  private slot(source: OffscreenCanvas, revision: number) {
+    if (!this.allocated) {
+      const gl = this.gl;
+      const texture = gl.createTexture();
+      if (!texture) throw Error('Cannot allocate texture atlas');
+      gl.deleteTexture(this.texture);
+      this.texture = texture;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, edge, edge);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      this.allocated = true;
+    }
+    const w = source.width,
+      h = source.height;
     let slot = this.slots.get(source);
     if (!slot || slot.width !== w || slot.height !== h) {
       if (this.left + w > edge) {
@@ -174,19 +320,11 @@ class Atlas {
       slot.revision = revision;
       this.stats.uploads++;
     }
-    const d = this.data;
-    let offset = i * 6;
-    d[offset++] = x;
-    d[offset++] = y;
-    d[offset++] = slot.x + (region?.x ?? 0);
-    d[offset++] = slot.y + (region?.y ?? 0);
-    d[offset++] = region?.width ?? w;
-    d[offset] = region?.height ?? h;
-    return true;
+    return slot;
   }
   draw(count: number) {
     const gl = this.gl;
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, count * 6);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, count * stride);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     this.stats.draws++;
@@ -214,14 +352,99 @@ class Atlas {
 // Uploading many distinct mutable canvases can cost more than drawing
 // them in place. Retained sprite pages are shared by many leaf instances.
 export function uploadBudget() {
-  return policy === 'webgl' ? limit : 8;
+  return policy === 'webgl' || policy === 'native' ? limit : 8;
 }
 export function mayBatch(count: number) {
   return (
     typeof OffscreenCanvas === 'function' &&
     count <= limit &&
-    (policy === 'webgl' ? count >= 2 : policy === 'auto' && count >= 384)
+    (policy === 'webgl' || policy === 'native' ? count >= 2 : policy === 'auto' && count >= 384)
   );
+}
+
+// A caller can retain a reference to a supplied 2D context outside Muser.
+// Only the explicit diagnostic mode assumes all access goes through Brush.
+export function canRecord(owned: boolean) {
+  return policy === 'native' || (policy === 'auto' && owned);
+}
+export function commandMode() {
+  return policy === 'auto' || policy === 'native';
+}
+
+// Reusable command buffer. Snapshot numeric values at issue time, never
+// caller-owned styles or coordinate arrays. A barrier can synchronously
+// replay just this prefix without re-running the component or its hooks.
+export class Rectangles {
+  constructor(readonly width = 8192, readonly height = 8192) {}
+  private data = new Uint16Array(stride * 4);
+  private colors: string[] = [];
+  count = 0;
+  canErase = true;
+  push(x: number, y: number, w: number, h: number, color: string, rgb: number) {
+    if (
+      (!color && !this.canErase) ||
+      this.count >= limit ||
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      !Number.isInteger(w) ||
+      !Number.isInteger(h) ||
+      x < 0 ||
+      y < 0 ||
+      w < 0 ||
+      h < 0 ||
+      x + w > this.width ||
+      y + h > this.height
+    )
+      return false;
+    let offset = this.count * stride;
+    if (offset === this.data.length) {
+      const next = new Uint16Array(this.data.length * 2);
+      next.set(this.data);
+      this.data = next;
+    }
+    const d = this.data;
+    d[offset++] = x;
+    d[offset++] = y;
+    d[offset++] = w;
+    d[offset] = h;
+    d[offset + 7] = rgb >>> 8;
+    d[offset + 8] = color ? rgb & 255 : 0xff00;
+    this.colors[this.count++] = color;
+    return true;
+  }
+
+  copy(target: Uint16Array, offset: number, x: number, y: number) {
+    const d = this.data;
+    for (let i = 0; i < this.count * stride; i += stride, offset += stride) {
+      target[offset] = d[i] + x;
+      target[offset + 1] = d[i + 1] + y;
+      target[offset + 2] = d[i + 2];
+      target[offset + 3] = d[i + 3];
+      target[offset + 8] = target[offset + 9] = 0;
+      target[offset + 10] = d[i + 10];
+      target[offset + 11] = d[i + 11];
+    }
+  }
+
+  submit(batch: Batch2D, ctx: CanvasRenderingContext2D) {
+    return batch.run(ctx, this.count, (atlas) => atlas.rectangles(this.data, this.count));
+  }
+
+  replay(ctx: CanvasRenderingContext2D) {
+    const d = this.data;
+    ctx.save();
+    try {
+      for (let i = 0, p = 0; i < this.count; i++, p += stride) {
+        const color = this.colors[i];
+        if (color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(d[p], d[p + 1], d[p + 2], d[p + 3]);
+        } else ctx.clearRect(d[p], d[p + 1], d[p + 2], d[p + 3]);
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
 }
 
 export class Batch2D {
@@ -233,6 +456,11 @@ export class Batch2D {
   constructor(canvas: Canvas) {
     this.stats = counters.get(canvas) ?? initial();
     counters.set(canvas, this.stats);
+  }
+  get acceptsCommands() {
+    return (
+      commandMode() && (this.policy !== policy || (!this.failed && (policy === 'native' || this.passes >= 8)))
+    );
   }
   private lost = () => {
     this.failed = true;
@@ -303,6 +531,10 @@ export class Batch2D {
       ctx.drawImage(image, 0, 0);
       this.stats.batches++;
       this.stats.instances += count;
+      if (atlas.commands) {
+        this.stats.commands += atlas.commands;
+        this.stats.commandDraws++;
+      }
       // Two stalls in three regular submissions exceed half a frame each.
       // This batch succeeded. Fall back on subsequent frames only.
       if (this.policy === 'auto' && atlas.stalls >= 3) {
