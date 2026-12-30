@@ -89,6 +89,7 @@ function playPreview() {
   }, 220);
 }
 let entrance: Entrance | undefined;
+let previewEntrance: Entrance | undefined;
 let started: number | undefined;
 let fan = 0;
 let fanTarget = 0;
@@ -96,7 +97,7 @@ let opening = false;
 function finishOpening() {
   if (!opening) return;
   opening = false;
-  entrance = undefined;
+  entrance = previewEntrance = undefined;
   introLayer.clear();
   request();
 }
@@ -386,7 +387,7 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
     hue: route === 'home' ? 230 : route === '2d' ? 18 : hue, fan, landing,
   };
   const renderer = localPreview ? 'local' : sculptureLayer.paint(g.c, x, y, w, h - 43, site.PR, props);
-  // First paint must be complete before sampling the page for the opening wave.
+  // First paint must be complete before sampling the page for the opening particles.
   if (renderer !== 'worker') draw(Sculpture, 'sculpture', props, x, y, w, h - 43);
   else if (lab.mode) lab.regions.push({ ...artBounds, label: 'sculpture' });
   const { p } = g;
@@ -1018,7 +1019,7 @@ npm run verify`,
     t('拖动图形，再切换渲染方式。', 'Drag the stack and switch renderers.'),
     t(
       '首页叠层、开场动画和粒子场都用 WorkerBridge 绘制离屏图层。主线程负责输入与合成。暂停旋转后切换线程，比较同一角度的画面。',
-      'The homepage stack, opening wave and particles use WorkerBridge for offscreen layers. The main thread handles input and composition. Pause the stack to compare the same frame.'
+      'The homepage stack, entrance and particle field use WorkerBridge for offscreen layers. The main thread handles input and composition. Pause the stack to compare the same frame.'
     ),
     `import { WorkerBridge } from 'muser';
 
@@ -1875,7 +1876,7 @@ class Website extends Node<{ version: number }> {
         g.text(notice, w / 2, h - 56, 14, p.bg, 520, 'center', sans, ww - 20);
       }
       if (opening) {
-        // The opening wave covers the visible screen, never the extra scroll area.
+        // The entrance covers the visible screen, never the extra scroll area.
         const viewport = innerHeight;
         const now = performance.now();
         started ??= now;
@@ -1892,12 +1893,15 @@ class Website extends Node<{ version: number }> {
             { kind: 'entrance', time, bg: p.bg },
             () => ({ pixels: ParticleField.sample(canvas, w, viewport), bar })
           );
-          if (renderer === 'local') {
-            entrance ??= new Entrance(ParticleField.sample(canvas, w, viewport), w, viewport, bar);
-            entrance.paint(c, p.bg, time);
-          } else if (renderer === 'loading') {
-            // Keep the header live and the initial wave visible during worker startup.
-            new Entrance(undefined, w, viewport, bar).paint(c, p.bg, time);
+          if (renderer === 'loading') {
+            previewEntrance ??= new Entrance(undefined, w, viewport, bar);
+            previewEntrance.paint(c, p.bg, 0);
+          } else {
+            previewEntrance = undefined;
+            if (renderer === 'local') {
+              entrance ??= new Entrance(ParticleField.sample(canvas, w, viewport), w, viewport, bar);
+              entrance.paint(c, p.bg, time);
+            }
           }
           request();
         }

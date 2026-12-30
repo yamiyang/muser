@@ -30,7 +30,7 @@ The interactive mixer runs the [same React component](../examples/react/Track.ts
 
 ## First paint
 
-On a direct visit to the home page, the [opening sequence](src/entrance.ts) samples the positions of text, controls and graphics from the first frame. A cobalt blue ribbon resolves into those pixels in 1.68 seconds. Navigation stays available. A tap, scroll or keystroke ends the sequence. In-page navigation does not replay it.
+On a direct visit to the home page, the [opening sequence](src/entrance.ts) samples the positions of text, controls and graphics from the first frame. Scattered cobalt particles settle onto those pixels over 1.68 seconds. Navigation stays available. A tap, scroll or keystroke ends the sequence. In-page navigation does not replay it.
 
 After the entrance, the heading stays still. Move the pointer across the stack to tilt its layers. Reduced motion skips the entrance and tilt. Direct links to Canvas Lab also skip the entrance.
 
@@ -48,7 +48,7 @@ The six controls move together once on entry. Press a key or touch a control to 
 
 ## [Offscreen rendering](https://yamiyang.github.io/muser/?lang=en#/docs/worker)
 
-[WorkerBridge](src/remote.ts) sends separate canvases for the stack, opening wave and particle field to [workers](src/render.worker.ts). Each layer has at most one outstanding frame. The main thread samples the initial page, composites transferred ImageBitmaps and handles pointer, keyboard and IME input. Replaced bitmaps are closed and leaving a scene terminates its worker.
+[WorkerBridge](src/remote.ts) sends separate canvases for the stack, entrance and particle field to [workers](src/render.worker.ts). Each layer has at most one outstanding frame. The main thread samples the initial page, composites transferred ImageBitmaps and handles pointer, keyboard and IME input. Replaced bitmaps are closed and leaving a scene terminates its worker.
 
 Pause the stack in the guide and switch renderers to compare the same frame. The main canvas exposes layers that returned bitmaps via `data-workers`. Use `?worker=0` to force local rendering. Missing APIs, blocked workers and timeouts trigger a per-layer fallback.
 

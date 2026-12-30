@@ -933,7 +933,7 @@ test('Worker startup failure falls back without losing the visible canvas', asyn
 
 // Advance the animation clock without sleeping. Chromium still schedules real
 // paints so these assertions exercise the published canvas, including its pixels.
-async function firstVisit(t, width = 1360, height = 900) {
+async function firstVisit(t, width = 1360, height = 900, source = url) {
   const page = await browser.newPage({
     viewport: { width, height },
     locale: 'zh-CN',
@@ -953,7 +953,7 @@ async function firstVisit(t, width = 1360, height = 900) {
     window.elapsed = 0;
     Object.defineProperty(performance, 'now', { value: () => 100 + window.elapsed });
   });
-  await page.goto(url);
+  await page.goto(source);
   await settle(page);
   return page;
 }
@@ -970,19 +970,40 @@ async function ink(p, x, y, w, h) {
       const px = ctx.getImageData(x, y, w, h).data;
       let white = 0,
         blue = 0,
+        blueRun = 0,
+        longestBlueRun = 0,
         orange = 0,
         black = 0;
       for (let i = 0; i < px.length; i += 4) {
+        if (i % (4 * w) === 0 || px[i + 3] < 240) blueRun = 0;
         if (px[i + 3] < 240) continue;
         if (px[i] > 238 && px[i + 1] > 238 && px[i + 2] > 238) white++;
-        if (px[i + 2] - px[i] > 90 && px[i + 2] - px[i + 1] > 65) blue++;
+        if (px[i + 2] - px[i] > 90 && px[i + 2] - px[i + 1] > 65) {
+          blue++;
+          longestBlueRun = Math.max(longestBlueRun, ++blueRun);
+        } else blueRun = 0;
         if (px[i] > 180 && px[i + 1] < 165 && px[i + 2] < 115) orange++;
         if (px[i] < 80 && px[i + 1] < 80 && px[i + 2] < 80) black++;
       }
-      return { white, blue, orange, black };
+      return { white, blue, longestBlueRun, orange, black };
     },
     [x, y, w, h]
   );
+}
+
+// Read only the opening pixels below the live navigation. Long strokes or
+// particles concentrated in a horizontal ribbon would fail these checks.
+async function assertParticleEntrance(p) {
+  const { width, height } = p.viewportSize();
+  const top = width < 600 ? 66 : 80;
+  const step = Math.floor((height - top) / 3);
+  const bands = [];
+  for (let i = 0; i < 3; i++) bands.push(await ink(p, 0, top + i * step, width, step));
+  const blue = bands.reduce((total, band) => total + band.blue, 0);
+  const stats = JSON.stringify(bands);
+  assert.ok(blue > (width < 600 ? 1500 : 5000), stats);
+  assert.ok(bands.every((band) => band.blue > blue * 0.1 && band.longestBlueRun < 48), stats);
+  assert.ok(bands.reduce((total, band) => total + band.black, 0) < 30, stats);
 }
 
 // Isolate the fitted Latin wordmark. Its ink bounds are fixed even when the
@@ -998,8 +1019,8 @@ test('First paint reveals the title and phone, then only the sculpture tilts und
   const header = await ink(p, 88, 14, 50, 45);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
   await settle(p);
-  const wave = await ink(p, 0, 80, 1360, 790);
-  assert.ok(header.black > 250 && wave.blue > 5000 && wave.black < 30, JSON.stringify({ header, wave }));
+  assert.ok(header.black > 250, JSON.stringify(header));
+  await assertParticleEntrance(p);
   await advance(p, 920);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 920);
   await settle(p);
@@ -1043,11 +1064,20 @@ test('First paint reveals the title and phone, then only the sculpture tilts und
     return Math.abs(n - before) > 100;
   }, { before: stack.blue, clip });
 });
+test('Without a worker the opening particles still appear and settle into the page', async (t) => {
+  const local = new URL(url);
+  local.searchParams.set('worker', '0');
+  const p = await firstVisit(t, 1360, 900, local.href);
+  assert.equal(p.workers().length, 0);
+  await assertParticleEntrance(p);
+  await advance(p, 1800);
+  assertWordmark(await readWordmark(p));
+});
 test('Portrait entrance can be interrupted with the first tap or keystroke', async (t) => {
   const p = await firstVisit(t, 375, 812);
   await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
   await settle(p);
-  assert.ok((await ink(p, 0, 66, 375, 735)).blue > 1500);
+  await assertParticleEntrance(p);
   await p.touchscreen.tap(339, 32);
   await settle(p);
   await tapLabel(p, '组件库');
