@@ -470,11 +470,17 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     };
   });
   for (const [lang, title, section, catalog] of [
-    ['zh', '从画布到三维空间', '组件交互', '组件库'],
-    ['en', 'From Canvas to 3D', 'Try the controls', 'Components'],
+    ['zh', '数据驱动的现代 UI 框架', '组件交互', '组件库'],
+    ['en', 'A data-driven UI framework', 'Try the controls', 'Components'],
   ]) {
-    await p.goto(url + '?lang=' + lang + '#/');
+    const home = new URL(url);
+    home.searchParams.set('lang', lang);
+    home.hash = '/';
+    await p.goto(home.href);
     await painted(p, title);
+    assert.equal(await p.title(), 'Muser · ' + title);
+    const summary = await p.evaluate(() => [...window.labels.keys()].find((s) => /组件树|component tree/.test(s)));
+    assert.match(summary, /Canvas.*WebGL/);
     await p.evaluate(() => scrollTo(0, 480));
     await painted(p, section);
     const { faces, markTop, actionCenter } = await p.evaluate(() => ({

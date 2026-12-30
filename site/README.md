@@ -4,7 +4,7 @@
 
 Every visible site element is painted on canvas. The HTML shell owns scrolling and the viewport. A temporary transparent textarea connects to browser editing services. Canvas text has limited browser search, indexing and screen reader support. The Markdown guides are available in both languages.
 
-## From Canvas to 3D
+## A data-driven UI framework
 
 The [homepage](https://yamiyang.github.io/muser/?lang=en) opens with the full 3D phone on a cobalt background. Tap the sky or slide along the hourly forecast. Choose Huangshan at 22:00 to watch night fall inside and outside the phone. The forecast uses sample data. Drag the phone to rotate it, or try **Flip** and **Detach** without scrolling. The app still works beside the phone.
 

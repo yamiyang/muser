@@ -25,8 +25,13 @@ canvas.setAttribute(
   t('Muser 官网，按 Tab 切换控件，回车确认', 'Muser. Press Tab to move between controls and Enter to select.')
 );
 const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')!;
+const homeHeadline = t('数据驱动的现代 UI 框架', 'A data-driven UI framework');
+const homeSummary = t(
+  '用一棵组件树构建 Canvas 界面与 WebGL 场景。',
+  'One component tree for Canvas UI and WebGL scenes.'
+);
 const siteDescription = en
-  ? 'Build Canvas interfaces and 3D scenes with one component model. Try a working weather app inside a 3D phone.'
+  ? 'Muser is a data-driven framework for modern UI. Build Canvas interfaces and WebGL scenes in a single tree of TypeScript components.'
   : description.content;
 const repo = 'https://github.com/yamiyang/muser';
 const samples = ['profile', 'table', 'studio'];
@@ -194,7 +199,7 @@ function readRoute() {
     : siteDescription;
   document.title =
     route === 'home'
-      ? t('Muser · 从画布到三维空间', 'Muser · One component model for Canvas and 3D')
+      ? 'Muser · ' + homeHeadline
       : route === '2d'
       ? t('Muser 2D · 用 Canvas 构建交互式界面', 'Muser 2D · Build Canvas UIs in TypeScript')
       : labels[routes.indexOf(route)] + ' · Muser';
@@ -440,14 +445,11 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const height = narrow ? Math.min(124, w * 0.288, viewport * 0.105) : Math.min(142, span * 0.274);
   const markWidth = narrow ? Math.min(span, height * 3.5) : span - unit * 0.18;
   const fs = narrow ? Math.min(30, Math.max(22, span / 19)) : Math.min(43, span / 10.8);
-  const description = narrow || (!en && span < 408)
-    ? t('用同一套组件构建 2D 界面和 3D 场景。', 'One component model for 2D and 3D.')
-    : t(
-        '一棵组件树，驱动 Canvas 界面与 Three.js 场景。',
-        'Build Canvas interfaces and Three.js scenes with the same TypeScript components.'
-      );
   const body = narrow ? Math.min(16, Math.max(14, span / 35)) : Math.min(18, span / 22);
-  const copy = g.layout(description, span, body * 1.44, body, 400);
+  const summary = g.width(homeSummary, body) <= span
+    ? homeSummary
+    : t('一棵组件树，连接 Canvas 与 WebGL。', 'Canvas and WebGL in one component tree.');
+  const copy = g.layout(summary, span, body * 1.44, body, 400);
   // Centre the complete text and action group in the visible viewport, even
   // when the bottom of the device extends past it or a translation wraps.
   const bh = narrow ? 40 : 51;
@@ -485,7 +487,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     c.fillText('Muser', measure.actualBoundingBoxLeft, cap);
     c.restore();
     g.record?.({ x, y: top, w: markWidth, h: height, label: 'Muser' });
-    g.heading(t('从画布到三维空间', 'From Canvas to 3D'), x, top + headline, span, fs);
+    g.heading(homeHeadline, x, top + headline, span, fs);
     copy.lines.forEach((line) =>
       g.text(line.text, x, top + paragraph + line.y, body, p.body, 400)
     );

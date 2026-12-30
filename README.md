@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README_CN.md)　 [Website](https://yamiyang.github.io/muser/?lang=en) · [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start) · [Docs](https://yamiyang.github.io/muser/?lang=en#/docs/ecosystem) · [Contribute](CONTRIBUTING.md)
 
-## From Canvas to 3D
+## A data-driven UI framework
 
 **Muser** brings [Canvas 2D](https://yamiyang.github.io/muser/?lang=en#/2d) and WebGL into one TypeScript component tree. [Detach the phone screen](https://yamiyang.github.io/muser/?lang=en) and switch cities. The app remembers the city and time when you reattach it.
 

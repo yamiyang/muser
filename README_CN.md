@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**　 [官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [文档](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [贡献](CONTRIBUTING_CN.md)
 
-## 从画布到三维空间
+## 数据驱动的现代 UI 框架
 
 **Muser** 用一棵 TypeScript 组件树驱动 [Canvas 2D](https://yamiyang.github.io/muser/?lang=zh#/2d) 界面和 WebGL 场景。在[官网](https://yamiyang.github.io/muser/?lang=zh)拆下 3D 手机的屏幕，切换城市。装回屏幕后，刚选的城市和时段都还在。
 
