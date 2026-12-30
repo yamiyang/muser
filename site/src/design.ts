@@ -1,7 +1,7 @@
 import { metrics, drawText, ellipsize, layoutText } from 'muser-text';
 import type { Theme } from 'muser-ui';
 export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
-// Reserve italic Georgia for the Muser wordmark at both sizes.
+// The 2D introduction also uses this face for the original Canvas headline.
 export const wordmark = 'Georgia,"Times New Roman",serif';
 export const mono = '"SFMono-Regular",Menlo,Consolas,monospace';
 export const palettes = [
@@ -29,6 +29,30 @@ export const palettes = [
   },
 ];
 export type Palette = (typeof palettes)[number];
+export const canvasPalettes: Palette[] = [
+  {
+    bg: '#fcfbf8',
+    surface: '#ffffff',
+    soft: '#f3f2ee',
+    ink: '#1b1b19',
+    body: '#575753',
+    muted: '#787873',
+    line: '#e4e2dc',
+    accent: '#ef581e',
+    pale: '#fff0e7',
+  },
+  {
+    bg: '#161615',
+    surface: '#20201f',
+    soft: '#2a2927',
+    ink: '#f8f6ef',
+    body: '#cccac2',
+    muted: '#a4a29a',
+    line: '#3b3b37',
+    accent: '#ff7846',
+    pale: '#482d20',
+  },
+];
 // Palettes are immutable. Stable theme references let controls move without repainting.
 const themes = new WeakMap<Palette, Theme>();
 export function tokens(p: Palette): Theme {
@@ -38,11 +62,17 @@ export function tokens(p: Palette): Theme {
     appearance: 'web' as const,
     surface: p.surface,
     accent: p.accent,
-    hover: p === palettes[1] ? '#aebeff' : '#102cc5',
+    hover: canvasPalettes.includes(p)
+      ? p === canvasPalettes[1]
+        ? '#ffa17e'
+        : '#c8410b'
+      : p === palettes[1]
+      ? '#aebeff'
+      : '#102cc5',
     soft: p.pale,
     muted: p.muted,
     text: p.ink,
-    border: p === palettes[1] ? '#454750' : '#ced1d8',
+    border: canvasPalettes.includes(p) ? p.line : p === palettes[1] ? '#454750' : '#ced1d8',
     font: '450 14pr ' + sans,
   };
   themes.set(p, theme);
@@ -301,7 +331,15 @@ export class Pen {
     if (!this.visible(y, 50)) return;
     const p = this.p,
       hot = this.action(x, y, w, 50, label, run);
-    const fg = this.face(x, y, w, 50, label, hot, primary ? 'primary' : 'secondary');
+    const fg = this.face(
+      x,
+      y,
+      w,
+      50,
+      label,
+      hot,
+      !primary ? 'secondary' : canvasPalettes.includes(p) ? 'ink' : 'primary'
+    );
     this.text(label, x + w / 2 - 13, y + 25, 15, fg, 600, 'center', sans, w - 52);
     if (icon === 'arrow') this.arrow(x + w - 23, y + 25, 0, fg);
     else this.icon(icon, x + w - 23, y + 25, fg, 16);

@@ -19,7 +19,16 @@ const home = { split: 0, yaw: -0.29, pitch: 0.055, roll: -0.105 };
 const tau = Math.PI * 2;
 const clamp = (v: number, l: number, h: number) => Math.max(l, Math.min(h, v));
 type Rect = { x: number; y: number; w: number; h: number };
-type Drag = Pose & { id: number; x: number; y: number; w: number; h: number; start?: Hit; moving: boolean; adjust: boolean };
+type Drag = Pose & {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  start?: Hit;
+  moving: boolean;
+  adjust: boolean;
+};
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class PhoneDemo {
@@ -202,30 +211,24 @@ export class PhoneDemo {
     }
     return this.phone.weather.position;
   }
-  paint(g: Pen, x: number, y: number, w: number, h: number) {
+  paint(g: Pen, x: number, y: number, w: number, h: number, stacked: boolean) {
     const p = this.phone!;
-    // The attached device runs beyond the fold. Detach brings both halves
-    // into view above their labels while the action row stays under the pointer.
-    const progress = p.state.split;
-    const full = Math.min(h - 61, w * 1.84);
-    const pair = Math.min(full, w * 1.22, Math.max(390, (innerHeight - 235) / 0.84));
-    // Bring the cameras into view on the back. Keep drag sensitivity tied
-    // to the size at pointer-down so the turn never feeds back into itself.
-    const rear = clamp(-Math.cos(p.state.yaw) / 0.96, 0, 1);
-    const housing = Math.min(full, Math.max(390, (innerHeight - 225) / 0.94));
-    const single = full + (housing - full) * rear;
-    const height = single + (pair - single) * progress;
-    const cx = x + w * 0.5;
-    const bottom = y + h - 53;
-    const middle = (y + bottom) / 2 + (full - single) / 2;
-    const fitted = bottom - 30 - pair * 0.427;
-    const cy = middle + (fitted - middle) * progress;
+    const cx = x + w / 2;
+    const row = y + h - (stacked ? 36 : h < 740 ? 39 : 54);
+    // The navigation and the two actions have fixed touch targets. Fit the
+    // phone in the remaining space, accounting for its transparent 3D frame.
+    const top = y + (stacked ? 10 : 79);
+    const bottom = row - 33;
+    const cy = (top + bottom) / 2;
+    const full = Math.min((bottom - top) / 0.91, w * 1.74);
+    const pair = Math.min(full, w * 1.22);
+    const height = full + (pair - full) * p.state.split;
     const width = (height * 490) / 620;
     const b = (this.bounds = { clipLeft: x, x: cx - width / 2, y: cy - height / 2, w: width, h: height });
 
     g.c.save();
     g.c.beginPath();
-    g.c.rect(x, y, w, h - 53);
+    g.c.rect(x, y, w, h);
     g.c.clip();
     g.c.shadowColor = '#06143b31';
     g.c.shadowOffsetX = height * 0.013 * g.c.getTransform().a;
@@ -234,27 +237,21 @@ export class PhoneDemo {
     g.c.drawImage(p.frame, b.x, b.y, b.w, b.h);
     g.c.restore();
     g.record?.({ ...b, label: 'ThreeStage / WeatherApp' });
-    const row = y + h - 22;
     if (!p.spatial) {
-      g.text(
-        t('轻触屏幕，切换地点与时段', 'Tap the screen to explore the forecast'),
-        cx,
-        row,
-        13,
-        g.p.body,
-        500,
-        'center',
-        sans,
-        w
-      );
+      const hint = t('轻触屏幕，切换地点与时段', 'Tap the screen to explore the forecast');
+      const size = Math.min(w - 16, g.width(hint, 13, 500) + 32);
+      g.surface(cx - size / 2, row - 18, size, 36, 18, g.p.surface, g.p.line);
+      g.text(hint, cx, row, 13, g.p.body, 500, 'center', sans, size - 20);
       return;
     }
     const back = Math.cos(p.state.yaw) < 0,
       split = p.state.split > 0.5;
     const button = (x: number, label: string, detach: boolean, run: () => void) => {
-      const bw = en ? (detach ? 112 : 92) : 110;
+      const bw = 114;
       const hot = g.action(x - bw / 2, row - 21, bw, 42, label, run);
-      const ink = g.face(x - bw / 2, row - 17, bw, 34, label, hot);
+      const ink = hot ? g.p.accent : g.p.ink;
+      const fill = g.down(label) ? g.p.pale : hot ? g.p.soft : g.p.surface;
+      g.surface(x - bw / 2, row - 19, bw, 38, 19, fill, g.p.line, g.down(label) ? 0 : 2);
       if (detach) g.icon('layers', x - bw / 2 + 20, row, ink, 16);
       else {
         const c = g.c;
@@ -275,28 +272,17 @@ export class PhoneDemo {
       }
       g.text(label, x + 11, row, 13, ink, 540, 'center');
     };
-    const note = split
-      ? t('点击左侧屏幕切换时段', 'Tap the display to change time')
-      : back
-      ? t('拖动旋转，点击回正', 'Drag to turn or tap to reset')
-      : t('点击屏幕，拖动旋转', 'Tap the screen or drag to rotate');
-    const pad = Math.min(w * 0.06, 50);
-    x += pad;
-    w -= 2 * pad;
-    const wide = w > 454;
-    if (wide) g.text(note, x, row, 13, g.p.body, 460);
-    const center = wide ? x + w - (en ? 106 : 115) : cx;
     if (split) {
-      button(wide ? x + w - 56 : cx, t('装回屏幕', 'Reattach'), true, () => this.turn(home));
+      button(cx, t('装回屏幕', 'Reattach'), true, () => this.turn(home));
       const labelY = cy + height * 0.427;
       for (const dx of [-1, 1]) g.box(cx + dx * width * 0.242 - 41, labelY - 11, 82, 22, 0, '#101010');
       g.text('Canvas 2D', cx - width * 0.242, labelY, 12, '#fff', 580, 'center');
       g.text('Three.js', cx + width * 0.242, labelY, 12, '#fff', 580, 'center');
     } else if (back) {
-      button(wide ? x + w - 56 : cx, t('回到正面', 'Front'), false, () => this.turn(home));
+      button(cx, t('回到正面', 'Front'), false, () => this.turn(home));
     } else {
-      button(center - 60, t('分离屏幕', 'Detach'), true, () => this.turn({ ...home, split: 1 }));
-      button(center + 60, t('翻转手机', 'Flip'), false, () =>
+      button(cx - 62, t('分离屏幕', 'Detach'), true, () => this.turn({ ...home, split: 1 }));
+      button(cx + 62, t('翻转手机', 'Flip'), false, () =>
         this.turn({ split: 0, yaw: Math.PI - 0.28, pitch: -0.06, roll: 0.085 })
       );
     }

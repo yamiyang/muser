@@ -289,7 +289,7 @@ export class CanvasLab {
     } else {
       for (const box of regions) {
         if (box === target || (box.y + box.h <= bar && box.y < 0)) continue;
-        g.box(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, 0, '', dark ? '#7998ff88' : '#163fff88');
+        g.box(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1, 0, '', p.accent + '88');
       }
       if (target) {
         const { x: tx, y: ty, w: tw, h: th } = target;
@@ -298,7 +298,7 @@ export class CanvasLab {
         g.line(tx, 0, tx, h, p.accent);
         c.setLineDash([]);
         c.lineWidth = 2;
-        g.box(tx, ty, tw, th, 1, 'rgba(255,100,30,.10)', p.accent);
+        g.box(tx, ty, tw, th, 1, p.accent + '19', p.accent);
         for (const xx of [tx, tx + tw])
           for (const yy of [ty, ty + th]) g.box(xx - 3, yy - 3, 6, 6, 1, p.surface, p.accent);
         const label = target.label + '  ·  ' + Math.round(tw) + ' × ' + Math.round(th);
@@ -401,7 +401,7 @@ export class CanvasLab {
     this.buttons = names.map((label, i) => {
       const bx = x + 6 + i * col;
       const active = this.mode === tools[i];
-      if (active) g.box(bx, y + 6, col, bh - 12, (bh - 12) / 2, '#163fff');
+      if (active) g.box(bx, y + 6, col, bh - 12, (bh - 12) / 2, g.p.accent);
       const center = bx + col / 2;
       const cy = y + bh / 2;
       const iconX = center - g.width(label, compact ? 12 : 14, 550) / 2 - 7;

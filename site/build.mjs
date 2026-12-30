@@ -54,6 +54,7 @@ const phone = await build({
 const license = await readFile('../packages/muser-three/node_modules/three/LICENSE', 'utf8');
 const app = await build({
   define: {
+    MUSER_VERSION: JSON.stringify(JSON.parse(await readFile('../package.json', 'utf8')).version),
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
     BLOCK_SOURCE: JSON.stringify(await readFile('../examples/blocks/main.ts', 'utf8')),
     TEXT_SOURCE: JSON.stringify(await readFile('../examples/text/main.ts', 'utf8')),

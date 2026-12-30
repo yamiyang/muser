@@ -495,6 +495,19 @@ export const demos: Example[] = [
       'Expand a branch and select a leaf to get its ID.'
     ),
   },
+  {
+    key: 'NavigationBar',
+    label: t('导航栏', 'Navigation bar'),
+    group: 3,
+    w: 300,
+    h: 68,
+    initial: t('首页', 'Home'),
+    props: { options: en ? ['Home', 'Docs', 'Demos'] : ['首页', '文档', '示例'], itemWidths: [68, 65, 74] },
+    description: t(
+      '选择「文档」或「示例」展开导航栏，点「首页」收回胶囊。官网用滚动位置控制 expanded，选中项由 value 控制。',
+      'Choose Docs or Demos to expand the bar. Choose Home to restore the capsule. The site sets expanded on scroll and value on navigation.'
+    ),
+  },
 ];
 export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => Element<any>;
 export function snippet(d: Example) {
@@ -507,6 +520,7 @@ export function snippet(d: Example) {
     ].includes(key)
   )
     config.push("  theme: { appearance: 'web' },");
+  if (key === 'NavigationBar') config.push('  expanded: value !== ' + JSON.stringify(initial) + ',');
   const controlled = initial !== null && !event && key !== 'Progress';
   if (en && ['Select', 'MultiSelect', 'TimePicker', 'DatePicker', 'Dialog'].includes(key))
     config.push("  locale: 'en',");

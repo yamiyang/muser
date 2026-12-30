@@ -87,6 +87,10 @@ async function click(p, x, y) {
 async function painted(p, text) {
   await p.waitForFunction((s) => window.painted.includes(s), text);
 }
+async function tapLabel(p, label) {
+  await p.waitForFunction((s) => window.labels.has(s), label);
+  await p.touchscreen.tap(...(await p.evaluate((s) => window.labels.get(s), label)));
+}
 // Guides draw only the current strip. Read down the page to reach later examples.
 async function readGuide(p, text) {
   await settle(p);
@@ -301,9 +305,11 @@ test('The ecosystem guide connects submodule setup, controls and the sortable gr
 // The sculpture now follows the controls, below the first viewport. Anchor
 // both the image comparison and the controls to the visible caption.
 async function revealSculpture(p) {
-  await p.evaluate(() => scrollTo(0, 1660));
+  await readGuide(p, '01 / 03');
+  // The phone above the gallery changes height with the viewport. Keep the
+  // entire sculpture below the fixed navigation for the pixel comparisons.
+  await p.evaluate(() => scrollBy(0, window.labels.get('01 / 03')[1] - innerHeight * 0.68));
   await settle(p);
-  await painted(p, '01 / 03');
   const [x, y] = await p.evaluate(() => window.labels.get('01 / 03'));
   const width = 1180 * 0.49;
   const next = x + 0.8 * width - 14;
@@ -348,6 +354,63 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await painted(p, '返回组件库');
   assert.ok(p.url().endsWith('/components/Input'));
 });
+test('Muser 2D opens from the homepage with the orange Canvas title and a live layer stack', async (t) => {
+  const p = await open(t);
+  await painted(p, 'Muser 2D');
+  await click(p, ...(await p.evaluate(() => window.labels.get('Muser 2D'))));
+  await p.waitForURL(/#\/2d$/);
+  await painted(p, 'v' + req('../package.json').version);
+  await painted(p, '交互式界面');
+  await painted(p, 'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。');
+  await painted(p, '螺旋');
+  await settle(p);
+  const [x, y] = await p.evaluate(() => window.labels.get('01 / 03'));
+  assert.ok(y > 300 && y < p.viewportSize().height);
+  // Count the orange word and the artwork separately, excluding navigation and captions.
+  const half = p.viewportSize().width / 2;
+  const title = await ink(p, 0, 80, half, y - 110);
+  const stack = await ink(p, half, 80, half, y - 110);
+  assert.ok(title.orange > 1200 && stack.orange > 30000, JSON.stringify({ title, stack }));
+  const next = x + 0.8 * 1180 * 0.49 - 14;
+  await click(p, next, y);
+  await painted(p, '波浪');
+  await click(p, next, y);
+  await painted(p, '轨道');
+  await click(p, ...(await p.evaluate(() => window.labels.get('浏览组件'))));
+  await p.waitForURL(/#\/components$/);
+  await painted(p, '搜索组件名称…');
+});
+
+test('Muser 2D deep links work on touch in English without initializing WebGL', async (t) => {
+  const p = await open(t, 'docs', 390, 844, true);
+  await p.touchscreen.tap(354, 32);
+  await tapLabel(p, 'Muser 2D');
+  await p.waitForURL(/#\/2d$/);
+  await painted(p, '交互式界面');
+  await p.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    window.webglRequests = 0;
+    HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+      if (name.startsWith('webgl')) window.webglRequests++;
+      return get.call(this, name, ...args);
+    };
+  });
+  const link = new URL(url);
+  link.searchParams.set('lang', 'en');
+  link.hash = '/2d';
+  await p.goto(link.href);
+  await painted(p, 'in TypeScript');
+  await painted(p, 'Twist');
+  await settle(p);
+  const [x, y] = await p.evaluate(() => window.labels.get('01 / 03'));
+  assert.ok(y > 0 && y < p.viewportSize().height);
+  await p.touchscreen.tap(x + 0.8 * (p.viewportSize().width - 40) - 14, y);
+  await painted(p, 'Wave');
+  assert.equal(await p.evaluate(() => window.webglRequests), 0);
+  await tapLabel(p, 'Try tutorial');
+  await p.waitForURL(/#\/docs\/start$/);
+});
+
 test('Homepage buttons cancel a cross-target press and accept Tab, Shift+Tab and Space', async (t) => {
   const p = await open(t);
   const [guide, controls] = await p.evaluate(() =>
@@ -594,8 +657,7 @@ test('Mobile inventory supports native touch scrolling, direct seeking and the f
 test('touch navigation and responsive form on a narrow screen', async (t) => {
   const p = await open(t, 'home', 375, 820, true);
   await p.touchscreen.tap(340, 31);
-  await painted(p, '组件库');
-  await p.touchscreen.tap(48, 190);
+  await tapLabel(p, '组件库');
   // The homepage can already have painted the input just below the viewport.
   await p.waitForURL(/#\/components$/);
   await painted(p, '搜索组件名称…');
@@ -908,14 +970,16 @@ async function ink(p, x, y, w, h) {
       const px = ctx.getImageData(x, y, w, h).data;
       let white = 0,
         blue = 0,
+        orange = 0,
         black = 0;
       for (let i = 0; i < px.length; i += 4) {
         if (px[i + 3] < 240) continue;
         if (px[i] > 238 && px[i + 1] > 238 && px[i + 2] > 238) white++;
         if (px[i + 2] - px[i] > 90 && px[i + 2] - px[i + 1] > 65) blue++;
+        if (px[i] > 180 && px[i + 1] < 165 && px[i + 2] < 115) orange++;
         if (px[i] < 80 && px[i + 1] < 80 && px[i + 2] < 80) black++;
       }
-      return { white, blue, black };
+      return { white, blue, orange, black };
     },
     [x, y, w, h]
   );
@@ -986,7 +1050,7 @@ test('Portrait entrance can be interrupted with the first tap or keystroke', asy
   assert.ok((await ink(p, 0, 66, 375, 735)).blue > 1500);
   await p.touchscreen.tap(339, 32);
   await settle(p);
-  await p.touchscreen.tap(50, 188);
+  await tapLabel(p, '组件库');
   await p.waitForURL(/#\/components$/);
   await p.goto(url + '?lang=zh');
   await settle(p);
@@ -1018,6 +1082,134 @@ async function holdClock(p) {
     await settle(p);
   };
 }
+// Read the geometry actually drawn on the site canvas, without inspecting the
+// animation state. The logo keeps the pointer outside all five link hit areas.
+async function watchNavigation(p) {
+  await p.evaluate(() => {
+    const ctx = document.querySelector('#site').getContext('2d');
+    const roundRect = ctx.roundRect;
+    const nav = (window.nav = {});
+    ctx.roundRect = function (x, y, w, h, r) {
+      const cx = x + w / 2;
+      if (Math.abs(y + h / 2 - 39) < 0.5) {
+        if (Math.abs(cx - innerWidth / 2) < 1 && h >= 47 && w > 400) nav.bar = { x, y, w, h, r };
+        if (cx > 450 && cx < 910 && h === 36) nav.active = { x, y, cx, r };
+      }
+      return roundRect.call(this, x, y, w, h, r);
+    };
+  });
+  await p.mouse.move(104, 39);
+  await settle(p);
+  return async (scroll) => {
+    if (scroll !== undefined) {
+      await p.evaluate((y) => scrollTo(0, y), scroll);
+      await settle(p);
+    }
+    return p.evaluate(() => window.nav);
+  };
+}
+test('Navigation expands on scroll and reverses from its current shape and selection', async (t) => {
+  const p = await open(t);
+  const read = await watchNavigation(p);
+  const tick = await holdClock(p);
+  const start = await read();
+  assert.ok(Math.abs(start.bar.w - 418) <= 1 && Math.abs(start.bar.h - 48) <= 1);
+  assert.equal(start.active.r, 18);
+  for (const axis of ['x', 'y']) {
+    // At the left end the outer and inner arcs must share the same centre.
+    const drift = start.active[axis] + start.active.r - start.bar[axis] - start.bar.r;
+    assert.ok(Math.abs(drift) <= 0.5, JSON.stringify(start));
+  }
+  await read(60);
+  await tick(115);
+  const mid = await read();
+  assert.ok(mid.bar.w > start.bar.w && mid.bar.w < 1360 && mid.bar.h > start.bar.h && mid.bar.h < 78);
+  assert.ok(mid.bar.r > 0 && mid.bar.r < start.bar.r);
+  assert.ok(mid.active.r > 9 && mid.active.r < 18);
+  assert.deepEqual(await read(0), mid);
+  await tick(550);
+  assert.deepEqual(await read(), start);
+
+  await route(p, '2d');
+  await tick(105);
+  const moving = await read();
+  const target = await p.evaluate(() => window.labels.get('Muser 2D')[0]);
+  assert.ok(moving.active.cx > start.active.cx && moving.active.cx < target, JSON.stringify(moving));
+  await route(p, 'home');
+  assert.deepEqual(await read(), moving);
+  await tick(550);
+  assert.deepEqual(await read(), start);
+  await p.evaluate(() => (window.painted = []));
+  await tick(100);
+  assert.equal(await p.evaluate(() => window.painted.length), 0);
+});
+test('Reduced motion snaps the navigation bar and the active link to their destinations', async (t) => {
+  const p = await open(t);
+  const read = await watchNavigation(p);
+  const start = await read();
+  const full = await read(60);
+  assert.ok(Math.abs(full.bar.w - 1360) <= 1 && Math.abs(full.bar.h - 78) <= 1);
+  assert.equal(full.active.r, 9);
+  assert.deepEqual(await read(0), start);
+  await route(p, '2d');
+  const selected = await read();
+  assert.deepEqual(selected.bar, full.bar);
+  assert.equal(selected.active.cx, await p.evaluate(() => window.labels.get('Muser 2D')[0]));
+});
+test('NavigationBar demo expands on click, wraps with arrow keys and accepts another click', async (t) => {
+  const p = await open(t, 'docs');
+  await p.evaluate(() => {
+    const demo = (window.navDemo = {});
+    const preview = (c) => c.width === 300 && c.height === 68;
+    const site = document.querySelector('#site').getContext('2d');
+    const copy = site.drawImage;
+    site.drawImage = function (source, ...args) {
+      if (preview(source)) [demo.x, demo.y] = args;
+      return copy.call(this, source, ...args);
+    };
+    // Observe the nested control, not the site's own five-link header.
+    for (const { prototype } of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
+      const box = prototype.roundRect;
+      prototype.roundRect = function (x, y, w, h, r) {
+        if (preview(this.canvas)) {
+          if (h >= 48) demo.width = w;
+          if (h === 36) demo.center = x + w / 2;
+        }
+        return box.call(this, x, y, w, h, r);
+      };
+    }
+  });
+  await route(p, 'components/NavigationBar');
+  const tick = await holdClock(p);
+  const read = () => p.evaluate(() => window.navDemo);
+  const start = await read();
+  assert.equal(start.width, 219);
+  assert.equal(start.center, 80.5);
+  await click(p, start.x + 147, start.y + 34);
+  await tick(85);
+  const mid = await read();
+  assert.ok(mid.width > 219 && mid.width < 300 && mid.center > start.center && mid.center < 147);
+  await tick(500);
+  const docs = await read();
+  assert.ok(docs.width === 300 && Math.abs(docs.center - 147) < 0.01);
+  for (const [key, center] of [
+    ['ArrowRight', 216.5],
+    ['ArrowRight', 80.5],
+    ['ArrowLeft', 216.5],
+    ['Home', 80.5],
+  ]) {
+    await p.keyboard.press(key);
+    await settle(p);
+    await tick(500);
+    const current = await read();
+    assert.equal(current.width, center === start.center ? 219 : 300);
+    assert.ok(Math.abs(current.center - center) < 0.01, JSON.stringify(current));
+  }
+  await click(p, start.x + 147, start.y + 34);
+  await tick(500);
+  assert.deepEqual(await read(), docs);
+  assert.ok(p.url().endsWith('#/components/NavigationBar'));
+});
 async function tabRange(p) {
   return p.evaluate(() => {
     const pixels = document.querySelector('canvas').getContext('2d').getImageData(935, 637, 288, 1).data;

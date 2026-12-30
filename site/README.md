@@ -6,13 +6,19 @@ Every visible site element is painted on canvas. The HTML shell owns scrolling a
 
 ## From Canvas to 3D
 
-[Open the homepage](https://yamiyang.github.io/muser/?lang=en) and tap the phone's sky or slide along its hourly forecast. Switch from the Li River in Guilin to West Lake in Hangzhou, then choose Huangshan at 22:00 to see the weather app and the poster behind it switch to night. Weather data is illustrative. Drag to rotate the device. Scroll down a little and choose Detach to keep using the app beside the phone.
+The [homepage](https://yamiyang.github.io/muser/?lang=en) opens with the full 3D phone on a cobalt background. Tap the sky or slide along the hourly forecast. Choose Huangshan at 22:00 to watch night fall inside and outside the phone. The forecast uses sample data. Drag the phone to rotate it, or try **Flip** and **Detach** without scrolling. The app still works beside the phone.
 
 The [phone](../packages/muser-three/example/phone.js) binds a [weather component](../packages/muser-three/example/phone-app.js) to a mesh with `ThreeStage.panel`. The [input layer](src/phone.ts) uses `pickPanel` to map a hit on the visible surface back to the 2D component. Detaching moves the same mesh. Rotating the device reuses the texture. A change of place or time updates both the forecast and the [poster](src/panorama.ts).
 
 Choosing a location slides the next landscape into view. Changing the hour fades the light. The temperature and selection move over 280 ms, starting from the visible frame if you change direction. A Muser child caches the landscape throughout the transition. Reduced motion switches straight to the new forecast.
 
 Without WebGL 2, the same Canvas app accepts place and time changes in 2D. [Browser tests](verify-phone.mjs) cover touch and mouse input, rear occlusion, detaching and reattaching the screen, scenery updates and the 2D fallback.
+
+## [Muser 2D](https://yamiyang.github.io/muser/?lang=en#/2d)
+
+Drag the orange stack to rotate it. Pause the animation and switch between Twist, Wave and Orbit. The [intro](src/canvas-intro.ts) draws the [stack](src/art.ts) entirely in Canvas 2D. Below it, try the controls or open the 100,000-row table.
+
+[![Muser 2D with the orange Twist animation](preview-2d.png)](https://yamiyang.github.io/muser/?lang=en#/2d)
 
 ## [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start)
 
@@ -29,6 +35,8 @@ On a direct visit to the home page, the [opening sequence](src/entrance.ts) samp
 After the entrance, the heading stays still. Move the pointer across the stack to tilt its layers. Reduced motion skips the entrance and tilt. Direct links to Canvas Lab also skip the entrance.
 
 ## [Motion in everyday controls](https://yamiyang.github.io/muser/?lang=en#/components)
+
+The site header and [NavigationBar](https://yamiyang.github.io/muser/?lang=en#/components/NavigationBar) share the same drawing code. Scroll the homepage to see the navigation expand. In the component demo, use the arrow keys to move between items.
 
 Editing resets the caret blink and the tint marks the exact selection. Dropdowns unfold from the field and collapse back toward it. The highlight glides between fixed rows. Click or press Enter to select the target immediately, even during a transition. The slider thumb stays aligned with the current value.
 
@@ -58,13 +66,13 @@ Select the dots by the logo on any page. Use 1, 2 or 3 or select a tool in the d
 
 ## Work on the site
 
-Follow the [workspace setup](../README.md) and run `npm test --prefix site` from the core repository. Open the generated `site/index.html` directly. For a deployed smoke test, run `MUSER_SITE_URL=https://yamiyang.github.io/muser/ npm test --prefix site`.
+Follow the [workspace setup](../CONTRIBUTING.md) and run `npm test --prefix site` from the core repository. Open the generated `site/index.html` directly. For a deployed smoke test, run `MUSER_SITE_URL=https://yamiyang.github.io/muser/ npm test --prefix site`.
 
 | Source | Responsibility |
 | --- | --- |
 | [main.ts](src/main.ts) | Navigation, composition, guide pages, forms and a virtual table |
 | [locale.ts](src/locale.ts) | Resolve ?lang=en or ?lang=zh, then a saved choice, then browser language |
-| [catalog.ts](src/catalog.ts) | Demo props and the TypeScript samples for all 38 controls |
+| [catalog.ts](src/catalog.ts) | Demo props and the TypeScript samples for all 39 controls |
 | [design.ts](src/design.ts) and [art.ts](src/art.ts) | Typography, themes and the animated hero with reduced motion support |
 | [verify.mjs](verify.mjs) | Example type checks, route and interaction tests, and PNG comparisons |
 

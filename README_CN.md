@@ -4,7 +4,7 @@
 
 ## 从画布到三维空间
 
-**Muser** 用同一棵 TypeScript 组件树驱动 Canvas 2D 界面和 WebGL 场景。在[官网](https://yamiyang.github.io/muser/?lang=zh)拆下 3D 手机的屏幕，照样能操作里面的天气应用。把它装回去，刚选的城市和时间都还在。
+**Muser** 用一棵 TypeScript 组件树驱动 [Canvas 2D](https://yamiyang.github.io/muser/?lang=zh#/2d) 界面和 WebGL 场景。在[官网](https://yamiyang.github.io/muser/?lang=zh)拆下 3D 手机的屏幕，切换城市。装回屏幕后，刚选的城市和时段都还在。
 
 - **自由绘制**　让波形本身成为滑块，让色谱直接响应指尖。
 - **按需重画**　移动组件时可以复用画面，绘制依赖的数据变化时才更新相应图层。
@@ -20,7 +20,7 @@
 | [Muser Layout](packages/muser-layout) | 弹性行列布局、文字测量与图层定位 |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | 在[现有 React 应用](https://yamiyang.github.io/muser/react/?lang=zh)中按需转换 JSX |
 | [Muser Text](packages/muser-text) | [画布文字排版](https://yamiyang.github.io/muser/?lang=zh#/docs/text)，统一换行、省略和光标定位 |
-| [Muser UI](packages/muser-ui) | [38 个画布控件](https://yamiyang.github.io/muser/?lang=zh#/components)，从输入框到磁吸选择器 |
+| [Muser UI](packages/muser-ui) | [39 个画布控件](https://yamiyang.github.io/muser/?lang=zh#/components)，从输入框到磁吸选择器 |
 | [Muser Table](packages/muser-table) | [虚拟表格](https://yamiyang.github.io/muser/?lang=zh#/examples/table)，只绘制可见行 |
 | [Canvas Lab](https://yamiyang.github.io/muser/?lang=zh&lab=bounds) | 在官网查看组件边界、放大像素、体验粒子效果 |
 | [Muser Skill](.agents/skills/muser) | 让 Codex 协助开发组件和测试渲染结果 |

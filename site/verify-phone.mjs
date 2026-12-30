@@ -86,12 +86,59 @@ function point(rect, u, v, pose) {
   return [rect.x + (x * rect.w) / 490, rect.y + (y * rect.h) / 620];
 }
 
-async function open(t, touch, flat) {
+// Check the rendered chassis, not the transparent margins of the Three.js frame.
+// The mobile canvas can be taller than the viewport to buffer native scrolling.
+async function firstViewport(page, touch, flat) {
+  const hero = await page.evaluate((touch) => {
+    const { frame, rect, flip, screen } = window.phoneTest;
+    const pixels = frame.getContext('2d').getImageData(0, 0, frame.width, frame.height).data;
+    let first = 3,
+      last = pixels.length - 1;
+    while (first < pixels.length && pixels[first] < 220) first += 4;
+    while (last >= 0 && pixels[last] < 220) last -= 4;
+    const top = rect.y + (Math.floor(first / (4 * frame.width)) * rect.h) / frame.height;
+    const bottom = rect.y + ((Math.floor(last / (4 * frame.width)) + 1) * rect.h) / frame.height;
+
+    const site = document.querySelector('#site');
+    const y = touch ? Math.round(top * devicePixelRatio) : 0;
+    const h = Math.round((touch ? bottom - top : innerHeight) * devicePixelRatio);
+    const edge = site.getContext('2d').getImageData(site.width - 1, y, 1, h).data;
+    let blue = 0;
+    for (let i = 0; i < edge.length; i += 4) {
+      if (edge[i + 2] > 210 && edge[i + 2] - edge[i] > 140 && edge[i + 2] - edge[i + 1] > 100) blue++;
+    }
+    return { scrollY, top, bottom, blue: blue / h, rect, flip, screen };
+  }, touch);
+  const details = JSON.stringify(hero);
+  const { width, height } = page.viewportSize();
+  assert.equal(hero.scrollY, 0);
+  assert.ok(hero.top >= (touch ? 65 : 78) && hero.bottom > hero.top && hero.bottom <= height, details);
+  // Allow the white contours to cross the far-right column.
+  assert.ok(hero.blue > 0.8, 'Artwork does not reach the right edge: ' + details);
+  // Project all five hours and all three cities into the initial viewport.
+  for (const [v, columns] of [
+    [654, [59, 127, 195, 263, 331]],
+    [766, [81, 195, 309]],
+  ]) {
+    for (const u of columns) {
+      const [x, y] = point(hero.rect, u, v, flat ? null : front);
+      assert.ok(x > 0 && x < width && y > hero.top && y < hero.bottom, details);
+    }
+  }
+  if (flat) return;
+  // The icon shifts each label 11px right of its 114 × 38 button's centre.
+  for (const action of [hero.flip, hero.screen]) {
+    assert.ok(action && action.y - 19 >= hero.bottom && action.y + 19 <= height, details);
+    assert.ok(action.x - 11 - 57 >= 0 && action.x - 11 + 57 <= width, details);
+  }
+}
+
+async function open(t, { touch = false, flat = false, viewport, deviceScaleFactor }) {
   const page = await browser.newPage({
-    viewport: touch ? { width: 390, height: 844 } : { width: 1360, height: 900 },
+    viewport: viewport ?? (touch ? { width: 390, height: 844 } : { width: 1360, height: 900 }),
     isMobile: touch,
     hasTouch: touch,
-    deviceScaleFactor: touch ? 2 : 1,
+    deviceScaleFactor: deviceScaleFactor ?? (touch ? 2 : 1),
     locale: 'zh-CN',
     reducedMotion: 'reduce',
   });
@@ -110,37 +157,6 @@ async function open(t, touch, flat) {
   await page.addInitScript(observe, flat);
   await page.goto(url.href);
   await page.waitForFunction(() => window.phoneTest.frame && window.phoneTest.paints);
-  if (touch) await page.evaluate(() => scrollTo(0, 130));
-  else {
-    const hero = await page.evaluate(() => {
-      const { frame, rect, flip } = window.phoneTest;
-      const site = document.querySelector('#site');
-      // Allow the white contour lines to cross the far-right column.
-      const edge = site.getContext('2d').getImageData(site.width - 1, 0, 1, innerHeight).data;
-      let blue = 0;
-      for (let i = 0; i < edge.length; i += 4) {
-        if (edge[i + 2] > 210 && edge[i + 2] - edge[i] > 140 && edge[i + 2] - edge[i + 1] > 100) blue++;
-      }
-      // Measure the actual chassis, excluding the transparent frame padding.
-      const pixels = frame.getContext('2d').getImageData(0, 0, frame.width, frame.height).data;
-      let last = pixels.length - 1;
-      while (last >= 0 && pixels[last] < 220) last -= 4;
-      const bottom = rect.y + ((Math.floor(last / (4 * frame.width)) + 1) * rect.h) / frame.height;
-      const controls = Math.max(flip?.y ?? 0, rect.y + rect.h + 48);
-      return {
-        blue: blue / innerHeight,
-        overflow: (bottom - innerHeight) / innerHeight,
-        scroll: controls + 72 - innerHeight,
-      };
-    });
-    assert.ok(hero.blue > 0.8, 'The blue artwork must reach the right edge: ' + JSON.stringify(hero));
-    if (!flat)
-      assert.ok(
-        hero.overflow > 0 && hero.overflow < 0.15,
-        'Expected a small cut below the fold: ' + JSON.stringify(hero)
-      );
-    await page.evaluate((y) => scrollTo(0, y), hero.scroll);
-  }
   const settle = () =>
     page.evaluate(
       () =>
@@ -149,7 +165,7 @@ async function open(t, touch, flat) {
         )
     );
   await settle();
-  assert.ok(await page.evaluate(() => scrollY > 0));
+  await firstViewport(page, touch, flat);
   const tap = async ([x, y]) => {
     if (touch) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
@@ -190,20 +206,22 @@ async function open(t, touch, flat) {
 }
 
 async function exercise(t, touch, flat = false) {
-  const { page, tap, read, settle } = await open(t, touch, flat);
+  const { page, tap, read, settle } = await open(t, { touch, flat });
+  const initial = await read();
+  const { rect } = initial;
   // A fixed patch of the sky outside the phone must respond to a new time
   // and remain unchanged when only the phone rotates.
   const sky = () =>
     page.screenshot({
-      clip: touch ? { x: 4, y: 435, width: 30, height: 70 } : { x: 650, y: 300, width: 52, height: 100 },
+      clip: touch
+        ? { x: 4, y: Math.round(rect.y + rect.h * 0.4), width: 30, height: 70 }
+        : { x: 650, y: 300, width: 52, height: 100 },
     });
   const sunset = await sky();
-  const initial = await read();
   assert.ok(initial.attempts > 0);
   assert.equal(initial.copies > 0, !flat);
   assert.ok(initial.opaque > 600, 'Empty phone image');
   assert.deepEqual([initial.city, initial.degrees], ['桂林 · 漓江', '17']);
-  const { rect } = initial;
   const pose = flat ? null : front;
   await tap(point(rect, 59, 654, pose)); // 06:00
   const morning = await read();
@@ -230,7 +248,7 @@ async function exercise(t, touch, flat = false) {
   assert.ok(mountains.equals(await sky()));
   // Tap the projection of another time slot through the opaque rear.
   // The phone should turn back without changing the forecast texture.
-  await tap(point(rect, 263, 654, back));
+  await tap(point(rear.rect, 263, 654, back));
   const returned = await read();
   assert.equal(returned.flip.label, '翻转手机');
   assert.deepEqual([returned.city, returned.degrees, returned.paints], ['安徽 · 黄山', '2', city.paints]);
@@ -291,10 +309,26 @@ async function exercise(t, touch, flat = false) {
   const evening = await read();
   assert.deepEqual([evening.city, evening.degrees], ['安徽 · 黄山', '4']);
   assert.notEqual(evening.hash, restored.hash);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+
+  if (touch) {
+    await page.evaluate(() => scrollTo(0, 68));
+    await settle();
+    const moved = await read();
+    assert.ok(Math.abs(moved.rect.y - rect.y + 68) < 1);
+    await tap(point(moved.rect, 194, 766, front));
+    assert.equal((await read()).city, '杭州 · 西湖');
+  }
 }
 
 test('Desktop weather controls, rear occlusion and picking after rotation', (t) => exercise(t, false));
-test('Touch weather controls and horizontal rotation after scrolling', (t) => exercise(t, true));
+test('Touch controls and rotation on first paint, then picking after scrolling', (t) => exercise(t, true));
+test('A 1421 × 818 Retina viewport fits the phone and both actions without scrolling', async (t) => {
+  const { read, tap } = await open(t, { viewport: { width: 1421, height: 818 }, deviceScaleFactor: 2 });
+  const { rect } = await read();
+  await tap(point(rect, 309, 766, front));
+  assert.equal((await read()).city, '安徽 · 黄山');
+});
 test('Without WebGL 2 the high-resolution weather panel remains interactive', (t) => exercise(t, true, true));
 
 // Read the rendered 2× texture. A transition can composite cached artwork
@@ -330,7 +364,7 @@ function samplePanel() {
 }
 
 async function animate(t, flat) {
-  const { page, tap, read, settle } = await open(t, false, flat);
+  const { page, tap, read, settle } = await open(t, { flat });
   // Skip only the entrance. Drive elapsed time, leaving the browser's RAF,
   // pointer dispatch and Muser's actual frame scheduling intact.
   await page.evaluate(() => {

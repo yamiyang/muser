@@ -1,3 +1,4 @@
+import { canvasIntro } from './canvas-intro';
 import { poster } from './gallery';
 import { Panorama } from './panorama';
 import { PhoneDemo } from './phone';
@@ -13,7 +14,7 @@ import { t, en, locale, switchLanguage } from './locale';
 import { Element as Node, Brush, Muser, useElement, ElementConfig, pickAt } from 'muser';
 import * as UI from 'muser-ui';
 import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'muser-table';
-import { Pen, Action, mono, palettes, tokens, sans, wordmark } from './design';
+import { Pen, Action, mono, palettes, canvasPalettes, tokens, sans, wordmark } from './design';
 import { Sculpture, forms } from './art';
 import { categories, colors, ctor, demos, Example, snippet } from './catalog';
 
@@ -23,17 +24,14 @@ canvas.setAttribute(
   'aria-label',
   t('Muser 官网，按 Tab 切换控件，回车确认', 'Muser. Press Tab to move between controls and Enter to select.')
 );
-if (en)
-  document
-    .querySelector('meta[name="description"]')
-    ?.setAttribute(
-      'content',
-      'Build Canvas interfaces and 3D scenes with one component model. Try a working weather app inside a 3D phone.'
-    );
+const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')!;
+const siteDescription = en
+  ? 'Build Canvas interfaces and 3D scenes with one component model. Try a working weather app inside a 3D phone.'
+  : description.content;
 const repo = 'https://github.com/yamiyang/muser';
 const samples = ['profile', 'table', 'studio'];
-const routes = ['home', 'docs', 'components', 'examples'];
-const labels = [t('首页', 'Home'), t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples')];
+const routes = ['home', '2d', 'docs', 'components', 'examples'];
+const labels = [t('首页', 'Home'), 'Muser 2D', t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples')];
 const W = () => document.documentElement.clientWidth;
 let route = 'home',
   detail = '',
@@ -51,11 +49,12 @@ let lastScroll = -Infinity;
 function scrolling() {
   return performance.now() - lastScroll < 120;
 }
-let angle = 0.18,
-  form = 0,
-  density = 38,
-  hue = 18,
-  playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+// Each live stack keeps its own controls across navigation.
+const stack = (angle = 0.18) => ({ angle, form: 0, playing: !motionPreference.matches });
+const displays = { home: stack(), canvas: stack(3.23), studio: stack() };
+let display = displays.home;
+let density = 38, hue = 18;
 let dragging = false,
   dragStart = 0,
   dragTop = 0,
@@ -63,7 +62,6 @@ let dragging = false,
 const values = new Map(demos.map((d) => [d.key, d.initial]));
 let version = 0,
   frame = 0;
-const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 // The gallery animates props only. User edits always live in values.
 let preview: Map<Example['key'], unknown> | undefined;
 let previewTimer = 0;
@@ -176,6 +174,8 @@ function readRoute() {
   if (lab.mode) lab.close(true);
   const [key, sub] = location.hash.replace(/^#\/?/, '').split('/');
   route = routes.includes(key) ? key : 'home';
+  dragging = false;
+  display = route === '2d' ? displays.canvas : route === 'home' ? displays.home : displays.studio;
   detail = sub ?? '';
   if (route === 'components' && (!detail || detail === 'canvas')) {
     group = detail === 'canvas' ? 6 : 0;
@@ -187,9 +187,15 @@ function readRoute() {
   mobileMenu = false;
   focus = -1;
   scrollTo(0, 0);
+  description.content = route === '2d'
+    ? t('用 TypeScript 和 Muser 的 Canvas 2D 组件搭建表单、数据表格和可视化应用。',
+        'Build forms, virtual tables and visualizations with reusable Canvas 2D components in TypeScript.')
+    : siteDescription;
   document.title =
     route === 'home'
       ? t('Muser · 从画布到三维空间', 'Muser · One component model for Canvas and 3D')
+      : route === '2d'
+      ? t('Muser 2D · 用 Canvas 构建交互式界面', 'Muser 2D · Build Canvas UIs in TypeScript')
       : labels[routes.indexOf(route)] + ' · Muser';
   request();
 }
@@ -265,11 +271,44 @@ function draw<T extends object>(
 function coverEdge() {
   return Math.round(Math.max(W() * 0.46, W() / 2 - 64));
 }
+const navPainter = new UI.NavigationBarPainter();
+const navOptions = routes.map((value, i) => ({ value, label: labels[i] }));
+const navWidths = en ? [76, 108, 72, 126, 104] : [72, 100, 68, 90, 76];
+const navSpan = navWidths.reduce((sum, width) => sum + width);
 function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
-  const cover = route === 'home' && w >= 690 && scrollY <= 0;
-  g.box(0, 0, cover ? coverEdge() : W(), y * 2, 0, p.bg);
-  if (scrollY > 0) g.line(0, y * 2 - 0.5, W(), y * 2 - 0.5, p.line);
+  const poster = route === 'home' && w >= 690;
+  const cover = poster && scrollY <= 2;
+  const languageX = x + w - (mobile ? 109 : 191);
+  const labX =
+    x + (route === 'home' ? (mobile ? 54 : Math.round((w + 24) / 12)) : mobile ? (w < 301 ? 114 : 126) : 139);
+  const iconOnly = route === 'home' ? w < 337 : mobile || w < (en ? 980 : 900);
+  const labW = iconOnly ? 29 : 119;
+  // Let the capsule expand over the poster. The side actions are painted
+  // last and never move with the highlight or the outer edge.
+  g.box(0, 0, (mobile ? cover : poster) ? coverEdge() : W(), y * 2, 0, p.bg);
+  let lightIcon = cover;
+  if (mobile) {
+    if (scrollY > 0) g.line(0, y * 2 - 0.5, W(), y * 2 - 0.5, p.line);
+  } else {
+    const min = labX + labW + 15;
+    const max = languageX - 38;
+    const span = Math.min(navSpan, max - min);
+    const left = Math.max(min, Math.min((W() - span) / 2, max - span));
+    const nav = navPainter.paint(g.c, W(), y * 2, {
+      value: route, options: navOptions, onChange: go, expanded: !cover,
+      itemWidths: span === navSpan ? navWidths : navWidths.map((v) => v * span / navSpan),
+      center: left + span / 2,
+      background: p.bg,
+      theme: { ...tokens(p), font: '560 15px ' + sans, muted: p.body, border: p.line },
+    }, g.mouse);
+    if (nav.moving) request();
+    lightIcon = poster && nav.expanded < 0.79;
+    for (const item of nav.items) {
+      g.action(item.x, item.y, item.w, item.h, item.label, () => go(item.value));
+      g.record?.({ x: item.x, y: item.y, w: item.w, h: item.h, label: item.label });
+    }
+  }
   if (route !== 'home') g.logo(x, y);
   else {
     for (let i = 0; i < 3; i++) {
@@ -285,10 +324,6 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     }
   }
   g.action(x, y - 22, route === 'home' ? 48 : 123, 44, 'Muser', () => go('home'));
-  const labX =
-    x + (route === 'home' ? (mobile ? 54 : Math.round((w + 24) / 12)) : mobile ? (w < 301 ? 114 : 126) : 139);
-  const iconOnly = route === 'home' ? w < 337 : mobile || w < (en ? 980 : 900);
-  const labW = iconOnly ? 29 : 119;
   const labHot = g.action(labX, y - 17, labW, 34, 'Canvas Lab', () => lab.open());
 
   g.box(
@@ -305,13 +340,12 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const toggle = (cx: number, name: string, tip: string, run: () => void) => {
     const hot = g.action(cx - 18, y - 18, 36, 36, tip, run);
     if (hot) g.box(cx - 17, y - 17, 34, 34, 9, g.down(tip) ? p.pale : p.soft);
-    g.icon(name, cx, y, cover && !hot ? '#fff' : p.ink, 20);
+    g.icon(name, cx, y, lightIcon && !hot ? '#fff' : p.ink, 20);
   };
   const dark = () => {
     mode = 1 - mode;
     request();
   };
-  const languageX = x + w - (mobile ? 109 : 191);
   const language = t('EN', '中文');
   const languageHot = g.action(languageX - 21, y - 18, 42, 36, language, switchLanguage);
 
@@ -324,44 +358,16 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       request();
     });
     if (mobileMenu) {
-      g.surface(8, 2 * y, W() - 16, 254, 16, p.surface, p.line, 3);
+      g.surface(8, 2 * y, W() - 16, 9 + (labels.length + 1) * 49, 16, p.surface, p.line, 3);
       [...labels, 'GitHub ↗'].forEach((l, i) => {
         const ty = y * 2 + 27 + i * 49;
         if (g.hot(x, ty - 22, w, 44) || routes[i] === route)
           g.box(x, ty - 21, w, 42, 9, routes[i] === route ? p.pale : p.soft);
         g.text(l, x + 12, ty, 16, routes[i] === route ? p.accent : p.ink, 550);
-        g.action(x, ty - 22, w, 44, l, () => (i === 4 ? external() : go(routes[i])));
+        g.action(x, ty - 22, w, 44, l, () => (i === routes.length ? external() : go(routes[i])));
       });
     }
   } else {
-    const cx = W() / 2;
-    if (cover) g.surface(cx - (en ? 226 : 186), y - 24, en ? 436 : 372, 48, 24, p.surface, p.line);
-    labels.forEach((name, i) => {
-      const left = cx - (en ? 220 : 180) + i * (en ? 106 : 90);
-      const hot = g.action(left, y - 21, en ? 106 : 90, 42, name, () => go(routes[i]));
-      const center = left + (en ? 53 : 45);
-      const size = g.width(name, 15, 600) + 26;
-      if (hot || routes[i] === route)
-        g.box(
-          center - size / 2,
-          y - 18,
-          size,
-          36,
-          cover ? 18 : 9,
-          g.down(name) || (cover && routes[i] === route) ? p.pale : routes[i] === route ? p.surface : p.soft,
-          !cover && routes[i] === route ? p.line : ''
-        );
-      g.text(
-        name,
-        left + (en ? 53 : 45),
-        y,
-        15,
-        routes[i] === route ? p.accent : hot ? p.ink : p.body,
-        routes[i] === route ? 650 : 450,
-        'center'
-      );
-    });
-
     const hot = g.action(x + w - 104, y - 21, 105, 42, 'GitHub', () => external());
     const ink = g.face(x + w - 105, y - 18, 105, 36, 'GitHub', hot, 'ink');
     g.text('GitHub', x + w - 88, y + 1, 15, ink, 600, 'left', 'Arial');
@@ -374,7 +380,11 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
   artBounds = { x, y, w, h: h - 43 };
   if (y + h < 0 || y > strip.height) return;
   const landing = opening && started !== undefined ? Entrance.landing(performance.now() - started) : 0;
-  const props = { angle, form, dark: !!mode, density, hue: route === 'home' ? 230 : hue, fan, landing };
+  const { angle, form, playing } = display;
+  const props = {
+    angle, form, dark: !!mode, density: route === '2d' ? 38 : density,
+    hue: route === 'home' ? 230 : route === '2d' ? 18 : hue, fan, landing,
+  };
   const renderer = localPreview ? 'local' : sculptureLayer.paint(g.c, x, y, w, h - 43, site.PR, props);
   // First paint must be complete before sampling the page for the opening wave.
   if (renderer !== 'worker') draw(Sculpture, 'sculpture', props, x, y, w, h - 43);
@@ -383,8 +393,8 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
   const by = y + h - 22;
   const start = x + w * 0.1;
   g.text('0' + (form + 1) + ' / 03', start, by, 12, p.muted, 500, 'left', mono);
-  g.line(start + 67, by, start + 94, by, p.line);
-  g.text(forms[form], start + 106, by, 13, p.body, 500);
+  if (w >= 340) g.line(start + 67, by, start + 94, by, p.line);
+  g.text(forms[form], start + (w >= 340 ? 106 : 67), by, 13, p.body, 500);
   ['left', playing ? 'pause' : 'play', 'right'].forEach((icon, i) => {
     const cx = x + w * 0.9 - 94 + i * 40;
     const hot = g.action(
@@ -400,8 +410,8 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
         ? t('暂停', 'Pause')
         : t('播放', 'Play'),
       () => {
-        if (i === 1) playing = !playing;
-        else form = (form + (i === 0 ? 2 : 1)) % 3;
+        if (i === 1) display.playing = !display.playing;
+        else display.form = (display.form + (i === 0 ? 2 : 1)) % 3;
         request();
       }
     );
@@ -425,14 +435,8 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const span = narrow ? w : unit * 5 - gap;
   const right = narrow ? 0 : coverEdge();
   const artW = W() - right;
-  const inset = narrow ? 0 : 60;
-  // Let the chassis run below the fold. On tall, narrow displays keep its sides in view.
-  const viewport = Math.max(620, innerHeight);
-  const frame = Math.round(Math.min(viewport * 1.12, artW * 1.84));
-  const area = narrow
-    ? Math.min(670, Math.round(artW * 1.39) + 61)
-    : Math.max(viewport + 53, inset + frame + 61);
-  const height = narrow ? Math.min(124, w * 0.288) : Math.min(142, span * 0.274);
+  const viewport = Math.max(narrow ? 580 : 530, innerHeight);
+  const height = narrow ? Math.min(124, w * 0.288, viewport * 0.105) : Math.min(142, span * 0.274);
   const markWidth = narrow ? Math.min(span, height * 3.5) : span - unit * 0.18;
   const fs = narrow ? Math.min(30, Math.max(22, span / 19)) : Math.min(43, span / 10.8);
   const description = narrow || (!en && span < 408)
@@ -446,23 +450,23 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   // Centre the complete text and action group in the visible viewport, even
   // when the bottom of the device extends past it or a translation wraps.
   const bh = narrow ? 40 : 51;
-  const headline = height + (narrow ? 23 : fs) + fs / 2;
+  const headline = height + (narrow ? 18 : fs) + fs / 2;
   const paragraph = headline + fs * 0.85 + body * 0.65;
-  const buttons = paragraph + copy.height - copy.lineHeight / 2 + (narrow ? 24 : fs);
+  const buttons = paragraph + copy.height - copy.lineHeight / 2 + (narrow ? 18 : fs);
   const group = buttons + bh;
   const origin = y - (mobile ? 65 : 78);
-  // Keep the copy in place while scrolling to the controls. Release it with
-  // the rest of the hero once the two rows of actions align.
-  const pinned = Math.min(0, origin + area - viewport + 32);
-  const top = narrow ? y + 38 : pinned + Math.round((viewport - group) / 2);
+  const top = narrow ? y + 17 : origin + Math.round((viewport - group) / 2);
   const by = top + buttons;
-  const posterTop = narrow ? by + bh + 24 : origin;
+  const posterTop = narrow ? by + bh + 18 : origin;
+  // The poster ends at the fold, including all device controls. Keep enough
+  // space for touch targets in unusually short landscape windows.
+  const area = Math.round(Math.max(315, viewport - (posterTop - origin)));
   const end = posterTop + area + (narrow ? 16 : 33);
   if (!g.visible(y, end - y)) {
     phone.hide();
     return end;
   }
-  const { city, time } = phone.prepare(site.PR * (narrow ? 1 : 1.8));
+  const { city, time } = phone.prepare(site.PR * (narrow ? 1 : 1.45));
   if (g.visible(top, (narrow ? by + bh : posterTop + area) - top)) {
     // Fit the ink bounds, not the em box. The outside stems align with the columns.
     c.save();
@@ -499,7 +503,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.text(second, sx + secondary / 2 - 12, by + bh * 0.5, scale, ink2, 540, 'center');
     g.icon('grid', sx + secondary - 22, by + bh * 0.5, ink2, 16);
     if (!narrow) {
-      const footer = pinned + viewport - 54;
+      const footer = origin + viewport - (viewport < 740 ? 39 : 54);
       const label = t('按住空格，让页面散成粒子', 'Hold Space for particles');
       const active = g.action(x, footer - 20, 244, 40, label, () => lab.open());
       const shade = active ? p.accent : p.body;
@@ -512,8 +516,8 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       if (span > 380) g.text('Canvas 2D  +  WebGL', x + span, footer, 13, p.body, 500, 'right', mono);
     }
   }
-  draw(Panorama, 'panorama', { city, time }, right, posterTop, artW, area - 53);
-  phone.paint(g, right, posterTop + inset, artW, area - inset);
+  draw(Panorama, 'panorama', { city, time }, right, posterTop, artW, area);
+  phone.paint(g, right, posterTop, artW, area, narrow);
   return end;
 }
 
@@ -570,6 +574,7 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
     request();
   };
   const props: Record<string, unknown> = { ...d.props, theme: tokens(p), onChange: change, value: val };
+  if (id === 'NavigationBar') props.expanded = val !== d.initial;
   if (id === 'Button') {
     props.text = val ? (en ? 'Clicks · ' + val : '已点击 ' + val + ' 次') : t('点击试用', 'Click me');
     props.action = () => change(val + 1);
@@ -622,7 +627,11 @@ class Cover extends Node<{ idx: number }> {
   }
 }
 function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
-  y = intro(g, x, y, w, mobile);
+  const canvasOnly = route === '2d';
+  if (canvasOnly) {
+    y = canvasIntro(g, x, y, w, mobile, go, () => lab.open(), scene);
+    g.line(x, y, x + w, y);
+  } else y = intro(g, x, y, w, mobile);
   const { p } = g;
   const ty = y + (mobile ? 46 : 56);
   const motionLabel = t('组件交互', mobile && w < 305 ? 'Controls' : 'Try the controls');
@@ -651,7 +660,8 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   demos
     .slice(0, 6)
     .forEach((d, i) => item(g, d, x + (i % cols) * (width + gap), top + Math.floor(i / cols) * 195, width));
-  const start = studioFeature(g, x, top + 195 * (mobile ? 6 : 2) + 30, w, mobile);
+  const afterControls = top + 195 * (mobile ? 6 : 2) + 30;
+  const start = canvasOnly ? afterControls : studioFeature(g, x, afterControls, w, mobile);
   g.line(x, start, x + w, start);
   g.heading(t('真实场景', 'In practice'), x, start + 53, w, mobile ? 23 : 30);
   const examples = [
@@ -680,12 +690,14 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       () => go('examples/table'),
     ],
   ] as const;
-  const columns = mobile ? 1 : 2;
+  const columns = mobile ? 1 : canvasOnly ? 3 : 2;
   const span = (w - gap * (columns - 1)) / columns;
   const thumb = mobile ? 168 : 225;
   const height = thumb + (mobile ? 151 : 137);
   const leftPad = mobile ? 17 : 22;
-  examples.forEach(([title, sub, label, run], idx) => {
+  const featured = canvasOnly ? examples.slice(1) : examples;
+  featured.forEach(([title, sub, label, run], idx) => {
+    const posterId = canvasOnly ? idx + 1 : idx;
     const cx = x + (idx % columns) * (span + gap);
     const y = start + 96 + Math.floor(idx / columns) * (height + gap);
     if (!g.visible(y, height)) return;
@@ -694,7 +706,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.surface(cx, y, span, height, 16, p.surface, hot ? p.accent : p.line, hot ? 2 : 1);
     g.box(cx + 0.5, y + 0.5, span - 1, height - 1, 16, '');
     g.c.clip();
-    draw(Cover, 'scene-cover-' + idx, { idx }, cx, y, Math.round(span), thumb);
+    draw(Cover, 'scene-cover-' + posterId, { idx: posterId }, cx, y, Math.round(span), thumb);
     g.c.restore();
 
     const left = cx + leftPad,
@@ -705,7 +717,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     const size = g.text(label, left, y + height - 28, 14, hot ? p.ink : p.accent, 590);
     g.arrow(left + size + 17, y + height - 28, -Math.PI / 4, hot ? p.ink : p.accent, 6);
   });
-  return start + 96 + Math.ceil(examples.length / columns) * (height + gap) + (mobile ? 12 : 22);
+  return start + 96 + Math.ceil(featured.length / columns) * (height + gap) + (mobile ? 12 : 22);
 }
 function title(g: Pen, x: number, y: number, w: number, name: string, sub: string, mobile: boolean) {
   g.text(name, x, y + 60, mobile ? 33 : 44, g.p.ink, 690);
@@ -1721,9 +1733,9 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     'shape',
     {
       options: forms,
-      value: forms[form],
+      value: forms[display.form],
       onChange: (v) => {
-        form = forms.indexOf(v);
+        displays.studio.form = forms.indexOf(v);
         request();
       },
       theme,
@@ -1795,7 +1807,7 @@ class Website extends Node<{ version: number }> {
       const tw = Math.min(1180, Math.floor(w - (mobile ? 40 : Math.max(92, w * 0.13)))),
         x = Math.round((w - tw) / 2),
         bar = mobile ? 65 : 78;
-      const p = palettes[mode],
+      const p = (route === '2d' ? canvasPalettes : palettes)[mode],
         g = new Pen(c, p, strip.header ? { x: mouse.x, y: strip.localY(mouse.y) } : mouse, h, pressed);
       lab.regions = [];
       if (lab.mode === 'bounds') g.record = (region) => lab.regions.push(region);
@@ -1824,7 +1836,7 @@ class Website extends Node<{ version: number }> {
       if (pageBackground !== p.bg) document.body.style.background = pageBackground = p.bg;
       if (footer && g.visible(end, footer)) {
         g.line(x, end, x + tw, end);
-        g.text('Muser  /  Canvas + WebGL', x, end + 40, 12, p.muted, 480, 'left', mono);
+        g.text(route === '2d' ? 'Muser  /  Canvas 2D' : 'Muser  /  Canvas + WebGL', x, end + 40, 12, p.muted, 480, 'left', mono);
         const hot = g.action(x + tw - 104, end + 18, 104, 42, t('回到顶部', 'Back to top'), () =>
           scrollTo(0, 0)
         );
@@ -1912,7 +1924,7 @@ canvas.addEventListener(
       dragging = true;
       dragStart = t.clientX;
       dragTop = t.clientY;
-      angleStart = angle;
+      angleStart = display.angle;
     }
   },
   { passive: true }
@@ -1924,7 +1936,7 @@ canvas.addEventListener(
       const dx = e.touches[0].clientX - dragStart;
       const dy = e.touches[0].clientY - dragTop;
       if (Math.abs(dy) > Math.abs(dx) || !dx) return;
-      angle = angleStart + dx / 70;
+      display.angle = angleStart + dx / 70;
       request();
     }
   },
@@ -2002,7 +2014,7 @@ canvas.addEventListener('mousemove', (e) => {
   const prev = hit(mouse.x, mouse.y);
   mouse = { x: e.clientX, y: e.clientY };
   const a = hit(mouse.x, mouse.y);
-  if (route === 'home' && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
+  if ((route === 'home' || route === '2d') && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
     fanTarget = insideArt(mouse.x, mouse.y) ? ((mouse.x - artBounds.x) / artBounds.w) * 2 - 1 : 0;
   }
   const surface = a?.cursor ?? phone.cursor(mouse.x, mouse.y);
@@ -2036,7 +2048,7 @@ canvas.addEventListener(
     if (insideArt(e.clientX, e.clientY)) {
       dragging = true;
       dragStart = e.clientX;
-      angleStart = angle;
+      angleStart = display.angle;
       canvas.style.cursor = 'grabbing';
     }
   },
@@ -2044,7 +2056,7 @@ canvas.addEventListener(
 );
 window.addEventListener('mousemove', (e) => {
   if (dragging) {
-    angle = angleStart + (e.clientX - dragStart) / 70;
+    display.angle = angleStart + (e.clientX - dragStart) / 70;
     request();
   }
 });
@@ -2174,7 +2186,7 @@ motionPreference.addEventListener('change', () => {
   stopPreview();
   finishOpening();
   if (motionPreference.matches) {
-    playing = false;
+    for (const item of Object.values(displays)) item.playing = false;
     fanTarget = fan = 0;
     request();
   }
@@ -2192,14 +2204,14 @@ function loop(now: number) {
     if (
       !opening &&
       lab.mode !== 'particles' &&
-      playing &&
+      display.playing &&
       !dragging &&
       artBounds.h &&
       artBounds.y + artBounds.h > strip.localY(0) &&
       artBounds.y < strip.localY(innerHeight)
     ) {
-      angle += Math.min(65, now - last) * 0.00033;
-      if (!sculptureLayer.advance({ angle, fan })) request();
+      display.angle += Math.min(65, now - last) * 0.00033;
+      if (!sculptureLayer.advance({ angle: display.angle, fan })) request();
     }
     last = now;
   }

@@ -4,7 +4,7 @@
 
 ## From Canvas to 3D
 
-**Muser** is a TypeScript framework for Canvas 2D and WebGL. Build a 2D interface and its 3D scene in one component tree. [Detach the phone screen](https://yamiyang.github.io/muser/?lang=en), change the forecast and put the screen back. The same app stays live throughout.
+**Muser** brings [Canvas 2D](https://yamiyang.github.io/muser/?lang=en#/2d) and WebGL into one TypeScript component tree. [Detach the phone screen](https://yamiyang.github.io/muser/?lang=en) and switch cities. The app remembers the city and time when you reattach it.
 
 - **Draw your own controls.** Make a waveform the slider or let a fingertip pick a color directly from a spectrum.
 - **Reuse what you paint.** Move a component using its cached image. When data changes, repaint the layers that read it.
@@ -20,7 +20,7 @@
 | [Muser Layout](packages/muser-layout) | Nested flex rows and columns, text measurement and positioned layers |
 | [Vite Plugin Muser](packages/vite-plugin-muser) | Convert selected JSX into Canvas components in a [running React app](https://yamiyang.github.io/muser/react/?lang=en) |
 | [Muser Text](packages/muser-text) | [Canvas typography](https://yamiyang.github.io/muser/?lang=en#/docs/text) for wrapping, truncation and caret placement |
-| [Muser UI](packages/muser-ui) | [38 Canvas controls](https://yamiyang.github.io/muser/?lang=en#/components), from text inputs to magnetic tabs |
+| [Muser UI](packages/muser-ui) | [39 Canvas controls](https://yamiyang.github.io/muser/?lang=en#/components), from text inputs to magnetic tabs |
 | [Muser Table](packages/muser-table) | A [virtual grid](https://yamiyang.github.io/muser/?lang=en#/examples/table) that paints only visible rows |
 | [Canvas Lab](https://yamiyang.github.io/muser/?lang=en&lab=bounds) | Inspect component bounds, magnify pixels and turn the site into particles |
 | [Muser Skill](.agents/skills/muser) | Build components and test rendering with Codex |

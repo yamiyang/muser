@@ -6,13 +6,19 @@
 
 ## 从画布到三维空间
 
-[打开首页](https://yamiyang.github.io/muser/?lang=zh)，点一下手机里的天空，或在时间栏上滑动。从桂林漓江切到杭州西湖，再试试黄山的 22 时，手机里的风景和屏幕外的海报一起入夜。天气是预设演示数据。拖动可以转动机身。往下滚动一点，点「分离屏幕」，就能单独操作左侧的天气应用。
+[首页](https://yamiyang.github.io/muser/?lang=zh)在钴蓝色背景上完整展示 3D 手机。点一下手机里的天空，或在时间栏上滑动。选中黄山的 22 时，手机内外的风景一起入夜。天气采用演示数据。拖动可以转动机身，首屏就能点「翻转手机」和「分离屏幕」。分离后仍可操作左侧的天气应用。
 
 [手机](../packages/muser-three/example/phone.js)用 `ThreeStage.panel` 把[天气组件](../packages/muser-three/example/phone-app.js)绑定到屏幕材质。[交互层](src/phone.ts)用 `pickPanel` 把三维表面的命中位置送回二维组件。分离时移动的是同一块网格。旋转只更新机身和屏幕的姿态，切换地点或时间才更新预报和[海报](src/panorama.ts)。
 
 切换地点时，两幅青蓝山水横向交接。切换时段时，天色渐变。选中块和气温在 280 毫秒内移动，快速改选会从当前画面接续。山水由独立的 Muser 子组件缓存，过渡期间复用已画好的风景。开启系统的「减少动态效果」后直接显示最终状态。
 
 浏览器不支持 WebGL 2 时，页面直接显示同一款 Canvas 应用，仍能切换地点和时段。[自动化测试](verify-phone.mjs)覆盖桌面、触屏、背面遮挡、分离与装回、背景同步和二维降级。
+
+## [Muser 2D](https://yamiyang.github.io/muser/?lang=zh#/2d)
+
+拖动橙色叠片让它旋转，点暂停定格，再用左右箭头切换「螺旋」「波浪」和「轨道」。[介绍页](src/canvas-intro.ts)上的[叠片](src/art.ts)全部由 Canvas 2D 绘制。往下滚动可以试用交互组件，或打开十万行表格。
+
+[![Muser 2D 橙色螺旋叠片](preview-2d-zh.png)](https://yamiyang.github.io/muser/?lang=zh#/2d)
 
 ## [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start)
 
@@ -30,6 +36,8 @@
 
 ## [基础组件的交互反馈](https://yamiyang.github.io/muser/?lang=zh#/components)
 
+官网顶部导航和组件库中的 [NavigationBar](https://yamiyang.github.io/muser/?lang=zh#/components/NavigationBar) 共用绘制代码。滚动首页可以看到导航栏展开。在组件示例中，用左右方向键切换选项。
+
 输入框始终显示实际选区，编辑时光标会重新亮起。下拉菜单从输入框一侧展开，收起时沿原路返回。移动鼠标或使用方向键，高亮会在固定的选项之间滑动。点击或按回车可以立即选中目标项。拖动滑块时，圆点与当前数值同步。
 
 按钮按下时加深底色，松开后恢复。开关用圆点的位置表示开关状态，分段控件用滑动的底色标记当前选项。设置 `motion: false` 或开启系统减少动态效果即可跳过过渡。
@@ -40,7 +48,7 @@
 
 ## [离屏渲染](https://yamiyang.github.io/muser/?lang=zh#/docs/worker)
 
-首页与工作室的叠层、开场动画和粒子场通过 [WorkerBridge](src/remote.ts) 把独立画布交给 [Worker](src/render.worker.ts)。每层最多有一帧在途。主线程采样初始画面，接收 ImageBitmap，合成控件与图层，处理键盘、输入法和指针事件。更换图层时关闭旧位图，离开场景时终止线程。
+首页、Muser 2D 和工作室的叠层、开场动画和粒子场通过 [WorkerBridge](src/remote.ts) 把独立画布交给 [Worker](src/render.worker.ts)。每层最多有一帧在途。主线程采样初始画面，接收 ImageBitmap，合成控件与图层，处理键盘、输入法和指针事件。更换图层时关闭旧位图，离开场景时终止线程。
 
 暂停文档中的图形，切换主线程与 Worker 查看同一帧。查看主画布的 `data-workers` 可知哪些图层已经返回位图。用 `?worker=0` 强制整站走主线程。浏览器缺少离屏画布、阻止 Worker 或渲染超时时，相应图层自动回退。
 
@@ -58,13 +66,13 @@
 
 ## 开发
 
-按[工作区说明](../README_CN.md)安装依赖，在核心目录执行 `npm test --prefix site`，直接打开生成的 `site/index.html`。线上验证命令为 `MUSER_SITE_URL=https://yamiyang.github.io/muser/ npm test --prefix site`。
+按[工作区说明](../CONTRIBUTING_CN.md)安装依赖，在核心目录执行 `npm test --prefix site`，直接打开生成的 `site/index.html`。线上验证命令为 `MUSER_SITE_URL=https://yamiyang.github.io/muser/ npm test --prefix site`。
 
 | 源码 | 职责 |
 | --- | --- |
 | [main.ts](src/main.ts) | 导航、组件组合、指南、表单和虚拟表格 |
 | [locale.ts](src/locale.ts) | 依次读取 ?lang=zh 或 ?lang=en、已保存设置、浏览器语言 |
-| [catalog.ts](src/catalog.ts) | 38 个组件的演示参数和 TypeScript 代码 |
+| [catalog.ts](src/catalog.ts) | 39 个组件的演示参数和 TypeScript 代码 |
 | [design.ts](src/design.ts) 与 [art.ts](src/art.ts) | 字体、主题和首页交互动效，支持减少动态效果 |
 | [verify.mjs](verify.mjs) | 示例类型检查、路由、交互与 PNG 对比 |
 
