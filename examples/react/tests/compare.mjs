@@ -6,7 +6,7 @@ import { preview } from 'vite';
 const small = { cols: 20, rows: 12 };
 const large = { cols: 60, rows: 40 };
 
-async function open(t, { mobile = false, lang = 'zh', size, load } = {}) {
+async function open(t, { mobile = false, dpr = 1, lang = 'zh', size, load } = {}) {
   const remote = process.env.MUSER_REACT_URL;
   const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
@@ -14,6 +14,7 @@ async function open(t, { mobile = false, lang = 'zh', size, load } = {}) {
     reducedMotion: 'reduce',
     viewport: mobile ? { width: 375, height: 812 } : { width: 1360, height: 900 },
     hasTouch: mobile,
+    deviceScaleFactor: dpr,
   });
   page.setDefaultTimeout(9000);
   const errors = [];
@@ -47,10 +48,11 @@ async function ready(page, count) {
 
 // Compare tile interiors with a reference drawn from the DOM's current labels and colors.
 // Sample backing pixels so the same check works when CSS scales the boards down.
-async function grid(page, shape = small) {
-  const { labels, reactErrors, pureErrors } = await page.evaluate(({ cols, rows }) => {
-    const width = cols * 30,
-      height = rows * 26;
+async function grid(page, shape = small, ratio = 1) {
+  const dimensions = { ...shape, ratio };
+  const { labels, reactErrors, pureErrors } = await page.evaluate(({ cols, rows, ratio }) => {
+    const width = cols * 30 * ratio,
+      height = rows * 26 * ratio;
     // The backing pixels can be correct even if an outdated aspect ratio clips the last rows.
     for (const grid of document.querySelectorAll('[data-race]')) {
       const rect = grid.getBoundingClientRect();
@@ -68,13 +70,13 @@ async function grid(page, shape = small) {
     ctx.textBaseline = 'middle';
     const labels = cells.map((cell, i) => {
       const style = getComputedStyle(cell);
-      const x = (i % cols) * 30,
-        y = Math.floor(i / cols) * 26;
+      const x = (i % cols) * 30 * ratio,
+        y = Math.floor(i / cols) * 26 * ratio;
       ctx.fillStyle = style.backgroundColor;
-      ctx.fillRect(x, y, 28, 24);
-      ctx.font = style.fontSize + ' ' + style.fontFamily;
+      ctx.fillRect(x, y, 28 * ratio, 24 * ratio);
+      ctx.font = parseFloat(style.fontSize) * ratio + 'px ' + style.fontFamily;
       ctx.fillStyle = style.color;
-      ctx.fillText(cell.textContent, x + 14, y + 12);
+      ctx.fillText(cell.textContent, x + 14 * ratio, y + 12 * ratio);
       return cell.textContent;
     });
     const pixels = (c) => new Uint32Array(c.getImageData(0, 0, width, height).data.buffer);
@@ -86,9 +88,9 @@ async function grid(page, shape = small) {
       }
       const actual = pixels(canvas.getContext('2d'));
       return labels.flatMap((_, i) => {
-        const offset = Math.floor(i / cols) * 26 * width + (i % cols) * 30;
-        for (let y = 3; y < 21; y++) {
-          for (let x = 3; x < 25; x++) {
+        const offset = (Math.floor(i / cols) * 26 * width + (i % cols) * 30) * ratio;
+        for (let y = Math.ceil(3 * ratio); y < 21 * ratio; y++) {
+          for (let x = Math.ceil(3 * ratio); x < 25 * ratio; x++) {
             const at = offset + y * width + x;
             if (actual[at] !== expected[at]) return [i];
           }
@@ -97,7 +99,7 @@ async function grid(page, shape = small) {
       });
     }
     return { labels, reactErrors: mismatches('muser'), pureErrors: mismatches('pure') };
-  }, shape);
+  }, dimensions);
   assert.equal(labels.length, shape.cols * shape.rows);
   assert.deepEqual(reactErrors, [], 'React + Muser pixels differ from DOM text or colors');
   assert.deepEqual(pureErrors, [], 'Pure Muser pixels differ from DOM text or colors');
@@ -407,4 +409,93 @@ test('Touch controls run, pause and reset the comparison on a narrow viewport', 
   await ready(page, 1);
   await counters(page, 2440, 2400, large);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test('High-density boards match the scaled panel, including Worker redraw and DPR-only changes', async (t) => {
+  const page = await open(t, { mobile: true, dpr: 3 });
+  const step = async (n) => {
+    await page.locator('#race-step').tap();
+    await ready(page, n);
+    await counters(page, 2, 1);
+  };
+  async function check(ratio, shape = small) {
+    await page.waitForFunction((width) => {
+      const canvases = document.querySelectorAll('canvas[data-race]');
+      return (
+        canvases.length === 2 &&
+        Array.from(canvases).every((c) => {
+          const displayed = c.getBoundingClientRect().width * devicePixelRatio;
+          return c.width === width && c.width >= displayed - 1;
+        })
+      );
+    }, 30 * shape.cols * ratio);
+    return grid(page, shape, ratio);
+  }
+  const initial = await check(2);
+  await step(1);
+  const first = await check(2);
+  assert.deepEqual(changed(initial, first), [0]);
+  await page.locator('#race-worker').tap();
+  await ready(page, 0);
+  await page.waitForSelector('[data-thread=worker]');
+  await step(1);
+  assert.deepEqual(await check(2), first);
+  await page.setViewportSize({ width: 320, height: 812 });
+  assert.deepEqual(await check(1.5), first);
+  await step(2);
+  const second = await check(1.5);
+  assert.deepEqual(changed(first, second), [73]);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 812,
+    mobile: false,
+    deviceScaleFactor: 2,
+  });
+  assert.deepEqual(await check(1), second);
+  await step(3);
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  await page.locator('#race-size [data-size="2400"]').tap();
+  await ready(page, 0);
+  await check(1, large);
+});
+
+test('Auto-play yields to continuous page scrolling and resumes on its own', async (t) => {
+  const page = await open(t, { mobile: true, dpr: 3 });
+  const play = page.locator('#race-play');
+  await play.tap();
+  await page.waitForFunction(() => Number(document.querySelector('#race-count').textContent) >= 2);
+  const result = await page.evaluate(async () => {
+    const root = document.querySelector('canvas[data-race=pure]');
+    const ctx = root.getContext('2d');
+    const draw = ctx.drawImage;
+    let copies = 0;
+    ctx.drawImage = function (...args) {
+      copies++;
+      return draw.apply(this, args);
+    };
+    try {
+      const start = scrollY;
+      for (let n = 0; n < 22; n++) {
+        // An update that was already in flight is allowed to finish.
+        if (n === 6) copies = 0;
+        scrollBy(0, 5);
+        await new Promise(requestAnimationFrame);
+      }
+      return {
+        copies,
+        delta: scrollY - start,
+        steps: Number(document.querySelector('#race-count').textContent),
+      };
+    } finally {
+      ctx.drawImage = draw;
+    }
+  });
+  assert.ok(result.delta > 0);
+  assert.equal(result.copies, 0);
+  assert.equal(await play.getAttribute('aria-pressed'), 'true');
+  await page.waitForFunction(
+    (before) => Number(document.querySelector('#race-count').textContent) > before,
+    result.steps
+  );
 });

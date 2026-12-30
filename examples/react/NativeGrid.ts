@@ -23,7 +23,8 @@ export function createNativeGrid(
     direct = true,
     rows = 12,
     cols = 20,
-  }: { cache: boolean; direct?: boolean; rows?: number; cols?: number },
+    pixelRatio = 1,
+  }: { cache: boolean; direct?: boolean; rows?: number; cols?: number; pixelRatio?: number },
   { width, height, gap, radius, fontSize, tile }: Geometry = live
 ) {
   const dx = width + gap,
@@ -86,7 +87,7 @@ export function createNativeGrid(
     canvas,
     width: dx * cols,
     height: dy * rows,
-    pixelRatio: 1,
+    pixelRatio,
     alpha: true,
     cache,
     direct: cache && direct,

@@ -109,18 +109,22 @@ function session(
   canvasHost.replaceChildren(canvas);
   pureHost.replaceChildren(pureCanvas);
   const scale = () => {
-    for (const [node, host] of [
-      [elements, domHost],
-      [canvas, canvasHost],
-      [pureCanvas, pureHost],
-    ] as const)
-      node.style.transform = 'scale(' + host.clientWidth / width + ')';
+    // Measure all three panels before touching styles. CSS grid widths
+    // can be fractional, especially in the three-column desktop layout.
+    const domWidth = domHost.getBoundingClientRect().width;
+    const canvasWidth = canvasHost.getBoundingClientRect().width;
+    const pureWidth = pureHost.getBoundingClientRect().width;
+    elements.style.transform = 'scale(' + domWidth / width + ')';
+    canvas.style.transform = 'scale(' + canvasWidth / width + ')';
+    pureCanvas.style.transform = 'scale(' + pureWidth / width + ')';
+    // The 1,800px board usually already exceeds the physical panel width.
+    // All tile dimensions and strides are even, so half steps keep direct
+    // copies pixel-aligned while covering the entire displayed resolution.
+    const visible = Math.max(canvasWidth, pureWidth);
+    return Math.max(1, Math.ceil((visible * devicePixelRatio * 2) / width) / 2);
   };
-  scale();
-  const observer = new ResizeObserver(scale);
-  observer.observe(domHost);
-  observer.observe(canvasHost);
-  observer.observe(pureHost);
+  let pixelRatio = scale(),
+    requestedRatio = pixelRatio;
   let values = Array<number>(size).fill(0);
   let resolveCanvas: (f: Frame) => void;
   const fail = () => {
@@ -129,17 +133,27 @@ function session(
       report({ ...empty(), error: true });
     }
   };
-  const pure = createNativeGrid(pureCanvas, { cache: conf.cache, direct: conf.direct, rows, cols });
+  const createPure = () =>
+    createNativeGrid(pureCanvas, {
+      pixelRatio,
+      cache: conf.cache,
+      direct: conf.direct,
+      rows,
+      cols,
+    });
+  const createCanvas = () =>
+    canvasRoot(canvas, {
+      width,
+      height,
+      pixelRatio,
+      worker: conf.worker ? createWorker : false,
+      cache: conf.cache,
+      onFrame: (frame) => resolveCanvas(frame),
+      onError: fail,
+    });
+  let pure = createPure();
   const native = domRoot(elements, { onUncaughtError: fail });
-  const muser = canvasRoot(canvas, {
-    width,
-    height,
-    pixelRatio: 1,
-    worker: conf.worker ? createWorker : false,
-    cache: conf.cache,
-    onFrame: (frame) => resolveCanvas(frame),
-    onError: fail,
-  });
+  let muser = createCanvas();
   let firstStart = 0;
   function begin(key: Renderer) {
     if (ready) return performance.now();
@@ -198,8 +212,61 @@ function session(
       pure: history.pure.slice(),
     });
   }
+  // Repaint the current data between samples, even when paused. Wait for
+  // the active Worker reply before replacing either renderer.
+  async function rescale() {
+    busy = true;
+    try {
+      pure.destroy();
+      muser.unmount();
+      pixelRatio = requestedRatio;
+      pure = createPure();
+      muser = createCanvas();
+      sendPure();
+      await sendCanvas();
+    } catch (error) {
+      console.error(error);
+      fail();
+    }
+    busy = false;
+    schedule();
+  }
+  function resize() {
+    requestedRatio = scale();
+    schedule();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(domHost);
+  observer.observe(canvasHost);
+  observer.observe(pureHost);
+  let density = matchMedia('(resolution: ' + devicePixelRatio + 'dppx)');
+  function densityChanged() {
+    density.removeEventListener('change', densityChanged);
+    density = matchMedia('(resolution: ' + devicePixelRatio + 'dppx)');
+    density.addEventListener('change', densityChanged);
+    resize();
+  }
+  density.addEventListener('change', densityChanged);
+  // Yield to touch and wheel scrolling without changing the play button.
+  let scrolling = 0;
+  function onScroll() {
+    if (!running) return;
+    cancelAnimationFrame(raf);
+    raf = 0;
+    clearTimeout(scrolling);
+    scrolling = window.setTimeout(() => {
+      scrolling = 0;
+      schedule();
+    }, 120);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
   function schedule() {
-    if (live && ready && running && !busy && !raf) {
+    if (!live || !ready || busy) return;
+    if (pixelRatio !== requestedRatio) {
+      void rescale();
+      return;
+    }
+    if (running && !scrolling && !raf) {
       raf = requestAnimationFrame(() => {
         raf = 0;
         void tick();
@@ -262,6 +329,9 @@ function session(
     close() {
       live = false;
       cancelAnimationFrame(raf);
+      clearTimeout(scrolling);
+      window.removeEventListener('scroll', onScroll);
+      density.removeEventListener('change', densityChanged);
       observer.disconnect();
       queueMicrotask(() => {
         native.unmount();
