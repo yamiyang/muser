@@ -93,6 +93,7 @@ export function factory<P extends object>(parent: Element, child: Element<P>): F
   if (child.view.parent && child.view.parent !== parent) throw new Error('Child belongs to another parent');
   for (let owner: Element | undefined = parent; owner; owner = owner.view.parent)
     if (owner === child) throw new Error('Circular component tree');
+  if (!child.view.parent) child.view.bindState();
   child.view.parent = parent;
   return (props, config) => {
     if (config?.width !== undefined || config?.height !== undefined)

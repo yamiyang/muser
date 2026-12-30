@@ -38,6 +38,24 @@ new Pair({ canvas: document.querySelector('canvas')!, width: 64, height: 32 }).i
 3. A root batches pending frame requests. When `render` returns several painters, each draws its complete layer into a separate buffer. Muser redraws dirty layers and composites all layers in declaration order. Draw through the supplied `Brush` to target the active buffer.
 4. The event system uses the recorded placements to convert a hit into local coordinates. `addEventListener` returns an unsubscribe function. `in` and `out` track hover. Use `event.stopPropagation()` to stop bubbling.
 
+### When an update completes
+
+`setState` merges top-level fields immediately, comparing values with `Object.is`. Writes on a root with a pending frame share its completion, even for repeated values. The promise tracks execution of that batch of drawing commands. Browser presentation can happen later. A write with no readers or pending frame can complete immediately.
+
+```ts
+const update = row.setState({ order: { ...row.state.order, status: 'shipped' } });
+await update;
+```
+
+- Read state inside the painter. Painters can subscribe to top-level state on another component bound to the same tree. Multiple placements of one instance retain the fields read by each drawing. Pass shared data explicitly to separate roots.
+- Keep the runtime's `state` object. Top-level assignments and deletions also check dependencies. Use `setState` to await completion and handle errors. Mutating a nested object or array in place preserves its reference and can leave the screen stale.
+- Changing a field after reading it during paint schedules another frame. Avoid continuous writes from a painter. With `regions`, the content token must account for every input that affects the result.
+- Failed frames reject the batch. A manual `app.flush()` also throws synchronously. State stays current. Retry with the same values once the cause is resolved. Business data and external effects are never rolled back automatically.
+- Direct updates finish child painters before copying to the root. A plain parent composing private surfaces can also defer its copies. Raw contexts, early pixel reads, mixed brush commands and backend copy failures can leave partial pixels. There is no cross-root transaction.
+- `destroy()` cancels outstanding frames and settles their promises without painting. Cleanup proceeds after a failing hook and rethrows the first error at the end.
+
+Run `npm run check` for [commit timing](test/runtime.test.ts) and frame-by-frame comparisons against native Canvas for [recovery](test/visual/scenes/recovery.ts) and [ordered lists](test/visual/scenes/ordered.ts).
+
 ## Sizing and cost
 
 | Option | Use |
@@ -46,7 +64,7 @@ new Pair({ canvas: document.querySelector('canvas')!, width: 64, height: 32 }).i
 | `pixelRatio` | Defaults to device pixel ratio. A `14pr` font scales with this ratio. Native context coordinates use physical pixels. |
 | `alpha` | Allow a child surface to retain transparency. |
 | `cache: false` | Repaint every time the child is placed. |
-| `direct: true` | Only opt in for a topmost opaque child without later brush overlays. The fast path needs one pixel-aligned placement in a single-layer root, with no rotation, slot or effect. Other cases recompose through the parent. |
+| `direct: true` | Enabled by default. Muser checks occlusion, transparency, coordinates and paint order along the ancestor chain, falling back to parent composition when needed. Set to `false` to disable direct rendering. |
 
 A full-size transparent layer costs about `width × height × pixelRatio² × 4` bytes for an RGBA buffer, before browser overhead. Split layers when the redraw work saved justifies this memory.
 

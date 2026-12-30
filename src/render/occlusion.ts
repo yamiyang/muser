@@ -1,5 +1,5 @@
 import type { Element } from '../element';
-import { haveOverlay, type Placement, type Position } from './renderTree';
+import { haveOverlay, orderedDisjoint, type Placement, type Position } from './renderTree';
 
 // Small lists are cheaper to scan. On a large canvas, a query only visits
 // touched buckets and oversized placements. Never allocate a grid the size of
@@ -33,20 +33,7 @@ export class OcclusionIndex {
   private disjoint = false;
   private memo = new WeakMap<Element, Position & { rank: number; transparent: boolean; exposed: boolean }>();
   constructor(private items: Placement[], private barrier: number) {
-    // A row or column needs no per-descendant query or spatial buckets.
-    // Use the running far edge to reject negative gaps and out-of-order items.
-    let right = -Infinity,
-      bottom = -Infinity;
-    let row = true,
-      column = true;
-    for (const p of items) {
-      row &&= p.w >= 0 && p.x >= right;
-      column &&= p.h >= 0 && p.y >= bottom;
-      if (!row && !column) break;
-      right = p.x + p.w;
-      bottom = p.y + p.h;
-    }
-    this.disjoint = row || column;
+    this.disjoint = orderedDisjoint(items);
     if (!this.disjoint && items.length > 32) this.grid = new Map();
     items.forEach((p, i) => {
       this.rank.set(p.child, this.rank.has(p.child) ? -1 : i);

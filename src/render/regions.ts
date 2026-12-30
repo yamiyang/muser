@@ -1,7 +1,7 @@
 import { findMove, copyMove } from './moves';
 import { isDOM, type Canvas } from '../types';
 import { allocate, context, saved } from '../surface';
-import { haveOverlay, type Position } from './renderTree';
+import { haveOverlay, orderedDisjoint, type Position } from './renderTree';
 
 export interface Region extends Position {
   /** Optional background painted before the local drawing callback. */
@@ -47,7 +47,8 @@ function matches(a: Cell, b: Cell) {
 // Verify a new layout once. Bound the pairwise check for unusually large
 // scenes. The normal full painter works at arbitrary sizes and pixel ratios.
 function reusable(cells: Cell[], ctx: CanvasRenderingContext2D, ratio: number) {
-  if (cells.length > 256) return false;
+  const ordered = orderedDisjoint(cells);
+  if (!ordered && cells.length > 256) return false;
   for (let i = 0; i < cells.length; i++) {
     const p = cells[i];
     if (
@@ -63,6 +64,7 @@ function reusable(cells: Cell[], ctx: CanvasRenderingContext2D, ratio: number) {
       !Number.isInteger(p.h * ratio)
     )
       return false;
+    if (ordered) continue;
     for (let j = 0; j < i; j++) if (haveOverlay(p, cells[j])) return false;
   }
   return true;

@@ -115,7 +115,13 @@ test('uncached children redraw on each paste and disconnect on parent destroy', 
   const child = surface();
   class Root extends Element {
     render() {
-      const tile = useElement(Meter, { key: 'tile', canvas: child.canvas, width: 10, height: 10, cache: false });
+      const tile = useElement(Meter, {
+        key: 'tile',
+        canvas: child.canvas,
+        width: 10,
+        height: 10,
+        cache: false,
+      });
       return () => {
         tile({}).paste().paste({ x: 10 });
       };
@@ -148,4 +154,301 @@ test('frame failures reject the pending update and later updates still work', as
   timer.step(20);
   await retry;
   expect(root.state.value).toBe(2);
+});
+
+test('a redundant setState joins the outstanding frame, including its error', async () => {
+  const timer = clock();
+  const root = new Meter(surface());
+  root.init({});
+  const first = root.setState({ value: 2 });
+  const duplicate = root.setState({ value: 2 });
+  expect(timer.frames.size).toBe(1);
+  const done = jest.fn();
+  const check = Promise.allSettled([first, duplicate]);
+  void duplicate.then(done, done);
+  await Promise.resolve();
+  const early = done.mock.calls.length;
+  const failure = new Error('lost resource');
+  root.beforeRender = () => {
+    throw failure;
+  };
+  timer.step(10);
+  expect(early).toBe(0);
+  expect(await check).toEqual([first, duplicate].map(() => ({ status: 'rejected', reason: failure })));
+  expect(timer.frames.size).toBe(0);
+  root.beforeRender = () => {};
+  const retry = root.setState({ value: 2 });
+  timer.step(20);
+  await retry;
+  expect(root.history.slice(-2)).toEqual(['paint:2', 'update']);
+});
+
+test.each([{ recovered: true }, { branch: true }])('a failed branch can retry with %j', async (patch) => {
+  const timer = clock();
+  let broken = true;
+  class Panel extends Element {
+    state = { branch: false, recovered: false };
+    output = '';
+    render() {
+      return () => {
+        if (this.state.branch && !this.state.recovered && broken) throw Error('interrupted');
+        this.output = this.state.branch ? 'new' : 'old';
+      };
+    }
+  }
+  const root = new Panel(surface());
+  root.init({});
+  const frame = root.setState({ branch: true });
+  timer.step(10);
+  await expect(frame).rejects.toThrow('interrupted');
+  expect(timer.frames.size).toBe(0);
+  broken = false;
+  const retry = root.setState(patch);
+  timer.step(20);
+  await retry;
+  expect(root.output).toBe('new');
+  await root.setState(patch);
+  expect(timer.frames.size).toBe(0);
+});
+
+test('a newly active dependency changed during paint schedules a follow-up frame', async () => {
+  const timer = clock();
+  class Branch extends Element {
+    state = { show: false, n: 0 };
+    paints: number[] = [];
+    next?: Promise<void>;
+    render() {
+      return () => {
+        if (!this.state.show) return;
+        const n = this.state.n;
+        this.paints.push(n);
+        if (!n) this.next = this.setState({ n: 1 });
+      };
+    }
+  }
+  const root = new Branch(surface());
+  root.init({});
+  const first = root.setState({ show: true });
+  timer.step(10);
+  await first;
+  expect(root.paints).toEqual([0]);
+  timer.step(20);
+  await root.next;
+  expect(root.paints).toEqual([0, 1]);
+  expect(timer.frames.size).toBe(0);
+});
+
+test.each([true, false])('a first placement can enqueue child work with direct=%s', async (direct) => {
+  const timer = clock();
+  class Tile extends Meter {
+    first?: Promise<void>;
+    rendered() {
+      this.first = this.setState({ value: 7 });
+    }
+  }
+  class Parent extends Element {
+    child = new Tile({ ...surface(), width: 10, height: 10, direct });
+    render() {
+      const { child } = this.childs;
+      return () => {
+        child({}).paste();
+      };
+    }
+  }
+  const root = new Parent(surface());
+  root.init({});
+  timer.step(10);
+  await root.child.first;
+  expect(root.child.history).toContain('paint:7');
+  expect(timer.frames.size).toBe(0);
+});
+
+test('own-property checks and top-level writes and deletions stay reactive', async () => {
+  const timer = clock();
+  class Fields extends Element {
+    state: { label?: string } = {};
+    log: string[] = [];
+    render() {
+      return () => {
+        this.log.push(
+          Object.prototype.hasOwnProperty.call(this.state, 'label') ? String(this.state.label) : 'absent'
+        );
+      };
+    }
+  }
+  const root = new Fields(surface());
+  root.init({});
+  const frame = root.setState({ label: undefined });
+  timer.step(10);
+  await frame;
+  root.state.label = 'B';
+  const duplicate = root.setState({ label: 'B' });
+  timer.step(20);
+  await duplicate;
+  delete root.state.label;
+  timer.step(30);
+  expect(root.log).toEqual(['absent', 'undefined', 'B', 'absent']);
+});
+
+test('a parent painter can observe child state and drop the subscription when hidden', async () => {
+  const timer = clock();
+  class Source extends Element {
+    state = { count: 0 };
+    render() {
+      return () => {};
+    }
+  }
+  class Summary extends Element<{ visible: boolean }> {
+    child = new Source(surface());
+    seen: number[] = [];
+    render() {
+      const { child } = this.childs;
+      return () => {
+        child({}).paste();
+        this.seen.push(this.props.visible ? this.child.state.count : -1);
+      };
+    }
+  }
+  const root = new Summary(surface());
+  root.init({ visible: true });
+  const update = root.child.setState({ count: 1 });
+  timer.step(10);
+  await update;
+  expect(root.seen).toEqual([0, 1]);
+  root.init({ visible: false });
+  const hidden = root.child.setState({ count: 2 });
+  expect(timer.frames.size).toBe(0);
+  await hidden;
+  root.init({ visible: true });
+  expect(root.seen).toEqual([0, 1, -1, 2]);
+});
+
+test('a cached child that reads parent state updates even with unchanged props', async () => {
+  const timer = clock();
+  class Summary extends Element {
+    seen: number[] = [];
+    render() {
+      return () => {
+        this.seen.push(root.state.count);
+      };
+    }
+  }
+  class Parent extends Element {
+    state = { count: 0 };
+    child = new Summary(surface());
+    render() {
+      const { child } = this.childs;
+      return () => {
+        child({}).paste();
+      };
+    }
+  }
+  const root = new Parent(surface());
+  root.init({});
+  const update = root.setState({ count: 1 });
+  timer.step(10);
+  await update;
+  expect(root.child.seen).toEqual([0, 1]);
+  root.child.destroy();
+  const after = root.setState({ count: 2 });
+  expect(timer.frames.size).toBe(0);
+  await after;
+});
+
+test('different placements share observed keys and ignore scratch writes', async () => {
+  const timer = clock();
+  class Tile extends Element<{ left: boolean }> {
+    state = { scratch: false };
+    seen: number[] = [];
+    render() {
+      return () => {
+        void this.setState({ scratch: this.props.left });
+        this.seen.push(this.props.left ? root.state.count : -1);
+      };
+    }
+  }
+  class Board extends Element {
+    state = { count: 0 };
+    tile = new Tile(surface());
+    render() {
+      const { tile } = this.childs;
+      return () => {
+        tile({ left: true }).paste();
+        tile({ left: false }).paste({ x: 10 });
+      };
+    }
+  }
+  const root = new Board(surface());
+  root.init({});
+  const update = root.setState({ count: 1 });
+  timer.step(10);
+  await update;
+  expect(root.tile.seen).toEqual([0, -1, 1, -1]);
+  expect(timer.frames.size).toBe(0);
+});
+
+test('a parent can observe state after binding a child and before its first paste', async () => {
+  const timer = clock();
+  class Board extends Element {
+    child = new Meter(surface());
+    seen: number[] = [];
+    render() {
+      const { child } = this.childs;
+      return () => {
+        this.seen.push(this.child.state.value);
+        child({}).paste();
+      };
+    }
+  }
+  const root = new Board(surface());
+  root.init({});
+  const update = root.child.setState({ value: 3 });
+  timer.step(10);
+  await update;
+  expect(root.seen).toEqual([1, 3]);
+});
+
+test('a scheduler failure rejects and an identical write can retry', async () => {
+  const timer = clock();
+  const root = new Meter(surface());
+  root.init({});
+  jest.mocked(window.requestAnimationFrame).mockImplementationOnce(() => {
+    throw Error('unavailable');
+  });
+  await expect(root.setState({ value: 2 })).rejects.toThrow('unavailable');
+  const retry = root.setState({ value: 2 });
+  expect(timer.frames.size).toBe(1);
+  timer.step(10);
+  await retry;
+  expect(root.history).toContain('paint:2');
+});
+
+test('a direct update stops listening to fields from a previous branch', async () => {
+  const timer = clock();
+  class Toggle extends Element {
+    state = { show: true, n: 0 };
+    render() {
+      return () => {
+        if (this.state.show) void this.state.n;
+      };
+    }
+  }
+  class Board extends Element {
+    tile = new Toggle({ ...surface(), width: 10, height: 10 });
+    render() {
+      const { tile } = this.childs;
+      return () => {
+        tile({}).paste();
+      };
+    }
+  }
+  const root = new Board(surface());
+  root.init({});
+  expect(root.tile.canRenderDirect()).toBe(true);
+  const first = root.tile.setState({ show: false });
+  timer.step(10);
+  await first;
+  const ignored = root.tile.setState({ n: 2 });
+  expect(timer.frames.size).toBe(0);
+  await ignored;
 });

@@ -4,7 +4,23 @@ import { Factory, factory } from './children';
 import { connect, Events, Listener } from './events';
 import { View } from './render/view';
 import { Motion } from './render/frames';
-import { Canvas, ElementConfig, isDOM, Painter, Values } from './types';
+import { Canvas, Dispose, ElementConfig, isDOM, Painter, Values } from './types';
+
+// Cleanup hooks may throw any value. Finish releasing resources before
+// reporting the first failure to the caller of destroy().
+export function disposeAll(tasks: Dispose[]) {
+  let failed = false;
+  let first: unknown;
+  for (const task of tasks) {
+    try {
+      task();
+    } catch (error) {
+      if (!failed) first = error;
+      failed = true;
+    }
+  }
+  if (failed) throw first;
+}
 
 export abstract class Element<P extends object = object> {
   readonly view: View = new View(this);
@@ -100,9 +116,11 @@ export abstract class Element<P extends object = object> {
     return this.view.update(patch);
   }
   smoothState(target: Values, duration: number) {
+    if (this.disposed) return () => {};
     return this.motion.start(target, duration);
   }
   infiniteState(steps: Values) {
+    if (this.disposed) return () => {};
     return this.motion.start(steps);
   }
   slot(name = 'default') {
@@ -125,11 +143,13 @@ export abstract class Element<P extends object = object> {
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
-    this.animation?.stop();
-    this.disconnect?.();
-    this.events.clear();
-    this.view.dispose();
-    for (const child of Object.values(this.childMap)) child.destroy();
-    this.destroyed?.();
+    disposeAll([
+      () => this.animation?.stop(),
+      () => this.disconnect?.(),
+      () => this.events.clear(),
+      () => this.view.dispose(),
+      ...Object.values(this.childMap).map((child) => () => child.destroy()),
+      () => this.destroyed?.(),
+    ]);
   }
 }

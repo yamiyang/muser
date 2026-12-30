@@ -167,3 +167,21 @@ test('bucketed candidates agree with a full reverse-order scan, also for oversiz
       }
   }
 });
+
+test('an opaque intermediate context cannot be bypassed by a transparent descendant', () => {
+  class Scene extends Element {
+    row = new Stack({ canvas: surface().canvas, width: 30, height: 20, alpha: true });
+    render() {
+      const { row } = this.childs;
+      return () => {
+        row({ mode: 'edge' }).paste();
+      };
+    }
+  }
+  const scene = new Scene({ canvas: surface().canvas, width: 30, height: 20, alpha: true });
+  scene.row.tile = tile(true);
+  Object.assign(scene.row.canvas.getContext('2d')!, { getContextAttributes: () => ({ alpha: false }) });
+  scene.init({});
+  expect(scene.row.tile.canRenderDirect()).toBe(false);
+  scene.destroy();
+});

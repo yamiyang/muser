@@ -23,7 +23,7 @@ class List extends Element<{ rows: Row[] }> {
   }
 }
 
-function mount(pixelRatio = 1, cache = true) {
+function mount(pixelRatio = 1, cache = true, height = 80) {
   const canvas = document.createElement('canvas');
   const ctx = {
     canvas,
@@ -42,7 +42,7 @@ function mount(pixelRatio = 1, cache = true) {
     resetTransform: jest.fn(),
   };
   Object.defineProperty(canvas, 'getContext', { value: () => ctx });
-  const root = new List({ canvas, width: 100, height: 80, pixelRatio, cache });
+  const root = new List({ canvas, width: 100, height, pixelRatio, cache });
   const painted = () => ctx.fillText.mock.calls.map(([id]) => id).join('');
   function frame(items: Row[]) {
     ctx.fillText.mockClear();
@@ -129,3 +129,25 @@ test('retrying the same props after a failed scroll redraws the entire damaged s
   expect(frame(next)).toBe('bcde');
   expect(ctx.drawImage).not.toHaveBeenCalled();
 });
+
+test.each([255, 256, 257, 1024])(
+  'ordered regions reuse unchanged cells across the old size limit (%i)',
+  (count) => {
+    const { ctx, frame } = mount(1, true, count);
+    const items = Array.from({ length: count }, (_, i) => ({
+      id: String(i),
+      x: 0,
+      y: i,
+      w: 80,
+      h: 1,
+      fill: '#fff',
+    }));
+    frame(items);
+    expect(frame(items.map((p, i) => (i === 90 ? { ...p, id: 'changed' } : p)))).toBe('changed');
+    expect(ctx.fillText).toHaveBeenCalledTimes(1);
+    const overlap = items.map((p, i) => (i === 200 ? { ...p, y: 199 } : p));
+    frame(overlap);
+    frame([...overlap]);
+    expect(ctx.fillText).toHaveBeenCalledTimes(count);
+  }
+);

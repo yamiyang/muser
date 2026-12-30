@@ -1,4 +1,4 @@
-import type { Element } from './element';
+import { disposeAll, type Element } from './element';
 import type { Dispose, Values } from './types';
 import { receive } from './worker/bridge';
 
@@ -36,10 +36,9 @@ export class Muse {
   destroy() {
     if (this.closed) return;
     this.closed = true;
-    this.disconnect?.();
-    for (const dispose of Array.from(this.extensions.values()).reverse()) dispose();
+    const plugins = Array.from(this.extensions.values()).reverse();
     this.extensions.clear();
-    this.childs.forEach((node) => node.destroy());
+    disposeAll([() => this.disconnect?.(), ...plugins, ...this.childs.map((node) => () => node.destroy())]);
   }
 }
 export function usePlugin(app: Muse, plugin: Plugin) {
