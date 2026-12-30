@@ -77,3 +77,27 @@ export function connect(root: Element) {
     previous.clear();
   };
 }
+
+// A projected surface supplies logical coordinates directly, even if its
+// backing canvas is detached or has no DOM event target (OffscreenCanvas).
+function foreground(node: Element, children: readonly Placement[], point: Point): Element {
+  for (let i = children.length - 1; i >= 0; i--) {
+    const p = children[i];
+    const local = localPoint(p, point.x, point.y);
+    if (local && !p.child.disposed) return foreground(p.child, p.nested, local);
+  }
+  return node;
+}
+
+export function pickAt(root: Element, x: number, y: number) {
+  if (root.disposed || !(x >= 0 && y >= 0 && x < root.config.width && y < root.config.height)) return;
+  const point = { x, y };
+  return {
+    x,
+    y,
+    target: foreground(root, root.view.placements, point),
+    dispatch(event: Event) {
+      if (!root.disposed) visit(root, root.view.placements, point, event, new Map());
+    },
+  };
+}

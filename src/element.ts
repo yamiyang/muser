@@ -1,3 +1,4 @@
+import type { RootRenderer } from './render/root';
 import type { RegionPainter } from './render/regions';
 import { createBrush, Brush } from './brush';
 import { Factory, factory } from './children';
@@ -38,8 +39,9 @@ export abstract class Element<P extends object = object> {
       get: (_, key: string) => {
         const child = this.childMap[key] ?? Reflect.get(this, key);
         if (!(child instanceof Element)) throw new Error('Unknown child: ' + key);
+        const make = factory(this, child);
         this.childMap[key] = child;
-        return factory(this, child);
+        return make;
       },
     }
   );
@@ -82,7 +84,7 @@ export abstract class Element<P extends object = object> {
     }
   }
 
-  abstract render(element: this): Painter | Painter[] | RegionPainter;
+  abstract render(element: this): Painter | Painter[] | RegionPainter | RootRenderer;
   created?(): void;
   beforeRender?(): void;
   rendered?(): void;
@@ -145,6 +147,7 @@ export abstract class Element<P extends object = object> {
   }
   private resizeTree(width: number, height: number, pixelRatio: number) {
     const previous = this.PR;
+    this.view.beforeResize();
     Object.assign(this.config, { width, height, pixelRatio });
     this.view.resize();
     if (previous !== pixelRatio) {

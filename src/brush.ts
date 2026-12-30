@@ -1,9 +1,15 @@
 import { roundPath, drawLabel, type Fill, type Label } from './render/sprites';
 import { saved } from './surface';
+import { captureStyle, type Command } from './render/hidden';
 import type { Canvas } from './types';
 
 type Unit = number | string;
 type Coords = readonly Unit[];
+const labelFields = ['font', 'color', 'align', 'baseline', 'value', 'x', 'y'] as const;
+function isDataField(label: Label, key: keyof Label) {
+  const descriptor = Object.getOwnPropertyDescriptor(label, key);
+  return descriptor && 'value' in descriptor;
+}
 export type Style = Partial<
   Pick<
     CanvasRenderingContext2D,
@@ -32,6 +38,9 @@ interface Target {
     brushContext(): CanvasRenderingContext2D;
     sampleImage(source: CanvasImageSource | OffscreenCanvas): void;
     readonly recordingFill: boolean;
+    readonly recording: boolean;
+    record(command: Command, path?: Command): void;
+    measureLabel(label: Label): number | undefined;
     deferFill(box: Fill): boolean;
     tryLabel(label: Label): number | undefined;
   };
@@ -75,6 +84,34 @@ export function createBrush(target: Target) {
       return draw(ctx);
     });
   }
+  function recordBox(coords: Coords, radius: number | undefined, style: Style) {
+    // Read style getters before testing the fill/stroke flags, exactly as
+    // styled() does. No state or caller-owned arguments are read on replay.
+    const { immutable, wrap } = captureStyle(style, target.PR);
+    const [a, b, w, h] = radius === undefined ? box(coords) : (coords as number[]);
+    const trace =
+      radius === undefined
+        ? undefined
+        : (ctx: CanvasRenderingContext2D) => {
+            ctx.beginPath();
+            roundPath(ctx, a, b, w, h, radius);
+            ctx.closePath();
+          };
+    const fill = style.fillStyle !== undefined,
+      stroke = style.strokeStyle !== undefined;
+    const command = wrap((ctx) => {
+      if (trace) {
+        trace(ctx);
+        if (fill) ctx.fill();
+        if (stroke) ctx.stroke();
+      } else {
+        if (fill) ctx.fillRect(a, b, w, h);
+        if (stroke) ctx.strokeRect(a, b, w, h);
+      }
+    });
+    if (immutable) target.view.record(command, trace);
+    else command(target.view.brushContext());
+  }
   function shape(style: Style, trace: (ctx: CanvasRenderingContext2D) => void) {
     styled(style, (ctx) => {
       ctx.beginPath();
@@ -112,9 +149,13 @@ export function createBrush(target: Target) {
       });
     },
     clearRect(coords: Coords) {
-      target.view.brushContext().clearRect(...box(coords));
+      if (target.view.recording) {
+        const bounds = box(coords);
+        target.view.record((ctx) => ctx.clearRect(...bounds));
+      } else target.view.brushContext().clearRect(...box(coords));
     },
     rect(coords: Coords, style: Style) {
+      if (target.view.recording) return recordBox(coords, undefined, style);
       if (target.view.recordingFill && defer(...box(coords), null, style)) return;
       styled(style, (ctx) => {
         const bounds = box(coords);
@@ -139,17 +180,42 @@ export function createBrush(target: Target) {
     circleRect(coords: Coords, style: Style) {
       const [a, b, w, h] = box(coords);
       const r = Math.max(0, Math.min(x(coords[4] ?? 0), w / 2, h / 2));
+      if (target.view.recording) return recordBox([a, b, w, h], r, style);
       if (target.view.recordingFill && defer(a, b, w, h, r, style)) return;
       shape(style, (ctx) => roundPath(ctx, a, b, w, h, r));
     },
     // muser-text can submit a fully specified, unconstrained run in backing pixels.
     paintLabel(label: Label) {
+      // Accessors may subscribe to state. Let drawLabel read them in its
+      // normal order, and never enumerate unrelated fields on the label.
+      if (target.view.recording && labelFields.every((key) => isDataField(label, key))) {
+        const { font, color, align, baseline, value, x, y } = label;
+        const snapshot = { font, color, align, baseline, value, x, y };
+        const measured = target.view.measureLabel(snapshot);
+        if (measured !== undefined) {
+          target.view.record((ctx) => saved(ctx, () => drawLabel(ctx, snapshot)));
+          return measured;
+        }
+      }
       const width = target.view.tryLabel(label);
       if (width !== undefined) return width;
       const ctx = target.view.brushContext();
       return saved(ctx, () => drawLabel(ctx, label));
     },
     text(value: string, [a, b, width]: Coords, style: Style = {}) {
+      if (target.view.recording && typeof value === 'string') {
+        const { immutable, wrap } = captureStyle(style, target.PR);
+        const left = x(a),
+          top = y(b),
+          limit = width === undefined ? undefined : x(width);
+        const command = wrap((ctx) => {
+          if (limit === undefined) ctx.fillText(value, left, top);
+          else ctx.fillText(value, left, top, limit);
+        });
+        if (immutable) target.view.record(command);
+        else command(target.view.brushContext());
+        return;
+      }
       if (
         target.view.recordingFill &&
         width === undefined &&

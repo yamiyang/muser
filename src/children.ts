@@ -21,11 +21,26 @@ export class Child<P extends object> {
     this.radians = angle;
     return this;
   }
+  /** Render a child into a texture source owned by a non-2D root. */
+  surface() {
+    if (this.radians || this.effects) throw Error('surface() does not support 2D placement effects');
+    return this.parent.view.project(this.element, this.props, this.slots);
+  }
   paste({ x = 0, y = 0 }: Offset = {}) {
+    this.parent.view.checkPlacement();
     const { parent, element, radians } = this;
     const effects = this.effects;
     this.effects = undefined;
-    element.view.render(this.props, this.slots);
+    const plain = !effects && !this.slots?.size;
+    const mayClip = plain && !radians;
+    const hidden =
+      mayClip &&
+      (parent.view.recording ||
+        x < 0 ||
+        y < 0 ||
+        x + element.config.width > parent.config.width ||
+        y + element.config.height > parent.config.height);
+    element.view.render(this.props, this.slots, hidden);
     const scale = parent.PR;
     const { width, height } = element.config;
     const placement = {
@@ -36,9 +51,15 @@ export class Child<P extends object> {
       x,
       y,
       radians,
-      plain: !effects && !this.slots?.size,
+      plain,
       nested: element.view.placements,
     };
+    // Hooks can resize or transform the destination. Never rely solely on
+    // the pre-paint hint when deciding whether to omit the actual copy.
+    if (hidden && parent.view.outside(x, y, width, height)) {
+      parent.view.skipCopy(placement);
+      return this;
+    }
     if (parent.view.deferCopy(placement)) {
       parent.view.place(placement);
       return this;
@@ -90,8 +111,7 @@ export function factory<P extends object>(parent: Element, child: Element<P>): F
   if (child.view.parent && child.view.parent !== parent) throw new Error('Child belongs to another parent');
   for (let owner: Element | undefined = parent; owner; owner = owner.view.parent)
     if (owner === child) throw new Error('Circular component tree');
-  if (!child.view.parent) child.view.bindState();
-  child.view.parent = parent;
+  if (!child.view.parent) child.view.bindParent(parent);
   return (props, config) => {
     if (config?.width !== undefined || config?.height !== undefined)
       child.resize(config.width ?? child.config.width, config.height ?? child.config.height);

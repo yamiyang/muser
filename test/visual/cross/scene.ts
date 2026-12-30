@@ -1,6 +1,7 @@
 import { groups, changedSources, aliasedSurfaces } from './groups';
 import { lazy } from './lazy';
 import { failures } from './failures';
+import { clipping } from './clipping';
 import { Element, Muser, useElement, type Brush } from '../../../src';
 import ordered from '../scenes/ordered';
 import recovery from '../scenes/recovery';
@@ -270,6 +271,7 @@ async function changingResolution() {
 }
 
 export async function run() {
+  await clipping();
   await changingResolution();
   await groups();
   await changedSources();
