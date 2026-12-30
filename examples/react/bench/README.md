@@ -33,9 +33,35 @@ done
 
 To compare an earlier wrapper build, add `--baseline=/path/to/older/muser-react/dist/index.mjs`. Both builds must support the same React version.
 
-### A useful boundary case
+### Measure the actual arena tiles
 
-Run with `--compare --size=2400 --tiles=136` and repeat with `--tiles=137`. Both batches touch all 40 rows. Watch **drawImage** alongside **paints**. The [React renderer](https://github.com/yamiyang/muser-react/blob/5ee6803b25af109f267dfb7bf5b1fb01dd5e406f/src/backend.ts#L419-L472) limits how many sibling bounds it checks. At this revision, the second batch exceeds that limit and recomposes the rows. The cutoff depends on the tree and the edit pattern.
+[Update 240 of 2,400](https://yamiyang.github.io/muser/react/?compare=1&lang=en&size=2400&load=240) · [Update all 2,400](https://yamiyang.github.io/muser/react/?compare=1&lang=en&size=2400&load=2400)
+
+The [arena harness](arena.mjs) compiles [the live component](../NativeGrid.ts) with its 28 × 24 rounded tiles and two-digit labels. From `examples/react`, save the first build, rebuild the packages being compared, then use the second command. Only use trusted local bundles as baselines.
+
+```sh
+node bench/arena.mjs --save=../before.js
+node bench/arena.mjs --baseline=../before.js --rounds=8 --warmup=12 --steps=40 --out=arena.json
+```
+
+Add `--size=2400 --tiles=240` for a single case. Each pair opens fresh pages in alternating order. The harness reads the full canvas after timing, compares the two PNGs and checks direct and paint counts. The table shows the median of eight per-round medians in Chromium 148 on an Apple M4 Pro, DPR 1. All timings are in milliseconds.
+
+| Tiles | Edits | Pure Muser at e5b2710 | New core | Main thread per step, before → after |
+| ---: | ---: | ---: | ---: | ---: |
+| 240 | 24 | 0.500 | 0.500 | 0.788 → 0.864 |
+| 240 | 240 | 2.600 | 1.375 | 3.259 → 1.956 |
+| 2,400 | 1 | 0.200 | 0.200 | 0.556 → 0.503 |
+| 2,400 | 24 | 0.600 | 0.500 | 0.939 → 0.831 |
+| 2,400 | 240 | 3.300 | 1.600 | 4.040 → 2.335 |
+| 2,400 | 2,400 | 23.200 | 8.100 | 26.859 → 10.959 |
+
+In the three-way viewer, the median of four runs of at least 48 steps each changed from 3.40 to 1.55 ms for 240 edits, and 24.40 to 8.55 ms for 2,400 edits. React + Muser went from 18.15 to 16.70 ms and from 41.15 to 41.10 ms respectively. The full batch still pays React reconciliation and full composition costs. The viewer waits for all three renderers. Its animation rate depends on the combined workload. Browser timer precision limits conclusions about small edits.
+
+### Where reuse applies
+
+- Ordered rows and columns need only one pass to prove sibling bounds do not overlap. Irregular layouts still use overlap checks. For the React backend, try 136, 137 and 240 edits on 2,400 tiles. The former 137-edit cutoff no longer applies. An update of 240 isolated labels copies 480 images instead of 2,440. Full updates still compose whole rows.
+- [The core](../../../src/render/sprites.ts) can share a complete background and single label between private transparent leaf canvases. It still executes every painter. It checks the actual backing dimensions, colors, corner radius, text and typography. Accessing a raw canvas or adding drawing commands restores private pixels before proceeding.
+- Batches smaller than 64 direct updates skip the shared lookup. The first occurrence draws normally. The root can admit up to 1,024 repeated images and 1,048,576 backing pixels, excluding the component surfaces and any still-displayed images. A low hit rate suspends lookups for eight batches. Many repeated appearances make this particular grid a good case for sharing. Unique labels and custom context work can have quite different costs.
 
 ### Reading the results
 
@@ -52,7 +78,15 @@ Run with `--compare --size=2400 --tiles=136` and repeat with `--tiles=137`. Both
 
 `--size` 指定格子总数，`--tiles` 指定每步更新的格子数。固定改动 24 格可以观察规模的影响。分别改 24 格和 240 格，就能比较相同的 10% 更新比例。上面的循环使用 `--compare`，选取前四种模式，轮换顺序，取八轮中位数。去掉这个选项可以测全部八种模式。
 
-还可以用 `--compare --size=2400 --tiles=136`，再把 136 换成 137。两次都改到全部 40 行，对照 **drawImage** 和 **paints**。这个版本的 [React 适配层](https://github.com/yamiyang/muser-react/blob/5ee6803b25af109f267dfb7bf5b1fb01dd5e406f/src/backend.ts#L419-L472)限制了同级区域检查次数，第二次会超出上限，重新合成整行。临界值取决于组件树和更新位置。
+### 用官网原样的圆角格子复测
+
+[每步更新 240 格](https://yamiyang.github.io/muser/react/?compare=1&size=2400&load=240&lang=zh) · [每步更新 2,400 格](https://yamiyang.github.io/muser/react/?compare=1&size=2400&load=2400&lang=zh)
+
+在 `examples/react` 下使用上方的 `arena.mjs` 命令。在旧版保存受信任的本地脚本，重新构建待测包后指定 `--baseline`。它调用同屏页原有的纯 Muser 组件，使用 28 × 24 圆角格和两位数字。每轮交替先跑新旧版本，预热 12 步后测 40 步，计时结束才比对整张画布。上表取八轮中位数，主线程耗时按每轮动作数取平均后再取中位数。
+
+在独立页面上，2,400 格中改 240 格和改全部格子时，纯 Muser 同步提交耗时分别下降 51.5% 和 65.1%。同屏页另测四轮，每轮至少 48 步，两档分别从 3.40 降至 1.55 ms、从 24.40 降至 8.55 ms。React + Muser 对应从 18.15 降至 16.70 ms、从 41.15 降至 41.10 ms。默认只改 1 格时两版纯 Muser 都约为 0.20 ms。播放时三方相互等待，单方提交时间无法直接换算成整页帧率。
+
+有序行列通过一次扫描判断是否相交，其他布局继续检查遮挡。密集直绘中，私有透明子层的背景和文字完全相同时可以共享位图。首次遇到的内容照常绘制，连续低命中时暂停查找。组件的状态和事件保持独立。React 适配层按传播到各祖先的贴图总数选择合成方式。可以对照 2,400 格中改 136、137 和 240 格，原先 137 格时的整行回退已经消除。改 240 格时贴图由 2,440 次降到 480 次，全量仍按整行合成。
 
 - `dom` 是 React DOM。`react-root` 直接把 React 组件挂载到 Muser 画布，与同屏页一致。`cached` 通过 React DOM 应用里的 `<Canvas>` 挂载。`worker` 把后者交给 Worker，回退会使基准失败。`uncached` 关闭其图层缓存。
 - [纯 Muser 网格](../NativeGrid.ts)的 `pure` 默认开启直绘，`pure-composed` 仅关闭直绘，`pure-uncached` 同时关闭缓存与直绘。网格直接使用 `Element` 和 `useElement`。独立构建会检查依赖，确保没有加载 React。三组使用同一份更新逻辑，计时结束后检查 DOM 布局、文字、颜色和 Canvas 全部像素。

@@ -1,3 +1,4 @@
+import { roundPath, drawLabel, type Fill, type Label } from './render/sprites';
 import { saved } from './surface';
 import type { Canvas } from './types';
 
@@ -27,7 +28,12 @@ export type Style = Partial<
   >
 >;
 interface Target {
-  view: { brushContext(): CanvasRenderingContext2D };
+  view: {
+    brushContext(): CanvasRenderingContext2D;
+    readonly recordingFill: boolean;
+    deferFill(box: Fill): boolean;
+    tryLabel(label: Label): number | undefined;
+  };
   context: CanvasRenderingContext2D;
   canvas: Canvas;
   PR: number;
@@ -43,13 +49,24 @@ export function createBrush(target: Target) {
   const y = (v: Unit) => unit(v, target.config.height);
   const box = ([a, b, w, h]: Coords): [number, number, number, number] => [x(a), y(b), x(w), y(h)];
 
+  function defer(a: number, b: number, w: number, h: number, radius: number | null, style: Style) {
+    return (
+      a === 0 &&
+      b === 0 &&
+      typeof style.fillStyle === 'string' &&
+      Object.prototype.propertyIsEnumerable.call(style, 'fillStyle') &&
+      style.strokeStyle === undefined &&
+      Object.keys(style).length === 1 &&
+      target.view.deferFill({ width: w, height: h, color: style.fillStyle, radius })
+    );
+  }
   function styled<T>(style: Style, draw: (ctx: CanvasRenderingContext2D) => T) {
     const ctx = target.view.brushContext();
     return saved(ctx, () => {
       for (const [key, value] of Object.entries(style)) {
         if (value === undefined) continue;
         const v =
-          typeof value === 'string'
+          typeof value === 'string' && value.includes('pr')
             ? value.replace(/([\d.]+)pr\b/g, (_, n) => Number(n) * target.PR + 'px')
             : value;
         Reflect.set(ctx, key, v);
@@ -97,6 +114,7 @@ export function createBrush(target: Target) {
       target.view.brushContext().clearRect(...box(coords));
     },
     rect(coords: Coords, style: Style) {
+      if (target.view.recordingFill && defer(...box(coords), null, style)) return;
       styled(style, (ctx) => {
         const bounds = box(coords);
         if (style.fillStyle !== undefined) ctx.fillRect(...bounds);
@@ -120,15 +138,43 @@ export function createBrush(target: Target) {
     circleRect(coords: Coords, style: Style) {
       const [a, b, w, h] = box(coords);
       const r = Math.max(0, Math.min(x(coords[4] ?? 0), w / 2, h / 2));
-      shape(style, (ctx) => {
-        ctx.moveTo(a + r, b);
-        ctx.arcTo(a + w, b, a + w, b + h, r);
-        ctx.arcTo(a + w, b + h, a, b + h, r);
-        ctx.arcTo(a, b + h, a, b, r);
-        ctx.arcTo(a, b, a + w, b, r);
-      });
+      if (target.view.recordingFill && defer(a, b, w, h, r, style)) return;
+      shape(style, (ctx) => roundPath(ctx, a, b, w, h, r));
+    },
+    // muser-text can submit a fully specified, unconstrained run in backing pixels.
+    paintLabel(label: Label) {
+      const width = target.view.tryLabel(label);
+      if (width !== undefined) return width;
+      const ctx = target.view.brushContext();
+      return saved(ctx, () => drawLabel(ctx, label));
     },
     text(value: string, [a, b, width]: Coords, style: Style = {}) {
+      if (
+        target.view.recordingFill &&
+        width === undefined &&
+        style.font &&
+        typeof style.fillStyle === 'string' &&
+        style.textAlign &&
+        style.textBaseline &&
+        Object.keys(style).length === 4 &&
+        Object.keys(style).every(
+          (k) => k === 'font' || k === 'fillStyle' || k === 'textAlign' || k === 'textBaseline'
+        )
+      ) {
+        const font = style.font.replace(/([\d.]+)pr\b/g, (_, n) => Number(n) * target.PR + 'px');
+        if (
+          target.view.tryLabel({
+            value,
+            x: x(a),
+            y: y(b),
+            font,
+            color: style.fillStyle,
+            align: style.textAlign,
+            baseline: style.textBaseline,
+          }) !== undefined
+        )
+          return;
+      }
       styled(style, (ctx) =>
         width === undefined ? ctx.fillText(value, x(a), y(b)) : ctx.fillText(value, x(a), y(b), x(width))
       );

@@ -6,7 +6,7 @@ import { preview } from 'vite';
 const small = { cols: 20, rows: 12 };
 const large = { cols: 60, rows: 40 };
 
-async function open(t, { mobile = false, lang = 'zh', size } = {}) {
+async function open(t, { mobile = false, lang = 'zh', size, load } = {}) {
   const remote = process.env.MUSER_REACT_URL;
   const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
@@ -30,6 +30,7 @@ async function open(t, { mobile = false, lang = 'zh', size } = {}) {
   url.searchParams.set('compare', '1');
   url.searchParams.set('lang', lang);
   if (size) url.searchParams.set('size', String(size));
+  if (load) url.searchParams.set('load', String(load));
   await page.goto(url.href);
   await page.waitForSelector('#race-play[aria-pressed=false]');
   await ready(page, 0);
@@ -154,10 +155,11 @@ test('React DOM, React + Muser and pure Muser agree with and without layer cachi
   assert.deepEqual(await grid(page), initial);
 });
 
-// The two canvas renderers share a thread. Attribute drawImage calls by following
-// their source surfaces back from the pure Muser root after the paused step.
-async function traceStep(page) {
-  await page.evaluate(() => {
+// The two canvas renderers share a thread. Follow only the source surfaces
+// reachable from the requested root. Each row can feed multiple root copies.
+async function traceStep(page, renderer = 'pure') {
+  await page.evaluate((renderer) => {
+    const root = document.querySelector('canvas[data-race="' + renderer + '"]');
     const sources = new Map();
     const restore = [];
     for (const Context of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
@@ -174,7 +176,6 @@ async function traceStep(page) {
     window.finishTrace = () => {
       for (const reset of restore) reset();
       delete window.finishTrace;
-      const root = document.querySelector('canvas[data-race=pure]');
       const seen = new Set([root]);
       let total = 0;
       for (const target of seen) {
@@ -185,11 +186,31 @@ async function traceStep(page) {
       }
       return { root: sources.get(root)?.length ?? 0, total };
     };
-  });
+  }, renderer);
   await page.locator('#race-step').click();
   await ready(page, 1);
   return page.evaluate(() => window.finishTrace());
 }
+
+test('React + Muser patches 240 isolated tiles across all 40 rows and recomposes a full update', async (t) => {
+  const page = await open(t, { size: 2400 });
+  const initial = await grid(page, large);
+  for (const [load, copies] of [
+    [240, { root: 240, total: 480 }], // Each changed tile goes to its row and then to the root.
+    [2400, { root: 40, total: 2440 }], // Full composition draws each tile and each row once.
+  ]) {
+    await page.locator(`#race-load [data-load="${load}"]`).click();
+    await ready(page, 0);
+    assert.deepEqual(await traceStep(page, 'muser'), copies);
+    const expected = initial.slice();
+    for (let i = 0; i < load; i++) {
+      const index = (i * 73) % 2400;
+      expected[index] = String((index + 1) % 100).padStart(2, '0');
+    }
+    assert.deepEqual(await grid(page, large), expected);
+    await counters(page, load + large.rows, load, large);
+  }
+});
 
 test('Direct draws a single cell to the pure Muser root, bypassing row composition', async (t) => {
   const page = await open(t);
@@ -275,6 +296,25 @@ test('React + Muser in a Worker matches DOM and pure Muser on partial and full b
   await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=main]');
   await ready(page, 0);
   assert.deepEqual(await grid(page), initial);
+});
+
+test('Shared links preserve the workload while changing language or grid size', async (t) => {
+  const page = await open(t, { size: 2400, load: 2400 });
+  assert.equal(await page.locator('#race-load [aria-pressed=true]').getAttribute('data-load'), '2400');
+  await page.locator('#race-size [data-size="240"]').click();
+  await ready(page, 0);
+  assert.equal(new URL(page.url()).searchParams.get('load'), '240');
+  await page.locator('#race-load [data-load="24"]').click();
+  await ready(page, 0);
+  await page.getByRole('link', { name: 'EN', exact: true }).click();
+  await ready(page, 0);
+  assert.equal(new URL(page.url()).searchParams.get('load'), '24');
+  assert.equal(await page.locator('#race-load [aria-pressed=true]').getAttribute('data-load'), '24');
+  const url = new URL(page.url());
+  url.searchParams.set('load', '99999');
+  await page.goto(url.href);
+  await ready(page, 0);
+  assert.equal(await page.locator('#race-load [aria-pressed=true]').getAttribute('data-load'), '1');
 });
 
 test('Touch controls run, pause and reset the comparison on a narrow viewport', async (t) => {

@@ -10,6 +10,9 @@ const en = query.get('lang') !== 'zh';
 const t = (zh: string, english: string) => (en ? english : zh);
 const sizes = [240, 2400] as const;
 type Size = (typeof sizes)[number];
+const loads = { 240: [1, 24, 240], 2400: [1, 24, 240, 2400] };
+const initialSize = query.get('size') === '2400' ? 2400 : 240;
+const requestedLoad = Number(query.get('load'));
 function gridSpec(cols: number, rows: number) {
   const width = cols * 30,
     height = rows * 26;
@@ -283,8 +286,8 @@ export default function Compare() {
     cache: true,
     worker: false,
     direct: true,
-    size: query.get('size') === '2400' ? 2400 : 240,
-    load: 1,
+    size: initialSize,
+    load: loads[initialSize].includes(requestedLoad) ? requestedLoad : 1,
   });
   const { size } = options;
   const { cols, rows, boardStyle } = grids[size];
@@ -316,14 +319,17 @@ export default function Compare() {
     percentile(stats.canvas, 0.95) * 1.3,
     percentile(stats.pure, 0.95) * 1.3
   );
-  const change = (patch: Partial<Settings>) => setOptions({ ...options, ...patch });
-  function resize(next: Size) {
-    if (next === size) return;
-    const url = new URL(location.href);
-    url.searchParams.set('size', String(next));
-    history.replaceState(history.state, '', url);
-    // Keep the same number of edits when comparing the two grid sizes.
-    change({ size: next, load: Math.min(options.load, next) });
+  function change(patch: Partial<Settings>) {
+    const next = { ...options, ...patch };
+    if (patch.size || patch.load) {
+      // Keep the same edit count across grid sizes where possible.
+      next.load = Math.min(next.load, next.size);
+      const url = new URL(location.href);
+      url.searchParams.set('size', String(next.size));
+      url.searchParams.set('load', String(next.load));
+      history.replaceState(history.state, '', url);
+    }
+    setOptions(next);
   }
   return (
     <div className="compare-shell">
@@ -332,7 +338,9 @@ export default function Compare() {
           <i />
           Muser
         </a>
-        <a href={'./?compare=1&lang=' + (en ? 'zh' : 'en') + '&size=' + size}>{en ? '中文' : 'EN'}</a>
+        <a href={'./?compare=1&lang=' + (en ? 'zh' : 'en') + '&size=' + size + '&load=' + options.load}>
+          {en ? '中文' : 'EN'}
+        </a>
         <a href={'./?lang=' + (en ? 'en' : 'zh')}>{t('图层实验', 'Layer lab')} ↗</a>
       </header>
       <div className="intro">
@@ -360,7 +368,9 @@ export default function Compare() {
                 key={value}
                 data-size={value}
                 aria-pressed={size === value}
-                onClick={() => resize(value)}
+                onClick={() => {
+                  if (value !== size) change({ size: value });
+                }}
               >
                 {value.toLocaleString('en-US')}
               </button>
@@ -370,7 +380,7 @@ export default function Compare() {
         <div className="choices" id="race-load" role="group" aria-labelledby="load-label">
           <span id="load-label">{t('每步更新', 'Tiles per step')}</span>
           <div>
-            {(size === 2400 ? [1, 24, 240, 2400] : [1, 24, 240]).map((load) => (
+            {loads[size].map((load) => (
               <button
                 key={load}
                 data-load={load}
@@ -430,7 +440,8 @@ export default function Compare() {
         </div>
       </div>
       <p className="scope" id="race-scope">
-        <a href={'./admin/?lang=' + (en ? 'en' : 'zh')}>{t('对比真实管理端', 'Compare store apps')} ↗</a>{' · '}
+        <a href={'./admin/?lang=' + (en ? 'en' : 'zh')}>{t('对比真实管理端', 'Compare store apps')} ↗</a>
+        {' · '}
         {t(
           '两种 Muser 都可使用图层缓存。Worker 仅用于 React + Muser。直绘仅用于纯 Muser，需开启缓存。',
           'Layer cache applies to both Muser grids. Worker runs only in React + Muser. Direct rendering is exclusive to Pure Muser and requires caching.'

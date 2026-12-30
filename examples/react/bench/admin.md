@@ -4,9 +4,15 @@
 
 Measure the cost of opening a store dashboard and working through the same orders and inventory. Both builds use the same deterministic records, state transitions, panel geometry and visible row window. [React DOM](../admin/dom.tsx) renders HTML and SVG. [Pure Muser](../admin/muser.ts) paints to a canvas. [Build checks](../admin/build.mjs) keep the renderers in separate bundles.
 
-## Muser before and after automatic composition
+## Dashboard results after the grid optimization
 
-This run compares [fb4cba1](https://github.com/yamiyang/muser/tree/fb4cba1/examples/react/admin) with the new core. Both use the **same application source**. The only generated change under `admin/` is the viewer’s measurement data. [Dashboard and Section](../admin/muser.ts) use ordinary `Element` children. Neither build calls `regions()`. The React DOM bundle is identical (`dom-970bdf4eab.js`). The live React DOM comparison uses a separate set of trials.
+A fresh 20-round comparison against [e5b2710](https://github.com/yamiyang/muser/commit/e5b2710) used the same application source. On Chromium 148, Apple M4 Pro and DPR 1, the equal-weight mean of page medians was 28.549 → 28.439 ms for load CPU, 1.097 → 1.106 ms per mixed action and 0.8565 → 0.8690 ms per row. The application’s compressed script grew from 26,682 to 28,618 bytes. This run shows no clear dashboard speedup. Rows draw distinct text and paths through a raw context. The [arena](README.md) benefits from a different pattern with repeated labels and fills.
+
+相对 e5b2710，本次重新交替测了 20 轮。管理端首屏主线程耗时下降 0.4%，混合操作耗时增加 0.8%，逐行滚动耗时增加 1.5%，没有观察到明确的整体提速。管理端使用原生上下文绘制不同文本和路径，与网格重复绘制同一组外观的场景不同。下表保留上一轮结果，便于区分两个版本的收益。
+
+## Earlier comparison of fb4cba1 and e5b2710
+
+This run compares [fb4cba1](https://github.com/yamiyang/muser/tree/fb4cba1/examples/react/admin) with [e5b2710](https://github.com/yamiyang/muser/commit/e5b2710). Both use the **same application source**. The only generated change under `admin/` is the viewer’s measurement data. [Dashboard and Section](../admin/muser.ts) use ordinary `Element` children. Neither build calls `regions()`. The React DOM bundle is identical (`dom-970bdf4eab.js`). The live React DOM comparison uses a separate set of trials.
 
 | Page | Main thread per row, ms | Main thread per mixed action, ms | First screen main thread, ms | FCP, ms |
 | --- | ---: | ---: | ---: | ---: |
@@ -24,7 +30,7 @@ Mixed actions took 0.4% more main-thread time and initial load took 2.1% more. N
 
 ### Verify that the change is in the core
 
-The production scripts for this run are `muser-a5c42bb384.js` and `muser-c9876603f7.js`. Building the original app twice, replacing only `src/` on the second build, reproduces those scripts. The following check should print no changes when run at the measured commit.
+The production scripts for the earlier e5b2710 run are `muser-a5c42bb384.js` and `muser-c9876603f7.js`. Building the original app twice, replacing only `src/` on the second build, reproduces those scripts. The following check should print no changes when run at the measured commit.
 
 ```sh
 git diff --exit-code fb4cba1 HEAD -- examples/react/admin ':!examples/react/admin/results.json'

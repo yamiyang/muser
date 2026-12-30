@@ -29,6 +29,7 @@ interface Frame {
   mode?:
     | 'repeat'
     | 'cover'
+    | 'stacked'
     | 'brush'
     | 'raw'
     | 'rotate'
@@ -85,8 +86,10 @@ class Board extends Element<Frame> {
           throw Error('interrupted composition');
         }
       }
-      if (mode === 'cover')
-        useElement(Row, { key: 'overlay', width: 80, height: 25 })({ value: 11 }).paste({ x: 35, y: 54 });
+      if (mode === 'cover' || mode === 'stacked')
+        useElement(Row, { key: 'overlay', width: 80, height: 25 })({ value: 11 }).paste({ x: 3, y: 54 });
+      if (mode === 'stacked')
+        useElement(Row, { key: 'second', width: 42, height: 12 })({ value: 12 }).paste({ x: 48, y: 51 });
     };
   }
 }
@@ -121,6 +124,48 @@ export default async function draw(canvas: HTMLCanvasElement) {
     frame(6, mode, 10);
     frame(4);
   }
+
+  frame(4, 'cover');
+  frame(4, 'cover', 7); // Changing a covered child must not erase the overlay.
+  frame(4, 'cover');
+  // The cover spans a 3px background gap and parts of three rows. Closing
+  // it should restore just those intersections from the original children.
+  const ctx = canvas.getContext('2d')!;
+  const { drawImage, clearRect } = ctx;
+  const draws: number[][] = [];
+  const clears: number[][] = [];
+  ctx.drawImage = new Proxy(drawImage, {
+    apply(target, self, args) {
+      draws.push(args.slice(1));
+      return Reflect.apply(target, self, args);
+    },
+  });
+  ctx.clearRect = new Proxy(clearRect, {
+    apply(target, self, args) {
+      clears.push(args);
+      return Reflect.apply(target, self, args);
+    },
+  });
+  try {
+    frame(4);
+  } finally {
+    Object.assign(ctx, { drawImage, clearRect });
+  }
+  const expected = [
+    [0, 20, 154, 4, 12, 108, 154, 4],
+    [0, 0, 154, 24, 12, 112, 154, 24],
+    [0, 0, 154, 22, 12, 136, 154, 22],
+  ];
+  if (JSON.stringify(draws) !== JSON.stringify(expected) || JSON.stringify(clears) !== '[[6,108,160,50]]')
+    throw Error('Unexpected coverage on dismissal: ' + JSON.stringify({ draws, clears }));
+  for (const mode of ['raw', 'rotate', 'stacked'] as const) {
+    frame(4, 'cover');
+    frame(4, mode);
+    frame(4);
+  }
+  frame(4, 'cover');
+  frame(4, undefined, 7); // A changed row must be restored in full, beyond the cover.
+  frame(4);
 
   frame(5, 'preconfigured');
   frame(6, 'preconfigured');

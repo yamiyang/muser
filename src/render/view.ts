@@ -1,3 +1,4 @@
+import { Sprites, type Fill, type Label, fillBox, roundPath } from './sprites';
 import { findMove, copyMove } from './moves';
 import { RegionPainter, type RegionFrame } from './regions';
 import type { Element } from '../element';
@@ -50,21 +51,102 @@ export class View {
   private sequence = 0;
   private active?: Canvas;
   private retained?: { ratio: number; background?: string };
+  // Only the final placement can overlap a retained, otherwise disjoint layout.
+  private overlaid = false;
   private reusing = false;
   private owned = false;
   private opaque = false;
   private queuedBy?: View;
   revision = 0;
+  private pool?: Sprites;
+  private batch?: Sprites;
+  private escaped = false;
+  private fill?: Fill;
+  private untraced?: Fill;
+  private sprite?: OffscreenCanvas;
   private mounted?: Canvas;
   private mountedContext?: CanvasRenderingContext2D;
 
   constructor(private host: Element) {}
+  get recordingFill() {
+    return !!this.batch;
+  }
+  // A private leaf can stage a solid box. Any other command must observe
+  // its pixels first. No raw canvas that escaped to an app is eligible.
+  deferFill(box: Fill) {
+    if (
+      !this.batch ||
+      this.fill ||
+      this.sprite ||
+      !this.staging ||
+      this.barrier !== -1 ||
+      this.staging.length ||
+      box.width !== this.mounted!.width ||
+      box.height !== this.mounted!.height ||
+      (box.radius !== null && !Number.isFinite(box.radius)) ||
+      !/^#[a-f0-9]{6}$/i.test(box.color)
+    )
+      return false;
+    this.fill = box;
+    this.barrier = 0;
+    return true;
+  }
+
+  tryLabel(label: Label) {
+    if (
+      !this.batch ||
+      !this.fill ||
+      this.sprite ||
+      label.value.length > 128 ||
+      label.font.length > 256 ||
+      !Number.isFinite(label.x) ||
+      !Number.isFinite(label.y) ||
+      !/\dpx\s/.test(label.font) ||
+      !/^#[a-f0-9]{6}$/i.test(label.color)
+    )
+      return;
+    const image = this.batch.get(this.fill, label);
+    if (!image) return;
+    this.sprite = image.canvas;
+    if (this.fill.radius !== null) this.untraced = this.fill;
+    return image.width;
+  }
+
+  // The Canvas current path outlives save/restore and even clearRect.
+  // Recreate it before arbitrary commands, including on a later frame.
+  private restorePath() {
+    const path = this.untraced;
+    if (!path) return;
+    const ctx = this.mountedContext!;
+    ctx.beginPath();
+    roundPath(ctx, 0, 0, path.width, path.height, path.radius!);
+    ctx.closePath();
+    this.untraced = undefined;
+  }
+  private realize() {
+    const fill = this.fill;
+    if (!fill) return;
+    this.fill = undefined;
+    const sprite = this.sprite;
+    this.sprite = undefined;
+    const ctx = this.mountedContext!;
+    saved(ctx, () => {
+      if (sprite) ctx.drawImage(sprite, 0, 0);
+      else {
+        if (fill.radius !== null) this.untraced = undefined;
+        fillBox(ctx, fill);
+      }
+    });
+  }
+
   get canvas() {
+    this.realize();
     const canvas = this.active ?? this.mounted;
     if (!canvas) throw new Error('Attach the worker canvas before rendering');
     return canvas;
   }
   get ctx() {
+    this.realize();
     if (this.active) return context(this.active, true);
     if (!this.mountedContext) {
       const ctx = context(this.canvas, this.host.config.alpha);
@@ -80,6 +162,7 @@ export class View {
 
   attach(canvas?: Canvas) {
     this.queuedBy?.release();
+    this.batch = this.fill = this.sprite = this.untraced = undefined;
     this.mountedContext = undefined;
     this.opaque = false;
     this.owned = !canvas;
@@ -92,6 +175,7 @@ export class View {
   }
   resize() {
     this.queuedBy?.release();
+    this.batch = this.fill = this.sprite = this.untraced = undefined;
     this.retained = undefined;
     this.revision++;
     const { width, height } = this.host.config;
@@ -143,6 +227,10 @@ export class View {
   // A raw context can be clipped, transformed, or painted anywhere. A normal
   // brush command instead forms a barrier for previously placed children.
   expose() {
+    this.escaped = true;
+    this.batch = undefined;
+    this.realize();
+    this.restorePath();
     this.queuedBy?.release();
     this.release();
     if (!this.staging) {
@@ -160,6 +248,8 @@ export class View {
     }
   }
   brushContext() {
+    this.realize();
+    this.restorePath();
     this.queuedBy?.release();
     this.release();
     if (!this.staging) {
@@ -257,15 +347,38 @@ export class View {
     }
     try {
       const ctx = this.ctx;
+      // For small batches a private redraw is cheaper than looking up
+      // identical bitmaps. Only native, unexposed alpha leaves can share.
+      const pool = patches.length >= 64 ? (this.pool ??= new Sprites()).beginBatch() : undefined;
       for (const { view, placement, x, y } of patches) {
-        view.paint();
+        const cfg = view.host.config;
+        if (
+          pool &&
+          !view.rawOutsidePainter &&
+          view.owned &&
+          !view.escaped &&
+          view.layers.length === 1 &&
+          typeof view.layers[0].draw === 'function' &&
+          !view.placements.length &&
+          cfg.alpha &&
+          !cfg.backgroundColor &&
+          view.mounted!.width * view.mounted!.height <= 16384 &&
+          typeof OffscreenCanvas !== 'undefined' &&
+          view.mounted instanceof OffscreenCanvas
+        )
+          view.batch = pool;
+        try {
+          view.paint();
+        } finally {
+          view.batch = undefined;
+        }
         placement.nested = view.placements;
         if (view.parent?.view === this) placement.revision = view.revision;
         // Parent bitmaps stay lazy. The next paste or explicit canvas read
         // rebuilds each stale intermediate surface from its current children.
         for (let parent = view.parent; parent && parent.view !== this; parent = parent.view.parent)
           parent.view.stale = true;
-        const source = view.canvas;
+        const source = view.sprite ?? view.canvas;
         if (view.host.config.alpha) ctx.clearRect(x, y, source.width, source.height);
         ctx.drawImage(source, x, y);
       }
@@ -304,23 +417,40 @@ export class View {
       saved(this.ctx, () => draw(this.host));
     }
   }
-  // A previously disjoint composition can be replaced in order. Keep the
-  // already committed prefix, restore the untouched suffix before a raw
-  // read, arbitrary painter command, or the first incompatible placement.
+  // A single opaque cover needs no extra bitmap. If removed, the suffix has
+  // already been cleared. Recover only the intersections with unchanged
+  // children. A changed child always replaces its whole previous rectangle.
   private applyPending() {
     const entries = this.staging!;
     const old = this.placements;
+    const last = old.length - 1;
+    const cover = this.overlaid ? old[last] : undefined;
+    const removed = cover && entries.length < old.length;
     const dirty: number[] = [];
     for (let i = 0; i < entries.length; i++) {
       const item = entries[i];
       item.child.view.queuedBy = undefined;
-      if (item.child !== old[i].child || item.revision !== old[i].revision) dirty.push(i);
+      if (
+        item.child !== old[i].child ||
+        item.revision !== old[i].revision ||
+        (removed && haveOverlay(item, cover))
+      )
+        dirty.push(i);
     }
     const scale = this.host.PR,
       ctx = this.ctx;
-    // A large self-copy may materialize the entire source canvas. Native
-    // children already have bitmaps, so paste those directly on large roots.
-    if (
+    if (cover) {
+      // The old root can contain overlay pixels inside a row. Never use it
+      // as a move source. Reapply a retained cover after changes beneath it.
+      if (
+        !removed &&
+        dirty.length &&
+        dirty[dirty.length - 1] !== last &&
+        dirty.some((i) => haveOverlay(entries[i], cover))
+      )
+        dirty.push(last);
+    } else if (
+      // Large self-copies can snapshot the whole source canvas.
       dirty.length > 1 &&
       entries.length === old.length &&
       ctx.canvas &&
@@ -337,13 +467,18 @@ export class View {
     }
     for (const i of dirty) {
       const p = entries[i];
-      ctx.drawImage(p.child.view.canvas, p.x * scale, p.y * scale);
+      if (removed && p.child === old[i].child && p.revision === old[i].revision) {
+        const x = Math.max(p.x, cover.x) * scale;
+        const y = Math.max(p.y, cover.y) * scale;
+        const w = Math.min(p.x + p.w, cover.x + cover.w) * scale - x;
+        const h = Math.min(p.y + p.h, cover.y + cover.h) * scale - y;
+        ctx.drawImage(p.child.view.canvas, x - p.x * scale, y - p.y * scale, w, h, x, y, w, h);
+      } else ctx.drawImage(p.child.view.canvas, p.x * scale, p.y * scale);
     }
   }
   private release() {
     if (!this.reusing) return;
-    this.reusing = false;
-    this.applyPending();
+    // Clear removed positions first. The last one can hide earlier children.
     const old = this.placements;
     const scale = this.host.PR,
       ctx = this.ctx,
@@ -357,6 +492,8 @@ export class View {
       ctx.clearRect(x, y, w, h);
       if (background) ctx.fillRect(x, y, w, h);
     }
+    this.reusing = false;
+    this.applyPending();
   }
 
   // Exact, opaque copies only. External contexts may be transformed or
@@ -417,6 +554,7 @@ export class View {
     )
       return false;
     if (!this.plainSurface(this.ctx)) return false;
+    let overlaid = false;
     const ratio = this.host.PR;
     for (let i = 0; i < items.length; i++) {
       const p = items[i];
@@ -434,8 +572,14 @@ export class View {
         !Number.isInteger(p.h * ratio)
       )
         return false;
-      for (let j = 0; j < i; j++) if (haveOverlay(p, items[j])) return false;
+      for (let j = 0; j < i; j++) {
+        if (!haveOverlay(p, items[j])) continue;
+        if (i !== items.length - 1) return false;
+        overlaid = true;
+        break;
+      }
     }
+    this.overlaid = overlaid;
     return true;
   }
 
@@ -482,6 +626,7 @@ export class View {
   }
 
   private drawLayer(layer: Layer, index: number) {
+    this.fill = this.sprite = undefined;
     const reads: Reads = new Set();
     const positions: Placement[] = [];
     this.active = layer.buffer;
@@ -541,6 +686,7 @@ export class View {
       layer.order = undefined;
       layer.barrier = this.barrier;
     } catch (error) {
+      this.realize();
       this.retained = undefined;
       layer.dirty = true;
       throw error;
@@ -604,6 +750,7 @@ export class View {
   }
   dispose() {
     this.queuedBy?.release();
+    this.fill = this.sprite = this.pool = this.batch = this.untraced = undefined;
     this.frames.stop();
     this.pending = undefined;
     this.parent = undefined;

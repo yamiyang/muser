@@ -30,9 +30,24 @@ export class OcclusionIndex {
   private rank = new Map<Element, number>();
   private grid?: Map<string, number[]>;
   private large: number[] = [];
+  private disjoint = false;
   private memo = new WeakMap<Element, Position & { rank: number; transparent: boolean; exposed: boolean }>();
   constructor(private items: Placement[], private barrier: number) {
-    if (items.length > 32) this.grid = new Map();
+    // A row or column needs no per-descendant query or spatial buckets.
+    // Use the running far edge to reject negative gaps and out-of-order items.
+    let right = -Infinity,
+      bottom = -Infinity;
+    let row = true,
+      column = true;
+    for (const p of items) {
+      row &&= p.w >= 0 && p.x >= right;
+      column &&= p.h >= 0 && p.y >= bottom;
+      if (!row && !column) break;
+      right = p.x + p.w;
+      bottom = p.y + p.h;
+    }
+    this.disjoint = row || column;
+    if (!this.disjoint && items.length > 32) this.grid = new Map();
     items.forEach((p, i) => {
       this.rank.set(p.child, this.rank.has(p.child) ? -1 : i);
       // Arbitrary effects, slots and rotations can extend beyond nominal bounds.
@@ -60,6 +75,14 @@ export class OcclusionIndex {
   exposed(placement: Placement, target: Element, box: Position, transparent: boolean) {
     const i = this.rank.get(placement.child)!;
     if (transparent ? this.barrier >= 0 : i < this.barrier) return false;
+    if (
+      this.disjoint &&
+      box.x >= placement.x &&
+      box.y >= placement.y &&
+      box.x + box.w <= placement.x + placement.w &&
+      box.y + box.h <= placement.y + placement.h
+    )
+      return true;
     // A deeper sub-rectangle can move while this parent stays cached.
     const previous = this.memo.get(target);
     if (

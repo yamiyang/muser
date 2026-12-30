@@ -46,7 +46,8 @@ function visit(node: Element, children: readonly Placement[], point: Point, even
 }
 
 export function connect(root: Element) {
-  const canvas = root.canvas;
+  // Checking the surface type internally does not expose it to a painter.
+  const canvas = root.view.canvas;
   if (!isDOM(canvas)) return () => {};
   let overRoot = false;
   let previous: Hits = new Map();
