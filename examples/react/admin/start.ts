@@ -1,4 +1,4 @@
-import { Model } from './model';
+import { Model, rowHeight } from './model';
 import type { Hit, Mount } from './scene';
 import { Screen } from './view';
 
@@ -39,12 +39,28 @@ export function start(mount: Mount) {
   const en = params.get('lang') === 'en';
   document.documentElement.lang = en ? 'en' : 'zh-CN';
   const model = new Model(page === 'orders' || page === 'inventory' ? page : 'overview', en);
+  const frameHost = params.has('lab') ? window.frameElement : null;
+  function density() {
+    const dpr = window.devicePixelRatio || 1;
+    if (!frameHost) return dpr;
+    // The paired preview scales a desktop iframe down to the panel width.
+    // Use enough physical pixels for that panel without allocating a full
+    // 3x desktop canvas behind a small phone preview.
+    const scale = frameHost.getBoundingClientRect().width / window.innerWidth;
+    return Math.min(dpr, Math.max(1, Math.ceil(dpr * scale)));
+  }
+  let ratio = density();
   const renderer = (width: number, height: number) => {
     host.style.width = width + 'px';
     host.style.height = height + 'px';
-    return mount(host, width, height, window.devicePixelRatio || 1);
+    return mount(host, width, height, ratio);
   };
-  const dimensions = () => [Math.max(1180, window.innerWidth), Math.max(768, window.innerHeight)] as const;
+  // A desktop-width layout can inflate innerHeight on mobile after mounting.
+  const dimensions = () =>
+    [
+      Math.max(1180, document.documentElement.clientWidth),
+      Math.max(768, document.documentElement.clientHeight),
+    ] as const;
   let view = new Screen(model, ...dimensions()),
     out = renderer(view.width, view.height);
   let hits: Hit[] = [],
@@ -80,6 +96,7 @@ export function start(mount: Mount) {
   }
   function act(id: string, mirror = false) {
     if (!mirror && api.mirror?.(id)) return;
+    clearScroll();
     if (id.startsWith('day:')) {
       view.chartDay = Number(id.slice(4));
       draw();
@@ -161,13 +178,34 @@ export function start(mount: Mount) {
     const day = hit?.id === 'chart' ? Math.round(((x - hit.x) * (model.range - 1)) / hit.w) : -1;
     if (day !== view.chartDay) act('day:' + day);
   }
+  let frame = 0,
+    target: number | undefined;
+  const position = () => target ?? model.scrollTop;
+  function clearScroll() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    target = undefined;
+  }
+  // Emit one absolute position per frame for both renderers, including thumb
+  // drags. Keep subpixel deltas between frames without blurring row text.
+  function moveTo(top: number) {
+    target = Math.max(0, Math.min(model.maxScroll, top));
+    if (frame || Math.round(target) === model.scrollTop) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const pending = position(),
+        pixel = Math.round(pending);
+      if (model.page === 'overview' || model.detail || pixel === model.scrollTop) return;
+      act('pixel:' + pixel);
+      if (model.scrollTop === pixel) target = pending;
+    });
+  }
   function scrollTo(y: number) {
     const bar = get('scrollbar');
     if (!bar) return;
     const n = model.rows.length;
     const thumb = Math.max(28, Math.round((bar.h * view.pageRows) / n));
-    const index = Math.round(((n - view.pageRows) * (y - bar.y - thumb / 2)) / (bar.h - thumb));
-    act('top:' + index);
+    moveTo((model.maxScroll * (y - bar.y - thumb / 2)) / (bar.h - thumb));
   }
   let drag = false;
   host.addEventListener('pointermove', (e) => {
@@ -209,20 +247,6 @@ export function start(mount: Mount) {
       draw();
     }
   });
-  let accumulated = 0,
-    frame = 0;
-  function roll(delta: number) {
-    accumulated += delta;
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const rows = Math.trunc(accumulated / 48);
-      if (rows) {
-        accumulated -= rows * 48;
-        if (model.page !== 'overview' && !model.detail) act('scroll:' + rows);
-      }
-    });
-  }
   host.addEventListener(
     'wheel',
     (e) => {
@@ -234,18 +258,24 @@ export function start(mount: Mount) {
         point(e).y < view.tableTop
       )
         return;
+      // Preserve the existing 48-wheel-unit step for one row.
+      const delta = e.deltaY * (e.deltaMode === 0 ? 1 : e.deltaMode === 1 ? 16 : view.height);
+      const top = position();
+      if (delta < 0 ? top <= 0 : top >= model.maxScroll) return;
       e.preventDefault();
-      roll(e.deltaY * (e.deltaMode === 0 ? 1 : e.deltaMode === 1 ? 16 : view.height));
+      moveTo(top + (delta * rowHeight) / 48);
     },
     { passive: false }
   );
   let touchY = 0,
-    touchX = 0;
+    touchX = 0,
+    touchingTable = false;
   host.addEventListener(
     'touchstart',
     (e) => {
       touchY = e.touches[0].clientY;
       touchX = e.touches[0].clientX;
+      touchingTable = e.touches.length === 1 && touchY + window.scrollY >= view.tableTop;
     },
     { passive: true }
   );
@@ -253,16 +283,20 @@ export function start(mount: Mount) {
     'touchmove',
     (e) => {
       const t = e.touches[0],
-        dy = touchY - t.clientY;
+        dy = touchY - t.clientY,
+        top = position();
+      if (drag && e.cancelable) e.preventDefault();
       if (
         e.touches.length === 1 &&
         model.page !== 'overview' &&
         !model.detail &&
-        touchY + window.scrollY > view.tableTop &&
+        touchingTable &&
+        !drag &&
+        (dy < 0 ? top > 0 : top < model.maxScroll) &&
         Math.abs(dy) > Math.abs(touchX - t.clientX)
       ) {
         e.preventDefault();
-        roll(dy);
+        moveTo(top + dy);
       }
       touchY = t.clientY;
       touchX = t.clientX;
@@ -325,15 +359,39 @@ export function start(mount: Mount) {
     }
   });
   let resize = 0;
-  window.addEventListener('resize', () => {
-    cancelAnimationFrame(resize);
+  function refresh() {
+    if (resize) return;
     resize = requestAnimationFrame(() => {
+      resize = 0;
+      const [width, height] = dimensions();
+      const nextRatio = density();
+      if (width === view.width && height === view.height && ratio === nextRatio) return;
+      clearScroll();
+      ratio = nextRatio;
       out.destroy();
       busy = again = false;
-      view = new Screen(model, ...dimensions());
-      out = renderer(view.width, view.height);
+      view = new Screen(model, width, height);
+      out = renderer(width, height);
       draw();
     });
-  });
+  }
+  window.addEventListener('resize', refresh);
+  if (frameHost?.parentElement) {
+    const observer = new ResizeObserver(refresh);
+    observer.observe(frameHost.parentElement);
+    window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+  }
+  function watchDensity() {
+    const media = matchMedia('(resolution: ' + devicePixelRatio + 'dppx)');
+    media.addEventListener(
+      'change',
+      () => {
+        watchDensity();
+        refresh();
+      },
+      { once: true }
+    );
+  }
+  watchDensity();
   draw();
 }

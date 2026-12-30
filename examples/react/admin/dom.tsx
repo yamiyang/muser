@@ -4,7 +4,8 @@ import { family, type Item, type Mount, type Panel } from './scene';
 
 const rules = (
   <style>{`
-  .forma-panel { position:absolute; contain:strict; }
+  /* Keep touch events on the stable host when a virtual row gets recycled. */
+  .forma-panel { position:absolute; contain:strict; pointer-events:none; }
   .forma-panel > * { position:absolute; }
   .forma-panel > span { white-space:pre; line-height:2; }
   .forma-panel > svg { overflow:visible; }

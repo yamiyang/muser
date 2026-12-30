@@ -143,7 +143,13 @@ export const mount: Mount = (host, width, height, ratio) => {
             layout = true;
           const layer = root.childMap[p.key] as Section | undefined;
           const oldPaint = layer?.state.panel;
-          if (layer && (oldPaint?.items !== p.items || oldPaint.fill !== p.fill))
+          if (
+            layer &&
+            (oldPaint?.items !== p.items ||
+              oldPaint.fill !== p.fill ||
+              oldPaint.h !== p.h ||
+              oldPaint.w !== p.w)
+          )
             void layer.setState({ panel: p });
         }
         // An unchanged arrangement lets the core submit eligible updates

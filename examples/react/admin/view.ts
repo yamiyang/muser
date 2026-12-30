@@ -17,7 +17,7 @@ import {
   type Icon,
 } from './paint';
 import type { Panel, Hit, Page } from './scene';
-import type { Model, Row, Metric, Overview, Filter } from './model';
+import { rowHeight as step, type Model, type Row, type Metric, type Overview, type Filter } from './model';
 
 const colors = [orange, '#354967', '#41ad98', '#f4bd56'];
 const statuses: Record<Row['status'], [string, string]> = {
@@ -37,8 +37,7 @@ const initials = (name: string, en: boolean) =>
         .join('')
         .slice(0, 2)
     : name.slice(0, 1);
-const headset = 62,
-  step = 52;
+const headset = 62;
 function trend(
   p: Block,
   series: number[],
@@ -231,7 +230,7 @@ export class Screen {
     if (m.detail) this.drawer(m.detail);
     if (this.focusId) {
       const hit = this.hits().find((r) => r.id === this.focusId);
-      if (hit) {
+      if (hit && hit.h > 2) {
         const i = this.panes.findIndex((p) => p.hits.some((h) => h.id === hit.id));
         const original = this.panes[i];
         this.panes[i] = {
@@ -481,6 +480,7 @@ export class Screen {
     // invalidate direct updates for every row in the viewport.
     const trackVisible = !overview && len > rows;
     const rowWidth = trackVisible ? w - 9 : w;
+    const rowStart = this.panes.length;
     const nextRows = new Map<Row, Panel>();
     const reserved = new Set(data.map((r) => this.previousRows.get(r)?.key));
     let nextKey = 0;
@@ -488,7 +488,7 @@ export class Screen {
       const selected = active === r.id;
       const fill = selected ? '#fff8f2' : white;
       const prior = this.previousRows.get(r);
-      const top = this.tableTop + rh * i;
+      const top = this.tableTop + rh * i - m.inset;
       if (prior && prior.h === rh && prior.w === rowWidth && prior.fill === fill) {
         const panel =
           prior.y === top && prior.hits[0].id === 'open:' + i
@@ -544,6 +544,21 @@ export class Screen {
       this.panes.push(p);
     });
     this.previousRows = nextRows;
+    if (m.inset) {
+      // Clip just the two boundary rows in the shared scene. Retain complete rows
+      // above in the viewport cache, so moving a row never clips it permanently.
+      const first = this.panes[rowStart],
+        last = this.panes[rowStart + rows];
+      const h = rh - m.inset;
+      this.panes[rowStart] = {
+        ...first,
+        y: this.tableTop,
+        h,
+        items: first.items.map((item) => ({ ...item, y: item.y - m.inset })),
+        hits: [{ ...first.hits[0], h }],
+      };
+      this.panes[rowStart + rows] = { ...last, h: m.inset, hits: [{ ...last.hits[0], h: m.inset }] };
+    }
     if (data.length < rows) {
       this.block(
         'empty',
@@ -597,21 +612,21 @@ export class Screen {
         this.tableTop,
         9,
         track,
-        [m.offset, len],
+        [m.offset, len, m.inset],
         (p) => {
           p.box(8, 0, 1, track, rule);
-          p.box(1, Math.round(((track - thumb) * m.offset) / (len - rows)), 5, thumb, '#c6ccd6', 3);
+          p.box(1, Math.round(((track - thumb) * m.scrollTop) / m.maxScroll), 5, thumb, '#c6ccd6', 3);
           p.hit('scrollbar', t('滚动位置', 'Scroll position'));
         },
         white
       );
     }
-    this.block('foot', x, end, w, overview ? 11 : 46, [m.page, m.offset, len, rows], (p) => {
+    this.block('foot', x, end, w, overview ? 11 : 46, [m.page, m.offset, len, rows, data.length], (p) => {
       p.box(0, -16, w, p.h + 16, white, 14, rule);
       if (overview) return;
       p.line(0, 0, w);
       const a = m.offset,
-        b = Math.min(a + rows, len);
+        b = a + data.length;
       p.text(
         (len ? count(a + 1) + ' – ' + count(b) : '0') + '   /   ' + count(len) + t(' 条记录', ' records'),
         19,
@@ -630,7 +645,7 @@ export class Screen {
       );
       for (const i of [0, 1]) {
         const left = w - 89 + i * 37,
-          disabled = i ? b >= len : a === 0;
+          disabled = i ? a + rows >= len : !m.scrollTop;
         p.box(left, 8, 30, 30, white, 7, rule);
         p.icon(i ? 'down' : 'up', left + 15, 23, disabled ? '#c9cdd4' : ink);
         if (!disabled)

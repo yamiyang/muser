@@ -106,6 +106,31 @@ for (const mode of ['dom', 'muser'])
     const sorted = await click('sort:amount');
     assert.ok(sorted.visible.every((r, i, a) => !i || r[2] <= a[i - 1][2]));
     await page.mouse.move(...(await point('open:1')));
+    const before = await page.evaluate(() => window.admin.revision);
+    const part = await update(() =>
+      page.evaluate(() => {
+        const host = document.getElementById('app');
+        const { x, y } = window.admin.hit('open:1');
+        for (let i = 0; i < 4; i++)
+          host.dispatchEvent(
+            new WheelEvent('wheel', { deltaY: 6, clientX: x + 10, clientY: y + 10, cancelable: true })
+          );
+      })
+    );
+    assert.equal(await page.evaluate(() => window.admin.revision), before + 1);
+    assert.equal(part.offset, 0);
+    assert.equal(part.inset, 26);
+    assert.equal(part.visible.length, sorted.visible.length + 1);
+    const edgeHits = await page.evaluate(
+      (n) => [window.admin.hit('open:0'), window.admin.hit('open:' + n)],
+      sorted.visible.length
+    );
+    assert.deepEqual(
+      edgeHits.map((h) => h.h),
+      [26, 26]
+    );
+    assert.equal((await update(() => page.mouse.wheel(0, 24))).offset, 1);
+    await key('Home');
     assert.equal((await update(() => page.mouse.wheel(0, 240))).offset, 5);
     const end = await key('End');
     assert.equal(end.offset + end.visible.length, end.filtered);
@@ -281,4 +306,72 @@ test('Live admin lab mirrors both directions, compares visually and reruns real 
   await p.waitForSelector('#run:enabled');
   assert.equal(await p.locator('html').getAttribute('lang'), 'en');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test('Mobile touch keeps scrolling through row recycling and resizing retains the physical pixel budget', async (t) => {
+  const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
+  const browser = await chromium.launch();
+  const errors = [];
+  t.after(async () => {
+    await browser.close();
+    await server?.close();
+    assert.deepEqual(errors, []);
+  });
+  const open = async (path) => {
+    const page = await browser.newPage({
+      isMobile: true,
+      hasTouch: true,
+      deviceScaleFactor: 3,
+      viewport: { width: 390, height: 844 },
+    });
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.setDefaultTimeout(10000);
+    await page.goto(new URL('admin/' + path, remote ?? server.resolvedUrls.local[0]).href);
+    return page;
+  };
+  for (const mode of ['dom', 'muser']) {
+    const p = await open(mode + '.html?page=orders');
+    await p.waitForFunction(() => window.admin?.revision > 0);
+    const cdp = await p.context().newCDPSession(p);
+    const touch = (type, y) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 300, y }] : [] });
+    // Start on the first row, cross the header and recycle the original DOM target.
+    await touch('touchStart', 298);
+    for (const y of [272, 246, 220, 194]) {
+      await touch('touchMove', y);
+      await p.waitForFunction((value) => {
+        const state = window.admin.snapshot();
+        return state.offset * 52 + (state.inset ?? 0) === value;
+      }, 298 - y);
+    }
+    await touch('touchEnd');
+    if (mode === 'muser') {
+      const size = () => p.locator('#app canvas').evaluate((c) => [c.width, c.height]);
+      const before = await p.evaluate(() => window.admin.revision);
+      await p.evaluate(async () => {
+        window.dispatchEvent(new Event('resize'));
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      assert.equal(await p.evaluate(() => window.admin.revision), before);
+      assert.deepEqual(await size(), [1180 * 3, 844 * 3]);
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        mobile: true,
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+      });
+      await p.waitForFunction(() => document.querySelector('#app canvas')?.width === 1180 * 2);
+      assert.deepEqual(await size(), [1180 * 2, 844 * 2]);
+      assert.equal(await p.evaluate(() => window.admin.snapshot().offset), 2);
+    }
+    await p.close();
+  }
+  const paired = await open('?page=orders');
+  await paired.waitForSelector('#run:enabled');
+  const stats = await paired.locator('#muser').evaluate((f) => ({
+    backing: f.contentDocument.querySelector('#app canvas').width,
+    physical: f.getBoundingClientRect().width * devicePixelRatio,
+  }));
+  assert.ok(stats.backing >= stats.physical);
+  assert.equal(stats.backing, 1440);
 });

@@ -1,6 +1,7 @@
 import { catalog, sales, dates, labels, stockStatus } from './data';
 import type { Page } from './scene';
 
+export const rowHeight = 52;
 export type Status = 'pending' | 'shipped' | 'delivered' | 'refunded';
 export type StockStatus = 'low' | 'out' | 'healthy';
 export type Sort = 'amount' | 'stock' | 'date' | 'price';
@@ -128,6 +129,14 @@ export class Model {
   sort: Sort | null = null;
   desc = true;
   offset = 0;
+  // Keep keyboard and scripted navigation in rows. Gestures can stop within a row.
+  inset = 0;
+  get scrollTop() {
+    return this.offset * rowHeight + this.inset;
+  }
+  get maxScroll() {
+    return Math.max(0, this.rows.length - this.capacity) * rowHeight;
+  }
   detail: Row | null = null;
 
   private skus: SKU[];
@@ -228,12 +237,13 @@ export class Model {
   visible(count: number) {
     this.capacity = Math.max(1, Math.trunc(count));
     this.offset = this.clamp(this.offset);
-    return this.rows.slice(this.offset, this.offset + this.capacity);
+    if (this.offset + this.capacity >= this.rows.length) this.inset = 0;
+    return this.rows.slice(this.offset, this.offset + this.capacity + (this.inset ? 1 : 0));
   }
   private resetView() {
     this.view = undefined;
     this.detail = null;
-    this.offset = 0;
+    this.offset = this.inset = 0;
   }
   private finish(change: [string, string | number]) {
     this.writes++;
@@ -285,9 +295,17 @@ export class Model {
           this.resetView();
         }
         break;
+      case 'pixel':
+        if (!this.detail && this.page !== 'overview' && Number.isSafeInteger(number)) {
+          const top = Math.min(this.maxScroll, Math.max(0, number));
+          this.offset = Math.floor(top / rowHeight);
+          this.inset = top % rowHeight;
+        }
+        break;
       case 'top':
       case 'scroll':
         if (!this.detail && this.page !== 'overview' && Number.isSafeInteger(number)) {
+          this.inset = 0;
           this.offset = this.clamp(key === 'top' ? number : this.offset + number);
         }
         break;
@@ -327,10 +345,11 @@ export class Model {
       sort: this.sort,
       desc: this.desc,
       offset: this.offset,
+      ...(this.inset ? { inset: this.inset } : {}),
       total: this.total,
       filtered: this.rows.length,
       visible: this.rows
-        .slice(this.offset, this.offset + this.capacity)
+        .slice(this.offset, this.offset + this.capacity + (this.inset ? 1 : 0))
         .map((r) => [r.id, r.status, r.kind === 'sku' ? r.stock : r.amount]),
       metrics: this.page === 'overview' ? this.overview.metrics.map((m) => m.value) : null,
       detail: this.detail?.id ?? null,
