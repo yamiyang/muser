@@ -93,7 +93,7 @@ async function tapLabel(p, label) {
   await p.waitForFunction((s) => window.labels.has(s), label);
   await p.touchscreen.tap(...(await p.evaluate((s) => window.labels.get(s), label)));
 }
-// Guides draw only the current strip. Read down the page to reach later examples.
+// Canvas pages draw only the current strip. Read down the page to reach later examples.
 async function readGuide(p, text) {
   await settle(p);
   const [length, step] = await p.evaluate(() => [document.documentElement.scrollHeight, innerHeight - 100]);
@@ -104,6 +104,29 @@ async function readGuide(p, text) {
   }
   await painted(p, text);
 }
+// Use the actual title location, accounting for prepainted strips on touch devices.
+async function positionCard(p, label, y) {
+  await readGuide(p, label);
+  await p.evaluate(({ label, y }) => {
+    const top = document.querySelector('#site').getBoundingClientRect().top;
+    scrollBy(0, top + window.labels.get(label)[1] - y);
+  }, { label, y });
+  await settle(p);
+  const actual = await p.evaluate((label) => {
+    const top = document.querySelector('#site').getBoundingClientRect().top;
+    return top + window.labels.get(label)[1];
+  }, label);
+  assert.ok(Math.abs(actual - y) < 1, label + ' at ' + actual + ', expected ' + y);
+}
+
+// The home sampler is a stable six-card composition. Keep the raster and
+// interaction probes anchored to it when the full catalog changes order.
+async function openSampler(t, geometryOnly = false) {
+  const p = await open(t, 'home', 1360, 900, false, geometryOnly);
+  await positionCard(p, '输入框', 317);
+  return p;
+}
+
 async function route(p, key) {
   await p.evaluate((k) => {
     window.painted = [];
@@ -139,6 +162,38 @@ test('the directory covers each concrete UI export once, with bilingual names an
     }
   }
 });
+// Follow the real canvas, including the prepainted strip used on phones.
+// Track left-aligned titles only, since the filter buttons repeat the group names.
+for (const [lang, width] of [['zh', 1360], ['en', 390]]) {
+  test('All follows the category tabs and keeps every control with its group / ' + lang, async (t) => {
+    const { groups, sections, demos } = catalog(lang);
+    const expected = groups.flatMap((id) => [
+      sections[id],
+      ...demos.filter((d) => d.group === id).map((d) => d.label),
+    ]);
+    const p = await open(t, 'components', width, 844, width < 500);
+    await p.addInitScript((names) => {
+      const titles = new Set(names);
+      window.galleryTitles = new Set();
+      const ctx = CanvasRenderingContext2D.prototype, fill = ctx.fillText;
+      ctx.fillText = function (s, ...args) {
+        if (this.canvas.id === 'site' && this.textAlign === 'left' && titles.has(s)) window.galleryTitles.add(s);
+        return fill.call(this, s, ...args);
+      };
+    }, expected);
+    const target = new URL(url);
+    target.searchParams.set('lang', lang);
+    target.hash = '/components';
+    await p.goto(target.href);
+    await settle(p);
+    const length = await p.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 700; y < length; y += 700) {
+      await p.evaluate((top) => scrollTo(0, top), y);
+      await settle(p);
+    }
+    assert.deepEqual(await p.evaluate(() => [...window.galleryTitles]), expected);
+  });
+}
 test('the component directory links every group and supports keyboard search across languages', async (t) => {
   const p = await open(t, 'components');
   const clickText = async (word) => {
@@ -457,8 +512,10 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await click(p, 160, 230);
   await painted(p, '在父组件中使用子组件');
   await click(p, 725, 40);
-  await painted(p, '输入框');
-  await click(p, 200, 316);
+  await p.waitForURL(/#\/components$/);
+  await click(p, ...(await p.evaluate(() => window.labels.get('表单'))));
+  await p.waitForURL(/#\/components\/forms$/);
+  await click(p, ...(await p.evaluate(() => window.labels.get('输入框'))));
   await painted(p, '返回组件库');
   assert.ok(p.url().endsWith('/components/Input'));
 });
@@ -543,7 +600,7 @@ test('Homepage buttons cancel a cross-target press and accept Tab, Shift+Tab and
 });
 
 test('Web buttons commit one Space on release and cancel on focus loss', async (t) => {
-  const p = await open(t, 'components');
+  const p = await openSampler(t);
   await p.mouse.move(230, 390);
   assert.equal(await p.locator('#site').evaluate((c) => c.style.cursor), 'text');
   await p.mouse.move(260, 586);
@@ -818,6 +875,9 @@ test('touch navigation and responsive form on a narrow screen', async (t) => {
   // The homepage can already have painted the input just below the viewport.
   await p.waitForURL(/#\/components$/);
   await painted(p, '搜索组件名称…');
+  await tapLabel(p, '表单');
+  await p.waitForURL(/#\/components\/forms$/);
+  await settle(p);
   await p.touchscreen.tap(121, 476);
   await p.keyboard.insertText('小屏');
   await painted(p, '小屏');
@@ -833,7 +893,7 @@ for (const [name, x, y, width, height, point] of [
   ['slider', 935, 368, 285, 48],
 ]) {
   test('PNG regression / ' + name, async (t) => {
-    const p = await open(t, 'components', 1360, 900, false, true);
+    const p = await openSampler(t, true);
     if (name === 'input-hover') await p.mouse.move(...point);
     else if (point) await click(p, ...point);
     await settle(p);
@@ -893,7 +953,7 @@ test('deep links open each example and the locale override survives navigation',
 });
 
 test('Space transforms the full frame and restores the same pixels without losing edits', async (t) => {
-  const p = await open(t, 'components');
+  const p = await open(t, 'components/forms');
   const image = () => p.evaluate(() => document.querySelector('canvas').toDataURL());
   const before = await image();
   await p.keyboard.down('Space');
@@ -916,7 +976,7 @@ test('Space transforms the full frame and restores the same pixels without losin
 });
 
 test('Lens samples the actual composite, bounds report the input size and the dock consumes clicks', async (t) => {
-  const p = await open(t, 'components');
+  const p = await openSampler(t);
   const color = await p.evaluate(() => {
     const rgba = document.querySelector('canvas').getContext('2d').getImageData(260, 586, 1, 1).data;
     return (
@@ -1543,7 +1603,7 @@ test('Canvas Motion preview plays once without overwriting edits', async (t) => 
 });
 
 test('Editing keeps the border still and highlights only the selected text', async (t) => {
-  const p = await open(t, 'components', 1360, 900, false, true);
+  const p = await open(t, 'components/forms', 1360, 900, false, true);
   const advance = await holdClock(p);
   await click(p, 210, 392);
   const caret = async () => (await ink(p, 151, 384, 4, 15)).blue;
@@ -1584,7 +1644,7 @@ const menuPixels = (p) =>
     });
 
 test('Select opens from the field and glides between rows while the hit targets stay fixed', async (t) => {
-  const p = await open(t, 'components', 1360, 900, false, true);
+  const p = await openSampler(t, true);
   const advance = await holdClock(p);
   await click(p, 645, 391);
   const popup = p.locator('canvas').nth(1);
@@ -1627,7 +1687,8 @@ test('Select opens from the field and glides between rows while the hit targets 
   assert.ok(Math.abs((await menuPixels(p)).center - 60) < 1);
 });
 test('Select opens upward in a narrow viewport and reverses a close without duplicate menus', async (t) => {
-  const p = await open(t, 'components', 375, 800, true, true);
+  const p = await open(t, 'components/forms', 375, 800, true, true);
+  await positionCard(p, '选择器', 598);
   const advance = await holdClock(p);
   const tap = async () => {
     await p.touchscreen.tap(143, 673);
@@ -1652,7 +1713,7 @@ test('Select opens upward in a narrow viewport and reverses a close without dupl
   assert.equal(await p.locator('canvas:not(#navigation)').count(), 1);
 });
 test('Slider stays straight and shows pointer and keyboard changes without lag', async (t) => {
-  const p = await open(t, 'components', 1360, 900, false, true);
+  const p = await openSampler(t, true);
   const advance = await holdClock(p);
   await p.mouse.move(1010, 392);
   await settle(p);
@@ -1672,7 +1733,7 @@ test('Slider stays straight and shows pointer and keyboard changes without lag',
   assert.equal((await ink(p, 990, 379, 210, 26)).blue, 0);
 });
 test('Button fill is uniform, darkens while held and recovers on release', async (t) => {
-  const p = await open(t, 'components', 1360, 900, false, true);
+  const p = await openSampler(t, true);
   const advance = await holdClock(p);
   const fill = () =>
     p.evaluate(() => {

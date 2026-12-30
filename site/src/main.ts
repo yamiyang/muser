@@ -17,7 +17,22 @@ import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'muser-t
 import { Pen, Action, mono, palettes, canvasPalettes, tokens, sans, wordmark } from './design';
 import { Sculpture, forms } from './art';
 import { companionLinks, directory } from './directory';
-import { categories, colors, ctor, demos, Example, Group, groups, groupPath, matches, sections, snippet } from './catalog';
+import {
+  catalog,
+  categories,
+  colors,
+  ctor,
+  demos,
+  Example,
+  Group,
+  groups,
+  groupPath,
+  homeDemos,
+  inputDemo,
+  matches,
+  sections,
+  snippet,
+} from './catalog';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#site')!;
 document.documentElement.lang = locale;
@@ -763,10 +778,10 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     gap = 18,
     cols = mobile ? 1 : 3,
     width = (w - gap * (cols - 1)) / cols;
-  demos
-    .slice(0, 6)
-    .forEach((d, i) => item(g, d, x + (i % cols) * (width + gap), top + Math.floor(i / cols) * 195, width));
-  const afterControls = top + 195 * (mobile ? 6 : 2) + 30;
+  homeDemos.forEach((d, i) =>
+    item(g, d, x + (i % cols) * (width + gap), top + Math.floor(i / cols) * 195, width)
+  );
+  const afterControls = top + 195 * Math.ceil(homeDemos.length / cols) + 30;
   const start = canvasOnly ? afterControls : studioFeature(g, x, afterControls, w, mobile);
   g.line(x, start, x + w, start);
   g.heading(t('真实场景', 'In practice'), x, start + 53, w, mobile ? 23 : 30);
@@ -906,8 +921,9 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     return code(g, x, back + 362 + extra, w, snippet(example)) + 32;
   }
   const overview = detail === 'overview';
-  const all = demos.filter((d) => !group || d.group === group);
-  const list = all.filter((d) => matches(d, query));
+  const all = group ? catalog.find((section) => section.group === group)!.items : demos;
+  const term = query.trim();
+  const list = term ? all.filter((d) => matches(d, term)) : all;
   const yy = title(
     g,
     x,
@@ -998,13 +1014,10 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     const bottom = directory(g, x, start, w, list, go);
     return companionLinks(g, x, bottom + 12, w, go, query) + 36;
   }
-  if (!list.length && query.trim()) {
+  if (!list.length && term) {
     const bottom = companionLinks(g, x, start, w, go, query);
     if (bottom > start) return bottom + 36;
   }
-  const cols = w > 970 ? 3 : w > 600 ? 2 : 1,
-    gap = 18,
-    width = (w - (cols - 1) * gap) / cols;
   if (!list.length) {
     g.text(t('没有匹配的组件', 'No matching components'), x + w / 2, start + 80, 17, p.muted, 500, 'center');
     g.button(
@@ -1017,34 +1030,66 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     );
     return start + 258;
   }
-  if (group === 'media') {
+  let bottom = start;
+  if (!group && !term) {
+    for (const section of catalog) {
+      if (bottom > start) bottom += 14;
+      const heading = sections[section.group];
+      if (g.visible(bottom, 48)) {
+        const len = g.text(heading, x, bottom + 19, mobile ? 19 : 22, p.ink, 650);
+        g.text(
+          String(section.items.length).padStart(2, '0'),
+          x + len + 12,
+          bottom + 20,
+          14,
+          p.accent,
+          520,
+          'left',
+          mono
+        );
+      }
+      bottom = gallery(g, x, bottom + 52, w, section.group, section.items);
+    }
+  } else {
+    // Search stays compact even when several groups each have only one match.
+    bottom = gallery(g, x, bottom, w, group, list);
+    if (!group && term) bottom = companionLinks(g, x, bottom, w, go, term);
+  }
+  return bottom + 35;
+}
+
+function gallery(g: Pen, x: number, y: number, w: number, category: Group | '', list: Example[]) {
+  const gap = 18;
+  if (category === 'media') {
     const sideBySide = w >= 720 && list.length > 1;
     const span = sideBySide ? (w - gap) / 2 : w;
-    let next = start;
+    let next = y;
     for (const [i, d] of list.entries()) {
       const cx = sideBySide ? x + i * (span + gap) : x;
-      next = mediaPanel(g, d, cx, sideBySide ? start : next, span, true).bottom + gap;
+      next = mediaPanel(g, d, cx, sideBySide ? y : next, span, true).bottom + gap;
     }
-    return next + 35;
+    return next;
   }
-  // Measure rows in logical pixels. Tall widgets share their space with adjacent
-  // previews, and off-screen rows never mount controls just to measure them.
-  let bottom = start;
-  const expanded = group === 'canvas';
-  for (let i = 0; i < list.length; i += cols) {
-    const end = Math.min(list.length, i + cols);
+  // Row heights depend only on the catalog. Do not mount controls outside the visible strip.
+  const cols = w > 970 ? 3 : w > 600 ? 2 : 1;
+  const expanded = category === 'canvas';
+  for (let i = 0; i < list.length; ) {
+    const remaining = list.length - i;
+    // Finish four cards as two pairs instead of leaving one card on a row by itself.
+    const count = category && cols === 3 && remaining === 4 ? 2 : Math.min(remaining, cols);
+    const span = category ? count : cols;
+    const width = (w - (span - 1) * gap) / span;
     let height = expanded ? 226 : 177;
-    for (let j = i; j < end; j++) {
+    for (let j = i; j < i + count; j++) {
       if (list[j].h > 120) height = Math.max(height, list[j].h + 78);
     }
-    if (g.visible(bottom, height)) {
-      for (let j = i; j < end; j++)
-        item(g, list[j], x + (j - i) * (width + gap), bottom, width, expanded, height);
+    if (g.visible(y, height)) {
+      for (let j = 0; j < count; j++) item(g, list[i + j], x + j * (width + gap), y, width, expanded, height);
     }
-    bottom += height + gap;
+    y += height + gap;
+    i += count;
   }
-  if (query.trim() && !group) return companionLinks(g, x, bottom, w, go, query) + 35;
-  return bottom + 35;
+  return y;
 }
 function code(g: Pen, x: number, y: number, w: number, source: string, language = 'TypeScript') {
   const size = w < 580 ? 12 : 14;
@@ -1180,7 +1225,7 @@ npm run verify`,
       '按「安装生态包」接入 muser-ui，在页面加入 <canvas></canvas>。透明文本框接入输入法和粘贴服务，光标、选区和文本由画布绘制。',
       'Follow Install packages for muser-ui and add <canvas></canvas> to your page. A temporary transparent textarea provides composition, paste and mobile keyboard input. Muser paints text, selection and the caret.'
     ),
-    snippet(demos[0]),
+    snippet(inputDemo),
   ],
   [
     t('虚拟表格', 'Virtual grid'),

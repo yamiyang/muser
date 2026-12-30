@@ -73,7 +73,7 @@ export function directory(g: Pen, x: number, y: number, w: number, list: Example
   for (const stack of stacks) {
     if (!list.some((demo) => stack.includes(demo.group))) continue;
     for (const group of stack) {
-      const items = list.filter((d) => d.group === group).sort((a, b) => a.key.localeCompare(b.key, 'en'));
+      const items = list.filter((d) => d.group === group);
       if (!items.length) continue;
       const left = x + col * (width + margin),
         top = levels[col],
