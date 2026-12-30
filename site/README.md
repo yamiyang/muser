@@ -30,7 +30,7 @@ The interactive mixer runs the [same React component](../examples/react/Track.ts
 
 ## First paint
 
-On a direct visit to the home page, the [opening sequence](src/entrance.ts) samples the positions of text, controls and graphics from the first frame. Scattered cobalt particles settle onto those pixels over 1.68 seconds. Navigation stays available. A tap, scroll or keystroke ends the sequence. In-page navigation does not replay it.
+On a direct visit to the home page, the [opening sequence](src/entrance.ts) splits the first frame into particles at the display’s native resolution. Each carries an actual piece of the text, controls or artwork. As it settles, it unfolds into the original pixels. After 1.68 seconds, the live UI takes over. Navigation stays available. A tap, scroll or keystroke ends the sequence. In-page navigation does not replay it.
 
 After the entrance, the heading stays still. Move the pointer across the stack to tilt its layers. Reduced motion skips the entrance and tilt. Direct links to Canvas Lab also skip the entrance.
 

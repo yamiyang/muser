@@ -1009,7 +1009,10 @@ async function assertParticleEntrance(p) {
   const stats = JSON.stringify(bands);
   assert.ok(blue > (width < 600 ? 1500 : 5000), stats);
   assert.ok(bands.every((band) => band.blue > blue * 0.1 && band.longestBlueRun < 48), stats);
-  assert.ok(bands.reduce((total, band) => total + band.black, 0) < 30, stats);
+  // Dark ink should already be in flight, with the wordmark still scattered.
+  assert.ok(bands.reduce((total, band) => total + band.black, 0) > 50, stats);
+  const title = width < 600 ? await ink(p, 20, 98, 335, 112) : await readWordmark(p);
+  assert.ok(title.black < 1500, JSON.stringify(title));
 }
 
 // Isolate the fitted Latin wordmark. Its ink bounds are fixed even when the
@@ -1020,6 +1023,52 @@ function assertWordmark({ black, white }) {
   assert.ok(black > 9000 && white > 16000, JSON.stringify({ black, white }));
 }
 
+// Compare the pixels the user sees with the live UI after the handoff. A
+// global crossfade tints every unoccupied pixel on the cobalt poster at once.
+async function assertParticleAssembly(p, worker) {
+  const capture = async (ms) => {
+    await advance(p, ms);
+    if (worker && ms < 1680) {
+      await p.waitForFunction((time) => window.framesDrawn['muser-entrance']?.time === time, ms);
+      await settle(p);
+    }
+    return p.evaluateHandle(() => {
+      const c = document.querySelector('#site').getContext('2d');
+      return new Uint32Array(c.getImageData(0, 80, innerWidth, innerHeight - 80).data.buffer);
+    });
+  };
+  const early = await capture(680);
+  const middle = await capture(920);
+  assert.ok((await readWordmark(p)).black > 6000);
+  const assembled = await capture(1620);
+  const live = await capture(1800);
+  const stats = await p.evaluate(([early, middle, assembled, live]) => {
+    // Sample flat areas of the left and right panels just below navigation.
+    const paper = live[0],
+      cobalt = live[720];
+    const palette = new Set(live);
+    let arrived = 0,
+      empty = 0,
+      detail = 0,
+      foreign = 0,
+      mismatch = 0;
+    for (let i = 0; i < live.length; i++) {
+      if (assembled[i] !== live[i]) mismatch++;
+      if (!palette.has(early[i]) || !palette.has(middle[i])) foreign++;
+      if (live[i] === paper) continue;
+      if (live[i] === cobalt) {
+        if (middle[i] === cobalt) arrived++;
+        if (middle[i] === paper) empty++;
+      } else if (early[i] === paper && middle[i] === live[i]) detail++;
+    }
+    return { arrived, empty, detail, foreign, mismatch };
+  }, [early, middle, assembled, live]);
+  await Promise.all([early, middle, assembled, live].map((sample) => sample.dispose()));
+  assert.ok(stats.arrived > 5000 && stats.empty > 5000 && stats.detail > 5000, JSON.stringify(stats));
+  assert.equal(stats.foreign, 0, 'Every pixel in flight should retain a color from the actual UI');
+  assert.equal(stats.mismatch, 0, 'The assembled frame must already equal the live UI before handoff');
+}
+
 test('First paint reveals the title and phone, then only the sculpture tilts under the pointer', async (t) => {
   const p = await firstVisit(t);
   const header = await ink(p, 88, 14, 50, 45);
@@ -1027,11 +1076,7 @@ test('First paint reveals the title and phone, then only the sculpture tilts und
   await settle(p);
   assert.ok(header.black > 250, JSON.stringify(header));
   await assertParticleEntrance(p);
-  await advance(p, 920);
-  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 920);
-  await settle(p);
-  assert.ok((await readWordmark(p)).black > 6000);
-  await advance(p, 1800);
+  await assertParticleAssembly(p, true);
   const final = await readWordmark(p);
   assertWordmark(final);
   const phone = await ink(p, 627, 82, 733, 818);
@@ -1076,7 +1121,7 @@ test('Without a worker the opening particles still appear and settle into the pa
   const p = await firstVisit(t, 1360, 900, local.href);
   assert.equal(p.workers().length, 0);
   await assertParticleEntrance(p);
-  await advance(p, 1800);
+  await assertParticleAssembly(p, false);
   assertWordmark(await readWordmark(p));
 });
 test('Portrait entrance can be interrupted with the first tap or keystroke', async (t) => {
@@ -1089,8 +1134,9 @@ test('Portrait entrance can be interrupted with the first tap or keystroke', asy
   await tapLabel(p, '组件库');
   await p.waitForURL(/#\/components$/);
   await p.goto(url + '?lang=zh');
+  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
   await settle(p);
-  assert.ok((await ink(p, 0, 66, 375, 735)).black < 30);
+  await assertParticleEntrance(p);
   await p.keyboard.press('Escape');
   await settle(p);
   assert.ok((await ink(p, 20, 98, 335, 112)).black > 4500);

@@ -12,7 +12,7 @@ class Effect extends Element<EffectFrame> {
     return ({ ctx }: Brush) => {
       const props = this.props;
       ctx.scale(this.PR, this.PR);
-      if (props.kind === 'entrance') this.entrance!.paint(ctx, props.bg, props.time);
+      if (props.kind === 'entrance') this.entrance!.paint(ctx, props.time);
       else {
         ctx.fillStyle = props.bg;
         ctx.fillRect(0, 0, this.config.width, this.config.height);
@@ -28,11 +28,11 @@ const layer = self.name === 'muser-sculpture' ? new Sculpture(config) : new Effe
 new Muser([layer]);
 self.addEventListener('message', ({ data }: MessageEvent) => {
   if (data.event === 'setup') {
-    const { width, height, pr, pixels, dark, bar } = data.data as Setup;
+    const { width, height, pr, pixels, dark, entranceTop } = data.data as Setup;
     layer.resize(width, height, pr);
-    if (layer instanceof Effect) {
-      if (bar !== undefined) layer.entrance = new Entrance(pixels, width, height, bar);
-      else layer.field = new ParticleField(pixels!, width, height, !!dark);
+    if (layer instanceof Effect && pixels) {
+      if (entranceTop !== undefined) layer.entrance = new Entrance(pixels, pr, entranceTop);
+      else layer.field = new ParticleField(pixels, width, height, !!dark);
     }
   } else if (data.event === 'render') {
     const bitmap = (layer.canvas as OffscreenCanvas).transferToImageBitmap();

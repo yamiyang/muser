@@ -2,9 +2,9 @@ import { WorkerBridge } from 'muser';
 import type { Sculpture } from './art';
 
 declare const RENDER_WORKER: string;
-export type EffectFrame = { time: number; bg: string } & (
+export type EffectFrame = { time: number } & (
   | { kind: 'entrance' }
-  | { kind: 'particles'; x: number; y: number; pressed: boolean; reduced: boolean; release: number }
+  | { kind: 'particles'; bg: string; x: number; y: number; pressed: boolean; reduced: boolean; release: number }
 );
 type Kind = 'sculpture' | 'entrance' | 'particles';
 export type Setup = {
@@ -13,7 +13,7 @@ export type Setup = {
   pr: number;
   pixels?: ImageData;
   dark?: boolean;
-  bar?: number;
+  entranceTop?: number;
 };
 type Frame = Sculpture['props'] | EffectFrame;
 type Reply = { bitmap: ImageBitmap; count: number };

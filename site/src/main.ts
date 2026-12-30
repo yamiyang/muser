@@ -94,7 +94,7 @@ function playPreview() {
   }, 220);
 }
 let entrance: Entrance | undefined;
-let previewEntrance: Entrance | undefined;
+let previewEntrance: ImageData | undefined;
 let started: number | undefined;
 let fan = 0;
 let fanTarget = 0;
@@ -1814,9 +1814,11 @@ class Website extends Node<{ version: number }> {
         g = new Pen(c, p, strip.header ? { x: mouse.x, y: strip.localY(mouse.y) } : mouse, h, pressed);
       lab.regions = [];
       if (lab.mode === 'bounds') g.record = (region) => lab.regions.push(region);
-      c.scale(this.PR, this.PR);
+      // Cover the entire backing store, including the last physical pixel
+      // when browser zoom rounds a fractional viewport edge up.
       c.fillStyle = p.bg;
-      c.fillRect(0, 0, w, h);
+      c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+      c.scale(this.PR, this.PR);
       const top = strip.top;
       const y = bar - top;
       artBounds = { x: 0, y: 0, w: 0, h: 0 };
@@ -1883,8 +1885,11 @@ class Website extends Node<{ version: number }> {
         const now = performance.now();
         started ??= now;
         const time = now - started;
-        if (time >= Entrance.duration) finishOpening();
+        const top = Math.round(bar * this.PR);
+        const height = Math.min(canvas.height, Math.round(viewport * this.PR)) - top;
+        if (time >= Entrance.duration || height <= 0) finishOpening();
         else {
+          const capture = () => c.getImageData(0, top, canvas.width, height);
           const renderer = introLayer.paint(
             c,
             0,
@@ -1892,17 +1897,22 @@ class Website extends Node<{ version: number }> {
             w,
             viewport,
             this.PR,
-            { kind: 'entrance', time, bg: p.bg },
-            () => ({ pixels: ParticleField.sample(canvas, w, viewport), bar })
+            { kind: 'entrance', time },
+            () => {
+              const pixels = capture();
+              // Keep only the first assembled frame while ownership of the
+              // full-resolution source passes to the worker.
+              previewEntrance = new Entrance(pixels, this.PR, top).frame(0);
+              return { pixels, entranceTop: top };
+            }
           );
           if (renderer === 'loading') {
-            previewEntrance ??= new Entrance(undefined, w, viewport, bar);
-            previewEntrance.paint(c, p.bg, 0);
+            c.putImageData(previewEntrance!, 0, top);
           } else {
             previewEntrance = undefined;
             if (renderer === 'local') {
-              entrance ??= new Entrance(ParticleField.sample(canvas, w, viewport), w, viewport, bar);
-              entrance.paint(c, p.bg, time);
+              entrance ??= new Entrance(capture(), this.PR, top);
+              entrance.paint(c, time);
             }
           }
           request();
