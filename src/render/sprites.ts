@@ -137,7 +137,7 @@ export class Sprites {
       return;
     }
 
-    if (!ctx) return;
+    if (!ctx || (ctx as Sprite['context']).isContextLost?.()) return;
     fillBox(ctx, box);
     const image = { canvas, context: ctx, width: drawLabel(ctx, label) };
     this.hits++;

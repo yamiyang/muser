@@ -43,6 +43,6 @@ export function localPoint(p: Placement, x: number, y: number) {
     s = Math.sin(p.radians);
   const u = dx * c + dy * s,
     v = dy * c - dx * s;
-  const { width, height } = p.child.config;
-  return u >= 0 && u < width && v >= 0 && v < height ? { x: u, y: v } : null;
+  // A later paste can resize the same component without changing this copy.
+  return u >= 0 && u < p.w && v >= 0 && v < p.h ? { x: u, y: v } : null;
 }

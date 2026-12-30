@@ -170,8 +170,20 @@ export class View {
       // An earlier getContext() may have chosen a different alpha mode.
       this.opaque = !(ctx.getContextAttributes?.().alpha ?? this.host.config.alpha);
       this.mountedContext = ctx;
+      this.mounted!.addEventListener?.('contextrestored', this);
     }
     return this.mountedContext;
+  }
+  // A restored 2D context has an empty backing store, even if none of
+  // the painter's state or props changed during the outage.
+  handleEvent(event: Event) {
+    if (event.target !== this.mounted || this.host.disposed || !this.initialized) return;
+    this.retained = undefined;
+    for (const layer of this.layers) {
+      layer.frame = undefined;
+      layer.dirty = true;
+    }
+    reportFailure(this.bubble().frames.request());
   }
   nextKey() {
     return '@' + this.layerIndex + ':' + this.sequence++;
@@ -179,6 +191,7 @@ export class View {
 
   attach(canvas?: Canvas) {
     this.queuedBy?.release();
+    this.mounted?.removeEventListener?.('contextrestored', this);
     this.batch = this.fill = this.sprite = this.untraced = undefined;
     this.mountedContext = undefined;
     this.opaque = false;
@@ -228,7 +241,14 @@ export class View {
   update(patch: Values) {
     if (this.host.disposed) return Promise.resolve();
     if (!this.created && this.host.state !== this.state.proxy) {
-      Object.assign(this.host.state, patch);
+      // Evaluate getters before applying any write, including before mount.
+      for (const [key, value] of Object.entries(patch))
+        Object.defineProperty(this.host.state, key, {
+          value,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       return Promise.resolve();
     }
     return this.schedule(this.state.patch(patch));
@@ -873,6 +893,12 @@ export class View {
           this.host.rendered?.();
         } else this.host.updated?.();
       });
+      if (
+        (
+          this.mountedContext as (CanvasRenderingContext2D & { isContextLost?(): boolean }) | undefined
+        )?.isContextLost?.()
+      )
+        throw new Error('Canvas 2D context lost');
     } catch (error) {
       // Also covers hooks and compositing. A failed frame may have changed
       // its input dependencies or only partially updated cached pixels.
@@ -893,6 +919,7 @@ export class View {
   }
   dispose() {
     this.queuedBy?.release();
+    this.mounted?.removeEventListener?.('contextrestored', this);
     this.fill = this.sprite = this.pool = this.batch = this.untraced = undefined;
     this.frameQueue?.stop();
     this.pending = undefined;

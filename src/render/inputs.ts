@@ -73,6 +73,8 @@ export class Inputs implements ProxyHandler<Values> {
   }
   patch(values: object) {
     const changed: string[] = [];
+    // Materialize all entries before changing storage. A throwing getter
+    // must leave the previous top-level values and pending frame intact.
     for (const [key, value] of Object.entries(values)) {
       if (!(key in this.storage)) changed.push(this.shape);
       else if (Object.is(this.storage[key], value)) continue;

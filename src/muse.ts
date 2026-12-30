@@ -12,15 +12,30 @@ export class Muse {
     if (childs.some((node) => typeof node.config.canvas === 'string')) this.disconnect = receive(this);
   }
   render(props: Values = {}) {
-    if (this.closed) throw new Error('Application has been destroyed');
-    for (const node of this.childs) node.init(props);
+    this.commit(props);
   }
   /** Commit queued setState calls inside an existing frame. Returns the number
    * of components copied straight to a root, excluding ordinary repaints. */
   flush() {
+    return this.commit();
+  }
+  // Roots have independent canvases and frame promises. Commit each one
+  // before rethrowing the first error. A successful root stays committed.
+  private commit(props?: Values) {
     if (this.closed) throw new Error('Application has been destroyed');
     let direct = 0;
-    for (const node of this.childs) if (node.view.frames.flush()) direct += node.view.directCount;
+    let failed = false;
+    let first: unknown;
+    for (const node of this.childs) {
+      try {
+        if (props !== undefined) node.init(props);
+        else if (node.view.frames.flush()) direct += node.view.directCount;
+      } catch (error) {
+        if (!failed) first = error;
+        failed = true;
+      }
+    }
+    if (failed) throw first;
     return direct;
   }
   use(plugin: Plugin) {

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["jest"], "noEmit": true, "rootDir": "." },
-  "include": ["src", "test/*.test.ts", "test/visual/scenes/*.ts"]
+  "include": ["src", "test/*.test.ts", "test/visual/scenes/*.ts", "test/visual/cross/*.ts"]
 }
