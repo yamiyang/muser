@@ -29,8 +29,7 @@ new Muser([layer]);
 self.addEventListener('message', ({ data }: MessageEvent) => {
   if (data.event === 'setup') {
     const { width, height, pr, pixels, dark, bar } = data.data as Setup;
-    layer.config.pixelRatio = pr;
-    layer.resize(width, height);
+    layer.resize(width, height, pr);
     if (layer instanceof Effect) {
       if (bar !== undefined) layer.entrance = new Entrance(pixels, width, height, bar);
       else layer.field = new ParticleField(pixels!, width, height, !!dark);

@@ -1,4 +1,4 @@
-import { metrics, drawText } from 'muser-text';
+import { metrics, drawText, layoutText } from 'muser-text';
 import type { Theme } from 'muser-ui';
 export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
 export const mono = '"SFMono-Regular",Menlo,Consolas,monospace';
@@ -27,8 +27,12 @@ export const palettes = [
   },
 ];
 export type Palette = (typeof palettes)[number];
+// Palettes are immutable. Stable theme references let controls move without repainting.
+const themes = new WeakMap<Palette, Theme>();
 export function tokens(p: Palette): Theme {
-  return {
+  const cached = themes.get(p);
+  if (cached) return cached;
+  const theme = {
     surface: p.surface,
     accent: p.accent,
     hover: '#c8410b',
@@ -38,6 +42,16 @@ export function tokens(p: Palette): Theme {
     border: p === palettes[0] ? '#d8d6d1' : '#55544f',
     font: '450 14pr ' + sans,
   };
+  themes.set(p, theme);
+  return theme;
+}
+
+// Keep line breaks independent of the paragraph's current scroll position.
+const paragraphs = new Map<string, ReturnType<typeof layoutText>>();
+const forgetLayouts = () => paragraphs.clear();
+if (typeof document !== 'undefined') {
+  document.fonts?.addEventListener('loadingdone', forgetLayouts);
+  document.fonts?.addEventListener('loadingerror', forgetLayouts);
 }
 export type Action = {
   x: number;
@@ -107,6 +121,20 @@ export class Pen {
   width(text: string, size = 14, weight = 400, family = sans) {
     this.font(size, weight, family);
     return metrics(this.c, text).width;
+  }
+  layout(value: string, width: number, lineHeight: number, size: number, weight = 400, code = false) {
+    const key = [width, lineHeight, size, weight, +code, devicePixelRatio, value].join('\n');
+    const hit = paragraphs.get(key);
+    if (hit) return hit;
+    const box = layoutText(value, {
+      width,
+      lineHeight,
+      wrap: code ? 'code' : undefined,
+      measure: (s) => this.width(s, size, weight, code ? mono : sans),
+    });
+    if (paragraphs.size >= 48) paragraphs.delete(paragraphs.keys().next().value);
+    paragraphs.set(key, box);
+    return box;
   }
   heading(value: string, x: number, y: number, width: number, size: number) {
     const natural = this.width(value, size, 680);

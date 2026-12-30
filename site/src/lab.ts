@@ -50,7 +50,7 @@ export class CanvasLab {
           e.stopImmediatePropagation();
           if (type === 'mousedown') e.preventDefault();
         },
-        capture
+        type.startsWith('touch') ? { capture: true, passive: true } : capture
       );
     }
     canvas.addEventListener(

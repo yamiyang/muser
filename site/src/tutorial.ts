@@ -1,4 +1,3 @@
-import { layoutText } from 'muser-text';
 import { Element, useElement, type Brush } from 'muser';
 import { Pen, mono, sans } from './design';
 import { t } from './locale';
@@ -38,7 +37,7 @@ class Board extends Element<{ radius?: number }> {
 }
 
 export function guideText(g: Pen, text: string, x: number, y: number, w: number, color = g.p.body) {
-  const box = layoutText(text, { width: w, lineHeight: 25, measure: (s) => g.width(s, 15) });
+  const box = g.layout(text, w, 25, 15);
   for (const line of box.lines) g.text(line.text.trim(), x, y + line.y, 15, color);
   return y + box.height - box.lineHeight;
 }
@@ -52,13 +51,13 @@ const tasks = [
 ];
 
 export class Tutorial {
-  private board = new Board({ width: 320, height: 240, alpha: true, pixelRatio: 2 });
+  private board = new Board({ width: 320, height: 240, alpha: true, pixelRatio: Math.max(2, devicePixelRatio || 1) });
   private preview = new Board({
     canvas: document.createElement('canvas'),
     width: 240,
     height: 80,
     alpha: true,
-    pixelRatio: 2,
+    pixelRatio: Math.max(2, devicePixelRatio || 1),
   });
   private radius = 6;
   private startX = 0;
@@ -84,7 +83,7 @@ export class Tutorial {
   }
   private reset() {
     this.board.destroy();
-    this.board = new Board({ width: 320, height: 240, alpha: true, pixelRatio: 2 });
+    this.board = new Board({ width: 320, height: 240, alpha: true, pixelRatio: Math.max(2, devicePixelRatio || 1) });
     this.board.init({});
     this.step = 0;
     this.last = 'start';
@@ -121,6 +120,9 @@ export class Tutorial {
   }
 
   paint(g: Pen, x: number, y: number, w: number, code: Code, copy: (text: string) => void) {
+    const ratio = Math.max(2, devicePixelRatio || 1);
+    this.board.resize(320, 240, ratio);
+    this.preview.resize(240, 80, ratio);
     const { p } = g;
     const narrow = w < 690;
     const title = t('移动积木，需要重画吗？', 'Does moving mean repainting?');

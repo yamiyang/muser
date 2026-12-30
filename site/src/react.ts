@@ -35,7 +35,7 @@ export class ReactPreview {
   }
   paint(g: Pen, x: number, y: number, w: number) {
     const { p } = g;
-    const ratio = Math.min(2, devicePixelRatio || 1);
+    const ratio = devicePixelRatio || 1;
     const key = [w, ratio, this.worker, this.cache].join('/');
     if (key !== this.key) {
       this.key = key;

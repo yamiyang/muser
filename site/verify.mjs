@@ -1278,15 +1278,14 @@ test('React guide renders live JSX in the site canvas, switches threads and rele
 
 test('home opens the three-way rendering comparison with the current language', async (t) => {
   const p = await open(t);
-  await painted(p, '同屏对比');
   await p.evaluate(() => {
     window.open = (href) => { window.opened = href; };
   });
   const pos = () => p.evaluate(() => window.labels.get('同屏对比'));
-  const [, y] = await pos();
+  // The card is culled until it reaches the viewport.
   await p.mouse.move(200, 440);
-  await p.mouse.wheel(0, y - 440);
-  await p.waitForFunction(() => window.labels.get('同屏对比')[1] < innerHeight - 10);
+  await p.mouse.wheel(0, await p.evaluate(() => document.documentElement.scrollHeight));
+  await p.waitForFunction(() => window.labels.get('同屏对比')?.[1] < innerHeight - 10);
   await settle(p);
   await click(p, ...await pos());
   const href = new URL(await p.evaluate(() => window.opened));
@@ -1297,18 +1296,56 @@ test('home opens the three-way rendering comparison with the current language', 
 
 test('home opens the linked operations dashboards in the selected language', async (t) => {
   const p = await open(t);
-  await painted(p, '管理端对比');
   await p.evaluate(() => {
     window.open = (href) => { window.opened = href; };
   });
   const pos = () => p.evaluate(() => window.labels.get('管理端对比'));
-  const [, y] = await pos();
+  // The card is culled until it reaches the viewport.
   await p.mouse.move(200, 440);
-  await p.mouse.wheel(0, y - 440);
-  await p.waitForFunction(() => window.labels.get('管理端对比')[1] < innerHeight - 10);
+  await p.mouse.wheel(0, await p.evaluate(() => document.documentElement.scrollHeight));
+  await p.waitForFunction(() => window.labels.get('管理端对比')?.[1] < innerHeight - 10);
   await settle(p);
   await click(p, ...await pos());
   const href = new URL(await p.evaluate(() => window.opened));
   assert.ok(href.pathname.endsWith('/react/admin/'));
   assert.equal(href.searchParams.get('lang'), 'zh');
+});
+
+test('Mobile table resamples retained children when only the pixel ratio changes', async (t) => {
+  const viewport = { width: 390, height: 844 };
+  const p = await browser.newPage({
+    viewport, locale: 'zh-CN', deviceScaleFactor: 3, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+  });
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  t.after(async () => { await p.close(); assert.deepEqual(errors, []); });
+  await p.addInitScript(() => {
+    const ctx = CanvasRenderingContext2D.prototype;
+    const image = ctx.drawImage, text = ctx.fillText;
+    window.painted = [];
+    ctx.drawImage = function (src, x, y, ...args) {
+      if (this.canvas.id === 'site' && src.height > 300)
+        window.rows = { x, y, width: src.width, height: src.height };
+      return image.call(this, src, x, y, ...args);
+    };
+    ctx.fillText = function (label, ...args) {
+      window.painted.push(label);
+      return text.call(this, label, ...args);
+    };
+  });
+  await p.goto(url + '?lang=zh#/examples/table');
+  const cdp = await p.context().newCDPSession(p);
+  for (const scale of [3, 2, 2.625, 3]) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, mobile: true, deviceScaleFactor: scale });
+    await p.waitForFunction(dpr => {
+      const canvas = document.querySelector('#site');
+      return canvas.width === Math.round(390 * dpr) && canvas.height === Math.round(844 * dpr) &&
+        canvas.clientWidth === 390 && window.rows?.width === Math.round(350 * dpr);
+    }, scale, { timeout: 3000 });
+  }
+  await p.evaluate(() => scrollTo(0, 400));
+  await settle(p);
+  const y = await p.evaluate(() => window.rows.y / devicePixelRatio);
+  await p.touchscreen.tap(70, y + 20);
+  await painted(p, '商品编号 11 · 机械键盘');
 });

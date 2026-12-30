@@ -1,5 +1,5 @@
 import { ReactPreview } from './react';
-import { drawRuns, layoutText } from 'muser-text';
+import { drawRuns } from 'muser-text';
 import { typography } from './typography';
 import { ParticleField } from './particles';
 import { RemoteLayer } from './remote';
@@ -43,6 +43,10 @@ let mouse = { x: -1, y: -1 },
   focus = -1,
   notice = '',
   timeout = 0;
+let lastScroll = -Infinity;
+function scrolling() {
+  return performance.now() - lastScroll < 120;
+}
 let angle = 0.18,
   form = 0,
   density = 38,
@@ -97,7 +101,13 @@ const request = () => {
   if (!frame)
     frame = requestAnimationFrame(() => {
       frame = 0;
-      site.init({ version: ++version });
+      const width = W(),
+        height = innerHeight,
+        ratio = devicePixelRatio || 1;
+      // resize() synchronously repaints the tree, including inherited layers.
+      if (site.config.width !== width || site.config.height !== height || site.PR !== ratio)
+        site.resize(width, height, ratio);
+      else site.init({ version: ++version });
     });
 };
 const sculptureLayer = new RemoteLayer('sculpture', canvas, request);
@@ -321,98 +331,100 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     ? Math.min(57, w / 7.45)
     : Math.min(76, w / 14.65);
   const ty = mobile ? y + 50 : y + Math.max(70, (h - font * 2.12 - 151) / 2);
-  g.box(x, ty - 14, 145, 28, 14, p.pale);
-  g.circle(x + 15, ty, 3.5, p.accent);
-  g.text('v2.0.0-dev.0', x + 26, ty + 1, 13, p.accent, 550, 'left', mono);
-  g.arrow(x + 129, ty, -Math.PI / 4, p.accent, 5);
-  g.action(x, ty - 14, 145, 28, t('版本说明', 'Release notes'), () => go('docs/changes'));
   const a = ty + font * 0.92 + 14,
     b = a + font * 1.17;
-  g.font(font, 720);
-  g.c.fillStyle = p.ink;
-  g.c.textBaseline = 'middle';
-  const title = drawRuns(
-    g.c,
-    [
-      { text: t('用', 'Build'), gap: font * 0.18 },
-      {
-        text: 'Canvas',
-        font: 'italic ' + Math.round(font * 1.14) + 'px Georgia, "Times New Roman",serif',
-        color: p.accent,
-        dy: font * 0.025,
-        gap: font * 0.17,
-      },
-      { text: t('构建', 'UIs') },
-    ],
-    x,
-    a
-  );
-  if (lab.mode)
-    title.forEach(({ x, y, metrics: m }, i) =>
-      lab.regions.push({
-        x: x - m.actualBoundingBoxLeft,
-        y: y - m.actualBoundingBoxAscent,
-        w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight,
-        h: m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
-        label: i === 1 ? 'Canvas' : 'Text',
-      })
-    );
-  const end = x + g.text(t('交互式界面', 'in TypeScript'), x, b, font, p.ink, 720);
-  g.circle(end + font * 0.2, b + font * 0.33, font * 0.089, p.accent);
   const cy = b + font * 0.58 + 29,
     fs = mobile ? 14 : Math.min(18, w / 62);
-  g.text(
-    t(
-      mobile
-        ? 'Muser 用 TypeScript 构建 Canvas 界面。'
-        : 'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
-      mobile
-        ? 'Muser brings reusable controls to Canvas.'
-        : 'Muser brings components and events to Canvas 2D.'
-    ),
-    x,
-    cy,
-    fs,
-    p.body,
-    400,
-    'left',
-    sans,
-    mobile ? w : w * 0.5
-  );
-  g.text(
-    mobile
-      ? t('用组件搭建表单、表格和可视化应用。', 'Compose forms, tables and live graphics.')
-      : t(
-          '用可复用的组件，搭建表单、数据表格和可视化应用。',
-          'Compose forms, virtual tables and live graphics.'
-        ),
-    x,
-    cy + fs * 1.76,
-    fs,
-    p.body,
-    400,
-    'left',
-    sans,
-    mobile ? w : w * 0.5
-  );
   const btn = cy + fs * 1.76 + 36,
     bw = Math.min(150, (w - 12) / 2);
-  g.button(x, btn, bw, t('互动教程', 'Try tutorial'), () => go('docs/start'));
-  g.button(x + bw + 12, btn, bw, t('浏览组件', 'Components'), () => go('components'), false, 'grid');
-  const hintY = btn + 83;
-  const hint = mobile
-    ? t('轻触，让整页化为粒子', 'Tap to scatter the entire page')
-    : t('按住空格，让整页化为粒子', 'Hold Space to scatter the entire page');
-  const hintHot = g.action(x, hintY - 17, Math.min(w, 285), 34, hint, () => lab.open());
-  const ink = hintHot ? p.accent : p.body;
-  if (mobile) dotMark(g, x + 8, hintY, p.accent);
-  else {
-    g.box(x, hintY - 10, 31, 20, 5, p.surface, hintHot ? p.accent : p.line);
-    g.line(x + 7, hintY, x + 7, hintY + 3, ink, 1.25);
-    g.line(x + 7, hintY + 3, x + 24, hintY + 3, ink, 1.25);
-    g.line(x + 24, hintY + 3, x + 24, hintY, ink, 1.25);
+  if (btn + 110 > 0) {
+    g.box(x, ty - 14, 145, 28, 14, p.pale);
+    g.circle(x + 15, ty, 3.5, p.accent);
+    g.text('v2.0.0-dev.0', x + 26, ty + 1, 13, p.accent, 550, 'left', mono);
+    g.arrow(x + 129, ty, -Math.PI / 4, p.accent, 5);
+    g.action(x, ty - 14, 145, 28, t('版本说明', 'Release notes'), () => go('docs/changes'));
+    g.font(font, 720);
+    g.c.fillStyle = p.ink;
+    g.c.textBaseline = 'middle';
+    const title = drawRuns(
+      g.c,
+      [
+        { text: t('用', 'Build'), gap: font * 0.18 },
+        {
+          text: 'Canvas',
+          font: 'italic ' + Math.round(font * 1.14) + 'px Georgia, "Times New Roman",serif',
+          color: p.accent,
+          dy: font * 0.025,
+          gap: font * 0.17,
+        },
+        { text: t('构建', 'UIs') },
+      ],
+      x,
+      a
+    );
+    if (lab.mode)
+      title.forEach(({ x, y, metrics: m }, i) =>
+        lab.regions.push({
+          x: x - m.actualBoundingBoxLeft,
+          y: y - m.actualBoundingBoxAscent,
+          w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight,
+          h: m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
+          label: i === 1 ? 'Canvas' : 'Text',
+        })
+      );
+    const end = x + g.text(t('交互式界面', 'in TypeScript'), x, b, font, p.ink, 720);
+    g.circle(end + font * 0.2, b + font * 0.33, font * 0.089, p.accent);
+    g.text(
+      t(
+        mobile
+          ? 'Muser 用 TypeScript 构建 Canvas 界面。'
+          : 'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
+        mobile
+          ? 'Muser brings reusable controls to Canvas.'
+          : 'Muser brings components and events to Canvas 2D.'
+      ),
+      x,
+      cy,
+      fs,
+      p.body,
+      400,
+      'left',
+      sans,
+      mobile ? w : w * 0.5
+    );
+    g.text(
+      mobile
+        ? t('用组件搭建表单、表格和可视化应用。', 'Compose forms, tables and live graphics.')
+        : t(
+            '用可复用的组件，搭建表单、数据表格和可视化应用。',
+            'Compose forms, virtual tables and live graphics.'
+          ),
+      x,
+      cy + fs * 1.76,
+      fs,
+      p.body,
+      400,
+      'left',
+      sans,
+      mobile ? w : w * 0.5
+    );
+    g.button(x, btn, bw, t('互动教程', 'Try tutorial'), () => go('docs/start'));
+    g.button(x + bw + 12, btn, bw, t('浏览组件', 'Components'), () => go('components'), false, 'grid');
+    const hintY = btn + 83;
+    const hint = mobile
+      ? t('轻触，让整页化为粒子', 'Tap to scatter the entire page')
+      : t('按住空格，让整页化为粒子', 'Hold Space to scatter the entire page');
+    const hintHot = g.action(x, hintY - 17, Math.min(w, 285), 34, hint, () => lab.open());
+    const ink = hintHot ? p.accent : p.body;
+    if (mobile) dotMark(g, x + 8, hintY, p.accent);
+    else {
+      g.box(x, hintY - 10, 31, 20, 5, p.surface, hintHot ? p.accent : p.line);
+      g.line(x + 7, hintY, x + 7, hintY + 3, ink, 1.25);
+      g.line(x + 7, hintY + 3, x + 24, hintY + 3, ink, 1.25);
+      g.line(x + 24, hintY + 3, x + 24, hintY, ink, 1.25);
+    }
+    g.text(hint, x + (mobile ? 24 : 41), hintY, 13, ink, 480);
   }
-  g.text(hint, x + (mobile ? 24 : 41), hintY, 13, ink, 480);
   if (mobile) {
     scene(g, x, btn + 110, w, h);
     return btn + h + 138;
@@ -505,6 +517,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const next = top + 195 * (mobile ? 6 : 2) + 30;
   const height = mobile ? 190 : 148;
   function preview(top: number, icon: string, title: string, sub: string, label: string, run: () => void) {
+    if (top + height < 0 || top > innerHeight) return;
     g.box(x, top, w, height, 16, p.soft);
     g.icon(icon, x + 36, top + 40, p.accent, 24);
     g.text(title, x + 60, top + 40, mobile ? 17 : 21, p.ink, 630, 'left', sans, w - (mobile ? 78 : 260));
@@ -515,7 +528,10 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     next,
     'store',
     t('同一个管理端，两种渲染', 'One store, two renderers'),
-    t('同步处理订单，对照 React DOM 和纯 Muser 的首屏与交互耗时。', 'Compare React DOM and pure Muser on the same store.'),
+    t(
+      '同步处理订单，对照 React DOM 和纯 Muser 的首屏与交互耗时。',
+      'Compare React DOM and pure Muser on the same store.'
+    ),
     t('管理端对比', 'Compare apps'),
     compareAdmin
   );
@@ -612,23 +628,24 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   );
   const sy = mobile ? yy - 18 : y + 48,
     sw = mobile ? w : 260;
-  draw(
-    UI.Input,
-    'search',
-    {
-      value: query,
-      placeholder: t('搜索组件名称…', 'Find a component…'),
-      onChange: (v) => {
-        query = v;
-        request();
+  if (sy + 43 > 0)
+    draw(
+      UI.Input,
+      'search',
+      {
+        value: query,
+        placeholder: t('搜索组件名称…', 'Find a component…'),
+        onChange: (v) => {
+          query = v;
+          request();
+        },
+        theme: tokens(p),
       },
-      theme: tokens(p),
-    },
-    x + w - sw,
-    sy,
-    sw,
-    43
-  );
+      x + w - sw,
+      sy,
+      sw,
+      43
+    );
   const start = chips(g, x, mobile ? sy + 60 : yy - 10, w, categories, group, (i) => {
     if (i === 6) return go('components/canvas');
     if (detail === 'canvas') {
@@ -672,12 +689,7 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
 }
 function code(g: Pen, x: number, y: number, w: number, source: string, language = 'TypeScript') {
   const size = w < 580 ? 12 : 14;
-  const block = layoutText(source, {
-    measure: (s) => g.width(s, size, 420, mono),
-    width: w - 42,
-    lineHeight: 23,
-    wrap: 'code',
-  });
+  const block = g.layout(source, w - 42, 23, size, 420, true);
   const h = block.height + 85;
   g.box(x, y, w, h, 14, '#212220');
   g.text(language, x + 22, y + 26, 13, '#c5c7bf', 450, 'left', mono);
@@ -933,11 +945,7 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     end = cy + 12;
   } else {
     g.heading(section[2], x, top + 8, w, mobile ? 28 : 36);
-    const subtitle = layoutText(section[3], {
-      width: w,
-      lineHeight: 23,
-      measure: (s) => g.width(s, 16, 450),
-    });
+    const subtitle = g.layout(section[3], w, 23, 16, 450);
     for (const line of subtitle.lines) g.text(line.text.trim(), x, top + 60 + line.y, 16, p.body, 450);
     end = guideText(g, section[4], x, top + 86 + subtitle.height, w);
     if (section[1] === 'worker') {
@@ -1268,6 +1276,15 @@ let sample = 0,
 let sort: Sort = { key: '', direction: 0 };
 let source: Row[] = [];
 let data: readonly Row[] = [];
+let tableStyle:
+  | {
+      width: number;
+      mobile: boolean;
+      palette: Pen['p'];
+      cols: Columns;
+      colors: { background: string; line: string; text: string; accent: string };
+    }
+  | undefined;
 function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
   const top =
@@ -1395,19 +1412,29 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       }));
       data = source;
     }
-    const cols: Columns = mobile
-      ? {
-          id: { label: t('序号', 'ID'), width: 90, sortable: true },
-          name: { label: t('名称', 'Item'), width: w - 170 },
-          stock: { label: t('库存', 'Stock'), width: 80, sortable: true },
-        }
-      : {
-          id: { label: t('序号', 'ID'), width: 130, sortable: true },
-          name: { label: t('商品', 'Product'), width: w - 586 },
-          store: { label: t('仓库', 'Warehouse'), width: 156 },
-          stock: { label: t('库存', 'Stock'), width: 150, sortable: true },
-          price: { label: t('单价', 'Unit price'), width: 150, sortable: true },
-        };
+    if (!tableStyle || tableStyle.width !== w || tableStyle.mobile !== mobile || tableStyle.palette !== p) {
+      const cols: Columns = mobile
+        ? {
+            id: { label: t('序号', 'ID'), width: 90, sortable: true },
+            name: { label: t('名称', 'Item'), width: w - 170 },
+            stock: { label: t('库存', 'Stock'), width: 80, sortable: true },
+          }
+        : {
+            id: { label: t('序号', 'ID'), width: 130, sortable: true },
+            name: { label: t('商品', 'Product'), width: w - 586 },
+            store: { label: t('仓库', 'Warehouse'), width: 156 },
+            stock: { label: t('库存', 'Stock'), width: 150, sortable: true },
+            price: { label: t('单价', 'Unit price'), width: 150, sortable: true },
+          };
+      tableStyle = {
+        width: w,
+        mobile,
+        palette: p,
+        cols,
+        colors: { background: p.soft, line: p.line, text: p.body, accent: p.accent },
+      };
+    }
+    const { cols, colors: headerColors } = tableStyle;
     // The document is the scroll surface. Only the header, controls and viewport occupy canvas memory.
     const rowHeight = 40;
     const compact = w < 720;
@@ -1439,7 +1466,7 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         config: cols,
         sort,
         onSort: order,
-        colors: { background: p.soft, line: p.line, text: p.body, accent: p.accent },
+        colors: headerColors,
       },
       x,
       headY,
@@ -1490,6 +1517,7 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       UI.Slider,
       'table-position',
       {
+        motion: false,
         min: 0,
         max: data.length - 1,
         step: 1,
@@ -1579,12 +1607,13 @@ function choiceList() {
     t('其他', 'Other'),
   ];
 }
+let pageBackground = '';
 class Website extends Node<{ version: number }> {
   render() {
     return ({ ctx: c }: Brush) => {
       void this.props.version;
-      const w = W(),
-        h = innerHeight,
+      const w = this.config.width,
+        h = this.config.height,
         mobile = w < (en ? 1030 : 920);
       const tw = Math.min(1180, Math.floor(w - (mobile ? 40 : Math.max(92, w * 0.13)))),
         x = Math.round((w - tw) / 2),
@@ -1609,8 +1638,8 @@ class Website extends Node<{ version: number }> {
       const footer = route === 'examples' && sample === 1 ? 0 : 85;
       const end = Math.max(h - footer - scrollY, pageFn(g, x, y, tw, mobile)),
         len = Math.ceil(end + scrollY + footer);
-      document.body.style.height = len + 'px';
-      document.body.style.background = p.bg;
+      if (document.body.style.height !== len + 'px') document.body.style.height = len + 'px';
+      if (pageBackground !== p.bg) document.body.style.background = pageBackground = p.bg;
       if (footer) {
         g.line(x, end, x + tw, end);
         g.text('Muser  /  Canvas 2D', x, end + 40, 12, p.muted, 480, 'left', mono);
@@ -1703,7 +1732,8 @@ const site = new Website({
   canvas,
   width: W(),
   height: innerHeight,
-  pixelRatio: Math.min(2, devicePixelRatio || 1),
+  pixelRatio: devicePixelRatio || 1,
+  passiveWheel: true,
 });
 const app = new Muser([site]);
 function hit(x: number, y: number) {
@@ -1810,15 +1840,25 @@ window.addEventListener('hashchange', readRoute);
 window.addEventListener(
   'scroll',
   () => {
+    lastScroll = performance.now();
     focus = -1;
     request();
   },
   { passive: true }
 );
-window.addEventListener('resize', () => {
-  site.resize(W(), innerHeight);
-  request();
-});
+window.addEventListener('resize', request);
+// A monitor change or browser zoom can change DPR without changing CSS size.
+function watchResolution() {
+  matchMedia('(resolution: ' + (devicePixelRatio || 1) + 'dppx)').addEventListener(
+    'change',
+    () => {
+      watchResolution();
+      request();
+    },
+    { once: true }
+  );
+}
+watchResolution();
 try {
   const profile = JSON.parse(localStorage.getItem('muser-profile') ?? 'null');
   if (profile) {
@@ -1853,7 +1893,7 @@ app.render({ version: 0 });
 lab.fromURL();
 let last = 0;
 function loop(now: number) {
-  if (now - last >= 40) {
+  if (now - last >= 40 && !scrolling()) {
     if (fan !== fanTarget) {
       fan += 0.21 * (fanTarget - fan);
       if (Math.abs(fan - fanTarget) < 0.002) fan = fanTarget;
