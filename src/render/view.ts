@@ -1634,7 +1634,6 @@ export class View {
       placement.child.view.sprite &&
       this.parent &&
       this.owned &&
-      !this.fresh &&
       !this.active &&
       !this.escaped &&
       !this.rawOutsidePainter &&
@@ -1642,8 +1641,7 @@ export class View {
       this.layers.length === 1 &&
       this.host.config.cache &&
       this.host.config.direct &&
-      this.mountedContext &&
-      this.plainSurface(this.mountedContext)
+      (this.fresh || (this.mountedContext && this.plainSurface(this.mountedContext)))
     )
       this.deferredReset = true;
     if (this.deferredReset) {
@@ -1898,6 +1896,9 @@ export class View {
     this.fresh = true;
     try {
       layer.draw(this.host.brush);
+      // A small leaf can turn out to be a container. Finish its pending
+      // copies while context acquisition still saves the fresh state.
+      if (this.deferredReset) this.release();
       if (this.fill && !this.sprite && !this.picture && this.batch) {
         this.picture = this.commands?.get(this.fill, emptyLabel, !cfg.alpha);
         if (!this.picture) this.sprite = this.batch.get(this.fill, emptyLabel, !this.mounted, !cfg.alpha);

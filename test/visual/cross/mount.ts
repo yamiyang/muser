@@ -4,7 +4,13 @@ import { Element, Muser, useElement, type Brush } from '../../../src';
 // tiles and put some ink well outside its bounds. Compare every byte to
 // independent local canvases, including intermediate reads during mount.
 export async function mount() {
-  for (const ratio of [1, 2]) {
+  // Exercise both lazy small containers and preallocated intermediates.
+  for (const [columns, ratio] of [
+    [24, 1],
+    [32, 1],
+    [32, 2],
+  ]) {
+    const width = columns * 28;
     const runs: { pixels: Uint8ClampedArray[]; events: string[] }[] = [];
     for (const direct of [false, true]) {
       const canvas = document.createElement('canvas');
@@ -45,8 +51,8 @@ export async function mount() {
       class Strip extends Element<{ row: number }> {
         render() {
           return (b: Brush) => {
-            for (let i = 0; i < 32; i++) {
-              const index = this.props.row * 32 + i;
+            for (let i = 0; i < columns; i++) {
+              const index = this.props.row * columns + i;
               useElement(Label, { key: String(i), width: 26, height: 22, alpha: index % 2 === 0 })({
                 index,
               }).paste({ x: i * 28 });
@@ -59,13 +65,13 @@ export async function mount() {
         render() {
           return () => {
             for (let row = 0; row < 10; row++)
-              useElement(Strip, { key: String(row), width: 896, height: 24, alpha: true })({ row }).paste({
+              useElement(Strip, { key: String(row), width, height: 24, alpha: true })({ row }).paste({
                 y: row * 24,
               });
           };
         }
       }
-      const root = new Board({ canvas, direct, pixelRatio: ratio, width: 896, height: 240, alpha: true });
+      const root = new Board({ canvas, direct, pixelRatio: ratio, width, height: 240, alpha: true });
       const app = new Muser([root]);
       try {
         app.render();
@@ -88,16 +94,7 @@ export async function mount() {
       const byte = frame.findIndex((x, j) => expected[j] !== x);
       if (frame.length !== expected.length || byte !== -1)
         throw Error(
-          'Mount DPR ' +
-            ratio +
-            ' frame ' +
-            i +
-            ' byte ' +
-            byte +
-            ': ' +
-            frame[byte] +
-            ' vs ' +
-            expected[byte]
+          `Mount ${columns} columns at DPR ${ratio}, frame ${i} byte ${byte} got ${frame[byte]} vs ${expected[byte]}`
         );
     });
   }
