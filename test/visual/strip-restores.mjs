@@ -127,3 +127,35 @@ test('mount paints clipped runs onto shared pages and restores them from local p
   assert.equal(result.diff, -1);
   assert.equal(result.fresh, true);
 });
+
+test('mount shares exact local runs when the context cannot report a lost page', async (t) => {
+  const page = await setup(t);
+  const result = await page.evaluate(() => {
+    const { Sprites } = window.images;
+    const api = OffscreenCanvasRenderingContext2D.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(api, 'isContextLost');
+    try {
+      delete api.isContextLost;
+      const pool = Sprites.mount();
+      const box = { width: 26, height: 22, radius: 1.5, color: '#fb6342' };
+      const label = {
+        value: 'overhang48',
+        font: 'italic 13px monospace',
+        color: '#ffffff',
+        align: 'center',
+        baseline: 'middle',
+        x: 13,
+        y: 11,
+      };
+      for (let i = 0; i < 48; i++) pool.get(box, { ...label, value: String(i) }, true);
+      const image = pool.get(box, label, true);
+      return {
+        local: !image.region && image.canvas.width === 26 && image.canvas.height === 22,
+        shared: pool.get(box, label, true) === image,
+      };
+    } finally {
+      if (descriptor) Object.defineProperty(api, 'isContextLost', descriptor);
+    }
+  });
+  assert.deepEqual(result, { local: true, shared: true });
+});

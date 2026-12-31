@@ -300,6 +300,15 @@ export class Sprites extends Pictures<Sprite> {
   private declare backgrounds?: Map<string, Sprite['context']>;
   static mount() {
     const pool = new Sprites();
+    // Multiple layers depend on every shared page. Only enable this path
+    // on contexts that can report loss. In particular WebKitGTK can round
+    // clipped text differently in a translated atlas. Keep exact, local
+    // bitmaps there and still share identical complete runs.
+    if (
+      typeof OffscreenCanvasRenderingContext2D === 'undefined' ||
+      typeof (OffscreenCanvasRenderingContext2D.prototype as Sprite['context']).isContextLost !== 'function'
+    )
+      return pool.beginBatch();
     pool.backgrounds = new Map();
     return pool.beginBatch(true);
   }

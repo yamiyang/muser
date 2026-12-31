@@ -655,7 +655,7 @@ footer strong{color:var(--ink);display:block;margin-bottom:6px}
 #navigation{display:flex;gap:6px}
 @media(max-width:610px){#chart-tools{width:100%;justify-content:space-between;flex-direction:row-reverse}#period{margin-left:auto}}
 .plot-area{position:relative}
-#scale{position:absolute;inset:0 auto 0 0;width:39px;background:white;pointer-events:none}
+#scale{position:absolute;inset:0 auto 28px 0;width:39px;background:white;pointer-events:none}
 #scale span{position:absolute;right:6px;transform:translateY(-50%);color:var(--muted);font:12px ui-monospace,monospace}
 #history-note{font-size:13px;color:var(--muted);margin:-3px 0 15px}
 #navigation button{padding:1px 8px;border:1px solid var(--rule);border-radius:5px;line-height:21px;color:var(--blue)}
