@@ -4317,6 +4317,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "a89f5b118dd127c0fafb15ddcffbdd0b939c46d2",
+      "date": "2026-12-31",
+      "subject": "Verify text selection against the mot(setup) tutorial"
+    },
+    {
+      "id": "f701b2095a",
+      "tree": "f701b2095a499a06a27651e0aade3fb91e9f49f1",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T08:32:24.695Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 28.0633,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b64fa02a3c20702a792ec94c111f6a502bcf2c1a131b032addfe772c8705258e",
+          "gzipBytes": 35919
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 17.6475,
+            "fcpMs": 85.195,
+            "fcpP95Ms": 93.285
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 20.255,
+            "fcpMs": 67.215,
+            "fcpP95Ms": 72.21,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.8975,
+            "p95Ms": 10.4525,
+            "cpuMs": 8.5097,
+            "frameMs": 6.9462,
+            "frameP95Ms": 13.8925,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.2163,
+            "p95Ms": 2.625,
+            "cpuMs": 2.5166,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.14,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]
