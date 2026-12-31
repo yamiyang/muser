@@ -8,6 +8,47 @@ function surface() {
   return { canvas, width: 100, height: 40 };
 }
 
+test('manual sizing still controls CSS and resolution by default', () => {
+  class Panel extends Element {
+    render() {
+      return () => {};
+    }
+  }
+  const config = surface();
+  const root = new Panel(config);
+  root.resize(80, 45, 2);
+  window.dispatchEvent(new Event('resize'));
+  expect([config.canvas.style.width, config.canvas.style.height]).toEqual(['80px', '45px']);
+  expect([config.canvas.width, config.canvas.height]).toEqual([160, 90]);
+  root.destroy();
+});
+
+test('CSS-sized roots follow layout without pinning inline dimensions and stop on destroy', () => {
+  const { canvas } = surface();
+  canvas.style.width = '100%';
+  let width = 240;
+  Object.defineProperty(canvas, 'getBoundingClientRect', { value: () => ({ width, height: 120 }) });
+  const paints: number[] = [];
+  class Panel extends Element {
+    render() {
+      return () => paints.push(this.config.width);
+    }
+  }
+  const root = new Panel({ canvas, autoResize: true });
+  root.init({});
+  width = 320;
+  window.dispatchEvent(new Event('resize'));
+  expect(paints).toEqual([240, 320]);
+  expect(canvas.style.width).toBe('100%');
+  expect(canvas.style.height).toBe('');
+  expect(canvas.width).toBe(Math.round(320 * window.devicePixelRatio));
+  expect(canvas.height).toBe(Math.round(120 * window.devicePixelRatio));
+  root.destroy();
+  width = 460;
+  window.dispatchEvent(new Event('resize'));
+  expect(root.config.width).toBe(320);
+});
+
 test('a one-key prop getter can mount the root before the outer merge finishes', () => {
   const log: string[] = [];
   class Label extends Element<{ name?: string; extra?: number }> {

@@ -5194,6 +5194,110 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "cc1bec042f3860e57a4d16551829ee99e126af0a",
+      "date": "2026-12-31",
+      "subject": "Use the shared Motmot UI typography exports and document standalone access"
+    },
+    {
+      "id": "39b52cb3fd",
+      "tree": "39b52cb3fdd02bbd8274e2424c841ff58c24dcf8",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T18:18:12.168Z",
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13400",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [],
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "canvas": "unavailable_software",
+        "compositing": "disabled_software",
+        "webgl": "unavailable_software"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 37.7546,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "ebb1f1276a39e130c607ea4d6333dd78f3e3f8026a40e8d65141d57e7ffd02d4",
+          "gzipBytes": 36431
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 42.0525,
+            "fcpMs": 144.58,
+            "fcpP95Ms": 182.52
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 62.925,
+            "fcpMs": 133.4725,
+            "fcpP95Ms": 159.845,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 16.0113,
+            "p95Ms": 23.16,
+            "cpuMs": 19.995,
+            "frameMs": 16.666,
+            "frameP95Ms": 33.332,
+            "over25": 19.375
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 6.045,
+            "p95Ms": 9.19,
+            "cpuMs": 15.694,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.67,
+            "over25": 1.875,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ]
       }
     }
   ]

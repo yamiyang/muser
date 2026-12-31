@@ -25,11 +25,11 @@ export function createSurface(width: number, height: number, scale: number) {
   resize(canvas, width, height, scale);
   return canvas;
 }
-export function resize(canvas: Canvas, width: number, height: number, scale: number) {
+export function resize(canvas: Canvas, width: number, height: number, scale: number, setStyle = true) {
   checkSize(width, height, scale);
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  if (isDOM(canvas)) {
+  if (setStyle && isDOM(canvas)) {
     canvas.style.width = width + 'px';
     canvas.style.height = height + 'px';
   }

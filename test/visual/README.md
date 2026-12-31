@@ -8,7 +8,10 @@ The test harness bundles each scene from source, launches a separate Chromium pa
 npm run test:visual:setup
 npm run test:visual
 npm run test:visual -- moved-child
+node --test test/visual/pixel-grid.mjs
 ```
+
+`pixel-grid.mjs` launches Chromium at native fractional display scales. It compares the child bitmap, the CSS-sized root and the final browser surface, including text and single-pixel lines. Set `CHROMIUM` to use a local executable.
 
 ## Read the result
 

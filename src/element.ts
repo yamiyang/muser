@@ -6,7 +6,7 @@ import { connect, Events, Listener } from './events';
 import { checkSize } from './surface';
 import { View } from './render/view';
 import { Motion } from './render/frames';
-import { Canvas, Dispose, ElementConfig, isDOM, Painter, Values } from './types';
+import { Canvas, Dispose, ElementConfig, Painter, Values } from './types';
 
 // Cleanup hooks may throw any value. Finish releasing resources before
 // reporting the first failure to the caller of destroy().
@@ -150,7 +150,8 @@ export abstract class Element<P extends object = object> {
   changeCursor(cursor: string) {
     let root: Element = this;
     while (root.view.parent) root = root.view.parent;
-    if (isDOM(root.canvas)) root.canvas.style.cursor = cursor;
+    const canvas = root.view.domCanvas;
+    if (canvas) canvas.style.cursor = cursor;
   }
   /** Logical size and optional backing resolution. Resize all inherited
    * surfaces before repainting so a frame cannot mix old and new scales. */

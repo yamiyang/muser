@@ -21,7 +21,7 @@ import { RegionPainter, type RegionFrame } from './regions';
 import type { Element } from '../element';
 import { checkSize, createSurface, context, resize, saved } from '../surface';
 import { getCurrentRenderElement, withOwner } from '../store/global';
-import { Canvas, Painter, Values } from '../types';
+import { Canvas, isDOM, Painter, Values } from '../types';
 import { type Changes, Inputs, Reads } from './inputs';
 import { Frames, reportFailure } from './frames';
 import { haveOverlay, orderedDisjoint, type Placement } from './renderTree';
@@ -612,6 +612,11 @@ export class View {
     else ctx.drawImage(source, x, y, w, h);
   }
 
+  /** DOM host for input and layout, even while painting an offscreen layer.
+   * Pixel readers must use Element.canvas to register their dependency. */
+  get domCanvas() {
+    return this.mounted && isDOM(this.mounted) ? this.mounted : undefined;
+  }
   get canvas() {
     this.realize();
     return this.surface();
@@ -720,7 +725,7 @@ export class View {
     this.revision++;
     const { width, height } = this.host.config;
     if (!this.mounted && this.owned) checkSize(width, height, this.host.PR);
-    else resize(this.surface(), width, height, this.host.PR);
+    else resize(this.surface(), width, height, this.host.PR, this.owned || !this.host.config.autoResize);
     if (this.gpu) {
       this.complete = this.journal = undefined;
       resize(this.gpu.ctx.canvas, width, height, this.host.PR);

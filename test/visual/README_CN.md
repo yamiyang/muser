@@ -8,7 +8,10 @@
 npm run test:visual:setup
 npm run test:visual
 npm run test:visual -- moved-child
+node --test test/visual/pixel-grid.mjs
 ```
+
+`pixel-grid.mjs` 在多档原生显示缩放下启动 Chromium，逐像素比对子控件位图、CSS 控制尺寸的根画布和浏览器合成截图，覆盖文字与单像素细线。可用 `CHROMIUM` 指定本机浏览器路径。
 
 每个场景单独打开一个 Chromium 页面。浏览器默认 DPR 为 1，场景可单独指定像素比，使用 sRGB，读取 Canvas 原始 PNG。先检查宽高，再逐像素比较解码后的 RGBA，任何一个通道不同都会失败。测试不会比较页面边距，也不会因为 PNG 压缩方式改变而失败。
 
