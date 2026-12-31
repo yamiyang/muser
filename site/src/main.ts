@@ -1,3 +1,4 @@
+import { gridComparison } from './comparison';
 import { canvasIntro } from './canvas-intro';
 import { poster } from './gallery';
 import { Panorama, StudioFloor } from './panorama';
@@ -487,7 +488,7 @@ const studio = new Studio(
   canvas, request, (y) => strip.localY(y),
   (y) => route !== '3d' || !!lab.mode || header(y)
 );
-function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
+function intro(g: Pen, x: number, y: number, w: number, mobile: boolean, compare: () => void) {
   const { p, c } = g;
   const narrow = w < 690;
   const gap = narrow ? 14 : 24;
@@ -571,7 +572,13 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       g.line(x + 6, footer + 3, x + 23, footer + 3, shade);
       g.line(x + 23, footer + 3, x + 23, footer, shade);
       g.text(label, x + 39, footer, 13, shade, 450);
-      if (span > 380) g.text('Canvas 2D  +  WebGL', x + span, footer, 13, p.body, 500, 'right', mono);
+      if (span > 380) {
+        const link = t('性能对比', 'Benchmarks');
+        const hover = g.action(x + span - 128, footer - 21, 128, 42, link, compare);
+        const color = hover ? p.accent : p.body;
+        g.text(link, x + span - 24, footer, 14, color, 560, 'right');
+        g.arrow(x + span - 8, footer, Math.PI / 2, color, 6);
+      }
     }
   }
   if (weather) draw(Panorama, 'panorama', weather, right, posterTop, artW, area);
@@ -798,7 +805,8 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   if (canvasOnly) {
     y = canvasIntro(g, x, y, w, mobile, go, () => lab.open(), scene);
     g.line(x, y, x + w, y);
-  } else y = intro(g, x, y, w, mobile);
+  } else y = intro(g, x, y, w, mobile, () => scrollTo(0, tableTop));
+
   const { p } = g;
   const ty = y + (mobile ? 46 : 56);
   const motionLabel = t('组件交互', mobile && w < 305 ? 'Controls' : 'Try the controls');
@@ -828,7 +836,9 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     item(g, d, x + (i % cols) * (width + gap), top + Math.floor(i / cols) * 195, width)
   );
   const afterControls = top + 195 * Math.ceil(homeDemos.length / cols) + 30;
-  const start = canvasOnly ? afterControls : nativeGuide.home(g, x, studioFeature(g, x, afterControls, w, mobile), w);
+  const tableTop = afterControls + strip.top - (mobile ? 65 : 78);
+  const afterTable = gridComparison(g, x, afterControls, w, () => stageLink('react/trends/'));
+  const start = canvasOnly ? afterTable : nativeGuide.home(g, x, studioFeature(g, x, afterTable, w, mobile), w);
   g.line(x, start, x + w, start);
   g.heading(t('真实场景', 'In practice'), x, start + 53, w, mobile ? 23 : 30);
   const examples = [

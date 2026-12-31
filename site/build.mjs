@@ -1,4 +1,15 @@
 import '../examples/blocks/build.mjs';
+import { readHistory } from '../examples/react/bench/history.mjs';
+import { compareGrid } from '../examples/react/bench/comparison.mjs';
+
+// Only ship the default comparison. The full ledger lives in the trends report.
+const latest = readHistory().records.at(-1);
+const benchmark = {
+  rows: compareGrid(latest, 2400, 2400),
+  revision: (latest.commit || latest.id).slice(0, 7),
+  cpu: latest.cpu, browser: latest.browser.split('.')[0], react: latest.react,
+  firstRounds: latest.firstRounds, rounds: latest.rounds, steps: latest.steps,
+};
 import { execFileSync } from 'node:child_process';
 import { buildStarter } from './starter.mjs';
 import { fileURLToPath } from 'node:url';
@@ -75,6 +86,7 @@ const app = await build({
   jsx: 'automatic',
   jsxImportSource: 'motmot',
   define: {
+    GRID_COMPARISON: JSON.stringify(benchmark),
     MOTMOT_VERSION: JSON.stringify(JSON.parse(await readFile('../package.json', 'utf8')).version),
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
     LESSON_SOURCE: JSON.stringify(lesson),

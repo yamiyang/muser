@@ -213,3 +213,12 @@ test('Moving Canvas artwork produces zero semantic DOM mutations and Canvas Lab 
   await button(page, '关闭实验室').click();
   await button(page, '互动教程').waitFor();
 });
+
+test('the homepage shortcut reaches the paired grid metrics and names both renderers', async (t) => {
+  const page = await open(t);
+  await button(page, '性能对比').click();
+  await page.getByRole('heading', { name: 'Motmot vs React DOM' }).waitFor();
+  await page.getByRole('listitem', { name: /更新提交中位数 · React DOM .* ms · Motmot .* ms · 变化/ }).waitFor();
+  await button(page, '查看性能趋势').waitFor();
+  assert.equal(await page.getByRole('listitem', { name: /React DOM .* · Motmot/ }).count(), 10);
+});

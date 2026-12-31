@@ -1,5 +1,6 @@
 // Convert a trends.mjs run or a commit history into a standalone offline report.
 import assert from 'node:assert/strict';
+import { compareGrid } from './comparison.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
@@ -70,7 +71,7 @@ if (history)
     'Motmot 提交中位数 ÷ 同次 React DOM 提交中位数 × 100%。低于 100% 表示 Motmot 耗时更短。',
   ]);
 
-function report(data, metrics) {
+function report(data, metrics, compareGrid) {
   const $ = (id) => document.getElementById(id);
   const count = (n) => n.toLocaleString('zh-CN');
   const time = (v, digits = v < 1 ? 3 : 2) =>
@@ -402,6 +403,56 @@ function report(data, metrics) {
       }
     }
   }
+  function overview() {
+    const el = $('comparison');
+    const english = new URLSearchParams(location.search).get('lang') === 'en';
+    const t = (zh, en) => english ? en : zh;
+    const label = selected === 'direct' ? 'Motmot Direct' : 'Motmot';
+    $('pair-title').textContent = 'Motmot vs React DOM';
+    $('pair').lang = english ? 'en' : 'zh-CN';
+    $('pair-context').textContent = [
+      history ? revisionCode(latest) : version(latest),
+      latest.cpu, 'Chromium ' + latest.browser.split('.')[0], 'React ' + latest.react,
+      count(size) + t(' 格', ' cells'),
+      t('每次更新 ', 'Updating ') + count(tiles) + t(' 格', ' cells'),
+    ].join(' · ');
+    $('pair-info').textContent = t(
+      '变化以 React DOM 为基准。负值表示 Motmot 更低，正值表示更高。pp 表示百分点。缺测或基准为零时不计算百分比。',
+      'Change vs React DOM. Negative means lower for Motmot. pp means percentage points. No percentage is shown for missing data or a zero baseline.'
+    );
+    $('pair-method').textContent = t(
+      '两端均已优化。React DOM 使用生产构建和 React.memo，Motmot 复用缓存图层。首屏独立加载 ' + latest.firstRounds + ' 轮，更新测试 ' + latest.rounds + ' 轮 × ' + latest.steps + ' 次。',
+      'Production React DOM uses React.memo. Motmot reuses cached layers. ' + latest.firstRounds + ' independent loads and ' + latest.rounds + ' rounds of ' + latest.steps + ' updates.'
+    );
+    el.replaceChildren();
+    const head = node(node(el, 'thead'), 'tr');
+    for (const title of [t('指标', 'Metric') + ' · ms', 'React DOM', label, t('差值', 'Difference'), t('变化', 'Change')])
+      node(head, 'th', title).scope = 'col';
+    const body = node(el, 'tbody');
+    for (const item of compareGrid(latest, size, tiles, selected)) {
+      const active = item.key === (key === 'ratio' ? 'medianMs' : key);
+      const row = node(body, 'tr', undefined, active ? 'focus-row' : '');
+      row.dataset.metric = item.key;
+      const heading = node(row, 'th');
+      heading.scope = 'row';
+      const suffix = item.unit === 'KiB' ? ' KiB' : '';
+      node(heading, 'span', t(item.zh, item.en) + suffix, 'full');
+      node(heading, 'span', t(item.shortZh, item.shortEn) + suffix, 'short');
+      const max = Math.max(item.dom ?? 0, item.mot ?? 0);
+      for (const [v, text] of [[item.dom, item.baseline], [item.mot, item.measured]]) {
+        const cell = node(row, 'td');
+        if (v && max) node(cell, 'i').style.width = 'calc((100% - 104px) * ' + v / max + ')';
+        node(cell, 'span', text);
+      }
+      const rate = item.unit === '%' && item.difference !== '—';
+      node(row, 'td', item.difference + (rate ? ' pp' : ''));
+      const change = node(row, 'td', undefined, item.direction < 0 ? 'less' : item.direction > 0 ? 'more' : '');
+      if (rate) {
+        node(change, 'span', item.relative, 'full');
+        node(change, 'span', item.difference + ' pp', 'short');
+      } else node(change, 'span', item.relative);
+    }
+  }
   function render() {
     const options = initial() ? mountSizes : sizes;
     if (!options.includes(size)) changeSize(options.at(-1));
@@ -474,6 +525,7 @@ function report(data, metrics) {
     if (history) changes(title);
     environment();
     comparisons();
+    overview();
     draw();
     table('measurements', metrics, (m, mount) => (mount ? first(m) : update(m)), key);
     $('gpu-count').textContent = initial() ? '首次挂载' : '每次更新';
@@ -670,6 +722,35 @@ footer strong{color:var(--ink);display:block;margin-bottom:6px}
 #changes a:hover{text-decoration:underline}
 @media(max-width:940px){.tabs{gap:10px}.tabs button{font-size:13px}}
 @media(max-width:560px){#changes td:nth-child(2){min-width:135px}#changes th:first-child{padding-left:4px}#navigation{gap:4px}#navigation button{padding:0 5px}}
+#pair{margin:0 0 38px}
+#pair .heading{margin:0 0 12px;flex-wrap:wrap;gap:5px 16px}
+#pair p{color:var(--muted);font-size:13px;line-height:1.6}
+#pair-info{margin-top:12px}
+#comparison{table-layout:fixed}
+#comparison .short,#comparison td .short{display:none}
+#comparison th,#comparison td{padding:10px 14px;position:relative}
+#comparison th:first-child{width:30%;text-align:left}
+#comparison :is(th,td):nth-child(2),#comparison :is(th,td):nth-child(3){width:21%}
+#comparison :is(th,td):nth-child(3){color:var(--blue);font-weight:650}
+#comparison tr.focus-row>*{background:var(--pale);font-weight:650}
+#comparison tbody tr:hover>*{background:#f3f6fd}
+#comparison td i{display:block;position:absolute;top:50%;transform:translateY(-50%);height:6px;background:#b0b8c6;border-radius:4px;left:14px;}
+#comparison td:nth-child(3) i{background:var(--blue)}
+#comparison .less span,#comparison .more span{font-weight:650;display:inline-block;border-radius:6px;padding:2px 8px;margin:-2px -8px}
+#comparison .less span{color:#103ac7;background:#e2ebff}
+#comparison .more span{color:#923808;background:#ffebd9}
+@media(max-width:920px){#comparison td i{display:none}#comparison td,#comparison th{font-size:14px;padding:10px 7px}}
+@media(max-width:740px){
+ #comparison :is(th,td):nth-child(4),#comparison .full{display:none}
+ #comparison .short,#comparison td .short{display:inline}
+ #comparison td .full{display:none}
+ #comparison th:first-child{width:32%}
+ #comparison :is(th,td):nth-child(2){width:25%}
+ #comparison :is(th,td):nth-child(3){width:21%}
+ #comparison td,#comparison th{font-size:clamp(11px,3.2vw,14px);padding:10px 4px;white-space:normal;overflow-wrap:anywhere}
+ #comparison .less span,#comparison .more span{padding:2px 4px;margin:-2px -2px}
+ #pair p{font-size:12px}#pair{margin-bottom:25px}
+}
 </style>
 <header>
 <div class="brand"><svg aria-hidden="true" viewBox="0 0 41 26"><path d="M8 0h9L9 26H0zM20 0h9l-8 26h-9zM32 0h9l-8 26h-9z"/></svg>Motmot</div>
@@ -677,12 +758,18 @@ footer strong{color:var(--ink);display:block;margin-bottom:6px}
 </header>
 <main>
 <div class="lead">
-<h1>渲染性能趋势</h1>
+<h1>渲染性能对比</h1>
 <div class="switches">
 <div class="range"><span>网格规模</span><div class="group" id="sizes" role="group" aria-label="网格规模"></div></div>
 <div class="range"><span id="load-label">每步更新</span><div class="group" id="loads" role="group" aria-label="每步更新"></div></div>
 </div>
 </div>
+<section id="pair" aria-labelledby="pair-title">
+<div class="heading"><h2 id="pair-title"></h2><p id="pair-context"></p></div>
+<table id="comparison" aria-labelledby="pair-title" aria-describedby="pair-info pair-method"></table>
+<p id="pair-info"></p><p id="pair-method"></p>
+</section>
+<h2>版本趋势</h2>
 <div class="bar">
 <div class="tabs" id="metrics" role="group" aria-label="指标"></div>
 <select id="metric" aria-label="指标"></select>
@@ -716,8 +803,8 @@ footer strong{color:var(--ink);display:block;margin-bottom:6px}
 <div class="scroll"><table id="changes" aria-label="历史版本与测量记录"></table></div>
 </section>
 <section>
-<div class="heading"><h2><span id="table-title">各版本耗时</span> <small>· ms</small></h2><p id="scope"></p></div>
-<div class="scroll"><table id="measurements" aria-label="各版本耗时（毫秒）"></table></div>
+<details ${history ? '' : 'open'}><summary><span id="table-title">各版本耗时</span> · ms</summary><p id="scope"></p>
+<div class="scroll"><table id="measurements" aria-label="各版本耗时（毫秒）"></table></div></details>
 <details><summary>GPU 绘制计数</summary>
 <p><span id="gpu-count"></span>的平均次数。GL 调用仅统计浏览器实际执行的 draw 调用，兼容上传单独计数。横线表示该版本未提供计数。</p>
 <div class="scroll"><table id="gpu" aria-label="GPU 绘制计数"></table></div>
@@ -732,7 +819,7 @@ footer strong{color:var(--ink);display:block;margin-bottom:6px}
 </section>
 <footer><strong id="environment"></strong><span id="backend"></span></footer>
 </main>
-<script>(${report.toString()})(${encode(run)},${encode(metrics)});</script>
+<script>(${report.toString()})(${encode(run)},${encode(metrics)},${compareGrid.toString()});</script>
 </html>`;
 await mkdir(dirname(resolve(output)), { recursive: true });
 await writeFile(output, html + '\n');
