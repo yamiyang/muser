@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-test('restoring an atlas cannot revive a borrowed text strip from an older generation', async (t) => {
+async function setup(t) {
   const bundle = await build({
     entryPoints: [fileURLToPath(new URL('../../src/render/sprites.ts', import.meta.url))],
     bundle: true,
@@ -18,6 +18,11 @@ test('restoring an atlas cannot revive a borrowed text strip from an older gener
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  return page;
+}
+
+test('restoring an atlas cannot revive a borrowed text strip from an older generation', async (t) => {
+  const page = await setup(t);
   const result = await page.evaluate(() => {
     const { Paints, Sprites, ready, readyPaint } = window.images;
     const box = { width: 48, height: 24, radius: 3, color: '#474849' };
@@ -64,4 +69,61 @@ test('restoring an atlas cannot revive a borrowed text strip from an older gener
   assert.deepEqual(result.failed, [false, false]);
   assert.deepEqual(result.recovered, [true, false]);
   assert.ok(result.replaced, 'the next lookup must discard the stale paint');
+});
+
+test('mount paints clipped runs onto shared pages and restores them from local pixels', async (t) => {
+  const page = await setup(t);
+  const result = await page.evaluate(() => {
+    const { Sprites, ready } = window.images;
+    const pool = Sprites.mount();
+    const box = { width: 36, height: 22, radius: 3.5, color: '#123456' };
+    const writes = new Map();
+    const api = OffscreenCanvasRenderingContext2D.prototype;
+    const text = api.fillText;
+    const fill = api.fill;
+    let fills = 0;
+    api.fillText = function (...args) {
+      writes.set(this.canvas, (writes.get(this.canvas) ?? 0) + 1);
+      return text.apply(this, args);
+    };
+    api.fill = function (...args) {
+      fills++;
+      return fill.apply(this, args);
+    };
+    const runs = [];
+    try {
+      for (let i = 0; i < 72; i++) {
+        const label = {
+          value: (i % 5 ? '' : 'overflow') + i,
+          font: '13px monospace',
+          color: '#ffffff',
+          align: 'center',
+          baseline: 'middle',
+          x: 18,
+          y: 11,
+        };
+        const run = pool.get(box, label, true);
+        if (run.region) runs.push(run);
+      }
+    } finally {
+      api.fillText = text;
+      api.fill = fill;
+    }
+    const { canvas, context } = runs[0];
+    const bytes = () => context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const before = bytes();
+    const generations = runs.map((r) => r.revision);
+    canvas.width = canvas.width;
+    canvas.dispatchEvent(new Event('contextrestored'));
+    return {
+      shared: writes.get(canvas),
+      fills,
+      diff: bytes().findIndex((v, i) => v !== before[i]),
+      fresh: runs.every((r, i) => ready(r) && r.revision > generations[i]),
+    };
+  });
+  assert.ok(result.shared > 48, 'most labels should go straight to the mount atlas');
+  assert.ok(result.fills < 16, 'rounded backgrounds should be reused across distinct labels');
+  assert.equal(result.diff, -1);
+  assert.equal(result.fresh, true);
 });

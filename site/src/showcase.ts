@@ -5,12 +5,7 @@ import { en, t } from './locale';
 type Pose = { yaw: number; pitch: number; roll: number; split: number };
 type State = Pose & { city?: number; time?: number; track?: number; playing?: boolean; level?: number };
 type Hit = { x: number; y: number; dispatch(event: Event): void };
-type Accessory = {
-  props: { value?: number; onChange?(value: number): void; onPress?(): void };
-  press?(down: boolean): void;
-};
 type Device = {
-  accessory?(x: number, y: number): Accessory | undefined;
   frame: HTMLCanvasElement;
   spatial: boolean;
   panel: {
@@ -28,7 +23,6 @@ type Factory = (en: boolean, ratio: number, notify: () => void) => Device;
 declare function loadDevices(): {
   createPhone: Factory;
   createClassic(en: boolean, ratio: number, notify: () => void, playing: boolean): Device;
-  createDesktop: Factory;
   createStudio(en: boolean, ratio: number, notify: () => void): Sampler | undefined;
 };
 let api: ReturnType<typeof loadDevices> | undefined;
@@ -51,8 +45,6 @@ type Drag = Pose & {
   moving: boolean;
   adjust: boolean;
   control?: number;
-  hardware?: Accessory;
-  speed?: number;
 };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -62,14 +54,8 @@ export class Showcase {
   private bounds?: Rect & { clipLeft: number; clipBottom: number };
   private drag?: Drag;
   private raf = 0;
-  private previous: Partial<Record<'desktop' | 'home', State>> = {};
-  private preview = false;
-  private get scene() {
-    return this.preview ? 'desktop' : 'home';
-  }
-  private get classic() {
-    return this.preview || !preferPhone;
-  }
+  private previous?: State;
+  private readonly classic = !preferPhone;
   private get home() {
     return this.classic ? classicFront : phoneFront;
   }
@@ -113,7 +99,7 @@ export class Showcase {
   }
   reduceMotion() {
     if (this.device?.state.playing) this.device.change({ playing: false });
-    if (this.previous.home) this.previous.home.playing = false;
+    if (this.previous) this.previous.playing = false;
   }
   hide() {
     this.bounds = undefined;
@@ -125,9 +111,7 @@ export class Showcase {
   destroy() {
     this.hide();
     if (this.device) {
-      const state = { ...this.device.state, ...this.destination };
-      if (this.preview) state.playing = false;
-      this.previous[this.scene] = state;
+      this.previous = { ...this.device.state, ...this.destination };
       this.destination = undefined;
       this.device.destroy();
       this.device = undefined;
@@ -140,15 +124,13 @@ export class Showcase {
     if (x < b.clipLeft || x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h || y >= b.clipBottom) return;
     const u = (x - b.x) / b.w,
       v = (y - b.y) / b.h;
-    const hardware = this.device?.accessory?.(u, v);
-    const hit = hardware ? undefined : this.device?.pick(u, v);
+    const hit = this.device?.pick(u, v);
     const control = hit && this.device?.panel.controlAt?.(hit.x, hit.y);
-    return { hit, control, hardware };
+    return { hit, control };
   }
   cursor(x: number, y: number) {
     const point = this.sample(x, y);
     if (!point) return;
-    if (point.hardware) return point.hardware.press ? 'pointer' : 'ew-resize';
     return this.drag?.moving && !this.drag.adjust
       ? 'grabbing'
       : point.hit && point.control !== -1
@@ -177,11 +159,8 @@ export class Showcase {
       start: point.hit,
       moving: false,
       control: point.control,
-      hardware: point.hardware,
-      speed: point.hardware?.props.value,
       adjust: this.classic ? point.control === 4 : !!point.hit && point.hit.y >= 595 && point.hit.y < 715,
     };
-    point.hardware?.press?.(true);
     if (point.hit && (this.classic || point.hit.y >= 591)) point.hit.dispatch(new MouseEvent('mousedown'));
     this.canvas.setPointerCapture(e.pointerId);
   };
@@ -197,12 +176,6 @@ export class Showcase {
       dy = e.clientY - d.y;
     if (!d.moving && Math.hypot(dx, dy) < 5) return;
     if (!d.moving && e.pointerType === 'touch' && Math.abs(dy) > Math.abs(dx)) return;
-    if (d.hardware) {
-      d.moving = this.suppressClick = true;
-      if (d.speed !== undefined)
-        d.hardware.props.onChange?.(clamp(d.speed + (dx - dy) / Math.min(180, d.w * 0.36), 0, 1));
-      return;
-    }
     if (!d.moving && d.start && (this.classic ? !d.adjust : d.start.y >= 591)) {
       d.start.dispatch(new MouseEvent('mouseup'));
     }
@@ -225,11 +198,6 @@ export class Showcase {
     if (!d || !p || e.pointerId !== d.id) return;
     this.cancel();
     if (this.blocked(e.clientY)) return;
-    if (d.hardware) {
-      if (!d.moving && this.sample(e.clientX, e.clientY)?.hardware === d.hardware)
-        d.hardware.props.onPress?.();
-      return;
-    }
     if (!d.moving) {
       const point = this.sample(e.clientX, e.clientY);
       const hit = point?.hit;
@@ -244,7 +212,6 @@ export class Showcase {
     if (e && e.pointerId !== this.drag?.id) return;
     const d = this.drag;
     this.drag = undefined;
-    d?.hardware?.press?.(false);
     if (d?.start && (this.classic ? !d.moving || d.adjust : !d.moving && d.start.y >= 591))
       d.start.dispatch(new MouseEvent('mouseup'));
     if (d && this.canvas.hasPointerCapture(d.id)) this.canvas.releasePointerCapture(d.id);
@@ -273,16 +240,13 @@ export class Showcase {
     };
     frame(start);
   }
-  prepare(dpr: number, preview: boolean) {
-    this.preview = preview;
+  prepare(dpr: number) {
     if (this.device && dpr !== this.ratio) this.destroy();
     if (!this.device) {
       const factory = devices();
       this.ratio = dpr;
-      const previous = this.previous[this.scene];
-      this.device = preview
-        ? factory.createDesktop(en, dpr, this.render)
-        : this.classic
+      const previous = this.previous;
+      this.device = this.classic
         ? factory.createClassic(en, dpr, this.render, previous?.playing ?? !reduce.matches)
         : factory.createPhone(en, dpr, this.render);
       if (previous) this.device.change(previous);
@@ -301,7 +265,7 @@ export class Showcase {
     // The navigation and the two actions have fixed touch targets. Fit the
     // device in the remaining space, accounting for its transparent 3D frame.
     const top = y + (stacked ? 10 : 79);
-    const bottom = row - (this.preview ? 59 : 33);
+    const bottom = row - 33;
     const cy = (top + bottom) / 2;
     const full = this.classic
       ? Math.min((bottom - top) / 0.87, w * 1.155)
@@ -352,11 +316,6 @@ export class Showcase {
     }
     const back = Math.cos(p.state.yaw) < 0,
       split = p.state.split > 0.5;
-    if (this.preview && p.spatial && !split && !back) {
-      const tip = t('按键切换场景，拖动旋钮调速', 'Press a key or drag the speed dial');
-      const py = row - 39;
-      g.text(tip, cx, py, 13, '#ffffff', 530, 'center', sans, w - 12);
-    }
     const button = (x: number, label: string, detach: boolean, run: () => void) => {
       const bw = 114;
       const hot = g.action(x - bw / 2, row - 21, bw, 42, label, run);

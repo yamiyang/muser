@@ -330,80 +330,63 @@ export class Studio {
   }
 }
 
-// A small, deterministic illustration for the index. No GPU context is
-// allocated until a visitor chooses a live experiment.
-function keyboard(g: Pen, cx: number, cy: number, scale: number) {
-  const c = g.c;
-  c.save();
-  c.translate(cx, cy);
-  c.scale(scale, scale);
-  c.transform(1, 0.18, -0.42, 0.78, 0, 0);
-  c.shadowColor = '#00117488';
-  c.shadowBlur = 26;
-  c.shadowOffsetY = 22;
-  g.box(-183, -62, 366, 154, 24, '#8d929f');
-  c.shadowColor = 'transparent';
-  g.box(-183, -76, 366, 152, 24, '#f3f2ee');
-  g.box(-172, -65, 344, 130, 18, '#2d303a');
-  for (const i of [-1, 0, 1]) {
-    const x = i * 115;
-    const mid = i === 0;
-    g.box(x - 55, -67, 110, 128, 13, mid ? '#101eab' : '#9799a2');
-    g.box(x - 55, -76, 110, 126, 13, mid ? '#1336dc' : '#d4d4d3');
-    g.box(x - 50, -76, 100, 110, 11, mid ? '#204bff' : '#f9f8f5');
-    const color = mid ? '#fff' : '#23272e';
-    c.save();
-    c.translate(x, -21);
-    if (i === -1) c.scale(-1, 1);
-    c.fillStyle = color;
+// Draw the particle field as a still. Only opening Canvas Lab starts a simulation.
+function particleWave(g: Pen, x: number, y: number, w: number, h: number) {
+  const { c } = g;
+  const columns = Math.ceil(w / 13);
+  const rows = h < 100 ? 7 : 12;
+  for (let j = 0; j < rows; j++) {
+    const depth = j / (rows - 1);
     c.beginPath();
-    c.moveTo(-11, -16);
-    c.lineTo(15, 0);
-    c.lineTo(-11, 16);
+    for (let i = 0; i <= columns; i++) {
+      const u = i / columns;
+      const wave = Math.sin(7 * u - 0.8 * depth);
+      const cx = x + u * w;
+      const cy = y + h * (0.23 + 0.54 * depth + 0.21 * wave);
+      const r = (h / rows) * (0.07 + 0.12 * depth) * Math.min(1, 4 * u);
+      c.moveTo(cx + r, cy);
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+    }
+    c.globalAlpha = 0.25 + 0.75 * depth;
+    c.fillStyle = '#fff';
     c.fill();
-    if (!mid) g.box(13, -16, 5, 32, 1, color);
-    c.restore();
   }
-  c.restore();
 }
 
-export function experiments(g: Pen, x: number, y: number, w: number, open: () => void, runs: (() => void)[]) {
+export function experiments(g: Pen, x: number, y: number, w: number, openLab: () => void, runs: (() => void)[]) {
   const { p, c } = g;
   const small = w < 698;
   g.heading(t('实验', 'Experiments'), x, y + (small ? 37 : 62), w, small ? 38 : 58);
   const top = y + (small ? 87 : 125);
-  const height = small ? 310 : 283;
-  const title = t('桌面播放器', 'Desktop player');
-  const cta = t('预览新首页', 'Preview homepage');
-  const hot = g.action(x, top, w, height, cta, open);
+  const height = small ? 252 : 230;
+  const cta = t('打开实验台', 'Open Canvas Lab');
+  const hot = g.action(x, top, w, height, cta, openLab);
   const inset = small ? 21 : Math.min(52, w / 18);
-  g.box(x, top, w, height, small ? 20 : 26, hot ? '#1237e4' : '#163fff');
+  const radius = small ? 20 : 26;
+  g.box(x, top, w, height, radius, hot ? '#1237e4' : '#163fff');
   c.save();
   c.beginPath();
-  c.roundRect(x, top, w, height, small ? 20 : 26);
+  c.roundRect(x, top, w, height, radius);
   c.clip();
-  const k = small ? Math.min(0.54, w / 510) : Math.min(1.08, w / 1010);
-  keyboard(g, x + w * (small ? 0.57 : 0.74), top + height * (small ? 0.79 : 0.53), k);
+  if (small) particleWave(g, x - 20, top + 174, w + 40, 74);
+  else particleWave(g, x + w * 0.5, top + 16, w * 0.54, height - 32);
   c.restore();
-  g.text(title, x + inset, top + (small ? 40 : 63), small ? 26 : 39, '#fff', 655);
-  const note = t(
-    '用实体按键和旋钮，控制复古电脑里的动画。',
-    'Control the Classic with 3D keys and a speed dial.'
-  );
-  const paragraph = g.layout(note, small ? w - 2 * inset : w * 0.42, 24, small ? 14 : 17);
-  for (const line of paragraph.lines)
-    g.text(line.text, x + inset, top + (small ? 75 : 116) + line.y, small ? 14 : 17, '#f3f6ff', 450);
   const left = x + inset;
-  const row = top + (small ? 141 : 212);
-  const size = en ? 196 : 155;
-  g.surface(left, row - 22, size, 44, 10, g.down(cta) ? '#dde6ff' : '#fff', '', 1);
+  g.text('Canvas Lab', left, top + (small ? 35 : 50), small ? 26 : 39, '#fff', 655);
+  const note = t(
+    '拨动粒子，放大像素，查看组件的绘制边界。',
+    'Stir particles, magnify pixels and inspect component bounds.'
+  );
+  const size = small ? 14 : 17;
+  const paragraph = g.layout(note, small ? w - 2 * inset : w * 0.42, small ? 21 : 24, size, 450);
+  for (const line of paragraph.lines)
+    g.text(line.text, left, top + (small ? 71 : 97) + line.y, size, '#f3f6ff', 450);
+  const row = top + (small ? 139 : 176);
+  const width = g.width(cta, 15, 600) + 64;
+  g.surface(left, row - 22, width, 44, 10, g.down(cta) ? '#dde6ff' : '#fff', '', 1);
   g.text(cta, left + 20, row, 15, '#101010', 600);
-  g.arrow(left + size - 22, row, 0, '#101010', 6);
+  g.arrow(left + width - 22, row, 0, '#101010', 6);
   const items = [
-    [
-      'Canvas Lab',
-      t('拆解当前画面，查看每个组件的边界。', 'Inspect the layout or scatter the page into particles.'),
-    ],
     [
       t('千车试验场', 'Fleet test'),
       t('用一千辆车验证嵌套复用与合批。', 'Explore batching and reuse across 1,000 cars.'),
@@ -421,26 +404,23 @@ export function experiments(g: Pen, x: number, y: number, w: number, open: () =>
       t('比较网格首屏与连续更新的速度。', 'Measure the first frame and sustained updates.'),
     ],
   ];
-  const first = top + height + (small ? 24 : 40);
-  const rh = small ? 90 : 86;
+  let sy = top + height + (small ? 24 : 40);
   items.forEach(([name, summary], i) => {
-    const sy = first + i * rh;
-    if (!g.visible(sy, rh)) return;
-    const hover = g.action(x, sy, w, rh, name, runs[i]);
-    g.line(x, sy, x + w, sy);
-    g.text(name, x + 2, sy + (small ? 29 : rh / 2), small ? 19 : 23, hover ? p.accent : p.ink, 625);
-    g.text(
-      summary,
-      x + (small ? 2 : w * 0.38),
-      sy + (small ? 60 : rh / 2),
-      small ? 13 : 16,
-      p.body,
-      430,
-      'left',
-      sans,
-      small ? w - 4 : w * 0.62 - 54
-    );
-    g.arrow(x + w - 12, sy + (small ? 29 : rh / 2), i === 0 ? 0 : -Math.PI / 4, hover ? p.accent : p.ink, 8);
+    const font = small ? 13 : 16;
+    const text = g.layout(summary, small ? w - 4 : w * 0.62 - 54, small ? 19 : 23, font, 430);
+    const rh = small ? 71 + text.height : 86;
+    if (g.visible(sy, rh)) {
+      const hover = g.action(x, sy, w, rh, name, runs[i]);
+      const ink = hover ? p.accent : p.ink;
+      const cy = sy + (small ? 29 : rh / 2);
+      g.line(x, sy, x + w, sy);
+      g.text(name, x + 2, cy, small ? 19 : 23, ink, 625);
+      const ty = small ? sy + 60 : cy - (text.height - text.lineHeight) / 2;
+      for (const line of text.lines)
+        g.text(line.text, x + (small ? 2 : w * 0.38), ty + line.y, font, p.body, 430);
+      g.arrow(x + w - 12, cy, -Math.PI / 4, ink, 8);
+    }
+    sy += rh;
   });
-  return first + items.length * rh + 24;
+  return sy + 24;
 }

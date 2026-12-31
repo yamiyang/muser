@@ -91,7 +91,8 @@ function report(data, metrics) {
   const historical = history ? [] : data.modes.filter((m) => !standard.includes(m));
   let size = sizes.includes(2400) ? 2400 : sizes.at(-1);
   let tiles = loads(size).at(-1);
-  let key = metrics[0][0],
+  const metric = new URLSearchParams(location.search).get('metric');
+  let key = metrics.find(([id]) => id === metric)?.[0] ?? metrics[0][0],
     selected = 'auto';
   let latest, timeline, order, current, all, measured;
   let recent = history;

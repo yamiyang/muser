@@ -64,8 +64,8 @@ export abstract class Element<P extends object = object> {
     return (this.tools ??= createBrush(this));
   }
   disposed = false;
-  private disconnect?: () => void;
-  private animation?: Motion;
+  private declare disconnect?: () => void;
+  private declare animation?: Motion;
   private get motion() {
     return (this.animation ??= new Motion(
       () => this.state,

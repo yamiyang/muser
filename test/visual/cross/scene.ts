@@ -1,3 +1,4 @@
+import { mount } from './mount';
 import { groups, changedSources, aliasedSurfaces } from './groups';
 import { lazy } from './lazy';
 import { failures } from './failures';
@@ -271,6 +272,7 @@ async function changingResolution() {
 }
 
 export async function run() {
+  await mount();
   await clipping();
   await changingResolution();
   await groups();

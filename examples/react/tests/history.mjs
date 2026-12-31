@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { chromium } from 'playwright';
 import { validate, readHistory, score, snapshot } from '../bench/history.mjs';
 
 const rows = (dom, auto, direct) =>
@@ -43,4 +44,19 @@ test('the published SDK version agrees with the benchmark manifest', async () =>
   const sdk = await import('muser');
   const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url)));
   assert.equal(sdk.VERSION, pkg.version);
+});
+
+test('a shared FCP link selects first load without changing the default metric', async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const url = new URL('../dist/trends/index.html', import.meta.url);
+  await page.goto(url.href + '?metric=fcpMs');
+  assert.equal(await page.locator('#metric').inputValue(), 'fcpMs');
+  assert.match(await page.locator('#caption').textContent(), /首屏 FCP/);
+  assert.match(await page.locator('#scope').textContent(), /首次加载/);
+  for (const query of ['', '?metric=unknown']) {
+    await page.goto(url.href + query);
+    assert.equal(await page.locator('#metric').inputValue(), 'ratio');
+  }
 });

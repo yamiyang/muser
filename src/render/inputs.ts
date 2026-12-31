@@ -101,14 +101,15 @@ export class Inputs extends Reads implements ProxyHandler<Values> {
     this.recording = reads;
   }
   patch(values: object, replace = false): Changes {
+    if (!replace) return this.write(values as Values);
     // Materialize all entries before changing storage. A throwing getter
     // must leave the previous top-level values and pending frame intact.
     const entries = Object.entries(values);
     if (!this.owner) {
       // Read-only props can change only through patch(). Repeated declarations
       // with the same keys and values need no separate deletion scan.
-      if (replace && this.propCount === entries.length && this.matches(entries)) return;
-      this.propCount = replace ? entries.length : undefined;
+      if (this.propCount === entries.length && this.matches(entries)) return;
+      this.propCount = entries.length;
     }
     return this.patchEntries(entries, replace);
   }
@@ -118,10 +119,14 @@ export class Inputs extends Reads implements ProxyHandler<Values> {
   // including descriptor checks interleaved with value reads.
   write(source: Values): Changes {
     const keys = Object.getOwnPropertyNames(source);
+    if (!keys.length) return;
     if (keys.length === 1) {
       const key = keys[0];
-      if (!Object.getOwnPropertyDescriptor(source, key)?.enumerable) return;
+      if (!Object.prototype.propertyIsEnumerable.call(source, key)) return;
       const value = source[key];
+      // A later full declaration must check for keys added by a merge.
+      // Invalidate only after evaluating getters, which may re-enter patch().
+      if (!this.owner) this.propCount = undefined;
       const store = this.storage;
       if (key in store) {
         if (Object.is(store[key], value)) return;
@@ -134,6 +139,7 @@ export class Inputs extends Reads implements ProxyHandler<Values> {
     const entries: [string, unknown][] = [];
     for (const key of keys)
       if (Object.prototype.propertyIsEnumerable.call(source, key)) entries.push([key, source[key]]);
+    if (!this.owner) this.propCount = undefined;
     return this.patchEntries(entries, false);
   }
 

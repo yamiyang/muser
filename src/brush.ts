@@ -56,39 +56,64 @@ interface Target {
   config: { width: number; height: number };
 }
 
+// Share stateless operations across brushes. Only the target-bound API and
+// coordinate callbacks need to be allocated for each mounted component.
+function unit(target: Target, value: Unit, extent: number) {
+  if (typeof value === 'number') return value * target.PR;
+  const amount = parseFloat(value);
+  return (typeof value === 'string' && value.endsWith('%') ? (extent * amount) / 100 : amount) * target.PR;
+}
+
+function solid(style: Style) {
+  if ('strokeStyle' in style || Object.keys(style).length !== 1) return;
+  const field = Object.getOwnPropertyDescriptor(style, 'fillStyle');
+  if (field?.enumerable && typeof field.value === 'string') return field.value as string;
+}
+
+function defer(
+  target: Target,
+  a: number,
+  b: number,
+  w: number,
+  h: number,
+  radius: number | null,
+  style: Style
+) {
+  if (a !== 0 || b !== 0) return false;
+  const color = solid(style);
+  return !!color && target.view.deferFill({ width: w, height: h, color, radius });
+}
+
+function styled<T>(target: Target, style: Style, draw: (ctx: CanvasRenderingContext2D) => T) {
+  const ctx = target.view.brushContext();
+  return saved(ctx, () => {
+    for (const [key, value] of Object.entries(style)) {
+      if (value === undefined) continue;
+      const v =
+        typeof value === 'string' && value.includes('pr')
+          ? value.replace(/([\d.]+)pr\b/g, (_, n) => Number(n) * target.PR + 'px')
+          : value;
+      Reflect.set(ctx, key, v);
+    }
+    return draw(ctx);
+  });
+}
+
+function shape(target: Target, style: Style, trace: (ctx: CanvasRenderingContext2D) => void) {
+  styled(target, style, (ctx) => {
+    ctx.beginPath();
+    trace(ctx);
+    ctx.closePath();
+    if (style.fillStyle !== undefined) ctx.fill();
+    if (style.strokeStyle !== undefined) ctx.stroke();
+  });
+}
+
 export function createBrush(target: Target) {
-  function unit(value: Unit, extent: number) {
-    const amount = typeof value === 'number' ? value : parseFloat(value);
-    return (typeof value === 'string' && value.endsWith('%') ? (extent * amount) / 100 : amount) * target.PR;
-  }
-  const x = (v: Unit) => unit(v, target.config.width);
-  const y = (v: Unit) => unit(v, target.config.height);
+  const x = (v: Unit) => unit(target, v, target.config.width);
+  const y = (v: Unit) => unit(target, v, target.config.height);
   const box = ([a, b, w, h]: Coords): [number, number, number, number] => [x(a), y(b), x(w), y(h)];
 
-  function solid(style: Style) {
-    if ('strokeStyle' in style || Object.keys(style).length !== 1) return;
-    const field = Object.getOwnPropertyDescriptor(style, 'fillStyle');
-    if (field?.enumerable && typeof field.value === 'string') return field.value as string;
-  }
-  function defer(a: number, b: number, w: number, h: number, radius: number | null, style: Style) {
-    if (a !== 0 || b !== 0) return false;
-    const color = solid(style);
-    return !!color && target.view.deferFill({ width: w, height: h, color, radius });
-  }
-  function styled<T>(style: Style, draw: (ctx: CanvasRenderingContext2D) => T) {
-    const ctx = target.view.brushContext();
-    return saved(ctx, () => {
-      for (const [key, value] of Object.entries(style)) {
-        if (value === undefined) continue;
-        const v =
-          typeof value === 'string' && value.includes('pr')
-            ? value.replace(/([\d.]+)pr\b/g, (_, n) => Number(n) * target.PR + 'px')
-            : value;
-        Reflect.set(ctx, key, v);
-      }
-      return draw(ctx);
-    });
-  }
   function recordBox(coords: Coords, radius: number | undefined, style: Style) {
     // Read style getters before testing the fill/stroke flags, exactly as
     // styled() does. No state or caller-owned arguments are read on replay.
@@ -117,21 +142,12 @@ export function createBrush(target: Target) {
     if (immutable) target.view.record(command, trace);
     else command(target.view.brushContext());
   }
-  function shape(style: Style, trace: (ctx: CanvasRenderingContext2D) => void) {
-    styled(style, (ctx) => {
-      ctx.beginPath();
-      trace(ctx);
-      ctx.closePath();
-      if (style.fillStyle !== undefined) ctx.fill();
-      if (style.strokeStyle !== undefined) ctx.stroke();
-    });
-  }
   function lines(segments: readonly Coords[], style: Style = {}) {
     if (target.view.canRecordPath) {
       const path = preparePath('lines', segments, style, x, y);
       if (path && target.view.recordPath(path)) return;
     }
-    styled(style, (ctx) => {
+    styled(target, style, (ctx) => {
       ctx.beginPath();
       for (const [a, b, c, d] of segments) {
         ctx.moveTo(x(a), y(b));
@@ -187,10 +203,10 @@ export function createBrush(target: Target) {
           )
             return;
           if (!stream && target.view.deferRect(...bounds, color)) return;
-          return styled(style, (ctx) => ctx.fillRect(...bounds));
+          return styled(target, style, (ctx) => ctx.fillRect(...bounds));
         }
       }
-      styled(style, (ctx) => {
+      styled(target, style, (ctx) => {
         const bounds = box(coords);
         if (style.fillStyle !== undefined) ctx.fillRect(...bounds);
         if (style.strokeStyle !== undefined) ctx.strokeRect(...bounds);
@@ -206,13 +222,13 @@ export function createBrush(target: Target) {
         const path = preparePath('poly', points, style, x, y);
         if (path && target.view.recordPath(path)) return;
       }
-      shape(style, (ctx) => {
+      shape(target, style, (ctx) => {
         ctx.moveTo(x(points[0][0]), y(points[0][1]));
         for (const [a, b] of points.slice(1)) ctx.lineTo(x(a), y(b));
       });
     },
     circle([a, b, r]: Coords, style: Style) {
-      shape(style, (ctx) => ctx.arc(x(a), y(b), x(r), 0, 2 * Math.PI));
+      shape(target, style, (ctx) => ctx.arc(x(a), y(b), x(r), 0, 2 * Math.PI));
     },
     circleRect(coords: Coords, style: Style) {
       const [left, top, width, height] = coords;
@@ -222,8 +238,8 @@ export function createBrush(target: Target) {
         h = y(height);
       const r = Math.max(0, Math.min(x(coords[4] ?? 0), w / 2, h / 2));
       if (target.view.recording) return recordBox([a, b, w, h], r, style);
-      if (target.view.recordingFill && defer(a, b, w, h, r, style)) return;
-      shape(style, (ctx) => roundPath(ctx, a, b, w, h, r));
+      if (target.view.recordingFill && defer(target, a, b, w, h, r, style)) return;
+      shape(target, style, (ctx) => roundPath(ctx, a, b, w, h, r));
     },
     // Primitive arguments need no property-descriptor probes. Keep the
     // object overload for arbitrary application labels, including getters.
@@ -315,16 +331,16 @@ export function createBrush(target: Target) {
         )
           return;
       }
-      styled(style, (ctx) =>
+      styled(target, style, (ctx) =>
         width === undefined ? ctx.fillText(value, x(a), y(b)) : ctx.fillText(value, x(a), y(b), x(width))
       );
     },
     measure(value: string, style: Style = {}) {
-      return styled(style, (ctx) => ctx.measureText(value).width / target.PR);
+      return styled(target, style, (ctx) => ctx.measureText(value).width / target.PR);
     },
     image(source: CanvasImageSource | OffscreenCanvas, coords: Coords, style: Style = {}) {
       target.view.sampleImage(source);
-      styled(style, (ctx) => {
+      styled(target, style, (ctx) => {
         if (coords.length === 2) ctx.drawImage(source, x(coords[0]), y(coords[1]));
         else ctx.drawImage(source, ...box(coords));
       });

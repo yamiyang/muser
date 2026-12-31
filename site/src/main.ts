@@ -61,8 +61,6 @@ let route = 'home',
   mobileMenu = false,
   query = '',
   group: Group | '' = '';
-const desktopPreview = () => route === 'experiments' && detail === 'desktop';
-const coverPage = () => route === 'home' || desktopPreview();
 let pressed: Action | undefined;
 let mouse = { x: -1, y: -1 },
   actions: Action[] = [],
@@ -76,7 +74,7 @@ function scrolling() {
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 // Each live stack keeps its own controls across navigation.
 const stack = (angle = 0.18) => ({ angle, form: 0, playing: !motionPreference.matches });
-const displays = { home: stack(), preview: stack(), canvas: stack(3.23), studio: stack() };
+const displays = { home: stack(), canvas: stack(3.23), studio: stack() };
 let display = displays.home;
 let density = 38, hue = 18;
 let dragging = false,
@@ -210,7 +208,7 @@ function readRoute() {
   route = routes.includes(key) ? key : 'home';
   detail = sub ?? '';
   dragging = false;
-  display = route === '2d' ? displays.canvas : desktopPreview() ? displays.preview : route === 'home' ? displays.home : displays.studio;
+  display = route === '2d' ? displays.canvas : route === 'home' ? displays.home : displays.studio;
   if (route === 'components') {
     group = groups.find((id) => id === detail) ?? '';
     if (group === 'canvas' && !new URL(location.href).searchParams.has('lab')) playPreview();
@@ -232,8 +230,6 @@ function readRoute() {
       ? 'Muser · ' + homeHeadline
       : route === '2d'
       ? t('Muser 2D · 用 Canvas 构建交互式界面', 'Muser 2D · Build Canvas UIs in TypeScript')
-      : desktopPreview()
-      ? t('桌面播放器 · 首页预览 · Muser', 'Desktop player · Homepage preview · Muser')
       : route === '3d'
       ? t('Muser 3D · 用组件构建三维场景', 'Muser 3D · Compose interactive scenes')
       : labels[routes.indexOf(route)] + ' · Muser';
@@ -317,8 +313,8 @@ const navWidths = en ? [70, 100, 100, 62, 118, 94, 66] : [64, 100, 100, 62, 80, 
 const navSpan = navWidths.reduce((sum, width) => sum + width);
 function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const { p } = g;
-  const poster = coverPage() && w >= 690;
-  const symbol = coverPage() || (!mobile && w < (en ? 1118 : 1000));
+  const poster = route === 'home' && w >= 690;
+  const symbol = route === 'home' || (!mobile && w < (en ? 1118 : 1000));
   const cover = poster && scrollY <= 2;
   const languageX = x + w - (mobile ? 109 : 191);
   const labX =
@@ -430,7 +426,7 @@ function scene(g: Pen, x: number, y: number, w: number, h: number) {
   const { angle, form, playing } = display;
   const props = {
     angle, form, dark: !!mode, density: route === '2d' ? 38 : density,
-    hue: coverPage() ? 230 : route === '2d' ? 18 : hue, fan, landing,
+    hue: route === 'home' ? 230 : route === '2d' ? 18 : hue, fan, landing,
   };
   const renderer = localPreview ? 'local' : sculptureLayer.paint(g.c, x, y, w, h - 43, site.PR, props);
   // First paint must be complete before sampling the page for the opening particles.
@@ -472,7 +468,7 @@ const showcase = new Showcase(
   canvas,
   request,
   (y) => strip.localY(y),
-  (y) => !coverPage() || !!lab.mode || header(y)
+  (y) => route !== 'home' || !!lab.mode || header(y)
 );
 function syncPlayback() {
   showcase.syncPlayback(!opening && !lab.mode);
@@ -506,7 +502,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const group = buttons + bh;
   const origin = y - (mobile ? 65 : 78);
   const centered = origin + Math.round((viewport - group) / 2);
-  const top = narrow ? y + (desktopPreview() ? 64 : 17) : desktopPreview() ? Math.max(y + 57, centered) : centered;
+  const top = narrow ? y + 17 : centered;
   const by = top + buttons;
   const posterTop = narrow ? by + bh + 18 : origin;
   // The poster ends at the fold, including all device controls. Keep enough
@@ -517,17 +513,8 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     showcase.hide();
     return end;
   }
-  const weather = showcase.prepare(site.PR * (narrow ? 1 : 1.45), desktopPreview());
+  const weather = showcase.prepare(site.PR * (narrow ? 1 : 1.45));
   if (g.visible(top, (narrow ? by + bh : posterTop + area) - top)) {
-    if (desktopPreview()) {
-      const text = t('首页预览 · 返回实验', 'Home preview · Back to Labs');
-      const width = g.width(text, 13, 570) + 48;
-      const row = top - 36;
-      const hot = g.action(x, row - 18, width, 36, text, () => go('experiments'));
-      g.box(x, row - 15, width, 30, 15, hot ? p.surface : p.pale);
-      g.arrow(x+18, row, Math.PI, p.accent, 5);
-      g.text(text,x+33,row,13,p.accent,570);
-    }
     // Fit the ink bounds, not the em box. The outside stems align with the columns.
     c.save();
     c.textAlign = 'left';
@@ -787,8 +774,11 @@ function spatialIntro(g: Pen, x: number, y: number, w: number) {
 }
 
 function experimentIndex(g: Pen, x: number, y: number, w: number) {
-  return experiments(g, x, y, w, () => go('experiments/desktop'), [
-    () => lab.open(), () => stageLink('three/fleet/'), () => stageLink('react/trends/'), compareAdmin, compareReact,
+  return experiments(g, x, y, w, () => lab.open(), [
+    () => stageLink('three/fleet/'),
+    () => stageLink('react/trends/'),
+    compareAdmin,
+    compareReact,
   ]);
 }
 
@@ -2110,7 +2100,7 @@ class Website extends Node<{ version: number }> {
           ? examples
           : route === '3d'
           ? spatialIntro
-          : route === 'experiments' && !desktopPreview()
+          : route === 'experiments'
           ? experimentIndex
           : home;
       const footer = route === 'examples' && sample === 1 ? 0 : 85;
@@ -2324,7 +2314,7 @@ canvas.addEventListener('mousemove', (e) => {
   const prev = hit(mouse.x, mouse.y);
   mouse = { x: e.clientX, y: e.clientY };
   const a = hit(mouse.x, mouse.y);
-  if ((coverPage() || route === '2d') && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
+  if ((route === 'home' || route === '2d') && !opening && !lab.mode && !mobileMenu && !motionPreference.matches) {
     fanTarget = insideArt(mouse.x, mouse.y) ? ((mouse.x - artBounds.x) / artBounds.w) * 2 - 1 : 0;
   }
   const surface = a?.cursor ?? studio.cursor(mouse.x, mouse.y) ?? showcase.cursor(mouse.x, mouse.y);

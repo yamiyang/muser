@@ -2150,23 +2150,57 @@ test('Phone gestures scroll prepainted pixels and keep the header and content hi
   await painted(p, 'GitHub ↗');
 });
 
-test('all seven destinations are reachable and the experimental homepage is opt-in', async (t) => {
+test('all seven destinations are reachable and Labs opens the inspector and four benchmarks', async (t) => {
   const p = await open(t, 'home', 1440, 880);
   const labels = ['首页', 'Muser 2D', 'Muser 3D', '文档', '组件库', '示例', '实验'];
   const xs = await p.evaluate((names) => names.map((name) => window.labels.get(name)?.[0]), labels);
   assert.ok(xs.every((x, i) => x && (!i || x > xs[i - 1] + 47)));
   const choose = async (name) => click(p, ...(await p.evaluate((k) => window.labels.get(k), name)));
-  assert.equal(await p.evaluate(() => window.labels.has('首页预览 · 返回实验')), false);
   await choose('实验');
-  await painted(p, '预览新首页');
-  await choose('预览新首页');
-  await p.waitForURL(/#\/experiments\/desktop$/);
-  await painted(p, '首页预览 · 返回实验');
-  await choose('首页预览 · 返回实验');
   await p.waitForURL(/#\/experiments$/);
+  await painted(p, '打开实验台');
+  assert.ok(!(await p.evaluate(() => window.painted.includes('预览新首页'))));
+  await choose('打开实验台');
+  await painted(p, '粒子场');
+  await p.keyboard.press('Escape');
+  await settle(p);
+  await p.evaluate(() => {
+    window.open = (href) => { window.opened = href; };
+  });
+  for (const [name, target] of [
+    ['千车试验场', 'three/fleet/?lang=zh'],
+    ['性能趋势', 'react/trends/?lang=zh'],
+    ['管理端对比', 'react/admin/?lang=zh'],
+    ['网格竞技场', 'react/?compare=1&lang=zh'],
+  ]) {
+    await choose(name);
+    assert.ok((await p.evaluate(() => window.opened)).endsWith('/' + target), name);
+  }
   await choose('首页');
   await p.waitForURL(/#\/home$/);
   assert.ok(!(await p.title()).includes('预览'));
+});
+
+test('Old desktop bookmarks open the Labs directory without mounting a player', async (t) => {
+  const p = await open(t, 'experiments');
+  await p.addInitScript(() => {
+    window.glRequests = 0;
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      if (kind === 'webgl2') window.glRequests++;
+      return get.call(this, kind, ...args);
+    };
+  });
+  const old = new URL(url);
+  old.searchParams.set('lang', 'en');
+  old.hash = '/experiments/desktop';
+  await p.goto(old.href);
+  await painted(p, 'Open Canvas Lab');
+  await painted(p, 'Fleet test');
+  assert.equal(await p.title(), 'Labs · Muser');
+  assert.equal(await p.evaluate(() => window.glRequests), 0);
+  const text = await p.evaluate(() => window.painted.join(' '));
+  assert.doesNotMatch(text, /Desktop player|Preview homepage|Home preview|Expand/);
 });
 
 test('Muser 3D uses real screen and key picks, view controls and component deep links', async (t) => {
@@ -2228,5 +2262,7 @@ test('touch navigation opens Muser 3D and Labs, with source access when WebGL is
   await p.waitForFunction(() => window.opened?.endsWith('/example/studio.js'));
   await p.touchscreen.tap(350, 30);
   await tapLabel(p, '实验');
-  await painted(p, '预览新首页');
+  await painted(p, '打开实验台');
+  await tapLabel(p, '打开实验台');
+  await painted(p, '粒子场');
 });

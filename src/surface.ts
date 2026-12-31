@@ -7,7 +7,14 @@ export function allocate(): Canvas {
 }
 
 export function checkSize(width: number, height: number, scale: number) {
-  if (![width, height, scale].every(Number.isFinite) || width < 0 || height < 0 || scale <= 0)
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    !Number.isFinite(scale) ||
+    width < 0 ||
+    height < 0 ||
+    scale <= 0
+  )
     throw new RangeError('Invalid canvas dimensions or pixel ratio');
 }
 export function createSurface(width: number, height: number, scale: number) {

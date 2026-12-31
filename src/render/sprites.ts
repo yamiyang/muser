@@ -295,6 +295,76 @@ abstract class Pictures<T extends { label: Label }> {
 }
 
 export class Sprites extends Pictures<Sprite> {
+  // Only the short-lived mount index retains these scratch canvases.
+  // Published sprites and their restore handlers never capture the index.
+  private declare backgrounds?: Map<string, Sprite['context']>;
+  static mount() {
+    const pool = new Sprites();
+    pool.backgrounds = new Map();
+    return pool.beginBatch(true);
+  }
+
+  // Rewriting a scratch canvas after each copy makes the browser preserve
+  // snapshots of it. Rasterize common backgrounds once at their local origin
+  // so translated arcs never change the antialiasing of a rounded corner.
+  private background(box: Fill, opaque: boolean) {
+    const { width, height, radius, color } = box;
+    const backgrounds = this.backgrounds!;
+    const key = +opaque + ',' + width + ',' + height + ',' + radius + ',' + color;
+    const hit = backgrounds.get(key);
+    if (hit && !hit.isContextLost?.()) return hit;
+    if (backgrounds.size >= 16 || width * height > 4096) return;
+    let ctx: Sprite['context'] | null;
+    try {
+      ctx = new OffscreenCanvas(width, height).getContext('2d', { alpha: !opaque }) as
+        | Sprite['context']
+        | null;
+    } catch {
+      return;
+    }
+    if (!ctx) return;
+    fillBox(ctx, box);
+    if (ctx.isContextLost?.()) return;
+    backgrounds.set(key, ctx);
+    ctx.canvas.addEventListener?.('contextrestored', () => backgrounds.delete(key));
+    return ctx;
+  }
+
+  private mountLabel(image: Sprite, box: Fill, opaque: boolean) {
+    const { context: ctx, region, label } = image;
+    if (
+      !region ||
+      !label.value ||
+      !Number.isInteger(label.x) ||
+      !Number.isInteger(label.y) ||
+      typeof ctx.clip !== 'function' ||
+      typeof ctx.rect !== 'function'
+    )
+      return false;
+    const bg = box.radius === null ? undefined : this.background(box, opaque);
+    if (box.radius !== null && !bg) return false;
+    ctx.save();
+    try {
+      // The original tile bounds must clip overhanging text on every side.
+      ctx.translate(region.x, region.y);
+      ctx.beginPath();
+      ctx.rect(0, 0, box.width, box.height);
+      ctx.clip();
+      if (bg) ctx.drawImage(bg.canvas, 0, 0);
+      else fillBox(ctx, box);
+      image.width = drawLabel(ctx, label, image);
+      if (!ctx.isContextLost?.() && !bg?.isContextLost?.()) {
+        image.revision = 1;
+        region.sheet.revision++;
+      }
+      // A lost destination is not a valid hit. Do not paint over a partial
+      // region or rerun the user painter when falling back to a private tile.
+      return true;
+    } finally {
+      ctx.restore();
+    }
+  }
+
   get(box: Fill, label: Label, unbacked = false, opaque = false) {
     return this.find(box, label, unbacked, opaque);
   }
@@ -332,7 +402,8 @@ export class Sprites extends Pictures<Sprite> {
       width: 0,
       label,
     };
-    let generation = 0;
+    if (this.backgrounds && this.mountLabel(image, box, opaque) && !image.revision) return;
+    let generation = image.revision;
     const paint = () => {
       // A failed restoration must not expose a cleared region as a cache hit.
       const next = ++generation;
@@ -368,7 +439,7 @@ export class Sprites extends Pictures<Sprite> {
         if (region) c.restore();
       }
     };
-    if (!paint()) return;
+    if (!image.revision && !paint()) return;
     canvas.addEventListener?.('contextrestored', paint);
     return image;
   }

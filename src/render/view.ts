@@ -94,8 +94,8 @@ export class View {
   placements: Placement[] = [];
   private layers: Layer[] = emptyLayers;
   private barrier = -1;
-  private rawOutsidePainter = false;
-  private stale = false;
+  private declare rawOutsidePainter?: boolean;
+  private declare stale?: boolean;
   private declare pending?: View[];
   private pendingIndex = -1;
   private composedIn?: object;
@@ -115,7 +115,7 @@ export class View {
   private declare active?: Canvas;
   private declare retained?: { ratio: number; background?: string };
   // Only the final placement can overlap a retained, otherwise disjoint layout.
-  private overlaid = false;
+  private declare overlaid?: boolean;
   private reusing = false;
   private deferredReset = false;
   private owned = false;
@@ -305,7 +305,7 @@ export class View {
   private declare readsPixels?: boolean;
   private declare replayRequired?: boolean;
   private declare batch?: Sprites;
-  private escaped = false;
+  private declare escaped?: boolean;
   private declare fill?: Fill;
   private declare untraced?: Fill | Command;
   private declare hidden?: HiddenFrame;
@@ -469,7 +469,15 @@ export class View {
     if (this.sprite && !this.sprite.region && ready(this.sprite)) return this.sprite.canvas;
     return this.canvas;
   }
-  blit(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, visible?: WindowRect) {
+  blit(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    visible?: WindowRect,
+    identity = false
+  ) {
     const hidden = this.hidden;
     if (hidden?.hasCopies && w === this.pixelWidth && h === this.pixelHeight) {
       const window = localWindow(ctx, x, y, w, h, visible);
@@ -488,7 +496,7 @@ export class View {
       h === this.pixelHeight &&
       Number.isInteger(x) &&
       Number.isInteger(y) &&
-      ctx.getTransform?.().isIdentity
+      (identity || ctx.getTransform?.().isIdentity)
     ) {
       copySprite(ctx, this.sprite, x, y);
       return;
@@ -570,16 +578,20 @@ export class View {
   }
 
   attach(canvas?: Canvas) {
-    this.queuedBy?.release();
-    this.dropHidden();
-    if (this.mounted || this.owned) this.detach();
-    this.batch = this.fill = this.picture = this.sprite = this.untraced = undefined;
-    this.mountedContext = undefined;
-    this.opaque = false;
+    // The first attachment has no old surface to flush. In particular, an
+    // unmounted leaf needs none of the optional drawing or resource fields.
+    if (this.mounted || this.owned) {
+      this.queuedBy?.release();
+      this.dropHidden();
+      this.detach();
+      this.batch = this.fill = this.picture = this.sprite = this.untraced = undefined;
+      this.mountedContext = undefined;
+      this.opaque = false;
+    }
     this.owned = !canvas;
     if (!canvas) {
       checkSize(this.host.config.width, this.host.config.height, this.host.PR);
-      this.mounted = undefined;
+      if (this.mounted) this.mounted = undefined;
       return;
     }
     this.mounted = canvas;
@@ -1511,9 +1523,14 @@ export class View {
         ratio = this.host.PR;
       const entries = this.staging!;
       for (const p of entries) p.child.view.queuedBy = undefined;
-      this.reset(ctx, this.host.config.backgroundColor);
-      if (!this.batchCopies(ctx, entries, ratio))
-        for (const p of entries) p.child.view.blit(ctx, p.x * ratio, p.y * ratio, p.w * ratio, p.h * ratio);
+      // During the first paint the private destination was already cleared.
+      if (this.painted) this.reset(ctx, this.host.config.backgroundColor);
+      if (!this.batchCopies(ctx, entries, ratio)) {
+        // No callback can transform a private context between these copies.
+        const identity = this.owned && !this.escaped && ctx.getTransform?.().isIdentity;
+        for (const p of entries)
+          p.child.view.blit(ctx, p.x * ratio, p.y * ratio, p.w * ratio, p.h * ratio, undefined, identity);
+      }
       return;
     }
     if (!this.reusing) return;
@@ -1607,6 +1624,28 @@ export class View {
       this.realize();
       return false;
     }
+    // On the first plain paste, queue siblings on a private intermediate
+    // surface. Let all their atlas writes finish before sampling the pages.
+    // A brush command, hook reading pixels or repeated source flushes the
+    // same prefix as on later frames. Never defer a caller-owned target.
+    if (
+      !this.painted &&
+      !this.staging?.length &&
+      placement.child.view.sprite &&
+      this.parent &&
+      this.owned &&
+      !this.fresh &&
+      !this.active &&
+      !this.escaped &&
+      !this.rawOutsidePainter &&
+      this.barrier === -1 &&
+      this.layers.length === 1 &&
+      this.host.config.cache &&
+      this.host.config.direct &&
+      this.mountedContext &&
+      this.plainSurface(this.mountedContext)
+    )
+      this.deferredReset = true;
     if (this.deferredReset) {
       const { child, plain, radians, w, h } = placement;
       const view = child.view;
@@ -1767,10 +1806,11 @@ export class View {
     this.sequence = 0;
     const result = host.buildRenderer();
     if (host.disposed) return;
-    // A retained child has one layer. Its inputs can hold the actual read
-    // sets and its placement list starts empty.
-    if (result instanceof ComponentRenderer) {
-      if (!this.parent) throw new Error('ComponentRenderer requires a single child renderer');
+    // A single painter needs neither a temporary painter array nor a map
+    // callback. drawLayer still stages a fresh placement list before commit.
+    if (typeof result === 'function' || result instanceof ComponentRenderer) {
+      if (typeof result !== 'function' && !this.parent)
+        throw new Error('ComponentRenderer requires a single child renderer');
       const layer: Layer = {
         draw: result,
         buffer: undefined,
@@ -1851,7 +1891,7 @@ export class View {
       if (!root.host.config.cache || !root.host.config.direct) return false;
       // Drop the temporary index after mounting so initial pictures
       // cannot evict the working set of later frames.
-      if (root.mounting === undefined) root.mounting = new Sprites(true).beginBatch() ?? null;
+      if (root.mounting === undefined) root.mounting = Sprites.mount() ?? null;
       if (!root.mounting) return false;
       this.batch = root.mounting;
     }
@@ -2095,6 +2135,7 @@ export class View {
           // canvas. A brush, raw access or repeated source flushes the prefix.
           this.deferredReset =
             !layer.buffer &&
+            this.painted &&
             layer.placements.length > 0 &&
             layer.barrier === -1 &&
             !this.rawOutsidePainter &&

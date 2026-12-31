@@ -5,8 +5,8 @@ import type { Slot } from './render/view';
 import type { ElementConfig, Offset } from './types';
 
 export class Child<P extends object> {
-  private slots?: Map<string, Slot>;
-  private effects?: Slot[];
+  private declare slots?: Map<string, Slot>;
+  private declare effects?: Slot[];
   private radians = 0;
   constructor(readonly element: Element<P>, private props: P, private parent: Element) {}
   process(effect: Slot) {

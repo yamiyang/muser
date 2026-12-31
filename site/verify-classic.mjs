@@ -100,7 +100,7 @@ function project({ x, y, size }, u, v, flat, expanded = false, yaw = frontYaw) {
   return [x + size / 2 + a * k, y + size / 2 - b * k];
 }
 
-async function open(t, { touch = false, flat = false, preview = false, motion = false } = {}) {
+async function open(t, { touch = false, flat = false, motion = false } = {}) {
   const viewport = touch ? { width: 390, height: 844 } : { width: 1360, height: 900 };
   const page = await browser.newPage({
     viewport,
@@ -118,9 +118,7 @@ async function open(t, { touch = false, flat = false, preview = false, motion = 
   });
   page.setDefaultTimeout(10000);
   await page.addInitScript(observe, flat);
-  const target = new URL(url);
-  if (preview) target.hash = '/experiments/desktop';
-  await page.goto(target.href);
+  await page.goto(url.href);
   await page.waitForFunction(() => window.classic.frame && window.classic.scene && window.classic.screen);
   const read = async () => {
     await page.evaluate(
@@ -266,30 +264,22 @@ for (const flat of [false, true]) {
   );
 }
 
-test('Labs transport controls the CRT but never changes the public home scene', async (t) => {
-  const { page, read, tap, initial } = await open(t, { preview: true });
-  const { x, y, size } = initial.rect;
-  const key = (u) => [x + size * u, y + size * 0.799];
-  const next = await tap(key(0.52));
-  assert.equal(next.scene, '漓江风帆');
-  assert.notEqual(next.image, initial.image);
-  await page.mouse.move(...key(0.666));
-  await page.mouse.down();
-  await page.mouse.move(...key(0.725), { steps: 4 });
-  await page.mouse.up();
-  const faster = await read();
-  assert.ok(faster.speed > 1);
-  // A release on another control does not activate either one.
-  await page.mouse.move(...key(0.52));
-  await page.mouse.down();
-  await page.mouse.move(...key(0.22));
-  await page.mouse.up();
-  assert.equal((await read()).scene, next.scene);
-  await page.evaluate(() => (location.hash = '/home'));
-  await page.waitForFunction(() => window.classic.scene === '你好，世界' && window.classic.speed === 1);
-  const home = await read();
-  assert.notEqual(home.image, initial.image);
+test('The retired Labs URL releases the home device and Back restores its controls', async (t) => {
+  const { page, read, tap, initial } = await open(t);
+  const point = (x) => project(initial.rect, x, 258, false);
+  await tap(point(231));
+  const changed = await tap(point(410));
+  assert.equal(changed.scene, '漓江风帆');
+  assert.ok(changed.speed > 1);
+
+  await page.evaluate(() => (location.hash = '/experiments/desktop'));
+  await page.waitForFunction(() => document.title === '实验 · Muser' && window.classic.frame.width === 0);
+  assert.equal(await page.evaluate(() => window.classic.attempts), initial.attempts);
+
   await page.goBack();
-  await page.waitForFunction(() => window.classic.scene === '漓江风帆');
-  assert.equal((await read()).speed, faster.speed);
+  await page.waitForFunction(() => window.classic.frame.width > 0 && window.classic.speed > 1);
+  const restored = await read();
+  assert.equal(restored.scene, changed.scene);
+  assert.equal(restored.speed, changed.speed);
+  assert.equal((await tap(point(83))).scene, initial.scene);
 });
