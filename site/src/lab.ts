@@ -208,6 +208,14 @@ export class CanvasLab {
   private button(x: number, y: number) {
     return this.buttons.findIndex((b) => contains(b, x, y));
   }
+  actions() {
+    return this.buttons.map((button, i) => ({
+      ...button,
+      cursor: 'pointer',
+      label: tools[i] ? button.label : t('关闭实验室', 'Close Canvas Lab'),
+      run: () => (tools[i] ? this.open(tools[i]) : this.close()),
+    }));
+  }
   private tick = (time: number) => {
     this.nextFrame = 0;
     if (this.mode !== 'particles') return;

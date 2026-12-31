@@ -1,4 +1,4 @@
-import { createApp } from 'muser-app'
+import { createApp } from 'motmot'
 import { Pair } from './counters'
 
 const app = createApp(document.querySelector('canvas')!, {

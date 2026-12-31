@@ -2,7 +2,7 @@ import '../examples/blocks/build.mjs';
 import { execFileSync } from 'node:child_process';
 import { buildStarter } from './starter.mjs';
 import { fileURLToPath } from 'node:url';
-import muser from '../packages/vite-plugin-muser/src/index.mjs';
+import motmot from '../packages/vite-plugin-motmot/src/index.mjs';
 import { build } from 'esbuild';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 // Inline the worker as well so the same artifact works from Pages and file://.
@@ -27,15 +27,15 @@ const demo = await build({
   globalName: 'ReactDemo',
   alias: {
     react: fileURLToPath(new URL('../examples/react/node_modules/react', import.meta.url)),
-    'muser-react': fileURLToPath(new URL('../packages/muser-react/dist/index.js', import.meta.url)),
+    'motmot-react': fileURLToPath(new URL('../packages/motmot-react/dist/index.js', import.meta.url)),
   },
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [
     {
-      name: 'muser',
+      name: 'motmot',
       setup(b) {
         b.onLoad({ filter: /Track\.tsx$/ }, async ({ path }) => ({
-          contents: muser().transform(await readFile(path, 'utf8'), path).code,
+          contents: motmot().transform(await readFile(path, 'utf8'), path).code,
           loader: 'tsx',
         }));
       },
@@ -47,7 +47,7 @@ const demo = await build({
 const devices = await build({
   stdin: {
     contents: `export { createClassic } from './classic.js'; export { createPhone } from './phone.js'; export { createStudio } from './studio.js';`,
-    resolveDir: fileURLToPath(new URL('../packages/muser-three/example/', import.meta.url)),
+    resolveDir: fileURLToPath(new URL('../packages/motmot-three/example/', import.meta.url)),
   },
   bundle: true,
   minify: true,
@@ -56,7 +56,7 @@ const devices = await build({
   format: 'iife',
   globalName: 'Devices',
 });
-const license = await readFile('../packages/muser-three/node_modules/three/LICENSE', 'utf8');
+const license = await readFile('../packages/motmot-three/node_modules/three/LICENSE', 'utf8');
 // The preview, copied source and starter use the same checked lesson files.
 const lesson = {};
 for (const name of [
@@ -73,9 +73,9 @@ for (const name of [
   lesson[name] = (await readFile('src/lesson/' + name, 'utf8')).trim();
 const app = await build({
   jsx: 'automatic',
-  jsxImportSource: 'muser-app',
+  jsxImportSource: 'motmot',
   define: {
-    MUSER_VERSION: JSON.stringify(JSON.parse(await readFile('../package.json', 'utf8')).version),
+    MOTMOT_VERSION: JSON.stringify(JSON.parse(await readFile('../package.json', 'utf8')).version),
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
     LESSON_SOURCE: JSON.stringify(lesson),
     BLOCK_SOURCE: JSON.stringify(await readFile('../examples/blocks/main.ts', 'utf8')),
@@ -124,8 +124,8 @@ await writeFile('dist/index.html', page({}));
 await writeFile('index.html', page(inline));
 
 // The standalone examples work on file:// as well as under the Pages subpath.
-execFileSync(process.execPath, ['../packages/muser-app/example/build.cjs'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['../packages/native/example/build.cjs'], { stdio: 'inherit' });
 await mkdir('dist/native', { recursive: true });
-await copyFile('../packages/muser-app/example/dist/index.html', 'dist/native/chat.html');
-await copyFile('../packages/muser-app/example/dist/curves.html', 'dist/native/curves.html');
+await copyFile('../packages/native/example/dist/index.html', 'dist/native/chat.html');
+await copyFile('../packages/native/example/dist/curves.html', 'dist/native/curves.html');
 await buildStarter();

@@ -1,4 +1,4 @@
-// Compare production builds of the same live grid. Save trusted Muser snapshots
+// Compare production builds of the same live grid. Save trusted Motmot snapshots
 // with arena.mjs --save=before.js (add --native if available) in each older checkout, then run
 // node bench/trends.mjs --baseline=before=before.js --direct --angle=metal --out=trends.json
 import assert from 'node:assert/strict';
@@ -69,7 +69,7 @@ const domEntry = {
     {
       name: 'drop-unused-canvas-imports',
       setup(b) {
-        b.onResolve({ filter: /^muser(-text)?$/ }, ({ path }) => ({
+        b.onResolve({ filter: /^motmot(\/core|-text)$/ }, ({ path }) => ({
           path: require.resolve(path),
           sideEffects: false,
         }));
@@ -356,7 +356,7 @@ const flags = graphicsFlags(values.angle);
 const browser = await chromium.launch({ args: flags });
 const data = {
   schema: 1,
-  version: require('muser/package.json').version,
+  version: require('motmot/package.json').version,
   recordedAt: new Date().toISOString(),
   cpu: cpus()[0].model,
   browser: browser.version(),
@@ -389,7 +389,7 @@ async function series(workloads, count, section) {
           if (mode === 'dom') continue;
           const key = [size, tiles].join('/');
           if (!checks.has(key)) checks.set(key, sample.pixels);
-          assert.equal(sample.pixels, checks.get(key), 'Muser RGBA pixels differ');
+          assert.equal(sample.pixels, checks.get(key), 'Motmot RGBA pixels differ');
         } catch (error) {
           throw new Error(`${mode} ${size}/${tiles ?? 'first'} round ${r + 1}: ${error.message}`, {
             cause: error,

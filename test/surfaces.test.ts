@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from '../src';
+import { Element, Mot, useElement, type Brush } from '../src';
 import { Sprites, type Label } from '../src/render/sprites';
 
 const label: Label = {
@@ -125,7 +125,7 @@ test('loss rejects the pending frame and restoration invalidates a cached root; 
     }
   }
   const root = new Row({ canvas, width: 4, height: 4 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render();
   lost = true;
   const failed = root.setState({ color: '#00ff00' });

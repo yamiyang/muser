@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from '../../../src';
+import { Element, Mot, useElement, type Brush } from '../../../src';
 
 class Tile extends Element<{ index: number }> {
   state = { step: 0 };
@@ -63,8 +63,8 @@ export default function draw(canvas: HTMLCanvasElement) {
     const control = document.createElement('canvas');
     const stage = new Stage({ ...config, canvas });
     const ref = new Stage({ ...config, canvas: control, direct: false });
-    const fast = new Muser([stage]),
-      full = new Muser([ref]);
+    const fast = new Mot([stage]),
+      full = new Mot([ref]);
     fast.render();
     full.render();
     const ctx = canvas.getContext('2d')!;

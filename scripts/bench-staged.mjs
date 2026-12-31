@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const example = 'examples/react';
-const text = 'packages/muser-text';
+const text = 'packages/motmot-text';
 
 function git(cwd, env, ...args) {
   return execFileSync('git', args, { cwd, env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
@@ -50,7 +50,7 @@ function snapshot(cwd, temp) {
     const tab = entry.indexOf('\t');
     const commit = entry.slice(0, tab).split(' ')[2];
     const path = entry.slice(tab + 1);
-    // Only muser-text participates in the timed build. Ignore unrelated
+    // Only motmot-text participates in the timed build. Ignore unrelated
     // submodules and always read the staged gitlink, never the worktree.
     if (path !== text) continue;
     const repo = join(root, path);
@@ -88,18 +88,18 @@ function prepare(cwd) {
     link(name, installed(cwd, example, name));
   const require = createRequire(join(cwd, example, 'bench', 'trends.mjs'));
   for (const [name, dir] of [
-    ['muser', cwd],
-    ['muser-text', join(cwd, text)],
+    ['motmot', cwd],
+    ['motmot-text', join(cwd, text)],
   ]) {
     link(name, dir);
-    if (realpathSync(require.resolve(name)) !== realpathSync(join(dir, 'dist', 'index.js')))
+    if (realpathSync(require.resolve(name === 'motmot' ? 'motmot/core' : name)) !== realpathSync(join(dir, 'dist', 'index.js')))
       throw Error('Expected the staged build of ' + name);
   }
 }
 
 /** Run the benchmark on the index as it stood before recording the result. */
 export async function withStaged(callback) {
-  const temp = mkdtempSync(join(realpathSync(tmpdir()), 'muser-bench-'));
+  const temp = mkdtempSync(join(realpathSync(tmpdir()), 'motmot-bench-'));
   try {
     const cwd = join(temp, 'tree');
     mkdirSync(cwd);

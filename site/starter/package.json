@@ -1,5 +1,5 @@
 {
-  "name": "muser-starter",
+  "name": "motmot-starter",
   "private": true,
   "scripts": {
     "dev": "esbuild main.tsx --bundle --outfile=app.js --servedir=. --serve=127.0.0.1:8000",

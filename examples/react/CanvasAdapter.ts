@@ -1,2 +1,2 @@
-export { createRoot, Text, View } from 'muser-react';
-export { createWorker } from 'virtual:muser-worker';
+export { createRoot, Text, View } from 'motmot-react';
+export { createWorker } from 'virtual:motmot-worker';

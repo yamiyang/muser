@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from 'muser';
+import { Element, Mot, useElement, type Brush } from 'motmot/core';
 
 function count(id: string) {
   const output = document.getElementById(id);
@@ -39,7 +39,7 @@ class Container extends Element {
 
 const canvas = document.querySelector('canvas')!;
 const board = new Container({ canvas, width: 320, height: 240 });
-const app = new Muser([board]);
+const app = new Mot([board]);
 app.render();
 
 board.addEventListener('click', ({ x, y, type }) => {

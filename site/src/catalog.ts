@@ -1,6 +1,6 @@
 import { t, en } from './locale';
-import * as ui from 'muser-ui';
-import { ElementConfig, Element } from 'muser';
+import * as ui from 'motmot-ui';
+import { ElementConfig, Element } from 'motmot/core';
 
 export const sections = {
   basic: t('基础', 'Basics'),
@@ -112,7 +112,7 @@ const examples: Record<Group, Omit<Example, 'group'>[]> = {
       w: 142,
       h: 34,
       initial: null,
-      props: { text: t('访问 Muser 仓库 ↗', 'Muser on GitHub ↗'), href: 'https://github.com/yamiyang/muser' },
+      props: { text: t('访问 Motmot 仓库 ↗', 'Motmot on GitHub ↗'), href: 'https://github.com/yamiyang/motmot' },
       description: t('打开指定地址，支持 HTTP、HTTPS 和邮件。', 'Open an HTTP, HTTPS or email link.'),
     },
     {
@@ -132,8 +132,8 @@ const examples: Record<Group, Omit<Example, 'group'>[]> = {
         align: 'center',
       },
       description: t(
-        '由 muser-text 计算中英文换行和省略位置。通过 maxLines 限制行数。',
-        'Wrap and truncate paragraphs with muser-text. Set maxLines to limit the number of lines.'
+        '由 motmot-text 计算中英文换行和省略位置。通过 maxLines 限制行数。',
+        'Wrap and truncate paragraphs with motmot-text. Set maxLines to limit the number of lines.'
       ),
     },
     {
@@ -594,7 +594,7 @@ const examples: Record<Group, Omit<Example, 'group'>[]> = {
       h: 70,
       initial: false,
       props: {
-        title: t('什么是 Muser？', 'What is Muser?'),
+        title: t('什么是 Motmot？', 'What is Motmot?'),
         text: t('用于构建交互界面的 Canvas 组件框架。', 'A UI framework for Canvas 2D.'),
       },
       description: t('点击标题收起或展开内容。', 'Click the heading to reveal or hide the content.'),
@@ -975,7 +975,7 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
   const { key, w, h, initial, props, event } = d;
   if (key === 'Message' && mode === 'element') {
     return [
-      "import { Button, Message } from 'muser-ui';",
+      "import { Button, Message } from 'motmot-ui';",
       '',
       "const canvas = document.querySelector('canvas')!;",
       'const button = new Button({ canvas, width: 148, height: 42 });',
@@ -988,7 +988,7 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
   // Keep copied examples runnable outside the website's media directory.
   const config = Object.entries(props).map(([k, v]) => {
     const asset = d.group === 'media' && (k === 'src' || k === 'poster');
-    return '  ' + k + ': ' + JSON.stringify(asset ? 'https://yamiyang.github.io/muser/' + v : v) + ',';
+    return '  ' + k + ': ' + JSON.stringify(asset ? 'https://yamiyang.github.io/motmot/' + v : v) + ',';
   });
   if (d.group === 'media') config.push("  crossOrigin: 'anonymous',");
   if (
@@ -1066,8 +1066,8 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
     key === 'FieldPad' ? '{ x: number; y: number }' : Array.isArray(initial) ? 'string[]' : typeof initial;
   const imports =
     key === 'Container'
-      ? ["import { useElement } from 'muser';", "import { Button, Container } from 'muser-ui';"]
-      : ['import { ' + key + " } from 'muser-ui';"];
+      ? ["import { useElement } from 'motmot/core';", "import { Button, Container } from 'motmot-ui';"]
+      : ['import { ' + key + " } from 'motmot-ui';"];
   if (mode !== 'element') {
     const jsx = mode === 'tsx';
     const native = ['Input', 'Textarea', 'Button', 'Message'].includes(key);
@@ -1107,13 +1107,13 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
           native ? '    })' : '    }, { style: { ' + size + ' } })',
         ];
     return [
-      'import { component, createApp, ' + name + " } from 'muser-app';",
+      'import { mot, createApp, ' + name + " } from 'motmot';",
       ...(native && key !== 'Message' ? [] : imports),
       '',
-      'const App = component(' + (controlled ? '({ state })' : '()') + ' => {',
+      'const App = mot(' + (controlled ? '({ signal })' : '()') + ' => {',
       ...(controlled
         ? [
-            '  const model = state<' + valueType + '>(' + JSON.stringify(initial) + ');',
+            '  const model = signal<' + valueType + '>(' + JSON.stringify(initial) + ');',
             '  const update = (next: ' + valueType + ') => { model.value = next; };',
           ]
         : []),

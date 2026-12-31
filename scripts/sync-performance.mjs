@@ -32,13 +32,13 @@ function sync({ previous, tree, blob, raw }) {
 }
 
 try {
-  const marker = join(git('rev-parse', '--absolute-git-dir'), 'muser-partial-history.json');
+  const marker = join(git('rev-parse', '--absolute-git-dir'), 'motmot-partial-history.json');
   if (existsSync(marker)) {
     const state = readFileSync(marker, 'utf8');
     rmSync(marker);
-    if (!sync(JSON.parse(state))) console.warn('Muser preserved pending changes. Check git status -- ' + path);
+    if (!sync(JSON.parse(state))) console.warn('Motmot preserved pending changes. Check git status -- ' + path);
   }
 } catch {
   // The commit already succeeded. Do not retry a write or emit a stack trace.
-  console.warn('Muser could not sync performance history. Check git status -- ' + path);
+  console.warn('Motmot could not sync performance history. Check git status -- ' + path);
 }

@@ -1,6 +1,6 @@
 import {
   Element,
-  Muser,
+  Mot,
   useElement,
   type Brush,
   type Canvas,
@@ -71,7 +71,7 @@ export async function groups() {
         width: 36,
         height: 64,
       });
-      const app = new Muser([root]);
+      const app = new Mot([root]);
       app.render({ barrier: false });
       const rows = [0, 1, 2, 3].map((i) => root.childMap[i] as Row);
       return {
@@ -232,7 +232,7 @@ export async function changedSources() {
       alpha: true,
       pixelRatio: 1,
     });
-    const app = new Muser([root]);
+    const app = new Mot([root]);
     app.render({ mirror });
     const { source, blocked, last } = root.childMap;
     // Capture outside the painter. The first read via Brush.image happens
@@ -297,7 +297,7 @@ export async function aliasedSurfaces() {
       alpha: true,
       pixelRatio: 1,
     });
-    const app = new Muser([board]);
+    const app = new Mot([board]);
     app.render();
     for (const green of [true, false, true]) {
       const writes = [

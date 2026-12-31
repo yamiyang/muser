@@ -1,4 +1,4 @@
-import { Element, Muser, type Brush } from 'muser';
+import { Element, Mot, type Brush } from 'motmot/core';
 import { Sculpture } from './art';
 import { Entrance } from './entrance';
 import { ParticleField } from './particles';
@@ -23,9 +23,9 @@ class Effect extends Element<EffectFrame> {
 }
 
 const config = { canvas: 'layer', width: 1, height: 1, alpha: true, cache: false };
-const layer = self.name === 'muser-sculpture' ? new Sculpture(config) : new Effect(config);
+const layer = self.name === 'motmot-sculpture' ? new Sculpture(config) : new Effect(config);
 // WorkerBridge attaches the named surface and renders synchronously before the frame is handed back.
-new Muser([layer]);
+new Mot([layer]);
 self.addEventListener('message', ({ data }: MessageEvent) => {
   if (data.event === 'setup') {
     const { width, height, pr, pixels, dark, entranceTop } = data.data as Setup;

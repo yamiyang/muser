@@ -9,10 +9,10 @@ const npm = (dir, ...args) =>
     stdio: 'inherit',
   });
 
-const modules = ['packages/muser-text', 'packages/muser-ui', 'packages/muser-table'];
-modules.push('packages/muser-layout');
-const react = 'packages/muser-react';
-const vite = 'packages/vite-plugin-muser';
+const modules = ['packages/motmot-text', 'packages/motmot-ui', 'packages/motmot-table'];
+modules.push('packages/motmot-layout');
+const react = 'packages/motmot-react';
+const vite = 'packages/vite-plugin-motmot';
 const missing = [...modules, react, vite].filter((dir) => !existsSync(root + dir + '/package.json'));
 if (missing.length) {
   // Leave initialized modules alone, including local branches under development.
@@ -22,7 +22,7 @@ if (missing.length) {
   });
 }
 npm('.', 'ci');
-npm('.', 'run', 'build');
+npm('.', 'run', 'build:core');
 // Compile text before its consumers with the shared TypeScript compiler.
 npm('packages', 'ci');
 for (const dir of modules) npm(dir, 'run', 'build');
@@ -30,9 +30,9 @@ for (const dir of modules) npm(dir, 'run', 'build');
 npm(react, 'ci');
 npm(react, 'run', 'build');
 npm(vite, 'ci');
-npm('packages/muser-app', 'ci');
-npm('packages/muser-app', 'run', 'build');
-for (const dir of ['packages/muser-three', 'examples/react', 'site', 'lab']) {
+npm('packages/native', 'ci');
+npm('packages/native', 'run', 'build');
+for (const dir of ['packages/motmot-three', 'examples/react', 'site', 'lab']) {
   npm(dir, 'ci');
   npm(dir, 'run', 'build');
 }

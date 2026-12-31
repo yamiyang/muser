@@ -5,7 +5,7 @@ function preferredLocale(): Locale {
   const explicit = new URL(location.href).searchParams.get('lang');
   if (explicit === 'zh' || explicit === 'en') return explicit;
   try {
-    const saved = localStorage.getItem('muser-locale');
+    const saved = localStorage.getItem('motmot-locale');
     if (saved === 'zh' || saved === 'en') return saved;
   } catch {
     /* File viewers may disable local storage. */
@@ -22,7 +22,7 @@ export function switchLanguage() {
   const target = en ? 'zh' : 'en';
   url.searchParams.set('lang', target);
   try {
-    localStorage.setItem('muser-locale', target);
+    localStorage.setItem('motmot-locale', target);
   } catch {
     /* The URL is enough to switch this page. */
   }

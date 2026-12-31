@@ -1,0 +1,4 @@
+interface:
+  display_name: "Motmot Canvas"
+  short_description: "Build and test Motmot Canvas components and apps"
+  default_prompt: "Use $motmot to build a Motmot Canvas control and verify its interaction and rendering."

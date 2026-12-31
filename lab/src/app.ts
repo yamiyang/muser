@@ -1,5 +1,5 @@
-import { TableHeader, TableElement, Columns, Sort, sortRows, Row } from 'muser-table';
-import { Button, Checkbox, Switch, Badge, Progress, Link } from 'muser-ui';
+import { TableHeader, TableElement, Columns, Sort, sortRows, Row } from 'motmot-table';
+import { Button, Checkbox, Switch, Badge, Progress, Link } from 'motmot-ui';
 
 const el = (id: string) => document.getElementById(id)!;
 const canvas = (id: string) => el(id) as HTMLCanvasElement;
@@ -176,7 +176,7 @@ function exportCSV() {
   ];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + data.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'muser-inventory.csv';
+  a.download = 'motmot-inventory.csv';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -243,6 +243,6 @@ new Badge(sample('状态标签', 'Badge', 76, 28)).init({ text: '已入库' });
 new Progress(sample('进度条', 'Progress', 168, 10)).init({ value: 0.7 });
 new Link(sample('链接', 'Link', 124, 32)).init({
   text: '查看 GitHub ↗',
-  href: 'https://github.com/yamiyang/muser',
+  href: 'https://github.com/yamiyang/motmot',
 });
 refresh();

@@ -1,7 +1,7 @@
-import { Muse } from '../src/index';
+import { Mot } from '../src/index';
 import Wrapper from './components/wrapper';
 
-const muse = new Muse([
+const muse = new Mot([
   new Wrapper({
     canvas: document.querySelector('#canvas'),
     width: 2000,

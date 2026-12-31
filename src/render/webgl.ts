@@ -465,7 +465,7 @@ export function mayBatch(count: number) {
   );
 }
 
-// A caller can retain a reference to a supplied 2D context outside Muser.
+// A caller can retain a reference to a supplied 2D context outside Motmot.
 // Only the explicit diagnostic mode assumes all access goes through Brush.
 export function canRecord(owned: boolean) {
   return policy === 'native' || ((policy === 'auto' || directMode()) && owned);

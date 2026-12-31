@@ -1,9 +1,9 @@
 {
-  "name": "muser-ecosystem",
+  "name": "motmot-ecosystem",
   "private": true,
   "devDependencies": {
-    "muser": "file:..",
+    "motmot": "file:..",
     "typescript": "4.9.5",
-    "muser-text": "file:muser-text"
+    "motmot-text": "file:motmot-text"
   }
 }

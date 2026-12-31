@@ -1,5 +1,5 @@
 import { t } from './locale';
-import { Element, Brush } from 'muser';
+import { Element, Brush } from 'motmot/core';
 
 export const forms = [t('螺旋', 'Twist'), t('波浪', 'Wave'), t('轨道', 'Orbit')];
 export class Sculpture extends Element<{

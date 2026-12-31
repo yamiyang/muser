@@ -12,18 +12,18 @@ before(async () => {
     entryPoints: [fileURLToPath(new URL('../../src/index.ts', import.meta.url))],
     bundle: true,
     write: false,
-    globalName: 'muser',
+    globalName: 'motmot',
   });
   source = bundle.outputFiles[0].text;
-  const args = process.env.MUSER_ANGLE
-    ? ['--enable-gpu', '--use-angle=' + process.env.MUSER_ANGLE]
+  const args = process.env.MOTMOT_ANGLE
+    ? ['--enable-gpu', '--use-angle=' + process.env.MOTMOT_ANGLE]
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'];
   browser = await chromium.launch({ args });
 });
 after(async () => browser?.close());
 
 async function exercise(scenario) {
-  const { Element, Muser, useElement, configure2DBatching, get2DBatchStats } = window.muser;
+  const { Element, Mot, useElement, configure2DBatching, get2DBatchStats } = window.motmot;
   // Count submissions on the exact external canvas. An internal WebGL atlas
   // copied back through drawImage must never satisfy the direct-root test.
   let surface, gpuDraws, textureWrites, blits;
@@ -178,7 +178,7 @@ async function exercise(scenario) {
         }
         updated() {
           log.push('updated', this.state.step);
-          // This reference escaped on mount. Nothing asks Muser for the
+          // This reference escaped on mount. Nothing asks Motmot for the
           // context again before we read the visible drawing buffer.
           if (this.pen) {
             this.pen.fillStyle = '#ff00ff';
@@ -222,7 +222,7 @@ async function exercise(scenario) {
         }
       }
       const shape = new Shape({ canvas, width: 56, height: 40, pixelRatio: 1, alpha: true });
-      const app = new Muser([shape]);
+      const app = new Mot([shape]);
       const shift = async (step) => {
         const update = shape.setState({ step });
         app.flush();
@@ -261,7 +261,7 @@ async function exercise(scenario) {
       return frames;
     }
     const root = new Root({ canvas, width: 600, height: 520, pixelRatio: 1, alpha: true });
-    const app = new Muser([root]);
+    const app = new Mot([root]);
     async function update(tick, count = 400) {
       const pending = [];
       for (let j = 0; j < count; j++) pending.push(cells[(j * 73) % 400].setState({ tick }));

@@ -1,9 +1,9 @@
-import { painter, type Computed } from 'muser-app'
+import { mot, type Computed } from 'motmot'
 
 type WaveProps = { phase: Computed<number> }
 
-export const Wave = painter<WaveProps>(() => {
-  return ({ ctx, width, height, props }) => {
+export const Wave = mot<WaveProps>('canvas', () => {
+  return function render({ ctx, width, height, props }) {
     const phase = props.phase.value
     ctx.fillStyle = '#163fff'
     ctx.fillRect(0, 0, width, height)

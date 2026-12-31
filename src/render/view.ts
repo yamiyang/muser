@@ -631,7 +631,7 @@ export class View {
         (Presentation.has(canvas) ||
           (!this.escaped &&
             !this.alias() &&
-            (directMode() || ('dataset' in canvas && canvas.dataset?.muserRenderer === 'webgl2'))))
+            (directMode() || ('dataset' in canvas && canvas.dataset?.motmotRenderer === 'webgl2'))))
       ) {
         this.gpu = Presentation.create(canvas, alpha, () => {
           this.syncRoot();
@@ -2124,7 +2124,7 @@ export class View {
   outside(x: number, y: number, w: number, h: number) {
     if (!this.clippedBounds(x, y, w, h)) return false;
     if (this.recording) return true;
-    // Private canvases remain under Muser's control until a raw context
+    // Private canvases remain under Motmot's control until a raw context
     // escapes. A supplied surface can be transformed even between pastes.
     return (
       (this.owned && !this.escaped && !this.rawOutsidePainter && this.barrier !== Infinity) ||

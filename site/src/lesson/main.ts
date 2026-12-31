@@ -1,4 +1,4 @@
-import { createApp } from 'muser-app'
+import { createApp } from 'motmot'
 import { Demo } from './plain'
 
 const canvas = document.querySelector('canvas')!

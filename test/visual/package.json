@@ -1,5 +1,5 @@
 {
-  "name": "muser-visual-tests",
+  "name": "motmot-visual-tests",
   "private": true,
   "scripts": {
     "browser": "playwright install --only-shell chromium"

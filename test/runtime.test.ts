@@ -1,4 +1,4 @@
-import { Element, Muser, useElement } from '../src';
+import { Element, Mot, useElement } from '../src';
 
 function surface() {
   const canvas = document.createElement('canvas');
@@ -61,7 +61,7 @@ afterEach(() => jest.restoreAllMocks());
 test('plugins install once, release in reverse order, and root disposal is idempotent', () => {
   const { canvas } = surface();
   const root = new Meter({ canvas });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   const install = jest.fn(() => () => {
     root.history.push('remove:a');
   });

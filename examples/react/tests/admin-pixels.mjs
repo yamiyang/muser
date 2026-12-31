@@ -74,7 +74,7 @@ async function save(name, frames) {
   await mkdir(folder, { recursive: true });
   await Promise.all(
     frames.map(({ png, state }, i) => {
-      const file = i === 0 ? 'dom' : 'muser';
+      const file = i === 0 ? 'dom' : 'motmot';
       return Promise.all([
         writeFile(new URL(file + '.png', folder), png),
         writeFile(new URL(file + '.json', folder), JSON.stringify(state, null, 2)),
@@ -113,8 +113,8 @@ async function capture(page, action) {
   return { state, png, image: PNG.sync.read(png) };
 }
 
-test('React DOM and pure Muser agree on admin data, actions and visible pixels', async (t) => {
-  const remote = process.env.MUSER_REACT_URL;
+test('React DOM and pure Motmot agree on admin data, actions and visible pixels', async (t) => {
+  const remote = process.env.MOTMOT_REACT_URL;
   const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
   const errors = [];
@@ -130,7 +130,7 @@ test('React DOM and pure Muser agree on admin data, actions and visible pixels',
     ['en', 1280, 840, 2],
   ]) {
     const pages = await Promise.all(
-      ['dom', 'muser'].map(async (mode) => {
+      ['dom', 'motmot'].map(async (mode) => {
         const page = await browser.newPage({
           viewport: { width, height },
           deviceScaleFactor: ratio,
@@ -145,7 +145,7 @@ test('React DOM and pure Muser agree on admin data, actions and visible pixels',
       await Promise.all(
         pages.map((page, i) =>
           page.goto(
-            new URL('admin/' + (i ? 'muser' : 'dom') + '.html?page=' + name + '&lang=' + lang, origin).href
+            new URL('admin/' + (i ? 'motmot' : 'dom') + '.html?page=' + name + '&lang=' + lang, origin).href
           )
         )
       );

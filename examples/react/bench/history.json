@@ -3996,6 +3996,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "90f60c1831ebcb993da9af4c2799c1af6d0b8f52",
+      "date": "2026-12-31",
+      "subject": "Teach native Muser with live components, painters and a downloadable starter"
+    },
+    {
+      "id": "33cd0dcccb",
+      "tree": "33cd0dcccba7c7003f78e70c839dcce99cd23509",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T08:26:06.514Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 28.476,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b64fa02a3c20702a792ec94c111f6a502bcf2c1a131b032addfe772c8705258e",
+          "gzipBytes": 35919
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 17.41,
+            "fcpMs": 83.2525,
+            "fcpP95Ms": 107.365
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 20.0475,
+            "fcpMs": 68.185,
+            "fcpP95Ms": 78.45,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.6338,
+            "p95Ms": 9.875,
+            "cpuMs": 8.1002,
+            "frameMs": 6.9463,
+            "frameP95Ms": 13.8925,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.1738,
+            "p95Ms": 2.4925,
+            "cpuMs": 2.3967,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.655,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

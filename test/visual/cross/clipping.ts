@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from '../../../src';
+import { Element, Mot, useElement, type Brush } from '../../../src';
 
 const colors = ['#376ca5', '#d45323', '#259260'];
 class Badge extends Element {
@@ -75,7 +75,7 @@ export async function clipping() {
   const canvas = document.createElement('canvas');
   document.body.append(canvas);
   const root = new Viewport({ canvas, width: 96, height: 64, alpha: true, pixelRatio: 1 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   const layout = { ...initial };
   let offset = 4,
     color = 0,
@@ -201,7 +201,7 @@ class Scroller extends Element {
 async function scrollingContainer() {
   const canvas = document.createElement('canvas');
   const root = new Scroller({ canvas, width: 96, height: 64, alpha: true, pixelRatio: 1 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   const fills = rowColors.slice();
   const full = new OffscreenCanvas(96, 320).getContext('2d') as OffscreenCanvasRenderingContext2D;
   const viewport = new OffscreenCanvas(96, 64).getContext('2d') as OffscreenCanvasRenderingContext2D;

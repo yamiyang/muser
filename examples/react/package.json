@@ -1,5 +1,5 @@
 {
-  "name": "muser-react-example",
+  "name": "motmot-react-example",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,17 +11,17 @@
     "bench:admin": "node bench/admin.mjs"
   },
   "dependencies": {
-    "muser": "file:../..",
-    "muser-text": "file:../../packages/muser-text",
-    "muser-layout": "file:../../packages/muser-layout",
-    "muser-ui": "file:../../packages/muser-ui",
-    "muser-table": "file:../../packages/muser-table",
-    "muser-react": "file:../../packages/muser-react",
+    "motmot": "file:../..",
+    "motmot-text": "file:../../packages/motmot-text",
+    "motmot-layout": "file:../../packages/motmot-layout",
+    "motmot-ui": "file:../../packages/motmot-ui",
+    "motmot-table": "file:../../packages/motmot-table",
+    "motmot-react": "file:../../packages/motmot-react",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "vite-plugin-muser": "file:../../packages/vite-plugin-muser",
+    "vite-plugin-motmot": "file:../../packages/vite-plugin-motmot",
     "@vitejs/plugin-react": "6.4.0",
     "vite": "8.4.6",
     "playwright": "1.60.0",

@@ -1,5 +1,5 @@
-import { Element, Muser, useElement, type Brush } from 'muser';
-import { brushLabel } from 'muser-text';
+import { Element, Mot, useElement, type Brush } from 'motmot/core';
+import { brushLabel } from 'motmot-text';
 
 import { raceTile } from './RaceTile';
 export { raceTile } from './RaceTile';
@@ -14,7 +14,7 @@ interface Geometry {
 }
 const live: Geometry = { width: 28, height: 24, gap: 2, radius: 3, fontSize: 12, tile: raceTile };
 
-// A native Muser application. No JSX, reconciler, DOM tiles or precomputed
+// A native Motmot application. No JSX, reconciler, DOM tiles or precomputed
 // bitmaps. As in the React renderer, the stage itself is excluded from counts.
 export function createNativeGrid(
   canvas: HTMLCanvasElement,
@@ -92,7 +92,7 @@ export function createNativeGrid(
     cache,
     direct: cache && direct,
   });
-  const app = new Muser([board]);
+  const app = new Mot([board]);
   return {
     render(values: number[]) {
       const start = performance.now();
@@ -102,7 +102,7 @@ export function createNativeGrid(
         previous = values;
         app.render();
       } else {
-        // Both modes find changes inside the timed region. Only Muser decides
+        // Both modes find changes inside the timed region. Only Motmot decides
         // whether the resulting state batch can bypass the cached parents.
         for (let i = 0; i < values.length; i++) {
           if (values[i] !== previous[i]) void cells[i].setState({ version: values[i] });

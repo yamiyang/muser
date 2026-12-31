@@ -1,4 +1,4 @@
-import { Element, Muser } from '../src/index';
+import { Element, Mot } from '../src/index';
 import { getCurrentRenderElement } from '../src/store/global';
 
 function mount<T extends Element>(Component: new (config: object) => T) {
@@ -82,8 +82,8 @@ test('each DOM event is delivered once even if the same root is mounted again', 
   root.init({ show: false });
   canvas.click();
   expect(onClick).toHaveBeenCalledTimes(1);
-  new Muser([root]).render();
-  new Muser([root]).render();
+  new Mot([root]).render();
+  new Mot([root]).render();
   canvas.click();
   expect(onClick).toHaveBeenCalledTimes(2);
 });

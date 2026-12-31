@@ -8,15 +8,16 @@ import { ReactPreview } from './react';
 import { typography } from './typography';
 import { ParticleField } from './particles';
 import { RemoteLayer } from './remote';
+import { PageSemantics } from './semantics';
 import { ScrollWindow } from './scroll';
 import { Tutorial, guideText } from './tutorial';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
-import { VERSION, Element as Node, Brush, Muser, useElement, ElementConfig, pickAt } from 'muser';
-import * as UI from 'muser-ui';
-import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'muser-table';
-import { Pen, Action, mono, palettes, canvasPalettes, tokens, sans, wordmark } from './design';
+import { VERSION, Element as Node, Brush, Mot, useElement, ElementConfig, pickAt } from 'motmot/core';
+import * as UI from 'motmot-ui';
+import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'motmot-table';
+import { Pen, Action, Reading, mono, palettes, canvasPalettes, tokens, sans, wordmark } from './design';
 import { Sculpture, forms } from './art';
 import { companionLinks, directory } from './directory';
 import {
@@ -39,7 +40,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#site')!;
 document.documentElement.lang = locale;
 canvas.setAttribute(
   'aria-label',
-  t('Muser 官网，按 Tab 切换控件，回车确认', 'Muser. Press Tab to move between controls and Enter to select.')
+  t('Motmot 官网，按 Tab 切换控件，回车确认', 'Motmot. Press Tab to move between controls and Enter to select.')
 );
 const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')!;
 const homeHeadline = t('现代组件式 WebGL 框架', 'A component-based WebGL framework');
@@ -48,12 +49,12 @@ const homeSummary = t(
   'One component model for Canvas UI and 3D scenes.'
 );
 const siteDescription = en
-  ? 'Muser is a component-based WebGL framework. Build Canvas UI and 3D scenes with the same TypeScript component model. Nest and reuse components, each with its own state and lifecycle.'
+  ? 'Motmot is a component-based WebGL framework. Build Canvas UI and 3D scenes with the same TypeScript component model. Nest and reuse components, each with its own state and lifecycle.'
   : description.content;
-const repo = 'https://github.com/yamiyang/muser';
+const repo = 'https://github.com/yamiyang/motmot';
 const samples = ['profile', 'table', 'studio'];
 const routes = ['home', '2d', '3d', 'docs', 'components', 'examples', 'experiments'];
-const labels = [t('首页', 'Home'), 'Muser 2D', 'Muser 3D', t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples'), t('实验', 'Labs')];
+const labels = [t('首页', 'Home'), 'Motmot 2D', 'Motmot 3D', t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples'), t('实验', 'Labs')];
 const W = () => document.documentElement.clientWidth;
 let route = 'home',
   detail = '',
@@ -124,6 +125,7 @@ function finishOpening() {
   request();
 }
 const strip = new ScrollWindow(canvas);
+const semantics = new PageSemantics(canvas);
 const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
 let pageLength = 0;
 let navigation: Action[] = [];
@@ -155,7 +157,10 @@ function schedule() {
       focus < 0 &&
       !(document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement)
     ) {
-      if (strip.follow(W(), devicePixelRatio || 1, pageLength) && !update) return;
+      if (strip.follow(W(), devicePixelRatio || 1, pageLength) && !update) {
+        semantics.follow(strip.localY(0));
+        return;
+      }
     } else strip.reset();
     paintViewport();
   });
@@ -182,6 +187,7 @@ const go = (path: string) => {
 let reactPreview: ReactPreview | undefined;
 let tutorial: Tutorial | undefined;
 function readRoute() {
+  semantics.clear();
   strip.reset();
   showcase.destroy();
   studio.destroy();
@@ -222,19 +228,19 @@ function readRoute() {
   focus = -1;
   scrollTo(0, 0);
   description.content = route === '3d'
-    ? t('用 Muser 组件构建交互式三维场景。拆开合成器，试试旋钮、按键和 Canvas 波形屏。','Build interactive 3D scenes with Muser components. Explore a sampler with working knobs, keys and a Canvas display.')
+    ? t('用 Motmot 组件构建交互式三维场景。拆开合成器，试试旋钮、按键和 Canvas 波形屏。','Build interactive 3D scenes with Motmot components. Explore a sampler with working knobs, keys and a Canvas display.')
     : route === '2d'
-    ? t('用 TypeScript 和 Muser 的 Canvas 2D 组件搭建表单、数据表格和可视化应用。',
+    ? t('用 TypeScript 和 Motmot 的 Canvas 2D 组件搭建表单、数据表格和可视化应用。',
         'Build forms, virtual tables and visualizations with reusable Canvas 2D components in TypeScript.')
     : siteDescription;
   document.title =
     route === 'home'
-      ? 'Muser · ' + homeHeadline
+      ? 'Motmot · ' + homeHeadline
       : route === '2d'
-      ? t('Muser 2D · 用 Canvas 构建交互式界面', 'Muser 2D · Build Canvas UIs in TypeScript')
+      ? t('Motmot 2D · 用 Canvas 构建交互式界面', 'Motmot 2D · Build Canvas UIs in TypeScript')
       : route === '3d'
-      ? t('Muser 3D · 用组件构建三维场景', 'Muser 3D · Compose interactive scenes')
-      : labels[routes.indexOf(route)] + ' · Muser';
+      ? t('Motmot 3D · 用组件构建三维场景', 'Motmot 3D · Compose interactive scenes')
+      : labels[routes.indexOf(route)] + ' · Motmot';
   request();
 }
 function toast(text: string) {
@@ -300,7 +306,9 @@ function draw<T extends object>(
         sy = Math.round(h * pr) / (h * pr);
       ctx.setTransform(sx, 0, 0, sy, Math.round(px) - px * sx, Math.round(py) - py * sy);
     }
-    return child(props).paste({ x: left, y: top }).element;
+    const element = child(props).paste({ x: left, y: top }).element;
+    semantics.control(key, element, { x: left, y: top, width: w, height: h });
+    return element;
   } finally {
     ctx.restore();
   }
@@ -362,7 +370,7 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       c.fill();
     }
   }
-  g.action(x, y - 22, symbol ? 48 : 123, 44, 'Muser', () => go('home'));
+  g.action(x, y - 22, symbol ? 48 : 123, 44, 'Motmot', () => go('home'));
   const labHot = g.action(labX, y - 17, labW, 34, 'Canvas Lab', () => lab.open());
 
   g.box(
@@ -524,15 +532,15 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     c.font = 'italic 200px ' + wordmark;
     const tracked = c as CanvasRenderingContext2D & { letterSpacing: string };
     tracked.letterSpacing = '-3px';
-    const measure = c.measureText('Muser');
+    const measure = c.measureText('Motmot');
     const ink = measure.actualBoundingBoxRight + measure.actualBoundingBoxLeft;
     const cap = measure.actualBoundingBoxAscent;
     c.translate(x, top);
     c.scale(markWidth / ink, height / cap);
     c.fillStyle = p.ink;
-    c.fillText('Muser', measure.actualBoundingBoxLeft, cap);
+    c.fillText('Motmot', measure.actualBoundingBoxLeft, cap);
     c.restore();
-    g.record?.({ x, y: top, w: markWidth, h: height, label: 'Muser' });
+    g.record?.({ x, y: top, w: markWidth, h: height, label: 'Motmot' });
     g.heading(homeHeadline, x, top + headline, span, fs);
     copy.lines.forEach((line) =>
       g.text(line.text, x, top + paragraph + line.y, body, p.body, 400)
@@ -573,7 +581,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
 }
 
 function stageLink(path: string) {
-  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/muser/' : location.href;
+  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/motmot/' : location.href;
   const url = new URL(path, base);
   url.searchParams.set('lang', en ? 'en' : 'zh');
   external(url.href);
@@ -749,13 +757,13 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
     g.text(String(values.get('Slider')) + '%', x + w - 28, y + 149, 12, p.muted, 500, 'right', mono);
 }
 function compareAdmin() {
-  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/muser/' : location.href;
+  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/motmot/' : location.href;
   const href = new URL('react/admin/', base);
   href.searchParams.set('lang', en ? 'en' : 'zh');
   external(href.href);
 }
 function compareReact() {
-  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/muser/' : location.href;
+  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/motmot/' : location.href;
   const href = new URL('react/', base);
   href.searchParams.set('compare', '1');
   href.searchParams.set('lang', en ? 'en' : 'zh');
@@ -825,19 +833,19 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const examples = [
     [
       t('用组件搭建千车场景', '1,000 cars from components'),
-      t('4,000 个车轮独立转向，Muser 自动合批绘制。', '4,000 wheels steer independently. Muser batches the draws.'),
+      t('4,000 个车轮独立转向，Motmot 自动合批绘制。', '4,000 wheels steer independently. Motmot batches the draws.'),
       t('进入车场', 'Explore 3D'),
       () => stageLink('three/fleet/'),
     ],
     [
       t('同一个管理端，两种渲染', 'One store, two renderers'),
-      t('对比首屏和交互，React DOM 和纯 Muser 均已优化。', 'Compare optimized React DOM and Muser apps.'),
+      t('对比首屏和交互，React DOM 和纯 Motmot 均已优化。', 'Compare optimized React DOM and Motmot apps.'),
       t('管理端对比', 'Compare apps'),
       compareAdmin,
     ],
     [
       t('同一张网格，三种渲染', 'One grid, three renderers'),
-      t('React DOM、React + Muser、纯 Muser。', 'React DOM, React + Muser and pure Muser.'),
+      t('React DOM、React + Motmot、纯 Motmot。', 'React DOM, React + Motmot and pure Motmot.'),
       t('同屏对比', 'Compare live'),
       compareReact,
     ],
@@ -1186,7 +1194,8 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
       420,
       'left',
       mono,
-      w - 40
+      w - 40,
+      'code'
     )
   );
   return y + h;
@@ -1210,9 +1219,9 @@ const chapters = [
     ),
     t(
       '在 render 中创建子组件，使用稳定的 key 标识实例。绘制函数内读取的 props 和 state 会被追踪。相同子组件可以在多个位置绘制。',
-      'Give each child a stable key. Read state and props inside the returned painter so Muser knows which layers to redraw. Call paste twice to draw the same child at two positions.'
+      'Give each child a stable key. Read state and props inside the returned painter so Motmot knows which layers to redraw. Call paste twice to draw the same child at two positions.'
     ),
-    `import { Element, useElement, type Brush } from 'muser';
+    `import { Element, useElement, type Brush } from 'motmot/core';
 
 class Dot extends Element {
   render() {
@@ -1253,14 +1262,14 @@ node.destroy();`,
   [
     t('安装生态包', 'Install packages'),
     'ecosystem',
-    t('安装 Muser 生态包', 'Set up the ecosystem'),
-    t('一次克隆，使用同一份 Muser 运行时。', 'One checkout, one shared Muser runtime.'),
+    t('安装 Motmot 生态包', 'Set up the ecosystem'),
+    t('一次克隆，使用同一份 Motmot 运行时。', 'One checkout, one shared Motmot runtime.'),
     t(
-      '使用 Git、Node.js 22 和 npm 10。当前版本是源码预览版。克隆仓库并运行 setup，构建核心、子模块和 muser-app。已有仓库可从 npm run setup 开始。只想体验原生组件，可以直接下载互动教程中的入门项目。',
-      'Use Git, Node.js 22 and npm 10 for this source preview. Run setup in the checkout to build the core, submodules and muser-app. To try native components without building the workspace, download the tutorial starter.'
+      '使用 Git、Node.js 22 和 npm 10。当前版本是源码预览版。克隆仓库并运行 setup，构建核心、子模块和 motmot。已有仓库可从 npm run setup 开始。只想体验原生组件，可以直接下载互动教程中的入门项目。',
+      'Use Git, Node.js 22 and npm 10 for this source preview. Run setup in the checkout to build the core, submodules and motmot. To try native components without building the workspace, download the tutorial starter.'
     ),
-    `git clone --recurse-submodules https://github.com/yamiyang/muser.git
-cd muser
+    `git clone --recurse-submodules https://github.com/yamiyang/motmot.git
+cd motmot
 npm run setup
 npm run example:app`,
     'Shell',
@@ -1283,8 +1292,8 @@ npm run example:app`,
     t('画布上的文字', 'Canvas typography'),
     t('换行后，光标还跟得上吗？', 'Can the caret follow a line break?'),
     t(
-      '点击文字，再切换栏宽。Muser Text 用同一份排版结果绘制文字、查找点击的字符和定位光标。运行示例前，在页面里添加一个 canvas 元素。',
-      'Click a character and change the line width. Muser Text uses the same lines for drawing, hit testing and caret placement. Add a canvas element to try the code below.'
+      '点击文字，再切换栏宽。Motmot Text 用同一份排版结果绘制文字、查找点击的字符和定位光标。运行示例前，在页面里添加一个 canvas 元素。',
+      'Click a character and change the line width. Motmot Text uses the same lines for drawing, hit testing and caret placement. Add a canvas element to try the code below.'
     ),
     TEXT_SOURCE.trim(),
   ],
@@ -1294,11 +1303,38 @@ npm run example:app`,
     t('受控输入框', 'Controlled input'),
     t('用 onChange 将编辑结果写回 value。', 'Write edits back to value in onChange.'),
     t(
-      '把这段代码放进入门项目的 main.tsx，用 npm run dev 启动。输入后，第二行同步显示可选择的文字。ref 负责聚焦，透明输入通道负责输入法和粘贴，Muser 在画布上绘制文字和光标。',
-      'Replace main.tsx in the starter and run npm run dev. A second line echoes selectable text. The ref focuses the input. A transparent textarea handles composition and paste while Muser draws the text and caret.'
+      '把这段代码放进入门项目的 main.tsx，用 npm run dev 启动。输入后，第二行同步显示可选择的文字。ref 负责聚焦，透明输入通道负责输入法和粘贴，Motmot 在画布上绘制文字和光标。',
+      'Replace main.tsx in the starter and run npm run dev. A second line echoes selectable text. The ref focuses the input. A transparent textarea handles composition and paste while Motmot draws the text and caret.'
     ),
     LESSON_SOURCE['editor.tsx'],
     'main.tsx',
+  ],
+  [
+    t('语义与操作', 'Semantics'),
+    'semantics',
+    t('让 AI 读懂并操作画布', 'Read and operate a Canvas UI'),
+    t(
+      '试试不看截图，从这里打开互动教程。',
+      'Open the tutorial from this page without a screenshot.'
+    ),
+    t(
+      '读屏器和浏览器自动化工具可以按角色与名称找到按钮。也可以在本页顶部打开浏览器控制台，运行下面的代码。它读取当前视口，列出可用操作，再按 ID 激活「互动教程」。',
+      'Screen readers and browser automation can locate controls by role and name. At the top of this page, run the snippet in the browser console to list available actions and open Tutorial by ID.'
+    ),
+    `const canvas = document.querySelector('canvas[data-motmot-semantics]')
+const api = canvas.motmotSemantics
+const view = api.snapshot()
+console.table(view.items.filter(item => item.actions.length))
+const target = view.items.find(item =>
+  item.role === 'button' && item.name === '${t('互动教程', 'Tutorial')}' &&
+  item.actions.includes('press')
+)
+if (target) {
+  console.log(api.perform({
+    version: view.version, id: target.id, action: 'press'
+  }))
+}`,
+    'Console',
   ],
   [
     t('虚拟表格', 'Virtual grid'),
@@ -1320,7 +1356,7 @@ npm run example:app`,
       '首页叠层、开场动画和粒子场都用 WorkerBridge 绘制离屏图层。主线程负责输入与合成。暂停旋转后切换线程，比较同一角度的画面。',
       'The homepage stack, entrance and particle field use WorkerBridge for offscreen layers. The main thread handles input and composition. Pause the stack to compare the same frame.'
     ),
-    `import { WorkerBridge } from 'muser';
+    `import { WorkerBridge } from 'motmot/core';
 
 const canvas = document.querySelector('canvas')!;
 const bridge = new WorkerBridge('./paint.js', { tile: canvas });
@@ -1334,8 +1370,8 @@ window.addEventListener('pagehide', () => bridge.destroy(), { once: true });`,
     t('逐像素回归测试', 'Pixel regression'),
     t('把绘制结果与已确认的基准图进行比较。', 'Compare each frame with an approved PNG.'),
     t(
-      '在 muser 根目录运行下列命令。尺寸变化或任一 RGBA 通道变化都会导致失败。查看 test/visual/results 下的差异图后，再决定是否更新指定基准。',
-      'Run the commands below in muser. A change to dimensions or any RGBA channel fails the test. Review the expected, actual and diff images under test/visual/results before updating a baseline.'
+      '在 motmot 根目录运行下列命令。尺寸变化或任一 RGBA 通道变化都会导致失败。查看 test/visual/results 下的差异图后，再决定是否更新指定基准。',
+      'Run the commands below in motmot. A change to dimensions or any RGBA channel fails the test. Review the expected, actual and diff images under test/visual/results before updating a baseline.'
     ),
     `npm ci
 npm run test:visual:setup
@@ -1351,8 +1387,8 @@ npm run test:visual -- layer-order`,
     VERSION,
     t('当前为开发预览版，尚未发布至 npm。', 'Development preview. Build from the GitHub source.'),
     t(
-      '新增 muser-app。component 负责组合与状态，painter 提供自定义画笔。原生 JSX 和纯 TypeScript 可在同一棵树里混用。原有 Element 与 useElement 仍可用，已有 Element 可用 Control 接入。',
-      'New in muser-app, component manages state and composition while painter handles custom drawing. Native JSX and plain TypeScript share one tree. Element and useElement remain available. Wrap existing Elements with Control.'
+      '新增 motmot。component 负责组合与状态，painter 提供自定义画笔。原生 JSX 和纯 TypeScript 可在同一棵树里混用。原有 Element 与 useElement 仍可用，已有 Element 可用 Control 接入。',
+      'New in motmot, component manages state and composition while painter handles custom drawing. Native JSX and plain TypeScript share one tree. Element and useElement remain available. Wrap existing Elements with Control.'
     ),
     LESSON_SOURCE['main.ts'],
     'main.ts',
@@ -1360,7 +1396,7 @@ npm run test:visual -- layer-order`,
 ];
 const guideGroups = [
   [t('原生开发', 'Native development'), ['start', 'component', 'painter', 'lifecycle', 'ecosystem']],
-  [t('应用实践', 'Working with UI'), ['form', 'text', 'table']],
+  [t('应用实践', 'Working with UI'), ['form', 'text', 'table', 'semantics']],
   [
     t('内核与扩展', 'Core & integrations'),
     ['blocks', 'compose', 'motion', 'worker', 'react', 'tests', 'changes'],
@@ -1455,7 +1491,7 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     const links = [
       [t('独立示例', 'Standalone demo'), example.href],
       ['README', repo + '/blob/master/' + t('README_CN.md', 'README.md')],
-      ['Codex Skill', repo + '/tree/master/.agents/skills/muser'],
+      ['Codex Skill', repo + '/tree/master/.agents/skills/motmot'],
     ];
     let dx = x;
 
@@ -1543,8 +1579,8 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       end = guideText(
         g,
         t(
-          '先暂停，选 2,400 格，每步只改 1 格。关闭纯 Muser 的直绘，单步一次，需要贴回所在行的 60 个格子，再合成 40 行。打开直绘再试一次。Muser 确认这个格子在各级父层都没被挡住，就直接贴到根画布。中间缓存等下一次读取或合成时再刷新。',
-          'Pause, choose 2,400 tiles and step one tile at a time. With Direct off, Pure Muser copies 60 tiles into a row and 40 rows onto the stage. Turn Direct on and step again. Muser checks for occlusion at every level and copies the exposed tile straight to the root. Intermediate caches refresh on the next read or composition.'
+          '先暂停，选 2,400 格，每步只改 1 格。关闭纯 Motmot 的直绘，单步一次，需要贴回所在行的 60 个格子，再合成 40 行。打开直绘再试一次。Motmot 确认这个格子在各级父层都没被挡住，就直接贴到根画布。中间缓存等下一次读取或合成时再刷新。',
+          'Pause, choose 2,400 tiles and step one tile at a time. With Direct off, Pure Motmot copies 60 tiles into a row and 40 rows onto the stage. Turn Direct on and step again. Motmot checks for occlusion at every level and copies the exposed tile straight to the root. Intermediate caches refresh on the next read or composition.'
         ),
         x,
         end + 22,
@@ -1564,8 +1600,8 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       end = guideText(
         g,
         t(
-          '先按「安装生态包」构建源码预览版。以下命令在与 muser 同级的 Vite + React 19.3 应用中运行。使用 Node.js 22.12 或更高的 22.x 版本。',
-          'Build the source preview from Install packages. Run these commands in a Vite app next to the muser checkout. Use React 19.3 and Node 22.12 or later in the 22.x series.'
+          '先按「安装生态包」构建源码预览版。以下命令在与 motmot 同级的 Vite + React 19.3 应用中运行。使用 Node.js 22.12 或更高的 22.x 版本。',
+          'Build the source preview from Install packages. Run these commands in a Vite app next to the motmot checkout. Use React 19.3 and Node 22.12 or later in the 22.x series.'
         ),
         x,
         end + 79,
@@ -1576,15 +1612,15 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         x,
         end + 26,
         w,
-        'npm install ../muser ../muser/packages/muser-text ../muser/packages/muser-layout\nnpm install ../muser/packages/muser-ui ../muser/packages/muser-table ../muser/packages/muser-react\nnpm install -D ../muser/packages/vite-plugin-muser',
+        'npm install ../motmot ../motmot/packages/motmot-text ../motmot/packages/motmot-layout\nnpm install ../motmot/packages/motmot-ui ../motmot/packages/motmot-table ../motmot/packages/motmot-react\nnpm install -D ../motmot/packages/vite-plugin-motmot',
         'Shell'
       );
       g.heading(t('2   启用转换插件', '2   Enable JSX conversion'), x, end + 44, w, 20);
       end = guideText(
         g,
         t(
-          '把 muser() 放在 react() 前面。链接本地包时，让 React 和 React DOM 解析到同一份依赖。',
-          'Place muser() before react(). Deduplicate React and React DOM when linking local packages.'
+          '把 motmot() 放在 react() 前面。链接本地包时，让 React 和 React DOM 解析到同一份依赖。',
+          'Place motmot() before react(). Deduplicate React and React DOM when linking local packages.'
         ),
         x,
         end + 79,
@@ -1597,10 +1633,10 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         w,
         `import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import muser from 'vite-plugin-muser';
+import motmot from 'vite-plugin-motmot';
 
 export default defineConfig({
-  plugins: [muser(), react()],
+  plugins: [motmot(), react()],
   resolve: { dedupe: ['react', 'react-dom'] },
 });`,
         'vite.config.ts'
@@ -1616,7 +1652,7 @@ export default defineConfig({
         end + 79,
         w
       );
-      end = code(g, x, end + 26, w, '/// <reference types="vite-plugin-muser/client" />', 'vite-env.d.ts');
+      end = code(g, x, end + 26, w, '/// <reference types="vite-plugin-motmot/client" />', 'vite-env.d.ts');
     }
     if (section[1] === 'text') end = typography(g, x, end + 30, w, request);
     end = code(g, x, end + 36, w, section[5], section[6]);
@@ -1637,7 +1673,7 @@ export default defineConfig({
         x,
         end + 28,
         w,
-        `import { Element, Muser, type Brush } from 'muser';
+        `import { Element, Mot, type Brush } from 'motmot/core';
 
 class Tile extends Element<{ color: string }> {
   render() {
@@ -1647,7 +1683,7 @@ class Tile extends Element<{ color: string }> {
   }
 }
 
-new Muser([new Tile({
+new Mot([new Tile({
   canvas: 'tile', width: 64, height: 64, pixelRatio: 1, alpha: true
 })]);`,
         'paint.ts'
@@ -1664,15 +1700,15 @@ new Muser([new Tile({
       note(
         t('组件与边界', 'Supported components'),
         t(
-          '也可以直接从 muser-react 导入 Canvas、View、Text、Button、Input、Select、Slider、Switch 和 Table，省去插件。给 Canvas 设置 worker 即可启用内置 Worker。外部 Context 通过 contexts={[ThemeContext]} 显式传入。宿主应用负责无障碍语义。',
-          'Without a plugin, import Canvas, View, Text, Button, Input, Select, Slider, Switch and Table from muser-react. Set worker on Canvas to use its bundled worker. Bridge outer providers with contexts={[ThemeContext]}. Supply accessibility semantics in the host.'
+          '也可以直接从 motmot-react 导入 Canvas、View、Text、Button、Input、Select、Slider、Switch 和 Table，省去插件。给 Canvas 设置 worker 即可启用内置 Worker。外部 Context 通过 contexts={[ThemeContext]} 显式传入。宿主应用负责无障碍语义。',
+          'Without a plugin, import Canvas, View, Text, Button, Input, Select, Slider, Switch and Table from motmot-react. Set worker on Canvas to use its bundled worker. Bridge outer providers with contexts={[ThemeContext]}. Supply accessibility semantics in the host.'
         )
       );
       note(
         t('迁移已有 JSX', 'Migrating existing JSX'),
         t(
-          '插件只处理开头带 /* @muser */ 的文件。有 Canvas 时，只转换其内部的 div、span、p、button 和受控文本输入框。没有 Canvas 时，整个标记文件被视作画布子组件。支持内联样式、单行 Flex 容器和嵌套布局。依赖外部 CSS、DOM 引用或原生事件的部分请留在画布外。',
-          'Only files marked /* @muser */ opt in. Within Canvas, the plugin maps div, span, p, button and controlled text inputs. A marked file with no Canvas is a dedicated Canvas component. Use inline styles and nested single-line flex boxes. Keep DOM refs, browser events and stylesheet-driven content outside.'
+          '插件只处理开头带 /* @motmot */ 的文件。有 Canvas 时，只转换其内部的 div、span、p、button 和受控文本输入框。没有 Canvas 时，整个标记文件被视作画布子组件。支持内联样式、单行 Flex 容器和嵌套布局。依赖外部 CSS、DOM 引用或原生事件的部分请留在画布外。',
+          'Only files marked /* @motmot */ opt in. Within Canvas, the plugin maps div, span, p, button and controlled text inputs. A marked file with no Canvas is a dedicated Canvas component. Use inline styles and nested single-line flex boxes. Keep DOM refs, browser events and stylesheet-driven content outside.'
         )
       );
       note(
@@ -1685,8 +1721,8 @@ new Muser([new Tile({
       note(
         t('在自己的设备上比较', 'Compare on your device'),
         t(
-          '同屏页显示响应时间。先固定每步更新 24 格，在 240 格和 2,400 格之间切换。再把大网格改成每步更新 240 格，对比相同的 10% 更新比例。要看主线程耗时，在 muser 根目录运行下方命令。每种模式使用独立页面，主线程计时不含 Worker 开销。',
-          'The live view measures response time. Change 24 tiles per step and switch between 240 and 2,400 tiles. Then change 240 tiles on the larger grid to compare both at 10%. Run the command below from the muser root to measure main-thread work on separate pages. These times exclude worker work.'
+          '同屏页显示响应时间。先固定每步更新 24 格，在 240 格和 2,400 格之间切换。再把大网格改成每步更新 240 格，对比相同的 10% 更新比例。要看主线程耗时，在 motmot 根目录运行下方命令。每种模式使用独立页面，主线程计时不含 Worker 开销。',
+          'The live view measures response time. Change 24 tiles per step and switch between 240 and 2,400 tiles. Then change 240 tiles on the larger grid to compare both at 10%. Run the command below from the motmot root to measure main-thread work on separate pages. These times exclude worker work.'
         )
       );
       end = code(
@@ -1733,10 +1769,10 @@ new Muser([new Tile({
       );
     } else if (section[1] === 'ecosystem') {
       note(
-        t('接入已有项目', 'Add Muser to your app'),
+        t('接入已有项目', 'Add Motmot to your app'),
         t(
-          '先打开 packages/muser-app/example/dist/curves.html 验证构建。再到与 muser 仓库同级的应用目录执行下面的命令。表格可按需另装。',
-          'Open packages/muser-app/example/dist/curves.html to check the build. In your own app next to the muser checkout, install these five local packages. Add the table separately if needed.'
+          '先打开 packages/native/example/dist/curves.html 验证构建。再到与 motmot 仓库同级的应用目录执行下面的命令。表格可按需另装。',
+          'Open packages/native/example/dist/curves.html to check the build. In your own app next to the motmot checkout, install these five local packages. Add the table separately if needed.'
         )
       );
       end = code(
@@ -1744,14 +1780,14 @@ new Muser([new Tile({
         x,
         end + 28,
         w,
-        'npm install ../muser ../muser/packages/muser-text ../muser/packages/muser-layout ../muser/packages/muser-ui ../muser/packages/muser-app',
+        'npm install ../motmot ../motmot/packages/motmot-text ../motmot/packages/motmot-layout ../motmot/packages/motmot-ui',
         'Shell'
       );
       note(
         t('配置原生 JSX', 'Configure native JSX'),
         t(
-          '在 tsconfig.json 合并下面的选项。只在个别 TSX 文件中启用时，可在文件顶部指定 /** @jsxImportSource muser-app */。纯 TS 不需要 JSX 配置。把互动教程的入口挂在一个 <canvas></canvas> 上。',
-          'Merge these options into tsconfig.json. For a single TSX file, set /** @jsxImportSource muser-app */ at the top. Plain TypeScript needs no JSX configuration. Mount the tutorial entry on one <canvas></canvas>.'
+          '在 tsconfig.json 合并下面的选项。只在个别 TSX 文件中启用时，可在文件顶部指定 /** @jsxImportSource motmot */。纯 TS 不需要 JSX 配置。把互动教程的入口挂在一个 <canvas></canvas> 上。',
+          'Merge these options into tsconfig.json. For a single TSX file, set /** @jsxImportSource motmot */ at the top. Plain TypeScript needs no JSX configuration. Mount the tutorial entry on one <canvas></canvas>.'
         )
       );
       end = code(
@@ -1766,7 +1802,7 @@ new Muser([new Tile({
               module: 'ESNext',
               moduleResolution: 'bundler',
               jsx: 'react-jsx',
-              jsxImportSource: 'muser-app',
+              jsxImportSource: 'motmot',
               strict: true,
             },
           },
@@ -1777,14 +1813,36 @@ new Muser([new Tile({
       );
       note(
         t('添加虚拟表格', 'Add the virtual grid'),
-        t('使用表格示例时，再安装 muser-table。', 'Install muser-table to follow the grid example.')
+        t('使用表格示例时，再安装 motmot-table。', 'Install motmot-table to follow the grid example.')
       );
-      end = code(g, x, end + 28, w, 'npm install ../muser/packages/muser-table', 'Shell');
+      end = code(g, x, end + 28, w, 'npm install ../motmot/packages/motmot-table', 'Shell');
       note(
         t('联调与验证', 'Verify changes'),
         t(
-          '打开 site/index.html 浏览官网，或用 lab/index.html 试用库存表格。修改组件后运行 npm run build --prefix packages/muser-ui，表格则替换为 packages/muser-table。再运行 npm run verify 检查交互与像素。',
-          'Open site/index.html for the site or lab/index.html for inventory. Rebuild an edited package with npm run build --prefix packages/muser-ui or substitute packages/muser-table. Run npm run verify to check interactions and pixels.'
+          '打开 site/index.html 浏览官网，或用 lab/index.html 试用库存表格。修改组件后运行 npm run build --prefix packages/motmot-ui，表格则替换为 packages/motmot-table。再运行 npm run verify 检查交互与像素。',
+          'Open site/index.html for the site or lab/index.html for inventory. Rebuild an edited package with npm run build --prefix packages/motmot-ui or substitute packages/motmot-table. Run npm run verify to check interactions and pixels.'
+        )
+      );
+    } else if (section[1] === 'semantics') {
+      note(
+        t('每一步都验证结果', 'Check the result after each step'),
+        t(
+          '等待教程标题出现，再读取新快照，找到「纯 TS」并执行 press。看到 plain.ts 后再点「复制代码」。ok 只说明动作已分发。遇到 stale 时重新读取并核对目标。按钮重名时按 ID 区分。',
+          'Wait for the tutorial heading, read a fresh snapshot and press Plain TS. Look for plain.ts before pressing Copy code. An ok result confirms dispatch only. If the version is stale, read again and verify the target. Use IDs to distinguish duplicate names.'
+        )
+      );
+      note(
+        t('可用操作', 'Available actions'),
+        t(
+          '只使用目标 actions 列出的操作。press 激活控件，focus 聚焦输入框后可使用浏览器的键盘输入。scroll 附带 deltaY，按逻辑像素滚动。屏幕外的内容进入视口后再读取。',
+          'Use only actions listed by the target. Use press to activate a control, focus before typing with the browser keyboard, or scroll with a deltaY in logical pixels. Read newly visible content after scrolling.'
+        )
+      );
+      note(
+        t('为自己的应用提供语义', 'Describe your own app'),
+        t(
+          'motmot 自动识别普通文字、按钮和输入框。给自定义画笔设置 semantics，指定 role、name 和 onPress。用 semantics={{ private: true }} 排除整棵敏感子树。输入框的值不会自动公开，但如果把用户输入显示在普通文字里，也要标记这段文字。',
+          'motmot recognizes text, buttons and inputs. Give a custom painter a semantics prop with role, name and onPress. Use semantics={{ private: true }} to omit a sensitive subtree. Input values are omitted automatically. Protect any separate text that echoes private input, too.'
         )
       );
     } else if (section[1] === 'form') {
@@ -1798,8 +1856,8 @@ new Muser([new Tile({
       note(
         t('焦点与输入', 'Focus and input'),
         t(
-          'Tab 切换画布内的控件，方向键选择，回车确认，Esc 关闭浮层。原生应用卸载时调用 app.unmount()。宿主页面负责无障碍语义，密码遮罩只影响显示。',
-          'Tab moves focus, arrows select, Enter confirms and Escape closes overlays. Call app.unmount() when disposing the native application. Provide accessibility semantics in the host. Password masking only changes the display.'
+          'Tab 切换画布内的控件，方向键选择，回车确认，Esc 关闭浮层。原生应用卸载时调用 app.unmount()。普通输入框自动公开名称和聚焦动作。密码框不进入语义树。',
+          'Tab moves focus, arrows select, Enter confirms and Escape closes overlays. Call app.unmount() when disposing the native application. Inputs expose their name and focus action. Password fields are omitted from the semantic tree.'
         )
       );
       note(
@@ -1951,7 +2009,7 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
           if (!identity.trim() || !occupation)
             return toast(t('请填写昵称并选择工作方向', 'Enter a name and select a role'));
           try {
-            localStorage.setItem('muser-profile', JSON.stringify({ identity, occupation, enabled }));
+            localStorage.setItem('motmot-profile', JSON.stringify({ identity, occupation, enabled }));
             toast(t('资料已保存到本机', 'Saved on this device'));
           } catch {
             toast(t('浏览器未允许保存', 'Storage access blocked'));
@@ -2078,6 +2136,15 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       height
     ) as TableElement;
     const { start, end, offset } = table.range;
+    for (let i = start; i < end; i++) {
+      const row = data[i];
+      const label = Object.keys(cols).map((key) => cols[key].label + ' ' + row[key]).join(' · ');
+      const y = bodyY + i * rowHeight - offset;
+      const visible = Math.max(y, bodyY);
+      g.readings?.push({
+        x, y: visible, w, h: y + rowHeight - visible, label, role: 'listitem', order: g.order,
+      });
+    }
     const format = (n: number) => n.toLocaleString('en-US');
     const range = format(start + 1) + '–' + format(end) + ' / ' + format(data.length);
     g.text(range, x, sy + 11, compact ? 14 : 17, p.ink, 620, 'left', mono, compact ? w - 103 : 252);
@@ -2203,6 +2270,9 @@ class Website extends Node<{ version: number }> {
         bar = mobile ? 65 : 78;
       const p = (route === '2d' ? canvasPalettes : palettes)[mode],
         g = new Pen(c, p, strip.header ? { x: mouse.x, y: strip.localY(mouse.y) } : mouse, h, pressed);
+      semantics.begin(g);
+      const readings: Reading[] = [];
+      g.readings = readings;
       lab.regions = [];
       if (lab.mode === 'bounds') g.record = (region) => lab.regions.push(region);
       // Cover the entire backing store, including the last physical pixel
@@ -2240,7 +2310,7 @@ class Website extends Node<{ version: number }> {
       if (pageBackground !== p.bg) document.body.style.background = pageBackground = p.bg;
       if (footer && g.visible(end, footer)) {
         g.line(x, end, x + tw, end);
-        g.text(route === '2d' ? 'Muser  /  Canvas 2D' : route === '3d' ? 'Muser  /  WebGL' : 'Muser  /  Canvas + WebGL', x, end + 40, 12, p.muted, 480, 'left', mono);
+        g.text(route === '2d' ? 'Motmot  /  Canvas 2D' : route === '3d' ? 'Motmot  /  WebGL' : 'Motmot  /  Canvas + WebGL', x, end + 40, 12, p.muted, 480, 'left', mono);
         const hot = g.action(x + tw - 104, end + 18, 104, 42, t('回到顶部', 'Back to top'), () =>
           scrollTo(0, 0)
         );
@@ -2265,6 +2335,8 @@ class Website extends Node<{ version: number }> {
       }
       if (mobileMenu) g.actions = [];
       if (lab.mode) lab.regions = lab.regions.filter((r) => r.y + r.h > bar);
+      g.readings = undefined;
+      const bodyActions = g.actions.slice();
       const header = strip.header?.getContext('2d');
       if (header) {
         header.setTransform(this.PR, 0, 0, this.PR, 0, 0);
@@ -2326,6 +2398,16 @@ class Website extends Node<{ version: number }> {
       }
       if (lab.mode) lab.paint(g, w, h, this.PR, !!mode, bar);
       actions = g.actions;
+      const overlay = mobileMenu || lab.mode;
+      semantics.commit({
+        page: route + '/' + detail,
+        top, width: w, bar,
+        header: lab.mode ? lab.actions() : header ? navigation : actions.slice(bodyActions.length),
+        actions: overlay ? [] : bodyActions,
+        readings: overlay ? [] : readings,
+        controls: overlay ? [] : semantics.controls,
+        canScroll: !overlay && pageLength > innerHeight,
+      }, strip.localY(0));
       const a = actions[focus];
       if (a) {
         g.box(a.x - 3, a.y - 3, a.w + 6, a.h + 6, 12, '', p.accent);
@@ -2375,7 +2457,7 @@ const site = new Website({
   pixelRatio: devicePixelRatio || 1,
   passiveWheel: true,
 });
-const app = new Muser([site]);
+const app = new Mot([site]);
 window.addEventListener(
   'keydown',
   () => {
@@ -2506,7 +2588,7 @@ canvas.addEventListener(
   },
   true
 );
-// The painted page actions and the mounted muser-ui controls share one
+// The painted page actions and the mounted motmot-ui controls share one
 // focusable canvas. Give each Tab to exactly one of those two owners.
 canvas.addEventListener(
   'keydown',
@@ -2563,7 +2645,10 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('pagehide', (event) => {
-  if (!event.persisted) nativeGuide.destroy();
+  if (!event.persisted) {
+    nativeGuide.destroy();
+    semantics.destroy();
+  }
   finishOpening();
   mediaPreview?.player.pause();
   showcase.destroy();
@@ -2608,7 +2693,7 @@ function watchResolution() {
 }
 watchResolution();
 try {
-  const profile = JSON.parse(localStorage.getItem('muser-profile') ?? 'null');
+  const profile = JSON.parse(localStorage.getItem('motmot-profile') ?? 'null');
   if (profile) {
     identity = profile.identity;
     const savedRoles = ['产品设计', '前端开发', '数据分析', '内容运营', '其他'];

@@ -1,5 +1,5 @@
-import { Element, Muser, useElement, type Brush } from 'muser';
-export { configure2DBatching, get2DBatchStats } from 'muser';
+import { Element, Mot, useElement, type Brush } from 'motmot/core';
+export { configure2DBatching, get2DBatchStats } from 'motmot/core';
 
 // One painter, no child surfaces. Change every fill and alternate the edges
 // between gaps and overlaps to exercise ordering and stale pixel removal.
@@ -42,7 +42,7 @@ export function createRectangles(canvas: HTMLCanvasElement, count: number, neste
     }
   }
   const Root = nested ? Stage : Board;
-  const app = new Muser([new Root({ canvas, width, height, pixelRatio: 1, alpha: true })]);
+  const app = new Mot([new Root({ canvas, width, height, pixelRatio: 1, alpha: true })]);
   let frame = 0;
   return {
     render() {

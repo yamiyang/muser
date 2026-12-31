@@ -49,7 +49,7 @@ test('A keyed, stateful card moves without repainting its cached contents or los
     `
     import { createContext, useContext, useLayoutEffect, useState } from 'react';
     import { createRoot } from 'react-dom/client';
-    import { Canvas, View, Text } from 'muser-react';
+    import { Canvas, View, Text } from 'motmot-react';
 
     const Palette = createContext('#000000');
     window.lifecycle = [];
@@ -115,7 +115,7 @@ test('Isolated tile updates and fallback composition match an uncached canvas pi
   const page = await mount(
     t,
     `
-    import { createRoot, View, Text } from 'muser-react';
+    import { createRoot, View, Text } from 'motmot-react';
     let draws = 0;
     for (const ctx of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
       const draw = ctx.prototype.drawImage;
@@ -191,7 +191,7 @@ test('Isolated tile updates and fallback composition match an uncached canvas pi
 
 const controls = `
   import { useLayoutEffect, useState } from 'react';
-  import { createRoot, View, Input, Select, Slider, Switch, Table } from 'muser-react';
+  import { createRoot, View, Input, Select, Slider, Switch, Table } from 'motmot-react';
   const rows = Array.from({length:1000}, (_,id)=>({id}));
   const columns = { id: {label:'ID', width:300} };
   function Form() {
@@ -264,17 +264,17 @@ test('Unmount releases the native editor and canvas listeners even with active i
   assert.equal(await page.locator('textarea, body > canvas').count(), 0);
   await assert.rejects(
     page.evaluate(() => root.render(null)),
-    /unmounted Muser root/
+    /unmounted Motmot root/
   );
 });
 
-test('Fast labels match the Muser Text paragraph path on integral and fractional surfaces', async (t) => {
+test('Fast labels match the Motmot Text paragraph path on integral and fractional surfaces', async (t) => {
   const page = await mount(
     t,
     `
-    import { Element } from 'muser';
-    import { createRoot, Text } from 'muser-react';
-    import { brushLabel, brushMeasure, layoutText } from 'muser-text';
+    import { Element } from 'motmot/core';
+    import { createRoot, Text } from 'motmot-react';
+    import { brushLabel, brushMeasure, layoutText } from 'motmot-text';
     const width=112, font='400 14pr monospace', backgroundColor='#4bbc7f99';
     class Reference extends Element {
       render() {
@@ -292,7 +292,7 @@ test('Fast labels match the Muser Text paragraph path on integral and fractional
         };
       }
     }
-    for(const [pixelRatio,height,text] of [[1,40,'42'],[2,40,'Muser 中文'],[3,40.2,'Label'],[2,40,'two\\nlines'],[2,40,'wide label to wrap']]) {
+    for(const [pixelRatio,height,text] of [[1,40,'42'],[2,40,'Motmot 中文'],[3,40.2,'Label'],[2,40,'two\\nlines'],[2,40,'wide label to wrap']]) {
       const canvas=document.createElement('canvas');
       const expected=document.createElement('canvas');
       const reference=new Reference({width,height,pixelRatio,alpha:true});

@@ -1,4 +1,4 @@
-import type { Muse } from '../muse';
+import type { Mot } from '../mot';
 import type { Values } from '../types';
 
 export class WorkerBridge {
@@ -46,7 +46,7 @@ export class WorkerBridge {
   }
 }
 
-export function receive(app: Muse) {
+export function receive(app: Mot) {
   if (typeof document !== 'undefined') throw new Error('Named canvases must be bound inside a Worker');
   let ready = false;
   const handle = (event: MessageEvent) => {

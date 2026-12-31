@@ -8,7 +8,7 @@ let browser, bundle;
 before(async () => {
   const result = await build({
     stdin: {
-      contents: "export { Dropdown, Popconfirm, Popover, Menu } from 'muser-ui';",
+      contents: "export { Dropdown, Popconfirm, Popover, Menu } from 'motmot-ui';",
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },
     bundle: true,

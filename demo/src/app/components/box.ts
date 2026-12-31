@@ -1,4 +1,4 @@
-import { Element } from '@/muser/index'
+import { Element } from '@/motmot/index'
 
 class Dot extends Element {
   render({ context: ctx, props }: Element) {

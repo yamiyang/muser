@@ -13,11 +13,11 @@ before(async () => {
     },
     bundle: true,
     write: false,
-    globalName: 'muser',
+    globalName: 'motmot',
   });
   source = bundle.outputFiles[0].text;
-  const args = process.env.MUSER_ANGLE
-    ? ['--enable-gpu', '--use-angle=' + process.env.MUSER_ANGLE]
+  const args = process.env.MOTMOT_ANGLE
+    ? ['--enable-gpu', '--use-angle=' + process.env.MOTMOT_ANGLE]
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'];
   browser = await chromium.launch({ args });
 });
@@ -28,7 +28,7 @@ test('nonzero sweep matches Canvas on crossings, repeated edges and reversed con
   t.after(() => page.close());
   await page.addScriptTag({ content: source });
   const accepted = await page.evaluate(() => {
-    const { preparePath } = globalThis.muser;
+    const { preparePath } = globalThis.motmot;
     const a = new OffscreenCanvas(64, 64).getContext('2d');
     const b = new OffscreenCanvas(64, 64).getContext('2d');
     let state = 731;
@@ -85,7 +85,7 @@ test('unsafe geometry and observable getters are left to the Canvas painter', as
   t.after(() => page.close());
   await page.addScriptTag({ content: source });
   const rejected = await page.evaluate(() => {
-    const { preparePath } = globalThis.muser;
+    const { preparePath } = globalThis.motmot;
     const id = (v) => v;
     const points = [
       [0, 0],
@@ -141,7 +141,7 @@ test('unsafe geometry and observable getters are left to the Canvas painter', as
 
 // This function runs unmodified on both Window and DedicatedWorkerGlobalScope.
 async function exercise() {
-  const { Element, Muser, configure2DBatching, get2DBatchStats } = globalThis.muser;
+  const { Element, Mot, configure2DBatching, get2DBatchStats } = globalThis.motmot;
   const reference = [];
   let draws = 0,
     paints = 0;
@@ -269,7 +269,7 @@ async function exercise() {
       }
     }
     const board = new Board({ alpha: true, width: 224, height: 224, pixelRatio: ratio });
-    const app = new Muser([board]);
+    const app = new Mot([board]);
     // Observe the private surface without triggering the public escape
     // barrier. Only the deliberate b.ctx calls above should expose it.
     const canvas = board.view.canvas;
@@ -353,7 +353,7 @@ test('private child paths stay local through direct edits, clipping and failed G
   t.after(() => page.close());
   await page.addScriptTag({ content: source });
   const results = await page.evaluate(async () => {
-    const { Element, Muser, useElement, configure2DBatching, get2DBatchStats } = globalThis.muser;
+    const { Element, Mot, useElement, configure2DBatching, get2DBatchStats } = globalThis.motmot;
     const reference = [];
     const original = WebGL2RenderingContext.prototype.getError;
     let armed = false;
@@ -412,7 +412,7 @@ test('private child paths stay local through direct edits, clipping and failed G
       const canvas = new OffscreenCanvas(260, 220);
       const readback = new OffscreenCanvas(260, 220).getContext('2d');
       const root = new Stage({ canvas, width: 260, height: 220, pixelRatio: 1, alpha: true });
-      const app = new Muser([root]);
+      const app = new Mot([root]);
       try {
         app.render();
         for (let tick = 1; tick <= 4; tick++) {

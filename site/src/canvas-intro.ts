@@ -1,9 +1,9 @@
-import { drawRuns } from 'muser-text';
+import { drawRuns } from 'motmot-text';
 import { Pen, mono, sans, wordmark } from './design';
 import { dotMark } from './lab';
 import { en, t } from './locale';
 
-declare const MUSER_VERSION: string;
+declare const MOTMOT_VERSION: string;
 
 export function canvasIntro(
   g: Pen,
@@ -34,7 +34,7 @@ export function canvasIntro(
   if (btn + 110 > 0) {
     g.box(x, ty - 14, 145, 28, 14, p.pale);
     g.circle(x + 15, ty, 3.5, p.accent);
-    g.text('v' + MUSER_VERSION, x + 26, ty + 1, 13, p.accent, 550, 'left', mono);
+    g.text('v' + MOTMOT_VERSION, x + 26, ty + 1, 13, p.accent, 550, 'left', mono);
     g.arrow(x + 129, ty, -Math.PI / 4, p.accent, 5);
     g.action(x, ty - 14, 145, 28, t('版本说明', 'Release notes'), () => go('docs/changes'));
     g.font(font, 720);
@@ -56,6 +56,16 @@ export function canvasIntro(
       x,
       a
     );
+    const last = title[title.length - 1];
+    g.readings?.push({
+      x,
+      y: a - font / 2,
+      w: last.x + last.metrics.actualBoundingBoxRight - x,
+      h: font,
+      label: t('用 Canvas 构建', 'Build Canvas UIs'),
+      role: 'heading',
+      order: g.order,
+    });
     if (g.record)
       title.forEach(({ x, y, metrics: m }, i) =>
         g.record?.({
@@ -71,11 +81,11 @@ export function canvasIntro(
     g.text(
       t(
         mobile
-          ? 'Muser 用 TypeScript 构建 Canvas 界面。'
-          : 'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
+          ? 'Motmot 用 TypeScript 构建 Canvas 界面。'
+          : 'Motmot 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
         mobile
-          ? 'Muser brings reusable controls to Canvas.'
-          : 'Muser brings components and events to Canvas 2D.'
+          ? 'Motmot brings reusable controls to Canvas.'
+          : 'Motmot brings components and events to Canvas 2D.'
       ),
       x,
       cy,

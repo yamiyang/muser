@@ -13,7 +13,7 @@ export type Sampler = {
   destroy(): void;
 };
 const waves = [t('正弦波', 'Sine'), t('三角波', 'Triangle'), t('锯齿波', 'Saw'), t('脉冲波', 'Pulse')];
-const source = 'https://github.com/yamiyang/muser/blob/master/packages/muser-three/example/studio.js';
+const source = 'https://github.com/yamiyang/motmot/blob/master/packages/motmot-three/example/studio.js';
 
 function signature(g: Pen, x: number, top: number, width: number) {
   const { c, p } = g;
@@ -31,7 +31,7 @@ function signature(g: Pen, x: number, top: number, width: number) {
     c.fillText(value, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
     c.restore();
   }
-  print('Muser', 'italic 160px ' + wordmark, x, width * 0.675, p.ink);
+  print('Motmot', 'italic 160px ' + wordmark, x, width * 0.675, p.ink);
   print('3D', '730 160px ' + sans, x + width * 0.713, width * 0.287, p.accent);
   c.restore();
   return height;

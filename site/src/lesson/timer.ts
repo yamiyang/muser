@@ -1,7 +1,7 @@
-import { component, createApp, Text } from 'muser-app'
+import { mot, createApp, Text } from 'motmot'
 
-const Timer = component(({ state, computed, onMount }) => {
-  const seconds = state(0)
+const Timer = mot(({ signal, computed, onMount }) => {
+  const seconds = signal(0)
   const label = computed(() => seconds.value + ' s')
 
   onMount(() => {

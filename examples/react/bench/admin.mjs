@@ -65,7 +65,7 @@ if (!Object.hasOwn(actions, pages[0])) throw new Error('--page must be overview,
 const dpr = positive('dpr');
 if (dpr > 2) throw new RangeError('--dpr must be 1 or 2');
 const viewport = { width: 1440, height: 900 };
-const modes = values.baseline === undefined ? ['dom', 'muser'] : ['baseline', 'muser'];
+const modes = values.baseline === undefined ? ['dom', 'motmot'] : ['baseline', 'motmot'];
 const ms = (n) => Number(n.toFixed(3));
 
 // Preload build outputs once so the first browser does not pay a filesystem
@@ -86,7 +86,7 @@ async function serve(dist) {
       },
     });
   }
-  assert(files.has('/admin/muser.html'), 'Missing Muser build in ' + dir);
+  assert(files.has('/admin/motmot.html'), 'Missing Motmot build in ' + dir);
   if (values.baseline === undefined) assert(files.has('/admin/dom.html'), 'Missing DOM build in ' + dir);
   const server = createServer((req, res) => {
     const file = files.get(req.url.split('?')[0]);
@@ -305,8 +305,8 @@ try {
   if (values.baseline !== undefined) baseline = await serve(resolve(values.baseline));
   const entries = {
     dom: origin + '/admin/dom.html',
-    muser: origin + '/admin/muser.html',
-    baseline: baseline && baseline.origin + '/admin/muser.html',
+    motmot: origin + '/admin/motmot.html',
+    baseline: baseline && baseline.origin + '/admin/motmot.html',
   };
   browser = await chromium.launch();
   const meta = {

@@ -1,7 +1,7 @@
-/* @muser */
+/* @motmot */
 import { useState } from 'react';
-import { Canvas } from 'muser-react';
-import { createWorker } from 'virtual:muser-worker';
+import { Canvas } from 'motmot-react';
+import { createWorker } from 'virtual:motmot-worker';
 
 export function Counter() {
   const [count, setCount] = useState(0);

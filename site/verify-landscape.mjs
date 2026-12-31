@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 
 test('phone landscape paints 15 distinct, repeatable prints inside the caller’s clip', async (t) => {
   const source = await readFile(
-    new URL('../packages/muser-three/example/phone-landscape.js', import.meta.url),
+    new URL('../packages/motmot-three/example/phone-landscape.js', import.meta.url),
     'utf8'
   );
   const browser = await chromium.launch();

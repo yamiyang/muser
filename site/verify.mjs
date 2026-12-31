@@ -8,8 +8,8 @@ import ts from 'typescript';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const url = process.env.MUSER_SITE_URL ?? new URL('./index.html', import.meta.url).href;
-if (process.argv.includes('--update-images') && (process.env.CI || process.env.MUSER_SITE_URL)) {
+const url = process.env.MOTMOT_SITE_URL ?? new URL('./index.html', import.meta.url).href;
+if (process.argv.includes('--update-images') && (process.env.CI || process.env.MOTMOT_SITE_URL)) {
   throw new Error('Update approved images only from a local build.');
 }
 const req = createRequire(import.meta.url);
@@ -19,7 +19,7 @@ const catalogCode = await build({
   format: 'cjs',
   platform: 'node',
   write: false,
-  external: ['muser-ui'],
+  external: ['motmot-ui'],
 });
 function catalog(lang) {
   const library = {};
@@ -135,8 +135,8 @@ async function route(p, key) {
   await settle(p);
 }
 test('the directory covers each concrete UI export once, with bilingual names and category links', () => {
-  const ui = req('muser-ui');
-  const { Element } = req('muser');
+  const ui = req('motmot-ui');
+  const { Element } = req('motmot/core');
   const publicNames = Object.keys(ui).filter(
     (key) => !['Interactive', 'RangeControl'].includes(key) && ui[key]?.prototype instanceof Element
   );
@@ -207,7 +207,7 @@ test('the 3D kit opens on demand from the catalog and appears in search', async 
   await p.keyboard.press('Control+k');
   await p.waitForSelector('textarea', { state: 'attached' });
   await p.keyboard.insertText('BarSeries3D');
-  await painted(p, 'muser-three');
+  await painted(p, 'motmot-three');
 });
 
 test('the component directory links every group and supports keyboard search across languages', async (t) => {
@@ -297,7 +297,7 @@ test('all published TypeScript snippets typecheck against the actual package dec
   assert.equal(files.size, demos.length * 6);
   const root = path.resolve(dir, '..');
   for (const file of ['composition.md', 'composition.zh.md']) {
-    const doc = readFileSync(path.join(root, 'packages/muser-ui/docs', file), 'utf8');
+    const doc = readFileSync(path.join(root, 'packages/motmot-ui/docs', file), 'utf8');
     const source = doc.match(/```ts\n([\s\S]+?)```/);
     assert.ok(source, file);
     files.set(path.join(dir, file + '.ts'), source[1]);
@@ -306,7 +306,7 @@ test('all published TypeScript snippets typecheck against the actual package dec
     const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
     files.set(path.join(dir, name + '.ts'), source);
   }
-  for (const repo of ['.', 'packages/muser-app', 'packages/muser-ui', 'packages/muser-table', 'packages/muser-text', 'packages/muser-layout', 'packages/muser-react', 'packages/vite-plugin-muser']) {
+  for (const repo of ['.', 'packages/native', 'packages/motmot-ui', 'packages/motmot-table', 'packages/motmot-text', 'packages/motmot-layout', 'packages/motmot-react', 'packages/vite-plugin-motmot']) {
     const base = path.join(root, repo);
     for (const file of ['README.md', 'README_CN.md']) {
       const markdown = readFileSync(path.join(base, file), 'utf8');
@@ -322,7 +322,7 @@ test('all published TypeScript snippets typecheck against the actual package dec
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.NodeJs,
     jsx: ts.JsxEmit.ReactJSX,
-    jsxImportSource: 'muser-app',
+    jsxImportSource: 'motmot',
     strict: true,
     skipLibCheck: true,
     types: [],
@@ -346,7 +346,7 @@ test('The standalone board moves a cached block and repaints it on a color chang
     assert.deepEqual(errors, []);
   });
   page.setDefaultTimeout(3500);
-  const lesson = process.env.MUSER_SITE_URL
+  const lesson = process.env.MOTMOT_SITE_URL
     ? new URL('blocks/', url)
     : new URL('../examples/blocks/index.html', import.meta.url);
   lesson.searchParams.set('lang', 'zh');
@@ -397,7 +397,7 @@ test('Native gallery entries mount, draw and unmount on a real canvas', async (t
     bundle: true,
     write: false,
     jsx: 'automatic',
-    jsxImportSource: 'muser-app',
+    jsxImportSource: 'motmot',
     plugins: [
       {
         name: 'gallery',
@@ -419,7 +419,7 @@ test('Native gallery entries mount, draw and unmount on a real canvas', async (t
     await page.close();
     assert.deepEqual(errors, []);
   });
-  await page.route('https://yamiyang.github.io/muser/media/*', (route) =>
+  await page.route('https://yamiyang.github.io/motmot/media/*', (route) =>
     route.fulfill({ path: 'media/' + path.basename(route.request().url()) })
   );
   await page.addScriptTag({ content: script.outputFiles[0].text });
@@ -510,7 +510,7 @@ test('Native tutorial runs the copied TS and JSX modules, updates one painter an
     p.waitForEvent('download'),
     click(p, ...(await label('下载入门项目'))),
   ]);
-  assert.equal(download.suggestedFilename(), 'muser-starter.zip');
+  assert.equal(download.suggestedFilename(), 'motmot-starter.zip');
   assert.equal(await download.failure(), null);
   await readGuide(p, 'npm run dev:ts');
   await readGuide(p, 'main.ts');
@@ -567,7 +567,7 @@ test('Touch docs navigate to keyed native counters and the painter guide in both
 
 test('The homepage wave mounts on demand and examples link to the two localized native apps', async (t) => {
   const p = await open(t, 'home');
-  await positionCard(p, 'muser-app', 210);
+  await positionCard(p, 'motmot', 210);
   const [x, y] = await p.evaluate(() => window.labels.get('画笔执行'));
   await click(p, x, y - 200);
   await p.waitForFunction(() => window.labels.get('2')?.[0] === window.labels.get('画笔执行')[0]);
@@ -667,7 +667,7 @@ test('The tutorial exports an editable main.ts from the reader’s choices', asy
     source.replace('28, 28, 6]', '28, 28, 14]').replace('state = { x: 0,', 'state = { x: 80,')
   );
   await chapter('5  接入项目');
-  await painted(p, 'npm install ../muser');
+  await painted(p, 'npm install ../motmot');
   await painted(p, 'npx esbuild main.ts --bundle --outfile=app.js');
 });
 
@@ -687,7 +687,7 @@ test('The block tutorial also works by touch and resets when leaving the guide',
 
 test('The ecosystem guide connects submodule setup, controls and the sortable grid', async (t) => {
   const p = await open(t, 'docs/ecosystem');
-  await painted(p, 'git clone --recurse-submodules https://github.com/yamiyang/muser.git');
+  await painted(p, 'git clone --recurse-submodules https://github.com/yamiyang/motmot.git');
   await readGuide(p, '接入已有项目');
   await readGuide(p, '配置原生 JSX');
   await route(p, 'docs/form');
@@ -726,11 +726,12 @@ async function openTutorial(p) {
   await painted(p, '画一条会变化的曲线');
 }
 
-test('a canvas-only homepage, theme, live sculpture controls and routing', async (t) => {
+test('one visual canvas and its semantics, theme, live sculpture controls and routing', async (t) => {
   const p = await open(t);
   assert.deepEqual(
-    await p.evaluate(() => [...document.body.children].filter((e) => e.offsetWidth).map((e) => e.tagName)),
-    ['CANVAS']
+    await p.evaluate(() => [...document.body.children].filter((e) => e.offsetWidth)
+      .map((e) => e.matches('[data-motmot-mirror]') ? 'SEMANTICS' : e.tagName)),
+    ['CANVAS', 'SEMANTICS']
   );
   await painted(p, '互动教程');
   const background = () =>
@@ -754,14 +755,14 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await painted(p, '返回组件库');
   assert.ok(p.url().endsWith('/components/Input'));
 });
-test('Muser 2D opens from the homepage with the orange Canvas title and a live layer stack', async (t) => {
+test('Motmot 2D opens from the homepage with the orange Canvas title and a live layer stack', async (t) => {
   const p = await open(t);
-  await painted(p, 'Muser 2D');
-  await click(p, ...(await p.evaluate(() => window.labels.get('Muser 2D'))));
+  await painted(p, 'Motmot 2D');
+  await click(p, ...(await p.evaluate(() => window.labels.get('Motmot 2D'))));
   await p.waitForURL(/#\/2d$/);
   await painted(p, 'v' + req('../package.json').version);
   await painted(p, '交互式界面');
-  await painted(p, 'Muser 是一个基于 TypeScript 的 Canvas 2D 组件框架。');
+  await painted(p, 'Motmot 是一个基于 TypeScript 的 Canvas 2D 组件框架。');
   await painted(p, '螺旋');
   await settle(p);
   const [x, y] = await p.evaluate(() => window.labels.get('01 / 03'));
@@ -781,10 +782,10 @@ test('Muser 2D opens from the homepage with the orange Canvas title and a live l
   await painted(p, '搜索组件名称…');
 });
 
-test('Muser 2D deep links work on touch in English without initializing WebGL', async (t) => {
+test('Motmot 2D deep links work on touch in English without initializing WebGL', async (t) => {
   const p = await open(t, 'docs', 390, 844, true);
   await p.touchscreen.tap(354, 32);
-  await tapLabel(p, 'Muser 2D');
+  await tapLabel(p, 'Motmot 2D');
   await p.waitForURL(/#\/2d$/);
   await painted(p, '交互式界面');
   await p.addInitScript(() => {
@@ -855,7 +856,7 @@ test('Web buttons commit one Space on release and cancel on focus loss', async (
   assert.ok(!(await p.evaluate(() => window.painted.some((s) => s === '已点击 3 次' || s === '粒子场'))));
 });
 
-test('Only the Muser wordmark uses the italic serif face in both languages', async (t) => {
+test('Only the Motmot wordmark uses the italic serif face in both languages', async (t) => {
   const p = await open(t);
   await p.addInitScript(() => {
     window.faces = {};
@@ -863,7 +864,7 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
       if (this.canvas.id === 'site') {
         window.faces[text] = this.font;
-        if (text === 'Muser') window.markTop ??= this.getTransform().f;
+        if (text === 'Motmot') window.markTop ??= this.getTransform().f;
         if (text === '互动教程' || text === 'Start building') window.actionCenter ??= args[1];
       }
       return fill.call(this, text, ...args);
@@ -878,7 +879,7 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     home.hash = '/';
     await p.goto(home.href);
     await painted(p, title);
-    assert.equal(await p.title(), 'Muser · ' + title);
+    assert.equal(await p.title(), 'Motmot · ' + title);
     await painted(p, summary);
     const description = await p.locator('meta[name="description"]').getAttribute('content');
     assert.match(description, /WebGL/);
@@ -894,13 +895,13 @@ test('Only the Muser wordmark uses the italic serif face in both languages', asy
     const above = markTop;
     const below = p.viewportSize().height - actionCenter - 25.5;
     assert.ok(above > 80 && Math.abs(above - below) < 2, JSON.stringify({ lang, above, below }));
-    assert.match(faces.Muser, /italic.*Georgia/i);
+    assert.match(faces.Motmot, /italic.*Georgia/i);
     for (const name of [title, section]) assert.match(faces[name], /sans-serif$/i);
-    assert.deepEqual(Object.keys(faces).filter((s) => /Georgia/i.test(faces[s])), ['Muser']);
+    assert.deepEqual(Object.keys(faces).filter((s) => /Georgia/i.test(faces[s])), ['Motmot']);
     await p.evaluate(() => { window.faces = {}; });
     await route(p, 'components');
     const nav = await p.evaluate(() => window.faces);
-    assert.match(nav.Muser, /italic.*Georgia/i);
+    assert.match(nav.Motmot, /italic.*Georgia/i);
     assert.match(nav[catalog], /sans-serif$/i);
   }
 });
@@ -977,7 +978,7 @@ test('composition, selection, keyboard select, switch and persistent form values
   await click(p, 872, 574);
   await click(p, 633, 640);
   await painted(p, '资料已保存到本机');
-  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('muser-profile'))), {
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('motmot-profile'))), {
     identity: '中国',
     occupation: '前端开发',
     enabled: false,
@@ -1293,15 +1294,15 @@ test('Offscreen sculpture matches local pixels, responds to input and releases i
   await p.addInitScript(watchWorkers);
   await p.goto(url + '?lang=zh#/home');
   const { clip, y, next } = await revealSculpture(p);
-  await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 0);
+  await p.waitForFunction(() => window.framesDrawn['motmot-sculpture']?.form === 0);
   await settle(p);
   const first = await p.screenshot({ clip });
   await click(p, next, y);
-  await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 1);
+  await p.waitForFunction(() => window.framesDrawn['motmot-sculpture']?.form === 1);
   await settle(p);
   assert.ok(!first.equals(await p.screenshot({ clip })));
   await p.setViewportSize({ width: 1100, height: 800 });
-  await p.waitForFunction(() => window.framesDrawn['muser-sculpture'].width < 500);
+  await p.waitForFunction(() => window.framesDrawn['motmot-sculpture'].width < 500);
   await route(p, 'docs');
   await p.waitForFunction(() => !document.querySelector('#site').dataset.workers);
   await route(p, 'examples/studio');
@@ -1346,9 +1347,9 @@ test('Canvas Lab renders full-resolution particles off thread and discards them 
   await settle(p);
   const before = await p.screenshot();
   await p.keyboard.down('Space');
-  await p.waitForFunction(() => window.framesDrawn['muser-particles']?.width === 780);
+  await p.waitForFunction(() => window.framesDrawn['motmot-particles']?.width === 780);
   await settle(p);
-  assert.equal(await p.evaluate(() => window.framesDrawn['muser-particles'].height), 1480);
+  assert.equal(await p.evaluate(() => window.framesDrawn['motmot-particles'].height), 1480);
   const field = await p.screenshot();
   await p.mouse.move(113, 342);
   await p.mouse.down();
@@ -1476,7 +1477,7 @@ async function assertParticleAssembly(p, worker) {
   const capture = async (ms) => {
     await advance(p, ms);
     if (worker && ms < 1680) {
-      await p.waitForFunction((time) => window.framesDrawn['muser-entrance']?.time === time, ms);
+      await p.waitForFunction((time) => window.framesDrawn['motmot-entrance']?.time === time, ms);
       await settle(p);
     }
     return p.evaluateHandle(() => {
@@ -1519,7 +1520,7 @@ async function assertParticleAssembly(p, worker) {
 test('First paint assembles the title and computer, then only the sculpture tilts under the pointer', async (t) => {
   const p = await firstVisit(t);
   const header = await ink(p, 88, 14, 50, 45);
-  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
+  await p.waitForFunction(() => window.framesDrawn['motmot-entrance']?.time === 0);
   await settle(p);
   assert.ok(header.black > 250, JSON.stringify(header));
   await assertParticleEntrance(p);
@@ -1547,7 +1548,7 @@ test('First paint assembles the title and computer, then only the sculpture tilt
   assert.deepEqual(await readWordmark(p), final);
   // Pause the turntable. Any subsequent displacement now comes from pointer tilt.
   const { clip, pause, y } = await revealSculpture(p);
-  await p.waitForFunction(() => window.framesDrawn['muser-sculpture']?.form === 0);
+  await p.waitForFunction(() => window.framesDrawn['motmot-sculpture']?.form === 0);
   await click(p, pause, y);
   await advance(p, 2750); // The scrolling guard delays pointer tilt for 120 ms.
   const stack = await ink(p, clip.x, clip.y, 270, clip.height);
@@ -1574,7 +1575,7 @@ test('Without a worker the opening particles still appear and settle into the pa
 test('Particle assembly matches the live touch page down to the last device pixel', async (t) => {
   const p = await firstVisit(t, 375, 812, url, 1.25);
   await advance(p, 1620);
-  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 1620);
+  await p.waitForFunction(() => window.framesDrawn['motmot-entrance']?.time === 1620);
   await settle(p);
   const assembled = await p.screenshot();
   await advance(p, 1800);
@@ -1583,7 +1584,7 @@ test('Particle assembly matches the live touch page down to the last device pixe
 });
 test('Portrait entrance can be interrupted with the first tap or keystroke', async (t) => {
   const p = await firstVisit(t, 375, 812);
-  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
+  await p.waitForFunction(() => window.framesDrawn['motmot-entrance']?.time === 0);
   await settle(p);
   await assertParticleEntrance(p);
   await p.touchscreen.tap(339, 32);
@@ -1591,7 +1592,7 @@ test('Portrait entrance can be interrupted with the first tap or keystroke', asy
   await tapLabel(p, '组件库');
   await p.waitForURL(/#\/components$/);
   await p.goto(url + '?lang=zh');
-  await p.waitForFunction(() => window.framesDrawn['muser-entrance']?.time === 0);
+  await p.waitForFunction(() => window.framesDrawn['motmot-entrance']?.time === 0);
   await settle(p);
   await assertParticleEntrance(p);
   await p.keyboard.press('Escape');
@@ -1672,7 +1673,7 @@ test('Navigation expands on scroll and reverses from its current shape and selec
   await route(p, '2d');
   await tick(105);
   const moving = await read();
-  const target = await p.evaluate(() => window.labels.get('Muser 2D')[0]);
+  const target = await p.evaluate(() => window.labels.get('Motmot 2D')[0]);
   assert.ok(moving.active.cx > start.active.cx && moving.active.cx < target, JSON.stringify(moving));
   await route(p, 'home');
   assert.deepEqual(await read(), moving);
@@ -1693,7 +1694,7 @@ test('Reduced motion snaps the navigation bar and the active link to their desti
   await route(p, '2d');
   const selected = await read();
   assert.deepEqual(selected.bar, full.bar);
-  assert.equal(selected.active.cx, await p.evaluate(() => window.labels.get('Muser 2D')[0]));
+  assert.equal(selected.active.cx, await p.evaluate(() => window.labels.get('Motmot 2D')[0]));
 });
 test('NavigationBar demo expands on click, wraps with arrow keys and accepts another click', async (t) => {
   const p = await open(t, 'docs');
@@ -1996,7 +1997,7 @@ test('Typography guide keeps a clicked UTF-16 offset when the column reflows', a
   const p = await open(t, 'docs/text', 375, 840, true);
   await painted(p, '收窄');
   const [x, y, bx, by] = await p.evaluate(() => {
-    const [line, pos] = [...window.labels].find(([s]) => s.startsWith('Muser Text 把'));
+    const [line, pos] = [...window.labels].find(([s]) => s.startsWith('Motmot Text 把'));
     return [...pos, ...window.labels.get('收窄')];
   });
   const offset = () =>
@@ -2062,9 +2063,9 @@ test('At 2x resolution a button and grid cell use the same measured ellipsis', a
   t.after(() => p.close());
   await p.addScriptTag({
     content: await fixture(`
-    import { Button } from 'muser-ui';
-    import { TableElement } from 'muser-table';
-    import { drawText } from 'muser-text';
+    import { Button } from 'motmot-ui';
+    import { TableElement } from 'motmot-table';
+    import { drawText } from 'motmot-text';
     const value='👩‍💻 canvas typography and long labels';
     const font='500 14pr sans-serif';
     const paint = (tag) => {
@@ -2102,7 +2103,7 @@ test('Offscreen worker and main thread render the same paragraph pixels', async 
   const p = await browser.newPage();
   t.after(() => p.close());
   const script = await fixture(`
-    import { layoutText, metrics, drawParagraph } from 'muser-text';
+    import { layoutText, metrics, drawParagraph } from 'motmot-text';
     const c=new OffscreenCanvas(180,120).getContext('2d');
     c.font='16px monospace';
     const box=layoutText('Canvas words 123. Testing text.',{measure:s=>metrics(c,s).width,width:140,lineHeight:24});
@@ -2172,7 +2173,7 @@ test('React guide renders live JSX in the site canvas, switches threads and rele
   });
   await settle(p);
   const [copyX, copyY] = await p.evaluate(() => window.labels.get('Copy'));
-  assert.ok(await p.evaluate(() => window.labels.has('/* @muser */') && !window.labels.has('    </Canvas>')));
+  assert.ok(await p.evaluate(() => window.labels.has('/* @motmot */') && !window.labels.has('    </Canvas>')));
   await click(p, copyX, copyY);
   const source = readFileSync(new URL('../examples/react/Counter.tsx', import.meta.url), 'utf8').trim();
   assert.equal(await p.evaluate(() => window.copied), source);
@@ -2371,7 +2372,7 @@ test('Phone gestures scroll prepainted pixels and keep the header and content hi
 
 test('all seven destinations are reachable and Labs opens the inspector and four benchmarks', async (t) => {
   const p = await open(t, 'home', 1440, 880);
-  const labels = ['首页', 'Muser 2D', 'Muser 3D', '文档', '组件库', '示例', '实验'];
+  const labels = ['首页', 'Motmot 2D', 'Motmot 3D', '文档', '组件库', '示例', '实验'];
   const xs = await p.evaluate((names) => names.map((name) => window.labels.get(name)?.[0]), labels);
   assert.ok(xs.every((x, i) => x && (!i || x > xs[i - 1] + 47)));
   const choose = async (name) => click(p, ...(await p.evaluate((k) => window.labels.get(k), name)));
@@ -2416,13 +2417,13 @@ test('Old desktop bookmarks open the Labs directory without mounting a player', 
   await p.goto(old.href);
   await painted(p, 'Open Canvas Lab');
   await painted(p, 'Fleet test');
-  assert.equal(await p.title(), 'Labs · Muser');
+  assert.equal(await p.title(), 'Labs · Motmot');
   assert.equal(await p.evaluate(() => window.glRequests), 0);
   const text = await p.evaluate(() => window.painted.join(' '));
   assert.doesNotMatch(text, /Desktop player|Preview homepage|Home preview|Expand/);
 });
 
-test('Muser 3D uses real screen and key picks, view controls and component deep links', async (t) => {
+test('Motmot 3D uses real screen and key picks, view controls and component deep links', async (t) => {
   const p = await open(t, 'experiments', 1440, 880);
   await p.evaluate(() => {
     const draw = CanvasRenderingContext2D.prototype.drawImage;
@@ -2438,7 +2439,7 @@ test('Muser 3D uses real screen and key picks, view controls and component deep 
     };
   });
   const choose = async (name) => click(p, ...(await p.evaluate((k) => window.labels.get(k), name)));
-  await choose('Muser 3D');
+  await choose('Motmot 3D');
   await p.waitForURL(/#\/3d$/);
   await p.waitForFunction(() => window.box);
   const [x, y, w, h] = await p.evaluate(() => window.box);
@@ -2463,7 +2464,7 @@ test('Muser 3D uses real screen and key picks, view controls and component deep 
   await p.waitForFunction(() => window.instrument.width === 0);
 });
 
-test('touch navigation opens Muser 3D and Labs, with source access when WebGL is unavailable', async (t) => {
+test('touch navigation opens Motmot 3D and Labs, with source access when WebGL is unavailable', async (t) => {
   const p = await open(t, '2d', 390, 844, true);
   await p.evaluate(() => {
     const get = HTMLCanvasElement.prototype.getContext;
@@ -2475,7 +2476,7 @@ test('touch navigation opens Muser 3D and Labs, with source access when WebGL is
     };
   });
   await p.touchscreen.tap(350, 30);
-  await tapLabel(p, 'Muser 3D');
+  await tapLabel(p, 'Motmot 3D');
   await painted(p, '预览合成器需要 WebGL 2');
   await tapLabel(p, '查看源码');
   await p.waitForFunction(() => window.opened?.endsWith('/example/studio.js'));

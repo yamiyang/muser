@@ -174,7 +174,7 @@ async function run(size, iteration) {
       const rects = {};
       for (const [k, t] of [
         ['dom', 'dom'],
-        ['canvas', 'muser'],
+        ['canvas', 'motmot'],
         ['pure', 'pure'],
       ]) {
         const r = document.querySelector('[data-race=' + t + ']').getBoundingClientRect();

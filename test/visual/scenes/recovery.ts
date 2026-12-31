@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from '../../../src';
+import { Element, Mot, useElement, type Brush } from '../../../src';
 
 const colors = ['#bb483c', '#0e9076', '#eaac36', '#73a2c6'];
 class Tile extends Element {
@@ -36,7 +36,7 @@ export default async function draw(canvas: HTMLCanvasElement) {
     for (const direct of [true, false]) {
       const backgroundColor = '#183244';
       const root = new Board({ width: 80, height: 30, pixelRatio, canvas, backgroundColor, direct });
-      const app = new Muser([root]);
+      const app = new Mot([root]);
       app.render();
       const tiles = [root.childMap.a, root.childMap.b] as Tile[];
       const reference = document.createElement('canvas');
@@ -141,7 +141,7 @@ class Pair extends Element {
 async function sharedPlacement(direct: boolean) {
   const canvas = document.createElement('canvas');
   const root = new Pair({ canvas, width: 20, height: 10, pixelRatio: 1, direct });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render();
   for (const patch of [{ a: 1 }, { b: 2 }]) {
     const pending = root.childMap.tile.setState(patch);

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Motmot · 3D Kit</title>
+    <!--three-->
+    <style>
+      * { box-sizing: border-box }
+      html { background: #f7f7f5; scrollbar-gutter: stable }
+      body { margin: 0 }
+      canvas { display:block }
+      #scene, #links > * { position: absolute; touch-action: manipulation; border-radius: 10px }
+      #scene { touch-action:none; cursor:grab }
+      #links > * { cursor:pointer; appearance:none; border:none; padding:0; background:transparent }
+      :focus-visible { outline: 3px solid #496eff; outline-offset: 2px }
+      #links > *:hover { background: rgba(32,65,192,.055) }
+      #links > *:active { background: rgba(32,65,192,.12) }
+      #message { position:absolute; top: 15%; width:100%; background:white; text-align:center; padding:18px; font:16px system-ui }
+    </style>
+  </head>
+  <body>
+    <canvas id="page" aria-hidden="true"></canvas>
+    <canvas id="scene" tabindex="0"></canvas>
+    <div id="links"></div>
+    <div id="message" role="status" hidden></div>
+    <script>/*bundle*/</script>
+  </body>
+</html>

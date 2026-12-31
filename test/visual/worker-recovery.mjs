@@ -26,7 +26,7 @@ test(
   async (t) => {
     const page = await open(t);
     const source = await pack(`
-    import { Element, Muser } from './index';
+    import { Element, Mot } from './index';
     let fail = true;
     class Tile extends Element {
       render() {
@@ -41,8 +41,8 @@ test(
       }
     }
     const tile = new Tile({ canvas: 'tile', width: 8, height: 8 });
-    new Muser([tile]);
-    // The website also exports its bitmap from a listener registered after Muser.
+    new Mot([tile]);
+    // The website also exports its bitmap from a listener registered after Motmot.
     self.addEventListener('message', ({ data }) => {
       if (data.event === 'render') {
         const pixel = Array.from(tile.context.getImageData(1, 1, 1, 1).data);
@@ -97,7 +97,7 @@ test(
   async (t) => {
     const page = await open(t);
     const source = await pack(`
-    import { Element, Muser } from './index';
+    import { Element, Mot } from './index';
     class Tile extends Element {
       attach(canvas) {
         super.attach(canvas);
@@ -108,7 +108,7 @@ test(
       }
     }
     const roots = ['left', 'right'].map(canvas => new Tile({ canvas, width: 8, height: 8 }));
-    new Muser(roots);
+    new Mot(roots);
     self.addEventListener('message', ({ data }) => {
       if (data.event === 'render')
         self.postMessage({ event: 'frame', data: roots.map(t => Array.from(t.context.getImageData(1,1,1,1).data)) });

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "link": "ln -s ../../src/ ./src/muser",
+    "link": "ln -s ../../src/ ./src/motmot",
     "prepare": "yarn link"
   },
   "dependencies": {

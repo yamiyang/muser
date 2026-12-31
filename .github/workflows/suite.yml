@@ -15,20 +15,20 @@ jobs:
       # Test the caller's exact commit, including GitHub's PR merge commit.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          repository: yamiyang/muser
-          ref: ${{ github.repository == 'yamiyang/muser' && github.sha || 'master' }}
-          path: muser
+          repository: yamiyang/motmot
+          ref: ${{ github.repository == 'yamiyang/motmot' && github.sha || 'master' }}
+          path: motmot
           submodules: true
           persist-credentials: false
       # Core pushes and PRs test the pinned gitlinks. Integration runs also exercise upstream changes.
       - name: Test the caller or refresh the scheduled Pages build
-        if: github.repository != 'yamiyang/muser' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        working-directory: muser
+        if: github.repository != 'yamiyang/motmot' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        working-directory: motmot
         env:
           CALLER: ${{ github.repository }}
           REVISION: ${{ github.sha }}
         run: |
-          for name in muser-ui muser-table muser-text muser-layout muser-react vite-plugin-muser; do
+          for name in motmot-ui motmot-table motmot-text motmot-layout motmot-react vite-plugin-motmot; do
             ref=master
             if [[ "$CALLER" == "yamiyang/$name" ]]; then ref="$REVISION"; fi
             git -C "packages/$name" fetch --depth 1 origin "$ref"
@@ -39,24 +39,24 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
-            muser/package-lock.json
-            muser/packages/package-lock.json
-            muser/packages/muser-react/package-lock.json
-            muser/packages/muser-app/package-lock.json
-            muser/packages/muser-three/package-lock.json
-            muser/packages/vite-plugin-muser/package-lock.json
-            muser/examples/react/package-lock.json
-            muser/site/package-lock.json
-            muser/lab/package-lock.json
-            muser/test/visual/package-lock.json
+            motmot/package-lock.json
+            motmot/packages/package-lock.json
+            motmot/packages/motmot-react/package-lock.json
+            motmot/packages/native/package-lock.json
+            motmot/packages/motmot-three/package-lock.json
+            motmot/packages/vite-plugin-motmot/package-lock.json
+            motmot/examples/react/package-lock.json
+            motmot/site/package-lock.json
+            motmot/lab/package-lock.json
+            motmot/test/visual/package-lock.json
       - name: Install locked dependencies and build all packages
-        working-directory: muser
+        working-directory: motmot
         run: npm run setup
       - name: Check types, lint, unit tests, browser behavior and PNG baselines
-        working-directory: muser
+        working-directory: motmot
         run: npm run verify
       - name: Verify native Canvas reference frames on Firefox and WebKit
-        working-directory: muser
+        working-directory: motmot
         run: |
           ./test/visual/node_modules/.bin/playwright install --with-deps firefox webkit
           npm run test:cross -- firefox webkit
@@ -66,20 +66,20 @@ jobs:
         with:
           name: canvas-diffs
           path: |
-            muser/test/visual/results/
-            muser/site/visual/results/
+            motmot/test/visual/results/
+            motmot/site/visual/results/
           if-no-files-found: ignore
       - name: Package only the tested site and its revisions
         if: inputs.publish
         run: |
           mkdir -p public/blocks public/three/fleet public/three/components
-          cp muser/packages/muser-three/dist/components/index.html public/three/components/
-          cp muser/packages/muser-three/dist/fleet/index.html public/three/fleet/
-          cp muser/packages/muser-three/dist/index.html public/three/
-          cp muser/examples/blocks/index.html public/blocks/
-          cp -R muser/site/dist/. public/
-          cp -R muser/examples/react/dist public/react
-          for repo in muser muser/packages/muser-ui muser/packages/muser-table muser/packages/muser-text muser/packages/muser-layout muser/packages/muser-react muser/packages/vite-plugin-muser; do
+          cp motmot/packages/motmot-three/dist/components/index.html public/three/components/
+          cp motmot/packages/motmot-three/dist/fleet/index.html public/three/fleet/
+          cp motmot/packages/motmot-three/dist/index.html public/three/
+          cp motmot/examples/blocks/index.html public/blocks/
+          cp -R motmot/site/dist/. public/
+          cp -R motmot/examples/react/dist public/react
+          for repo in motmot motmot/packages/motmot-ui motmot/packages/motmot-table motmot/packages/motmot-text motmot/packages/motmot-layout motmot/packages/motmot-react motmot/packages/vite-plugin-motmot; do
             echo "${repo##*/} $(git -C "$repo" rev-parse HEAD)"
           done > public/revisions.txt
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5

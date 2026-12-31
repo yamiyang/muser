@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from '../../../src';
+import { Element, Mot, useElement, type Brush } from '../../../src';
 
 // More unique labels than a single page. Alternate opaque and transparent
 // tiles and put some ink well outside its bounds. Compare every byte to
@@ -72,7 +72,7 @@ export async function mount() {
         }
       }
       const root = new Board({ canvas, direct, pixelRatio: ratio, width, height: 240, alpha: true });
-      const app = new Muser([root]);
+      const app = new Mot([root]);
       try {
         app.render();
         capture(canvas.getContext('2d')!);

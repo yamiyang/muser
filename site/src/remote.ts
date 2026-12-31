@@ -1,4 +1,4 @@
-import { WorkerBridge } from 'muser';
+import { WorkerBridge } from 'motmot/core';
 import type { Sculpture } from './art';
 
 declare const RENDER_WORKER: string;
@@ -76,7 +76,7 @@ export class RemoteLayer {
       const bridge = (this.bridge = new WorkerBridge(
         url,
         { layer: document.createElement('canvas') },
-        { name: 'muser-' + this.kind }
+        { name: 'motmot-' + this.kind }
       ));
       this.w = setup.width;
       this.h = setup.height;

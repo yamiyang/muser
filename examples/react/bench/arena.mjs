@@ -88,7 +88,7 @@ async function bundle(core) {
   const result = await build({
     ...entry,
     // Compile the exact same scene against both source trees.
-    alias: core ? { muser: resolve(core) } : undefined,
+    alias: core ? { 'motmot/core': resolve(core) } : undefined,
     bundle: true,
     minify: true,
     write: false,

@@ -1,4 +1,4 @@
-import { layoutText, drawParagraph } from 'muser-text';
+import { layoutText, drawParagraph } from 'motmot-text';
 import { Pen, mono } from './design';
 import { t } from './locale';
 
@@ -9,8 +9,8 @@ export function typography(g: Pen, x: number, y: number, w: number, request: () 
   const { p, c } = g;
   const width = Math.floor((w - 40) * (narrow ? 0.68 : 1));
   const sample = t(
-    'Muser Text 把「文字」排进画布。试着点击 👩‍💻 或 café，再切换栏宽，看看光标停在哪里。英文单词 Canvas 和中文标点，会怎样换行？',
-    'Muser Text keeps words, emoji 👩‍💻 and punctuation together. Click café or 「画布」, then change the line width. Watch the caret follow the same character.'
+    'Motmot Text 把「文字」排进画布。试着点击 👩‍💻 或 café，再切换栏宽，看看光标停在哪里。英文单词 Canvas 和中文标点，会怎样换行？',
+    'Motmot Text keeps words, emoji 👩‍💻 and punctuation together. Click café or 「画布」, then change the line width. Watch the caret follow the same character.'
   );
   const box = layoutText(sample, { width, lineHeight: 32, measure: (s) => g.width(s, 18) });
   const tx = x + 20,

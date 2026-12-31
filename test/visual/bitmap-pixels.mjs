@@ -12,10 +12,10 @@ before(async () => {
     entryPoints: [fileURLToPath(new URL('../../src/index.ts', import.meta.url))],
     bundle: true,
     write: false,
-    globalName: 'muser',
+    globalName: 'motmot',
   });
   source = bundle.outputFiles[0].text;
-  const args = process.env.MUSER_ANGLE ? ['--enable-gpu', '--use-angle=' + process.env.MUSER_ANGLE] : [];
+  const args = process.env.MOTMOT_ANGLE ? ['--enable-gpu', '--use-angle=' + process.env.MOTMOT_ANGLE] : [];
   browser = await chromium.launch({ args });
 });
 after(async () => browser?.close());
@@ -25,7 +25,7 @@ async function compare(t, scenario) {
   t.after(() => page.close());
   await page.addScriptTag({ content: source });
   const result = await page.evaluate(async (scenario) => {
-    const { Element, Muser, useElement } = window.muser;
+    const { Element, Mot, useElement } = window.motmot;
     async function draw(direct) {
       const canvas = document.createElement('canvas');
       const widths = [],
@@ -90,7 +90,7 @@ async function compare(t, scenario) {
         }
       }
       const board = new Board({ canvas, width: 96, height: 24, pixelRatio: 1, backgroundColor: '#ffffff' });
-      const app = new Muser([board]);
+      const app = new Mot([board]);
       try {
         app.render();
         const capture = () => frames.push(canvas.getContext('2d').getImageData(0, 0, 96, 24).data);

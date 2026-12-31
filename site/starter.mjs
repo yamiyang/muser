@@ -8,8 +8,8 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const site = fileURLToPath(new URL('./', import.meta.url));
 const root = fileURLToPath(new URL('../', import.meta.url));
-const name = 'muser-starter';
-const packages = ['muser', 'muser-app', 'muser-layout', 'muser-text', 'muser-ui'];
+const name = 'motmot-starter';
+const packages = ['motmot', 'motmot-layout', 'motmot-text', 'motmot-ui'];
 const lesson = ['curve.ts', 'demo.tsx', 'plain.ts', 'main.tsx', 'main.ts'];
 
 // Ship the same built packages as the site, even before the preview is on npm.
@@ -20,7 +20,7 @@ export async function buildStarter() {
     const folder = join(temp, name);
     const vendor = join(folder, 'vendor');
     await mkdir(vendor, { recursive: true });
-    const sources = packages.map((pkg) => (pkg === 'muser' ? root : join(root, 'packages', pkg)));
+    const sources = packages.map((pkg) => (pkg === 'motmot' ? root : join(root, 'packages', pkg)));
     const { stdout } = await run(
       'npm',
       ['pack', ...sources, '--pack-destination', vendor, '--json', '--offline', '--ignore-scripts'],
@@ -33,7 +33,7 @@ export async function buildStarter() {
     for (const pkg of packages) {
       const entry = packed.find((p) => p.name === pkg);
       if (!entry?.files.some((file) => file.path === 'dist/index.js')) {
-        throw Error('Missing build for ' + pkg + '. Run npm run setup from the Muser root.');
+        throw Error('Missing build for ' + pkg + '. Run npm run setup from the Motmot root.');
       }
       const path = 'vendor/' + entry.filename;
       files.push(path);

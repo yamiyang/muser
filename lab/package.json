@@ -1,5 +1,5 @@
 {
-  "name": "muser-lab",
+  "name": "motmot-lab",
   "private": true,
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
@@ -10,9 +10,9 @@
     "esbuild": "0.28.2",
     "playwright": "1.60.0",
     "typescript": "4.9.5",
-    "muser": "file:..",
-    "muser-ui": "file:../packages/muser-ui",
-    "muser-table": "file:../packages/muser-table",
-    "muser-text": "file:../packages/muser-text"
+    "motmot": "file:..",
+    "motmot-ui": "file:../packages/motmot-ui",
+    "motmot-table": "file:../packages/motmot-table",
+    "motmot-text": "file:../packages/motmot-text"
   }
 }

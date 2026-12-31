@@ -1,6 +1,6 @@
 import sample from './results.json';
 import type { Page } from './scene';
-type Engine = 'dom' | 'muser';
+type Engine = 'dom' | 'motmot';
 type Session = {
   act: (action: string, mirrored?: boolean) => void;
   first: Promise<number>;
@@ -8,7 +8,7 @@ type Session = {
   mirror?: (id: string) => boolean;
 };
 type Stats = { load: number[]; update: number[] };
-const engines: Engine[] = ['dom', 'muser'];
+const engines: Engine[] = ['dom', 'motmot'];
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
 const text = (id: string, value: string) => ($(id).textContent = value);
 const query = new URLSearchParams(location.search);
@@ -24,7 +24,7 @@ const search = query.get('page');
 let page: Page = search === 'orders' || search === 'inventory' ? search : 'overview';
 const run = $<HTMLButtonElement>('run'),
   boards = $('boards');
-const hosts = { dom: $<HTMLIFrameElement>('dom'), muser: $<HTMLIFrameElement>('muser') };
+const hosts = { dom: $<HTMLIFrameElement>('dom'), motmot: $<HTMLIFrameElement>('motmot') };
 const live = (mode: Engine) => hosts[mode].contentWindow as Window & { admin: Session };
 const actions = {
   overview: ['range:7', 'range:30', 'open:0', 'close'],
@@ -55,8 +55,8 @@ const trigger = (id: string, label: string, href: string) => {
   el.href = href;
 };
 document.documentElement.lang = en ? 'en' : 'zh-CN';
-document.title = t('管理端渲染对比', 'Admin rendering comparison') + ' · Muser';
-trigger('home', 'Muser', '../../?lang=' + lang + '#/docs/react');
+document.title = t('管理端渲染对比', 'Admin rendering comparison') + ' · Motmot';
+trigger('home', 'Motmot', '../../?lang=' + lang + '#/docs/react');
 trigger('grid', t('网格测试', 'Grid test'), '../?compare=1&size=2400&lang=' + lang);
 document.querySelector('h1')!.innerHTML = t(
   '同一套管理端，<span>两种渲染方式</span>',
@@ -65,12 +65,12 @@ document.querySelector('h1')!.innerHTML = t(
 text(
   'dek',
   t(
-    'React DOM 版和纯 Muser 版均已优化。两边共用 10,000 笔订单和 1,200 个 SKU，操作实时同步。',
-    'Both the React DOM and pure Muser apps are optimized. They share 10,000 orders and 1,200 SKUs. Actions sync both ways.'
+    'React DOM 版和纯 Motmot 版均已优化。两边共用 10,000 笔订单和 1,200 个 SKU，操作实时同步。',
+    'Both the React DOM and pure Motmot apps are optimized. They share 10,000 orders and 1,200 SKUs. Actions sync both ways.'
   )
 );
 text('hint', t('切换页面，或拖动分界线检查画面对齐', 'Switch pages or use the divider to compare pixels.'));
-text('pure', t('纯 Muser', 'Pure Muser'));
+text('pure', t('纯 Motmot', 'Pure Motmot'));
 text(
   'dom-optimization',
   t(
@@ -79,7 +79,7 @@ text(
   )
 );
 text(
-  'muser-optimization',
+  'motmot-optimization',
   t(
     '复用未变的画布图层，滚动时可一次移动多行内容。',
     'Reuses canvas layers and can move a block of rows in a single copy.'
@@ -101,8 +101,8 @@ text('more', t('优化方式与测试方法', 'Optimizations and test methodolog
 text(
   'optimizations',
   t(
-    '两边共用业务逻辑和虚拟列表，只渲染可见行，并缓存筛选和排序结果。React DOM 版还用 CSS 的 contain: strict 隔离各面板的布局和绘制。布局稳定、图层互不遮挡等条件满足时，纯 Muser 版可以将变化的图层直接绘制到根画布。',
-    'Both apps share the same business logic and virtualized tables. They render only visible rows and cache filter and sort results. The React DOM app also uses CSS contain: strict to isolate layout and painting within each panel. With a stable layout and no overlap, Muser can draw eligible updates directly onto the root canvas.'
+    '两边共用业务逻辑和虚拟列表，只渲染可见行，并缓存筛选和排序结果。React DOM 版还用 CSS 的 contain: strict 隔离各面板的布局和绘制。布局稳定、图层互不遮挡等条件满足时，纯 Motmot 版可以将变化的图层直接绘制到根画布。',
+    'Both apps share the same business logic and virtualized tables. They render only visible rows and cache filter and sort results. The React DOM app also uses CSS contain: strict to isolate layout and painting within each panel. With a stable layout and no overlap, Motmot can draw eligible updates directly onto the root canvas.'
   )
 );
 text(
@@ -167,7 +167,7 @@ function report() {
   const data = sample.values[page];
   const metric = (key: 'fcp' | 'start' | 'update' | 'scroll' | 'gzip', title: string) => {
     const value = (mode: Engine) => Number((data[mode] as Record<string, number>)[key]);
-    const peak = Math.max(value('muser'), value('dom'));
+    const peak = Math.max(value('motmot'), value('dom'));
     const el = document.createElement('div');
     el.className = 'metric';
     const name = document.createElement('strong');
@@ -180,7 +180,7 @@ function report() {
       line.style.width = (value(mode) * 100) / peak + '%';
       const val = document.createElement('b');
       val.textContent = value(mode).toFixed(key === 'fcp' ? 0 : key === 'gzip' ? 1 : 2);
-      bar.setAttribute('aria-label', (mode === 'dom' ? 'React DOM' : 'Muser') + ' ' + val.textContent);
+      bar.setAttribute('aria-label', (mode === 'dom' ? 'React DOM' : 'Motmot') + ' ' + val.textContent);
       bar.append(line, val);
       el.append(bar);
     }
@@ -210,7 +210,7 @@ choice('layout', 'wipe', t('滑动对照', 'Wipe'), () => layout(true));
 const handle = $('handle');
 handle.setAttribute(
   'aria-label',
-  t('左侧 React DOM，右侧纯 Muser', 'React DOM on left, pure Muser on right')
+  t('左侧 React DOM，右侧纯 Motmot', 'React DOM on left, pure Motmot on right')
 );
 function split(percent: number) {
   const value = Math.min(98, Math.max(2, percent));
@@ -231,7 +231,7 @@ handle.onkeydown = (e) => {
 };
 function link() {
   for (const mode of engines) {
-    const other = mode === 'dom' ? 'muser' : 'dom';
+    const other = mode === 'dom' ? 'motmot' : 'dom';
     live(mode).admin.mirror = (id: string) => {
       if (locked) return true;
       if (id === 'lab') {
@@ -287,7 +287,7 @@ function median(v: number[]) {
   return ((sorted[(v.length - 1) >> 1] + sorted[v.length >> 1]) / 2).toFixed(1);
 }
 async function compare() {
-  const data: Record<Engine, Stats> = { dom: { load: [], update: [] }, muser: { load: [], update: [] } };
+  const data: Record<Engine, Stats> = { dom: { load: [], update: [] }, motmot: { load: [], update: [] } };
   for (let i = 0; i < 4; i++) {
     runText(t('复测中 ', 'Running ') + (i + 1) + ' / 4');
     let state;
@@ -302,7 +302,7 @@ async function compare() {
     }
   }
   const line = (label: string, key: keyof Stats) =>
-    label + '  React DOM ' + median(data.dom[key]) + ' ms  /  Muser ' + median(data.muser[key]) + ' ms';
+    label + '  React DOM ' + median(data.dom[key]) + ' ms  /  Motmot ' + median(data.motmot[key]) + ' ms';
   text(
     'local',
     t('本机 4 轮中位数，允许缓存。', 'Local medians across four runs with caching. ') +

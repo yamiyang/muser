@@ -40,14 +40,14 @@ const compile = (entry, pure = false) =>
     jsx: 'automatic',
     alias: {
       react: dirname(require.resolve('react/package.json')),
-      ...(entry ? { 'muser-react': resolve(entry) } : {}),
+      ...(entry ? { 'motmot-react': resolve(entry) } : {}),
     },
     define: { 'process.env.NODE_ENV': '"production"' },
   });
 const bundle = await compile();
 const nativeBundle = await compile(undefined, true);
 for (const file of Object.keys(nativeBundle.metafile.inputs)) {
-  if (/(^|[/\\])(react|react-dom|react-reconciler|muser-react)([/\\]|$)/.test(file)) {
+  if (/(^|[/\\])(react|react-dom|react-reconciler|motmot-react)([/\\]|$)/.test(file)) {
     throw new Error('React dependency in native benchmark: ' + file);
   }
 }
@@ -125,7 +125,7 @@ async function trial(browser, mode) {
       'p95 ms': percentile(0.95),
       'main ms/update': ms((1000 * (end.TaskDuration - start.TaskDuration)) / steps),
       'main JS MiB': Number.isFinite(heap) ? ms(heap / (1024 * 1024)) : 'n/a',
-      'Muser ms': mode === 'dom' ? '-' : mean(samples, 'renderMs'),
+      'Motmot ms': mode === 'dom' ? '-' : mean(samples, 'renderMs'),
       paints: mode === 'dom' ? '-' : mean(samples, 'paints'),
       reused: mode === 'dom' ? '-' : mean(samples, 'reused'),
       direct: mode.startsWith('pure') ? mean(samples, 'direct') : '-',

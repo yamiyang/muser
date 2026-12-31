@@ -12,7 +12,7 @@
     "types": [],
     "noEmit": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "muser-app"
+    "jsxImportSource": "motmot"
   },
   "files": ["src/lesson/main.tsx"],
   "include": [

@@ -11,7 +11,7 @@ const metrics = [
   [
     'medianMs',
     '提交中位数',
-    '从提交数据开始计时。Muser 在同步渲染完成时停止，React 在提交后读完布局时停止。',
+    '从提交数据开始计时。Motmot 在同步渲染完成时停止，React 在提交后读完布局时停止。',
   ],
   ['p95Ms', '提交 P95', '每轮有至少 95% 的提交在这个时间内完成，再取各轮中位数。'],
   ['cpuMs', '主线程 CPU', '用 Chromium 主线程的任务总时长除以实测更新次数，包含样式和布局工作。'],
@@ -32,7 +32,7 @@ if (history) {
     assert(Number.isFinite(Date.parse(r.recordedAt)), 'Invalid timestamp for ' + r.id);
   }
 } else {
-  assert(run.modes.includes('auto') && run.modes.includes('dom'), 'Expected Muser and React DOM');
+  assert(run.modes.includes('auto') && run.modes.includes('dom'), 'Expected Motmot and React DOM');
   assert(run.cases.length > 0, 'No measured grids');
 }
 for (const record of history ? run.records : [run]) {
@@ -67,7 +67,7 @@ if (history)
   metrics.unshift([
     'ratio',
     '耗时比',
-    'Muser 提交中位数 ÷ 同次 React DOM 提交中位数 × 100%。低于 100% 表示 Muser 耗时更短。',
+    'Motmot 提交中位数 ÷ 同次 React DOM 提交中位数 × 100%。低于 100% 表示 Motmot 耗时更短。',
   ]);
 
 function report(data, metrics) {
@@ -183,7 +183,7 @@ function report(data, metrics) {
       .reverse()
       .find((p) => Number.isFinite(p[selected]));
     if (key === 'ratio') {
-      row(selected === 'auto' ? 'Muser 默认' : 'Direct', showMs(update(selected).medianMs) + ' ms');
+      row(selected === 'auto' ? 'Motmot 默认' : 'Direct', showMs(update(selected).medianMs) + ' ms');
       row('React DOM', showMs(update('dom').medianMs) + ' ms');
       if (previous) {
         const change = read(selected) - previous[selected];
@@ -294,7 +294,7 @@ function report(data, metrics) {
         node(tip, 'strong', p.label);
         for (const m of ['auto', ...(dual ? ['direct'] : []), 'dom']) {
           const row = node(tip, 'div');
-          node(row, 'span', m === 'dom' ? 'React DOM' : m === 'direct' ? 'Direct' : 'Muser');
+          node(row, 'span', m === 'dom' ? 'React DOM' : m === 'direct' ? 'Direct' : 'Motmot');
           node(row, 'b', key === 'ratio' ? format(p[m]) : p[m].toFixed(4) + ' ms');
         }
         tip.hidden = false;
@@ -324,7 +324,7 @@ function report(data, metrics) {
       '提交',
       '变更说明',
       ...(key === 'ratio' ? ['耗时比'] : []),
-      'Muser 默认',
+      'Motmot 默认',
       ...(dual ? ['Direct'] : []),
       'React DOM',
     ];
@@ -338,7 +338,7 @@ function report(data, metrics) {
       revision.scope = 'row';
       if (r.commit && /^[a-f0-9]{7,40}$/i.test(r.commit)) {
         const a = node(revision, 'a', revisionCode(r) + ' ↗');
-        a.href = 'https://github.com/yamiyang/muser/commit/' + r.commit;
+        a.href = 'https://github.com/yamiyang/motmot/commit/' + r.commit;
         a.title = r.commit;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
@@ -524,7 +524,7 @@ function report(data, metrics) {
     $('history-note').hidden = !records.some((r) => r.backfill);
     $('table-title').textContent = '最近一次实测';
     $('method').textContent =
-      '北极星指标取 2,400 格全量更新时 Muser 默认模式与同次 React DOM 的提交中位数之比，越低越好。其他指标的灰色虚线连接每次 React DOM 的实测值。折线按记录顺序展示，缺测项在表中标为横线。蓝色面板使用当前场景最近一次有数据的记录。';
+      '北极星指标取 2,400 格全量更新时 Motmot 默认模式与同次 React DOM 的提交中位数之比，越低越好。其他指标的灰色虚线连接每次 React DOM 的实测值。折线按记录顺序展示，缺测项在表中标为横线。蓝色面板使用当前场景最近一次有数据的记录。';
     $('validation').textContent =
       '短码链接到对应提交，暂存树只显示标识。硬件和浏览器差异可能影响结果，可下载完整历史摘要核对每次测量的环境和轮数。';
   }
@@ -540,7 +540,7 @@ function report(data, metrics) {
   $('download').onclick = () => {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    link.download = history ? 'muser-history.json' : 'muser-trends.json';
+    link.download = history ? 'motmot-history.json' : 'motmot-trends.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
@@ -553,7 +553,7 @@ const html = `<!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Muser · 渲染性能趋势</title>
+<title>Motmot · 渲染性能趋势</title>
 <style>
 :root{--blue:#163fff;--ink:#10131b;--muted:#586174;--rule:#dce1ec;--soft:#f1f4fa;--pale:#edf2ff}
 *{box-sizing:border-box}
@@ -672,7 +672,7 @@ footer strong{color:var(--ink);display:block;margin-bottom:6px}
 @media(max-width:560px){#changes td:nth-child(2){min-width:135px}#changes th:first-child{padding-left:4px}#navigation{gap:4px}#navigation button{padding:0 5px}}
 </style>
 <header>
-<div class="brand"><svg aria-hidden="true" viewBox="0 0 41 26"><path d="M8 0h9L9 26H0zM20 0h9l-8 26h-9zM32 0h9l-8 26h-9z"/></svg>Muser</div>
+<div class="brand"><svg aria-hidden="true" viewBox="0 0 41 26"><path d="M8 0h9L9 26H0zM20 0h9l-8 26h-9zM32 0h9l-8 26h-9z"/></svg>Motmot</div>
 <div class="tag"><time id="date"></time><button class="download" id="download"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1v9m-4-4 4 4 4-4M2 11v3h12v-3"/></svg>原始数据</button></div>
 </header>
 <main>
@@ -691,7 +691,7 @@ footer strong{color:var(--ink);display:block;margin-bottom:6px}
 <div class="chart">
 <figure>
 <figcaption class="legend">
-<span><i class="dot"></i>Muser 默认</span>
+<span><i class="dot"></i>Motmot 默认</span>
 <span id="direct"><i class="dia"></i>Direct</span>
 <span><i class="dash"></i><span id="dom"></span></span>
 <span id="chart-tools">
@@ -724,10 +724,10 @@ footer strong{color:var(--ink);display:block;margin-bottom:6px}
 </details>
 <details open><summary>如何测量</summary>
 <p id="sampling"></p>
-<p>每个方案轮流在独立页面运行，网格全部可见，更新同一批格子。React DOM 使用生产构建、Flex 布局和 React.memo，复用未变化的格子。Muser 开启图层缓存和局部直绘，默认策略允许回退 Canvas 2D。<span id="direct-note">Direct 使用当前版本的同一份代码，另选 WebGL 2 根画布，在图中与当前默认版本共用横坐标。</span></p>
+<p>每个方案轮流在独立页面运行，网格全部可见，更新同一批格子。React DOM 使用生产构建、Flex 布局和 React.memo，复用未变化的格子。Motmot 开启图层缓存和局部直绘，默认策略允许回退 Canvas 2D。<span id="direct-note">Direct 使用当前版本的同一份代码，另选 WebGL 2 根画布，在图中与当前默认版本共用横坐标。</span></p>
 <p id="method">默认折线按快照输入顺序连接各版本实测点，虚线是本次 React DOM 的固定对照值。右侧百分比为所选方案相对于各基线的耗时变化，负值表示耗时减少。表格的首屏数据仅由网格规模决定。</p>
 <p>提交和帧间隔先逐轮统计，再取各轮中位数。FCP 从本地 gzip 页面导航开始测量。动画帧间隔受刷新率影响，主线程耗时不含 GPU 执行时间，以上指标均不能代表物理显示延迟。</p>
-<p id="validation">计时结束后核对 DOM 格子的位置、尺寸、文字和颜色，并比较 Muser 各版本首屏与末帧的全部 RGBA 字节。</p>
+<p id="validation">计时结束后核对 DOM 格子的位置、尺寸、文字和颜色，并比较 Motmot 各版本首屏与末帧的全部 RGBA 字节。</p>
 </details>
 </section>
 <footer><strong id="environment"></strong><span id="backend"></span></footer>

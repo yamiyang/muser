@@ -1,6 +1,6 @@
 # Grid performance across versions · 网格版本对比
 
-[trends.mjs](trends.mjs) runs the [live React DOM grid](../Compare.tsx) and [Pure Muser](../NativeGrid.ts) in separate documents. React uses the production build, memoized tiles and flex rows. Muser uses cached components and automatic direct updates. Both render the same rounded tiles, colors and two-digit labels at DPR 1. The benchmark includes the complete grid in the viewport.
+[trends.mjs](trends.mjs) runs the [live React DOM grid](../Compare.tsx) and [Pure Motmot](../NativeGrid.ts) in separate documents. React uses the production build, memoized tiles and flex rows. Motmot uses cached components and automatic direct updates. Both render the same rounded tiles, colors and two-digit labels at DPR 1. The benchmark includes the complete grid in the viewport.
 
 ## Reproduce · 复测
 
@@ -48,11 +48,11 @@ node examples/react/bench/report.mjs "$runs/trends.json" "$runs/trends.html"
 | Field | Measurement · 测量方式 |
 | --- | --- |
 | `summary.first` | Fresh navigation over loopback gzip, one grid per document. `mountMs` measures entry to commit. `fcpMs` starts at navigation and ends at browser-reported first contentful paint. 首屏单独打开页面，挂载从入口到提交，FCP 从导航开始计时。 |
-| `summary.updates` | One update in flight. `medianMs` and `p95Ms` time submission through React's layout read or Muser's synchronous render. `cpuMs` is Chromium main-thread task duration per update. 每次只提交一帧，分别统计更新耗时和主线程任务时间。 |
+| `summary.updates` | One update in flight. `medianMs` and `p95Ms` time submission through React's layout read or Motmot's synchronous render. `cpuMs` is Chromium main-thread task duration per update. 每次只提交一帧，分别统计更新耗时和主线程任务时间。 |
 | `frameMs`, `frameP95Ms`, `over25` | Animation-frame intervals and the percentage above 25 ms. These are sensitive to refresh rate. 帧间隔及超过 25 毫秒的占比受刷新率影响，不能等同于屏幕实际显示延迟。 |
 | `calls`, `directDraws`, `glyphs`, `paths`, `uploads` | Mean per mount or measured update. The browser probe counts WebGL2 calls. Framework counters depend on the snapshot. 浏览器独立统计绘制调用，框架计数按首屏或更新取平均，旧版缺失的字段表示无法获取。 |
 | `trials`, `scripts` | Raw samples, warmup, renderer order, diagnostics, pixel checksums and bundle hashes. 原始采样、预热、顺序、计数器、像素与脚本校验值。 |
 
-Update latency and frame summaries take the median of per-round statistics. The harness checks every DOM tile's geometry, text and colors. It compares all RGBA bytes across Muser versions after first paint and after the final update, outside timing. Browser text rasterization can differ between DOM and Canvas.
+Update latency and frame summaries take the median of per-round statistics. The harness checks every DOM tile's geometry, text and colors. It compares all RGBA bytes across Motmot versions after first paint and after the final update, outside timing. Browser text rasterization can differ between DOM and Canvas.
 
-更新延迟和帧间隔先按轮计算，再取各轮中位数。计时结束后逐格验证 DOM 的位置、尺寸、文字及颜色，按完整 RGBA 数据比较各 Muser 版本首屏与最后一帧的一致性。DOM 和 Canvas 的文字栅格化可能有差异。
+更新延迟和帧间隔先按轮计算，再取各轮中位数。计时结束后逐格验证 DOM 的位置、尺寸、文字及颜色，按完整 RGBA 数据比较各 Motmot 版本首屏与最后一帧的一致性。DOM 和 Canvas 的文字栅格化可能有差异。

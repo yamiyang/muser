@@ -1,4 +1,4 @@
-import { Element, Brush, useElement } from '@/muser/index';
+import { Element, Brush, useElement } from '@/motmot/index';
 import Box from './box';
 
 export default class App extends Element<{ value: string }> {

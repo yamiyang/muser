@@ -8,7 +8,7 @@ let browser, bundle;
 before(async () => {
   const result = await build({
     stdin: {
-      contents: "export { Drawer } from 'muser-ui';",
+      contents: "export { Drawer } from 'motmot-ui';",
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },
     bundle: true,

@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from '../../../src';
+import { Element, Mot, useElement, type Brush } from '../../../src';
 
 class Color extends Element {
   state = { green: false };
@@ -30,7 +30,7 @@ export async function failures() {
   for (const mode of ['raw', 'copy']) {
     const canvas = document.createElement('canvas');
     const panel = new Panel({ canvas, width: 16, height: 8, pixelRatio: 1 });
-    const app = new Muser([panel]);
+    const app = new Mot([panel]);
     app.render();
     const context = canvas.getContext('2d')!;
     const draw = context.drawImage;

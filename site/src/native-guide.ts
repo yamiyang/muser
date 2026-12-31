@@ -1,4 +1,4 @@
-import { createApp } from 'muser-app';
+import { createApp } from 'motmot';
 import { Pair } from './lesson/counters';
 import { Demo as JsxDemo } from './lesson/demo';
 import { Demo as TsDemo } from './lesson/plain';
@@ -18,7 +18,7 @@ export const nativeChapters = [
 export function exampleLink(name: 'curves' | 'chat') {
   const path =
     location.protocol === 'file:' && !location.pathname.endsWith('/dist/index.html')
-      ? '../packages/muser-app/example/dist/' + (name === 'chat' ? 'index' : name) + '.html'
+      ? '../packages/native/example/dist/' + (name === 'chat' ? 'index' : name) + '.html'
       : 'native/' + name + '.html';
   const href = new URL(path, location.href);
   href.searchParams.set('lang', en ? 'en' : 'zh');
@@ -26,8 +26,8 @@ export function exampleLink(name: 'curves' | 'chat') {
 }
 function download() {
   const link = document.createElement('a');
-  link.href = new URL('muser-starter.zip', location.href).href;
-  link.download = 'muser-starter.zip';
+  link.href = new URL('motmot-starter.zip', location.href).href;
+  link.download = 'motmot-starter.zip';
   link.click();
 }
 
@@ -49,7 +49,9 @@ class WavePreview {
     const pr = devicePixelRatio || 1;
     if (!g.visible(y, 321)) return;
     if (!this.app) {
-      this.app = createApp(this.surface, { width: w, height: 258, pixelRatio: pr });
+      // The detached preview is composed into the page. Its accessible
+      // actions belong to the page alongside the live counters below.
+      this.app = createApp(this.surface, { width: w, height: 258, pixelRatio: pr, semantics: false });
       const Demo = plain ? TsDemo : JsxDemo;
       this.app.render(Demo({ label: this.label }));
     } else if (this.width !== w || this.ratio !== pr) {
@@ -115,7 +117,7 @@ export class NativeGuide {
     const label = t('交换位置', 'Swap positions');
     if (!this.pair) {
       const canvas = document.createElement('canvas');
-      const app = createApp(canvas, { width: 280, height: 96, pixelRatio: ratio });
+      const app = createApp(canvas, { width: 280, height: 96, pixelRatio: ratio, semantics: false });
       app.render(Pair({ swap: label }));
       this.pair = { canvas, app, ratio };
     }
@@ -131,9 +133,15 @@ export class NativeGuide {
       await pair.app.flush();
       if (this.pair === pair) this.request();
     };
-    g.action(x, y, 134, 42, t('左计数器', 'Left counter'), () => void fire(67, 21));
-    g.action(x + 146, y, 134, 42, t('右计数器', 'Right counter'), () => void fire(213, 21));
-    g.action(x, y + 54, 280, 42, label, () => void fire(140, 75));
+    // Reuse the child app's committed names and bounds. A swap changes
+    // which counter is on the left without changing either counter's state.
+    for (const item of pair.app.snapshot().items) {
+      if (item.role !== 'button' || !item.bounds || !item.actions.includes('press')) continue;
+      const { x: left, y: top, width, height } = item.bounds;
+      g.action(x + left, y + top, width, height, item.name, () =>
+        void fire(left + width / 2, top + height / 2)
+      );
+    }
   }
   private source(g: Pen, x: number, y: number, w: number, name: string) {
     return this.code(g, x, y, w, LESSON_SOURCE[name], name);
@@ -167,7 +175,7 @@ export class NativeGuide {
     const width = stacked ? w : Math.floor((w - 64) / 2);
     g.line(x, y, x + w, y);
     const intro = y + (stacked ? 38 : 66);
-    g.text('muser-app', x, intro, 14, g.p.accent, 600, 'left', mono);
+    g.text('motmot', x, intro, 14, g.p.accent, 600, 'left', mono);
     g.heading(
       t('用组件组织界面，用画笔画曲线', 'Components and custom drawing'),
       x,
@@ -230,7 +238,7 @@ export class NativeGuide {
       const hint = guideText(
         g,
         t(
-          'phase 保存当前相位。组件把它交给 Wave，只有画笔读取 phase.value。点击时，Muser 就只重画波形。',
+          'phase 保存当前相位。组件把它交给 Wave，只有画笔读取 phase.value。点击时，Motmot 就只重画波形。',
           'The component passes phase to Wave. Only its painter reads phase.value, so clicking repaints the wave alone.'
         ),
         x,
@@ -254,16 +262,16 @@ export class NativeGuide {
       heading(t('01   在本地运行', '01   Run it locally'));
       paragraph(
         t(
-          '下载并解压 muser-starter.zip，在 muser-starter 目录打开终端。使用 Node.js 22 和 npm 10。压缩包已带上 5 个 Muser 预览包，首次安装还会下载 TypeScript 和 esbuild。',
-          'Unzip muser-starter.zip and open a terminal in the muser-starter folder. Use Node.js 22 and npm 10. The archive includes five Muser preview packages. The first install also downloads TypeScript and esbuild.'
+          '下载并解压 motmot-starter.zip，在 motmot-starter 目录打开终端。使用 Node.js 22 和 npm 10。压缩包已带上 5 个 Motmot 预览包，首次安装还会下载 TypeScript 和 esbuild。',
+          'Unzip motmot-starter.zip and open a terminal in the motmot-starter folder. Use Node.js 22 and npm 10. The archive includes five Motmot preview packages. The first install also downloads TypeScript and esbuild.'
         )
       );
       cy = this.code(g, x, cy + 25, w, 'npm install\nnpm run ' + (this.plain ? 'dev:ts' : 'dev'), 'Terminal');
       cy += 32;
       paragraph(
         t(
-          '打开 http://127.0.0.1:8000/，点击按钮就能看到上方的效果。停止服务后，用 npm run dev:ts 启动纯 TS 版，npm run dev 启动 JSX 版。两者都使用 Muser 自己的运行时，无需安装 React。',
-          'Visit http://127.0.0.1:8000/ and click the button. Stop the server before switching. Use npm run dev:ts for plain TS or npm run dev for JSX. Both use the native Muser runtime without React.'
+          '打开 http://127.0.0.1:8000/，点击按钮就能看到上方的效果。停止服务后，用 npm run dev:ts 启动纯 TS 版，npm run dev 启动 JSX 版。两者都使用 Motmot 自己的运行时，无需安装 React。',
+          'Visit http://127.0.0.1:8000/ and click the button. Stop the server before switching. Use npm run dev:ts for plain TS or npm run dev for JSX. Both use the native Motmot runtime without React.'
         )
       );
       heading(t('02   把组件挂到画布', '02   Mount the component'));
@@ -312,8 +320,14 @@ export class NativeGuide {
       heading(t('创建一次，按需更新', 'Set up once, update on demand'));
       paragraph(
         t(
-          '在模块顶层定义 component。每个实例在 setup 中创建自己的 state 和事件处理函数。返回的渲染函数会收到最新的 props 和 children。在渲染时读取 .value，数据变化时 Muser 会重新执行使用它的组件。',
-          'Define component at module scope. Each instance creates state and handlers during setup. The returned render function receives current props and children. Reading .value in render subscribes that component to updates.'
+          '只记一条规则。每个实例执行一次 setup，返回一个按需运行的 render 函数。component 的 render 返回节点，painter 的 render 用 ctx 绘制。两者共享状态和生命周期规则。JSX 和纯 TypeScript 生成同一棵树。',
+          'Each instance runs setup once and returns a render function that runs on demand. A component renders nodes. A painter renders pixels with ctx. They share the same state and lifecycle rules. JSX and plain TypeScript build the same tree.'
+        )
+      );
+      paragraph(
+        t(
+          '在 render 里读 state 或 computed 的 .value 就会订阅变化。只有 A 读了自己的 clicks.value，所以点击 A 只更新 A。入门项目里只有 Wave 读 phase.value，切换波形时只更新 Wave。ref 用来取得节点，读取 .current 不会订阅变化。',
+          'Reading .value on state or computed during render subscribes that instance. Only A reads its clicks.value, so a click on A updates A alone. Only Wave reads phase.value, so a phase change repaints Wave alone. A ref gives you a node handle. Reading .current creates no subscription.'
         )
       );
       heading(t('安排尺寸和位置', 'Arrange the layout'));
@@ -333,8 +347,8 @@ export class NativeGuide {
       heading(t('把组件库接进来', 'Use the component library'));
       paragraph(
         t(
-          'Button、Input、Textarea 可以直接从 muser-app 导入。要用 muser-ui 的 Select，把它交给 Control，并把 value 和 onChange 放进 props。打开下方示例，选择 JSX 后复制到入门项目的 main.tsx，运行 npm run dev。纯 TS 示例放进 main.ts，用 npm run dev:ts 启动。',
-          'Import Button, Input and Textarea from muser-app. For Select from muser-ui, pass it to Control and put value and onChange in props. Open the example and paste the JSX into main.tsx in the starter. Run npm run dev. For plain TS use main.ts and npm run dev:ts.'
+          'Button、Input、Textarea 可以直接从 motmot 导入。要用 motmot-ui 的 Select，把它交给 Control，并把 value 和 onChange 放进 props。打开下方示例，选择 JSX 后复制到入门项目的 main.tsx，运行 npm run dev。纯 TS 示例放进 main.ts，用 npm run dev:ts 启动。',
+          'Import Button, Input and Textarea from motmot. For Select from motmot-ui, pass it to Control and put value and onChange in props. Open the example and paste the JSX into main.tsx in the starter. Run npm run dev. For plain TS use main.ts and npm run dev:ts.'
         )
       );
       g.button(x, cy + 28, Math.min(238, w), t('查看 Select 示例', 'Open Select example'), () =>
@@ -347,16 +361,16 @@ export class NativeGuide {
       cy += 50;
       paragraph(
         t(
-          '打开入门项目的 curve.ts。painter 的 setup 为每个画笔实例运行一次。返回的绘制函数接收 ctx、width、height、pixelRatio 和 props。这里沿横轴计算正弦曲线，叠画 32 次。',
-          'Open curve.ts in the starter. Each painter runs setup once. Its drawing function receives ctx, width, height, pixelRatio and props. This example traces 32 sine curves across the canvas.'
+          '打开入门项目的 curve.ts。painter 的 setup 为每个画笔实例运行一次。返回的 render 函数接收 ctx、width、height、pixelRatio 和 props。这里沿横轴计算正弦曲线，叠画 32 次。',
+          'Open curve.ts in the starter. Each painter runs setup once. Its render function receives ctx, width, height, pixelRatio and props. This example traces 32 sine curves across the canvas.'
         )
       );
       file('curve.ts');
       heading(t('让鼠标位置控制相位', 'Use the pointer to set the phase'));
       paragraph(
         t(
-          '在 demo.tsx 中用下面的代码替换 Wave 标签。点击画布的不同位置。x 和 width 都是画笔自己的逻辑坐标，嵌套和缩放由 Muser 处理。试试把 onPointerDown 换成 onPointerMove。',
-          'Replace the Wave tag in demo.tsx. Click at different positions. Both x and width use the painter’s local coordinates. Muser accounts for nesting and scaling. Try changing onPointerDown to onPointerMove.'
+          '在 demo.tsx 中用下面的代码替换 Wave 标签。点击画布的不同位置。x 和 width 都是画笔自己的逻辑坐标，嵌套和缩放由 Motmot 处理。试试把 onPointerDown 换成 onPointerMove。',
+          'Replace the Wave tag in demo.tsx. Click at different positions. Both x and width use the painter’s local coordinates. Motmot accounts for nesting and scaling. Try changing onPointerDown to onPointerMove.'
         )
       );
       cy = this.code(
@@ -371,14 +385,14 @@ export class NativeGuide {
       paragraph(
         t(
           '只在绘制函数里读 phase.value，改相位就能跳过组件渲染和布局。尺寸改变仍需布局。画笔每次都要画完整图层，ctx 已设置像素比，无需再缩放。请在事件中写状态，绘制期间只读取。',
-          'When only draw reads phase.value, a phase change skips component render and layout. A size change can still require layout. Redraw the complete layer each time. The context already accounts for device pixels. Write state in event handlers and keep draw read-only.'
+          'When only the painter reads phase.value, a phase change skips component render and layout. A size change can still require layout. Redraw the complete layer each time. The context already accounts for device pixels. Write state in event handlers and keep render read-only.'
         )
       );
       heading(t('直接写绘制函数', 'Inline a drawing'));
       paragraph(
         t(
-          '简单图形可直接用 Paint 或 paint({ draw })。需要局部状态或复用时再定义 painter。当前 muser-app 在浏览器主线程使用 Canvas 2D。',
-          'For a small graphic use Paint or paint({ draw }). Define a painter for local state or reuse. The current muser-app runs Canvas 2D on the browser main thread.'
+          '在组件中用 Paint 的 render 属性画一个点。需要独立状态或复用时可以提取为 painter。多个互不重叠的画笔可以自动共享画布，遇到需要独立像素的操作，Motmot 自动切回独立画布。',
+          'Use the render prop on Paint for a single dot. Extract a painter for local state or reuse. Motmot can batch disjoint painters automatically and switches to a private surface when an operation needs isolated pixels.'
         )
       );
       cy = this.code(
@@ -386,7 +400,7 @@ export class NativeGuide {
         x,
         cy + 24,
         w,
-        "import { Paint } from 'muser-app'\n\nconst dot = <Paint height={48} draw={({ ctx }) => {\n  ctx.beginPath()\n  ctx.arc(24, 24, 16, 0, Math.PI * 2)\n  ctx.fillStyle = '#163fff'\n  ctx.fill()\n}} />",
+        "import { Paint } from 'motmot'\n\nconst dot = <Paint height={48} render={({ ctx }) => {\n  ctx.beginPath()\n  ctx.arc(24, 24, 16, 0, Math.PI * 2)\n  ctx.fillStyle = '#163fff'\n  ctx.fill()\n}} />",
         'dot.tsx'
       );
       example('curves');
@@ -404,7 +418,7 @@ export class NativeGuide {
       paragraph(
         t(
           '用 value 赋新值，或用 update 根据上一个值计算下一个值。对象和数组请创建新引用。只订阅本次实际读取的依赖。条件分支切换后，旧依赖会被移除。计算、渲染、绘制期间禁止写入状态。',
-          'Assign to value or use update to derive the next value. Replace object and array references. Muser tracks actual reads and drops obsolete dependencies after a branch changes. Computations, render and draw must not write state.'
+          'Assign to value or use update to derive the next value. Replace object and array references. Motmot tracks actual reads and drops obsolete dependencies after a branch changes. Keep computations and render functions free of state writes.'
         )
       );
       heading(t('引用与清理', 'References and cleanup'));
@@ -417,11 +431,11 @@ export class NativeGuide {
       heading(t('验证更新', 'Verify an update'));
       paragraph(
         t(
-          '连续写入的数据会合并。用 await app.flush() 等待排队的更新和绘制，再用 app.stats() 查看 renders、draws、layouts 的增量。flush 不等待显示器呈现。下方命令在 Muser 源码仓库中执行。',
-          'Writes can coalesce. Await app.flush() before checking the change in renders, draws and layouts with app.stats(). This waits for queued work, not display presentation. Run these checks in the Muser source checkout.'
+          '连续写入的数据会合并。用 await app.flush() 等待排队的更新和绘制，再用 app.stats() 查看 renders、draws、layouts 的增量。flush 不等待显示器呈现。下方命令在 Motmot 源码仓库中执行。',
+          'Writes can coalesce. Await app.flush() before checking the change in renders, draws and layouts with app.stats(). This waits for queued work, not display presentation. Run these checks in the Motmot source checkout.'
         )
       );
-      cy = this.code(g, x, cy + 26, w, 'npm test --prefix packages/muser-app\nnpm run bench:app', 'Terminal');
+      cy = this.code(g, x, cy + 26, w, 'npm test --prefix packages/native\nnpm run bench:app', 'Terminal');
       heading(t('错误处理', 'Handling errors'));
       paragraph(
         t(

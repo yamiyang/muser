@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 
-const url = new URL(process.env.MUSER_SITE_URL ?? new URL('./index.html', import.meta.url));
+const url = new URL(process.env.MOTMOT_SITE_URL ?? new URL('./index.html', import.meta.url));
 url.searchParams.set('lang', 'zh');
 url.searchParams.set('demo', 'phone');
 url.hash = '/';
@@ -367,7 +367,7 @@ function samplePanel() {
 async function animate(t, flat) {
   const { page, tap, read, settle } = await open(t, { flat });
   // Skip only the entrance. Drive elapsed time, leaving the browser's RAF,
-  // pointer dispatch and Muser's actual frame scheduling intact.
+  // pointer dispatch and Motmot's actual frame scheduling intact.
   await page.evaluate(() => {
     const phone = window.phoneTest;
     phone.now = performance.now();

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { Muser } from '@/muser/index';
+import { Mot } from '@/motmot/index';
 import Wrapper from './components/wrapper';
 
 export default function Home() {
@@ -8,7 +8,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!el.current) return;
-    const muse = new Muser([
+    const muse = new Mot([
       new Wrapper({
         canvas: el.current,
         width: 1000,

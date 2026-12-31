@@ -1,4 +1,4 @@
-import { Element, Muser, RootRenderer, useElement, type Brush } from '../src';
+import { Element, Mot, RootRenderer, useElement, type Brush } from '../src';
 import { getCurrentRenderElement } from '../src/store/global';
 
 // Snapshot a label at the moment of the native copy. A shared child can
@@ -113,7 +113,7 @@ class Board extends Element<{ items: Item[] }> {
 function mount(...items: Item[]) {
   const canvas = document.createElement('canvas');
   const root = new Board({ canvas, width: 40, height: 20 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render({ items });
   return { app, root, canvas, tile: root.childMap.same as Tile, ctx: surface(canvas) };
 }
@@ -299,7 +299,7 @@ test('visible and hidden siblings can commit state in the same frame, then excha
   }
   const canvas = document.createElement('canvas');
   const root = new Pair({ canvas, width: 40, height: 20 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render({ swap: false });
   const { copies } = surface(canvas);
   copies.length = 0;
@@ -339,7 +339,7 @@ test('parent and hidden child keep their cross-component reads with unchanged ch
   }
   const canvas = document.createElement('canvas');
   const root = new Summary({ canvas, width: 40, height: 20 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render({ x: 70 });
   const color = root.setState({ color: 'blue' });
   app.flush();
@@ -369,7 +369,7 @@ test('a repeated projected surface keeps the state reads of its first projection
     }
   }
   const root = new Projection({ canvas: document.createElement('canvas'), width: 20, height: 10 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   try {
     app.render();
     const pending = root.childMap.tile.setState({ n: 4 });
@@ -444,7 +444,7 @@ test('hidden labels keep inherited state getters and report the displayed width'
   }
   const canvas = document.createElement('canvas');
   const root = new List({ canvas, width: 40, height: 16 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   const original = Object.getOwnPropertyDescriptor(globalThis, 'OffscreenCanvas');
   function Surface(width: number, height: number) {
     return Object.assign(document.createElement('canvas'), { width, height });
@@ -557,7 +557,7 @@ test('nested siblings share visibility checks only until either level changes it
   }
   const canvas = document.createElement('canvas');
   const root = new Scene({ canvas, width: 50, height: 20, alpha: true });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render({ order: 'AB', x: 4 });
   const { A, B } = root.childMap.row.childMap;
   const ctx = surface(canvas);
@@ -620,7 +620,7 @@ test('fractional grids keep the per-child bounds decision and ancestor updates',
     pixelRatio: 1.25,
     alpha: true,
   });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render();
   const { A, B } = root.childMap.row.childMap;
   // B's right edge rounds just outside the root in logical coordinates.

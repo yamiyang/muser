@@ -31,7 +31,7 @@ export const batchEntry = (resolveDir) => ({
   stdin: {
     resolveDir,
     contents: `export * from '../NativeGrid';
-               export { configure2DBatching, get2DBatchStats } from 'muser';`,
+               export { configure2DBatching, get2DBatchStats } from 'motmot/core';`,
   },
 });
 

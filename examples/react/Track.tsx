@@ -1,10 +1,10 @@
-/* @muser */
+/* @motmot */
 import { useState } from 'react';
 
 const levels = [3, 5, 7, 4, 8, 6, 2, 4, 5, 8, 6, 4, 7, 5, 3, 2];
 const ink = ['#ffcd99', '#ffae66', '#ff9349', '#ff8034', '#ff6928', '#fa551e', '#ef4614', '#d83c11'];
 
-// Both the Vite app and the website run this function in the Muser reconciler.
+// Both the Vite app and the website run this function in the Motmot reconciler.
 export function Track({ width, english }: { width: number; english: boolean }) {
   const [bars, setBars] = useState(levels);
   const [last, setLast] = useState(-1);

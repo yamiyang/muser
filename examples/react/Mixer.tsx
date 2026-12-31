@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Canvas, type Frame } from 'muser-react';
-import { createWorker } from 'virtual:muser-worker';
+import { Canvas, type Frame } from 'motmot-react';
+import { createWorker } from 'virtual:motmot-worker';
 import { Track } from './Track';
 import './style.css';
 
@@ -23,8 +23,8 @@ export default function Mixer() {
   return (
     <>
       <header>
-        <a href={'https://yamiyang.github.io/muser/?lang=' + (en ? 'en' : 'zh') + '#/docs/react'}>
-          <i /> Muser
+        <a href={'https://yamiyang.github.io/motmot/?lang=' + (en ? 'en' : 'zh') + '#/docs/react'}>
+          <i /> Motmot
         </a>
         <a className="compare" href={'?compare=1&lang=' + (en ? 'en' : 'zh')}>
           {t('三方同屏对比', 'Compare renderers')} →

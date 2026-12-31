@@ -1,7 +1,7 @@
-import { component, createApp, Column, Input, Text } from 'muser-app'
+import { mot, createApp, Column, Input, Text } from 'motmot'
 
-const Editor = component(({ state, ref, onMount }) => {
-  const draft = state('')
+const Editor = mot(({ signal, ref, onMount }) => {
+  const draft = signal('')
   const field = ref()
   onMount(() => { field.current?.focus() })
 
@@ -9,7 +9,7 @@ const Editor = component(({ state, ref, onMount }) => {
     <Column gap={12}>
       <Input ref={field} value={draft.value}
         onChange={value => { draft.value = value }} />
-      <Text selectable>{draft.value}</Text>
+      <Text selectable semantics={{ private: true }}>{draft.value}</Text>
     </Column>
   )
 })

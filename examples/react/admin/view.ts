@@ -84,7 +84,7 @@ export class Screen {
   private saved = new Map<string, { inputs: unknown[]; panel: Panel }>();
   private panes: Panel[] = [];
   // Map records to a fixed pool of slots for one viewport only. A one-row
-  // scroll moves the existing DOM nodes or cached Muser layers intact.
+  // scroll moves the existing DOM nodes or cached Motmot layers intact.
   private previousRows = new Map<Row, Panel>();
   private side: number;
   private x: number;

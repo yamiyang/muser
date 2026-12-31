@@ -1,19 +1,18 @@
 {
-  "name": "muser-site",
+  "name": "motmot-site",
   "private": true,
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
-    "test": "npm run build && node verify.mjs && node --test --test-concurrency=1 verify-media.mjs verify-foundations.mjs verify-entry.mjs verify-actions.mjs verify-data.mjs verify-presentation.mjs verify-drawer.mjs verify-transfer.mjs && node verify-classic.mjs && node verify-phone.mjs && node --test verify-landscape.mjs",
+    "test": "npm run build && node verify.mjs && node --test --test-concurrency=1 verify-semantics.mjs verify-media.mjs verify-foundations.mjs verify-entry.mjs verify-actions.mjs verify-data.mjs verify-presentation.mjs verify-drawer.mjs verify-transfer.mjs && node verify-classic.mjs && node verify-phone.mjs && node --test verify-landscape.mjs",
     "setup": "npm --prefix .. run setup"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "muser": "file:..",
-    "muser-app": "file:../packages/muser-app",
-    "muser-layout": "file:../packages/muser-layout",
-    "muser-table": "file:../packages/muser-table",
-    "muser-text": "file:../packages/muser-text",
-    "muser-ui": "file:../packages/muser-ui",
+    "motmot": "file:..",
+    "motmot-layout": "file:../packages/motmot-layout",
+    "motmot-table": "file:../packages/motmot-table",
+    "motmot-text": "file:../packages/motmot-text",
+    "motmot-ui": "file:../packages/motmot-ui",
     "playwright": "1.60.0",
     "typescript": "4.9.5"
   }

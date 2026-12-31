@@ -13,11 +13,11 @@ before(async () => {
     },
     bundle: true,
     write: false,
-    globalName: 'muser',
+    globalName: 'motmot',
   });
   source = bundle.outputFiles[0].text;
-  const args = process.env.MUSER_ANGLE
-    ? ['--enable-gpu', '--use-angle=' + process.env.MUSER_ANGLE]
+  const args = process.env.MOTMOT_ANGLE
+    ? ['--enable-gpu', '--use-angle=' + process.env.MOTMOT_ANGLE]
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'];
   browser = await chromium.launch({ args });
 });
@@ -33,7 +33,7 @@ async function setup(t) {
 test('new digit pairs share individual samples and invalidate on epoch, font and page changes', async (t) => {
   const page = await setup(t);
   const result = await page.evaluate(() => {
-    const { Paints, readyPaint, copySprite } = window.muser;
+    const { Paints, readyPaint, copySprite } = window.motmot;
     const pool = new Paints().beginBatch();
     const box = { width: 28, height: 24, radius: 3, color: '#de4c15' };
     const style = {
@@ -111,7 +111,7 @@ test('new digit pairs share individual samples and invalidate on epoch, font and
 test('one mismatched calibration byte rejects the layout without losing the full label', async (t) => {
   const page = await setup(t);
   const result = await page.evaluate(() => {
-    const { Paints, readyPaint, copySprite } = window.muser;
+    const { Paints, readyPaint, copySprite } = window.motmot;
     const pool = new Paints().beginBatch();
     const box = { width: 28, height: 24, radius: null, color: '#41423f' };
     const style = {
@@ -165,7 +165,7 @@ for (const [digits, dpr] of [
     const page = await setup(t);
     const result = await page.evaluate(
       async ({ digits, dpr }) => {
-        const { Element, Muser, useElement, configure2DBatching, get2DBatchStats } = window.muser;
+        const { Element, Mot, useElement, configure2DBatching, get2DBatchStats } = window.motmot;
         const width = digits === 2 ? 28 : 60;
         const frames = [];
         async function run(mode) {
@@ -221,7 +221,7 @@ for (const [digits, dpr] of [
             direct: mode === 'native',
           });
           const ctx = root.view.ctx;
-          const app = new Muser([root]);
+          const app = new Mot([root]);
           const stats = [];
           let local = -1;
           try {
@@ -272,7 +272,7 @@ for (const [digits, dpr] of [
 test('conservative font bounds keep exact glyphs, but real ink outside a cell rejects them', async (t) => {
   const page = await setup(t);
   const result = await page.evaluate(() => {
-    const { Paints } = window.muser;
+    const { Paints } = window.motmot;
     const proto = OffscreenCanvasRenderingContext2D.prototype;
     const measure = proto.measureText;
     const fill = proto.fillText;

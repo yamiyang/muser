@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 test('Cold grid pages separate navigation, commit and browser paint in both sizes', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'muser-first-'));
+  const directory = await mkdtemp(join(tmpdir(), 'motmot-first-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const sample = join(directory, 'grid.js');
   const output = join(directory, 'result.json');

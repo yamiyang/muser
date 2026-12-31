@@ -1,24 +1,24 @@
-[submodule "packages/muser-ui"]
-	path = packages/muser-ui
-	url = https://github.com/yamiyang/muser-ui.git
+[submodule "packages/motmot-ui"]
+	path = packages/motmot-ui
+	url = https://github.com/yamiyang/motmot-ui.git
 	branch = master
-[submodule "packages/muser-table"]
-	path = packages/muser-table
-	url = https://github.com/yamiyang/muser-table.git
+[submodule "packages/motmot-table"]
+	path = packages/motmot-table
+	url = https://github.com/yamiyang/motmot-table.git
 	branch = master
-[submodule "packages/muser-text"]
-	path = packages/muser-text
-	url = https://github.com/yamiyang/muser-text.git
+[submodule "packages/motmot-text"]
+	path = packages/motmot-text
+	url = https://github.com/yamiyang/motmot-text.git
 	branch = master
-[submodule "packages/muser-layout"]
-	path = packages/muser-layout
-	url = https://github.com/yamiyang/muser-layout.git
+[submodule "packages/motmot-layout"]
+	path = packages/motmot-layout
+	url = https://github.com/yamiyang/motmot-layout.git
 	branch = master
-[submodule "packages/vite-plugin-muser"]
-	path = packages/vite-plugin-muser
-	url = https://github.com/yamiyang/vite-plugin-muser.git
+[submodule "packages/vite-plugin-motmot"]
+	path = packages/vite-plugin-motmot
+	url = https://github.com/yamiyang/vite-plugin-motmot.git
 	branch = master
-[submodule "packages/muser-react"]
-	path = packages/muser-react
-	url = https://github.com/yamiyang/muser-react.git
+[submodule "packages/motmot-react"]
+	path = packages/motmot-react
+	url = https://github.com/yamiyang/motmot-react.git
 	branch = master

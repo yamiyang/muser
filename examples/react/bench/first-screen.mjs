@@ -236,7 +236,7 @@ try {
       const samples = {};
       for (const mode of modes) samples[mode] = await measure(browser, mode, size);
       if (samples.baseline)
-        assert.equal(samples.baseline.image, samples.pure.image, 'Muser first frames differ');
+        assert.equal(samples.baseline.image, samples.pure.image, 'Motmot first frames differ');
       if (values.native) {
         for (const mode of ['auto', 'native'])
           assert.equal(samples.prior.image, samples[mode].image, `${mode} first frame differs from prior`);

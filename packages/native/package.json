@@ -1,0 +1,24 @@
+{
+  "name": "motmot-native-tests",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix ../.. run build:app",
+    "test": "npm run example && node --test --test-concurrency=1 test/*.test.cjs",
+    "bench:arena": "npm run build && node test/painter-arena.cjs",
+    "bench:semantics": "npm run build && node test/semantics-bench.cjs",
+    "bench": "npm run build && node test/bench.cjs && node test/native-bench.cjs",
+    "example": "npm run build && tsc -p example && node example/build.cjs"
+  },
+  "devDependencies": {
+    "motmot": "file:../..",
+    "motmot-layout": "file:../motmot-layout",
+    "motmot-text": "file:../motmot-text",
+    "motmot-ui": "file:../motmot-ui",
+    "motmot-react": "file:../motmot-react",
+    "react": "19.3.1",
+    "@types/react": "^19.2.0",
+    "typescript": "5.9.3",
+    "esbuild": "0.28.2",
+    "playwright": "1.60.0"
+  }
+}

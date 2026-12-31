@@ -11,8 +11,8 @@ async function setup(t) {
     write: false,
     globalName: 'images',
   });
-  const args = process.env.MUSER_ANGLE
-    ? ['--enable-gpu', '--use-angle=' + process.env.MUSER_ANGLE]
+  const args = process.env.MOTMOT_ANGLE
+    ? ['--enable-gpu', '--use-angle=' + process.env.MOTMOT_ANGLE]
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'];
   const browser = await chromium.launch({ args });
   t.after(() => browser.close());

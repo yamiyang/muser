@@ -15,7 +15,7 @@ assert.equal(scroll.meta.steps, 80);
 assert.equal(scroll.meta.warmup, 12);
 for (const run of [main, scroll]) {
   assert.equal(run.trials.length, (run === main ? 6 : 4) * rounds);
-  for (const mode of ['dom', 'muser']) {
+  for (const mode of ['dom', 'motmot']) {
     const data = run.trials.filter((t) => t.mode === mode);
     assert.equal(data.filter((t) => t.order === 1).length, data.length / 2);
     const script = data[0].resources.find((r) => r.path.endsWith('.js'));

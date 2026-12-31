@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.build.json",
+  "include": [
+    "src/app/**/*.ts"
+  ],
+  "exclude": [],
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "motmot/core": [
+        "dist/index.d.ts"
+      ],
+      "react": [
+        "packages/native/node_modules/@types/react/index.d.ts"
+      ],
+      "motmot-react/host": [
+        "packages/motmot-react/dist/host.d.ts"
+      ]
+    }
+  }
+}

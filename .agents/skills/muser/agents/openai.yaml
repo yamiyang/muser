@@ -1,4 +1,0 @@
-interface:
-  display_name: "Muser Canvas"
-  short_description: "Build and test Muser Canvas components and apps"
-  default_prompt: "Use $muser to build a Muser Canvas control and verify its interaction and rendering."

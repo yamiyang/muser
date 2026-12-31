@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from '../../../src';
+import { Element, Mot, useElement, type Brush } from '../../../src';
 
 // Match a private intermediate bitmap even if its children change later.
 // Use a canvas supplied by the caller so we can inspect actual copies
@@ -81,7 +81,7 @@ export async function strips() {
         }
       }
       const root = new Board({ canvas, width: 920, height: 58, alpha: true, pixelRatio: 1, direct });
-      const app = new Muser([root]);
+      const app = new Mot([root]);
       try {
         app.render();
         capture(ctx);

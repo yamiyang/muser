@@ -57,7 +57,7 @@ function instrument() {
 }
 
 async function run({ rows, columns, cell, row, visible, steps, audit }) {
-  const { Element, Muser, useElement } = window.core;
+  const { Element, Mot, useElement } = window.core;
   const width = columns * cell;
   class Cell extends Element {
     render() {
@@ -100,7 +100,7 @@ async function run({ rows, columns, cell, row, visible, steps, audit }) {
       canvas = document.createElement('canvas');
       document.body.append(canvas);
       list = new List({ canvas, width, height: visible * row });
-      app = new Muser([list]);
+      app = new Mot([list]);
       app.render();
     } else {
       pending = list.setState({ top });

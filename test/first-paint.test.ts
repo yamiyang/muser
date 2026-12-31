@@ -1,4 +1,4 @@
-import { Element, Muser, pickAt } from '../src';
+import { Element, Mot, pickAt } from '../src';
 
 function surface(width = 80) {
   const canvas = document.createElement('canvas');
@@ -43,7 +43,7 @@ test('creation and beforeRender writes reach the first painter, subsequent write
       log.push('updated');
     }
   }
-  const app = new Muser([new Counter(surface())]);
+  const app = new Mot([new Counter(surface())]);
   app.render();
   expect(log).toEqual(['created', 'setup 1', 'before 1', 'paint 2', 'ready 3']);
   expect(jest.getTimerCount()).toBe(1);
@@ -76,7 +76,7 @@ test('a child created hook invalidates an earlier read in its mounting parent', 
       };
     }
   }
-  const app = new Muser([new Panel(surface())]);
+  const app = new Mot([new Panel(surface())]);
   app.render();
   expect(seen).toEqual(['parent 0', 'child 1']);
   expect(jest.getTimerCount()).toBe(1);
@@ -116,7 +116,7 @@ test('a repeated child retains dependencies from both layers after the second pa
     }
   }
   const root = new Panel(surface());
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   expect(() => app.render()).toThrow('right failed');
   expect(pickAt(root, 5, 1)?.target).toBe(root);
   expect(pickAt(root, 41, 1)?.target).toBe(root);
@@ -174,7 +174,7 @@ test('an update queued inside a failing first child painter retries the uncommit
     }
   }
   const root = new Panel(surface());
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   expect(() => app.render()).toThrow('first paint');
   expect(log).toEqual(['created', 'setup']);
   expect(pickAt(root, 1, 1)?.target).toBe(root);
@@ -227,7 +227,7 @@ test.each(['parent', 'child'])(
       }
     }
     const root = new Panel(surface());
-    const app = new Muser([root]);
+    const app = new Mot([root]);
     app.render();
     expect(pickAt(root, 1, 1)?.target).toBe(target === 'parent' ? undefined : root);
     jest.advanceTimersByTime(32);

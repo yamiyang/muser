@@ -1,1 +1,1 @@
-/// <reference types="vite-plugin-muser/client" />
+/// <reference types="vite-plugin-motmot/client" />

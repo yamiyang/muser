@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Canvas, Text, View, createRoot as createMuserRoot } from 'muser-react';
+import { Canvas, Text, View, createRoot as createMotmotRoot } from 'motmot-react';
 import { width, height, tile, trial } from './trial.mjs';
 
 window.createTrial = (mode, tilesPerStep, grid) => {
@@ -42,10 +42,10 @@ window.createTrial = (mode, tilesPerStep, grid) => {
     onFrame: (frame) =>
       frame.thread === (worker ? 'worker' : 'main') ? resolve(frame) : fail('Unexpected renderer'),
   };
-  // The live page mounts Muser directly. Keep the Canvas wrapper as a
+  // The live page mounts Motmot directly. Keep the Canvas wrapper as a
   // separate comparison so its outer React DOM root is visible in the data.
   const root = standalone
-    ? createMuserRoot(host.appendChild(document.createElement('canvas')), options)
+    ? createMotmotRoot(host.appendChild(document.createElement('canvas')), options)
     : createRoot(host, { onUncaughtError: fail });
   function Grid({ values }) {
     useLayoutEffect(() => {

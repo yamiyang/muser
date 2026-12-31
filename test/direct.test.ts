@@ -1,4 +1,4 @@
-import { Element, Muser, type Brush } from '../src';
+import { Element, Mot, type Brush } from '../src';
 import { OcclusionIndex } from '../src/render/occlusion';
 import { haveOverlay, type Placement } from '../src/render/renderTree';
 
@@ -81,7 +81,7 @@ test('paint order, exact overlap, alpha and conservative barriers decide direct 
 test('flush coalesces target changes and falls back atomically if one of the targets is covered', async () => {
   const { canvas, ctx } = surface();
   const root = new Stack({ canvas, width: 30, height: 20, alpha: true });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render({ mode: 'edge' });
   const first = root.tile.setState({ color: 'blue' });
   const second = root.tile.setState({ color: 'green' });
@@ -107,7 +107,7 @@ test('flush coalesces target changes and falls back atomically if one of the tar
 
 test('queued state cannot reuse old geometry after a simultaneous parent change', async () => {
   const root = new Stack({ canvas: surface().canvas, width: 30, height: 20 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render({ mode: 'edge' });
   const pending = root.tile.setState({ color: 'blue' });
   app.render({ mode: 'overlap' });
@@ -131,7 +131,7 @@ test('reading a stale ancestor surface materializes its latest contents once wit
     }
   }
   const root = new Root({ canvas: surface().canvas, width: 60, height: 40 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render();
   const pending = root.row.tile.setState({ color: 'blue' });
   expect(app.flush()).toBe(1);

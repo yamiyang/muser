@@ -7,7 +7,7 @@ const small = { cols: 20, rows: 12 };
 const large = { cols: 60, rows: 40 };
 
 async function open(t, { mobile = false, dpr = 1, lang = 'zh', size, load, navigate } = {}) {
-  const remote = process.env.MUSER_REACT_URL;
+  const remote = process.env.MOTMOT_REACT_URL;
   const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
   const page = await browser.newPage({
@@ -112,11 +112,11 @@ async function grid(page, shape = small, ratio = 1) {
         ? { count: errors.length, first: errors.slice(0, 3), width, height, dpr: devicePixelRatio }
         : null;
     }
-    return { labels, reactErrors: checkPixels('muser'), pureErrors: checkPixels('pure') };
+    return { labels, reactErrors: checkPixels('motmot'), pureErrors: checkPixels('pure') };
   }, dimensions);
   assert.equal(labels.length, shape.cols * shape.rows);
-  assert.equal(reactErrors, null, 'React + Muser pixels differ from DOM text or colors');
-  assert.equal(pureErrors, null, 'Pure Muser pixels differ from DOM text or colors');
+  assert.equal(reactErrors, null, 'React + Motmot pixels differ from DOM text or colors');
+  assert.equal(pureErrors, null, 'Pure Motmot pixels differ from DOM text or colors');
   return labels;
 }
 
@@ -130,12 +130,12 @@ async function counters(page, paints, directCells = 0, { cols, rows } = small) {
     return {
       react: [read('painted'), read('reused')],
       pure: [read('pure-painted'), read('pure-reused'), read('pure-direct')],
-      times: [read('dom-ms'), read('muser-ms'), read('pure-ms')],
+      times: [read('dom-ms'), read('motmot-ms'), read('pure-ms')],
     };
   });
-  assert.deepEqual(react, [paints, nodes - paints], 'React + Muser layer counts');
+  assert.deepEqual(react, [paints, nodes - paints], 'React + Motmot layer counts');
   const purePaints = directCells || paints;
-  assert.deepEqual(pure, [purePaints, nodes - purePaints, directCells], 'Pure Muser layer counts');
+  assert.deepEqual(pure, [purePaints, nodes - purePaints, directCells], 'Pure Motmot layer counts');
   assert.ok(times.every((ms) => Number.isFinite(ms) && ms >= 0));
 }
 
@@ -205,11 +205,11 @@ test('First commits and queue waits are distinct from the rolling update samples
   const page = await open(t, { size: 2400 });
   assert.deepEqual(
     await page.locator('[data-race]').evaluateAll((nodes) => nodes.map((node) => node.dataset.race)),
-    ['dom', 'pure', 'muser']
+    ['dom', 'pure', 'motmot']
   );
   const read = () =>
     page.evaluate(() => {
-      const timings = ['dom', 'pure', 'muser'].map((id) => {
+      const timings = ['dom', 'pure', 'motmot'].map((id) => {
         const text = (field) => document.querySelector('#race-' + id + '-' + field).textContent;
         return { mount: text('mount'), wait: text('wait') };
       });
@@ -249,7 +249,7 @@ test('First commits and queue waits are distinct from the rolling update samples
   verify(first);
   assert.ok(first.estimate + 0.005 >= first.marks[5][1]);
   assert.match(await page.locator('#race-first-frame').textContent(), /打开页面/);
-  for (const id of ['dom', 'muser', 'pure'])
+  for (const id of ['dom', 'motmot', 'pure'])
     assert.match(await page.locator('#race-' + id + '-ms').textContent(), /–/);
   await page.locator('#race-step').click();
   await ready(page, 1);
@@ -262,7 +262,7 @@ test('First commits and queue waits are distinct from the rolling update samples
   assert.match(await page.locator('#race-first-frame').textContent(), /重置/);
 });
 
-test('React DOM, React + Muser and pure Muser agree with and without layer caching', async (t) => {
+test('React DOM, React + Motmot and pure Motmot agree with and without layer caching', async (t) => {
   const page = await open(t);
   const initial = await grid(page);
   assert.deepEqual(
@@ -346,7 +346,7 @@ async function traceStep(page, renderer = 'pure', edits = 0) {
   return page.evaluate((edits) => window.finishTrace(edits), edits);
 }
 
-test('React + Muser patches 240 isolated tiles across all 40 rows and recomposes a full update', async (t) => {
+test('React + Motmot patches 240 isolated tiles across all 40 rows and recomposes a full update', async (t) => {
   const page = await open(t, { size: 2400 });
   const initial = await grid(page, large);
   for (const [load, copies] of [
@@ -355,7 +355,7 @@ test('React + Muser patches 240 isolated tiles across all 40 rows and recomposes
   ]) {
     await page.locator(`#race-load [data-load="${load}"]`).click();
     await ready(page, 0);
-    assert.deepEqual(await traceStep(page, 'muser'), copies);
+    assert.deepEqual(await traceStep(page, 'motmot'), copies);
     const expected = initial.slice();
     for (let i = 0; i < load; i++) {
       const index = (i * 73) % 2400;
@@ -366,7 +366,7 @@ test('React + Muser patches 240 isolated tiles across all 40 rows and recomposes
   }
 });
 
-test('Direct draws a single cell to the pure Muser root, bypassing row composition', async (t) => {
+test('Direct draws a single cell to the pure Motmot root, bypassing row composition', async (t) => {
   const page = await open(t);
   const direct = page.locator('#race-direct');
   assert.equal(await direct.getAttribute('aria-pressed'), 'true');
@@ -423,11 +423,11 @@ test('The 2,400-tile grid renders every tile and resets cleanly at 240', async (
   assert.deepEqual(await grid(page), initial.slice(0, 240));
 });
 
-test('React + Muser in a Worker matches DOM and pure Muser on partial and full batches', async (t) => {
+test('React + Motmot in a Worker matches DOM and pure Motmot on partial and full batches', async (t) => {
   const page = await open(t);
   const initial = await grid(page);
   await page.locator('#race-worker').click();
-  await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=worker]');
+  await page.waitForSelector('article:has(canvas[data-race=motmot]) [data-thread=worker]');
   await ready(page, 0);
   assert.ok(page.workers().length > 0);
   for (const direct of [true, false]) {
@@ -439,7 +439,7 @@ test('React + Muser in a Worker matches DOM and pure Muser on partial and full b
       const choice = page.locator('#race-load [data-load="' + load + '"]');
       if ((await choice.getAttribute('aria-pressed')) !== 'true') await choice.click();
       await ready(page, 0);
-      await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=worker]');
+      await page.waitForSelector('article:has(canvas[data-race=motmot]) [data-thread=worker]');
       await page.locator('#race-step').click();
       await ready(page, 1);
       const edits = changed(initial, await grid(page));
@@ -450,7 +450,7 @@ test('React + Muser in a Worker matches DOM and pure Muser on partial and full b
     }
   }
   await page.locator('#race-worker').click();
-  await page.waitForSelector('article:has(canvas[data-race=muser]) [data-thread=main]');
+  await page.waitForSelector('article:has(canvas[data-race=motmot]) [data-thread=main]');
   await ready(page, 0);
   assert.deepEqual(await grid(page), initial);
 });

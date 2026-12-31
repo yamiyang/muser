@@ -1,4 +1,4 @@
-import { Element, Muser } from '../src';
+import { Element, Mot } from '../src';
 
 class Meter extends Element {
   state = { value: 0 };
@@ -21,7 +21,7 @@ test('a failing plugin cannot strand later cleanups, animations or pending updat
   const ctx = { save() {}, restore() {}, clearRect() {} };
   Object.defineProperty(canvas, 'getContext', { value: () => ctx });
   const root = new Meter({ canvas });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   const order: string[] = [];
   root.destroyed = () => order.push('root');
   app.use(() => () => order.push('first'));
@@ -58,7 +58,7 @@ test('throwing child hooks still release siblings, parents and other roots exact
     throw Error('parent failed');
   };
   other.destroyed = () => order.push('other');
-  const app = new Muser([root, other]);
+  const app = new Mot([root, other]);
   expect(() => app.destroy()).toThrow('child failed');
   app.destroy();
   root.destroy();

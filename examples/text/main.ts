@@ -1,11 +1,11 @@
-import { drawParagraph, layoutText, metrics } from 'muser-text';
+import { drawParagraph, layoutText, metrics } from 'motmot-text';
 
 const canvas = document.querySelector('canvas')!;
 canvas.width = 320;
 canvas.height = 180;
 const ctx = canvas.getContext('2d')!;
 ctx.font = '18px system-ui';
-const paragraph = layoutText('Muser Text 👩‍💻 把文字排在画布上。Click to place the caret.', {
+const paragraph = layoutText('Motmot Text 👩‍💻 把文字排在画布上。Click to place the caret.', {
   measure: (s) => metrics(ctx, s).width,
   width: 280,
   lineHeight: 30,

@@ -41,7 +41,7 @@ test('Pages uses only the recorded history and rejects invalid scores and duplic
 });
 
 test('the published SDK version agrees with the benchmark manifest', async () => {
-  const sdk = await import('muser');
+  const sdk = await import('motmot/core');
   const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url)));
   assert.equal(sdk.VERSION, pkg.version);
 });

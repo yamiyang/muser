@@ -1,4 +1,4 @@
-import { Brush, Element } from 'muser';
+import { Brush, Element } from 'motmot/core';
 
 const sunX = [0.147, 0.235, 0.68, 0.824, 0.823];
 const sunY = [0.42, 0.24, 0.132, 0.221, 0.155];

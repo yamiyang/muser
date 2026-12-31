@@ -1,4 +1,4 @@
-import { Element, Muser, useElement, type Brush } from '../../../src';
+import { Element, Mot, useElement, type Brush } from '../../../src';
 
 class Tile extends Element {
   state = { step: 0 };
@@ -41,7 +41,7 @@ export async function lazy() {
     full = document.createElement('canvas');
   const root = new Board({ ...config, canvas: fast }),
     ref = new Board({ ...config, canvas: full, direct: false });
-  const apps = [new Muser([root]), new Muser([ref])];
+  const apps = [new Mot([root]), new Mot([ref])];
   const pixels = (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImageData(0, 0, 192, 128).data;
   try {
     globalThis.OffscreenCanvas = new Proxy(Original, {

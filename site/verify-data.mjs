@@ -9,7 +9,7 @@ before(async () => {
   const result = await build({
     stdin: {
       contents:
-        "export { Card, Statistic, Empty, Result, Descriptions, Timeline } from 'muser-ui'; export { Element, useElement, pickAt } from 'muser';",
+        "export { Card, Statistic, Empty, Result, Descriptions, Timeline } from 'motmot-ui'; export { Element, useElement, pickAt } from 'motmot/core';",
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },
     bundle: true,
@@ -42,7 +42,7 @@ async function open(t) {
       text: '#fafafa',
       muted: '#aaaaaa',
     };
-    // Observe the actual glyph runs after muser-text fitting, without depending on OS fonts.
+    // Observe the actual glyph runs after motmot-text fitting, without depending on OS fonts.
     window.labels = [];
     for (const { prototype } of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
       const fillText = prototype.fillText;

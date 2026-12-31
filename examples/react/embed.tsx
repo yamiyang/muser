@@ -1,5 +1,5 @@
 // Adapter for the all-Canvas site. The React subtree is the same as the standalone Vite demo.
-import { createRoot, type Frame } from 'muser-react';
+import { createRoot, type Frame } from 'motmot-react';
 import { Track } from './Track';
 
 export function mount(canvas: HTMLCanvasElement, english: boolean, onFrame: (f: Frame) => void) {

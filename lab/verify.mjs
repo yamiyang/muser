@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { build } from 'esbuild';
-import { visibleRows, layout, sortRows, splitTableDataConfig, getTableWidth } from 'muser-table';
+import { visibleRows, layout, sortRows, splitTableDataConfig, getTableWidth } from 'motmot-table';
 
 let browser;
 before(async () => {
@@ -109,14 +109,14 @@ test('worker: transfer OffscreenCanvas and read a painted pixel', async (t) => {
     (await build({ stdin: { contents: code, resolveDir: process.cwd() }, bundle: true, write: false }))
       .outputFiles[0].text;
   const page = await open(t);
-  const worker = await pack(`import {Element,Muser} from 'muser';
+  const worker = await pack(`import {Element,Mot} from 'motmot/core';
   class WorkerTile extends Element {
     render(){return b=>b.rect([0,0,12,12],{fillStyle:this.props.ink});}
     rendered(){self.postMessage({event:'paint',data:Array.from(this.context.getImageData(1,1,1,1).data)});}
   }
-  new Muser([new WorkerTile({canvas:'tile',width:12,height:12})]);`);
+  new Mot([new WorkerTile({canvas:'tile',width:12,height:12})]);`);
   await page.addScriptTag({
-    content: await pack("import {WorkerBridge} from 'muser'; window.Bridge=WorkerBridge;"),
+    content: await pack("import {WorkerBridge} from 'motmot/core'; window.Bridge=WorkerBridge;"),
   });
   const result = await page.evaluate(async (source) => {
     const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
@@ -142,8 +142,8 @@ test('scrolling keeps only visible custom cells alive and repaints at most a win
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-    import {TableElement} from 'muser-table';
-    import {Badge} from 'muser-ui';
+    import {TableElement} from 'motmot-table';
+    import {Badge} from 'motmot-ui';
     window.runWindowCheck=()=>{
       const canvas=document.createElement('canvas');
       const table=new TableElement({canvas,width:200,height:400});
@@ -200,7 +200,7 @@ test('Switch paints a moving thumb at DPR 2, snaps on opt-out and cancels a pend
   const page = await browser.newPage({ reducedMotion: 'no-preference' });
   t.after(() => page.close());
   const bundle = await build({
-    stdin: { resolveDir: process.cwd(), contents: "import {Switch} from 'muser-ui';window.Toggle=Switch;" },
+    stdin: { resolveDir: process.cwd(), contents: "import {Switch} from 'motmot-ui';window.Toggle=Switch;" },
     bundle: true,
     write: false,
   });

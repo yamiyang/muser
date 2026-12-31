@@ -1,7 +1,7 @@
-import { component, Button, Column, Row } from 'muser-app'
+import { mot, Button, Column, Row } from 'motmot'
 
-const Counter = component<{ name: string }>(({ state }) => {
-  const clicks = state(0)
+const Counter = mot<{ name: string }>(({ signal }) => {
+  const clicks = signal(0)
   const add = () => clicks.update(n => n + 1)
 
   return ({ name }) => (
@@ -11,8 +11,8 @@ const Counter = component<{ name: string }>(({ state }) => {
   )
 })
 
-export const Pair = component<{ swap: string }>(({ state }) => {
-  const reverse = state(false)
+export const Pair = mot<{ swap: string }>(({ signal }) => {
+  const reverse = signal(false)
   const flip = () => reverse.update(value => !value)
 
   return ({ swap }) => {

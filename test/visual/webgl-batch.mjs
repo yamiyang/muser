@@ -12,18 +12,18 @@ before(async () => {
     entryPoints: [fileURLToPath(new URL('../../src/index.ts', import.meta.url))],
     bundle: true,
     write: false,
-    globalName: 'muser',
+    globalName: 'motmot',
   });
   source = bundle.outputFiles[0].text;
-  const args = process.env.MUSER_ANGLE
-    ? ['--enable-gpu', '--use-angle=' + process.env.MUSER_ANGLE]
+  const args = process.env.MOTMOT_ANGLE
+    ? ['--enable-gpu', '--use-angle=' + process.env.MOTMOT_ANGLE]
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'];
   browser = await chromium.launch({ args });
 });
 after(async () => browser?.close());
 
 async function exercise(scenario) {
-  const { Element, Muser, configure2DBatching, get2DBatchStats, useElement, pickAt } = window.muser;
+  const { Element, Mot, configure2DBatching, get2DBatchStats, useElement, pickAt } = window.motmot;
   let gl,
     requests = 0,
     draws = 0,
@@ -90,7 +90,7 @@ async function exercise(scenario) {
       }
     }
     const sheet = new Sheet({ canvas, width: 432, height: 224, ...options, pixelRatio: 1 });
-    const app = new Muser([sheet]);
+    const app = new Mot([sheet]);
     async function frame(phase, commit) {
       const before = instances;
       await commit();
@@ -217,7 +217,7 @@ async function exercise(scenario) {
       }
     }
     const board = new Board({ width, height, canvas, pixelRatio: 1, alpha: true });
-    const app = new Muser([board]);
+    const app = new Mot([board]);
     async function capture(phase) {
       const ctx = canvas.getContext('2d');
       const { width, height } = canvas;
@@ -479,7 +479,7 @@ test('auto in an OffscreenCanvas worker stays lazy, keeps identical pixels and s
   await page.addScriptTag({ content: source });
   const result = await page.evaluate(async (code) => {
     function task() {
-      const { Element, Muser, useElement, configure2DBatching, get2DBatchStats } = self.muser;
+      const { Element, Mot, useElement, configure2DBatching, get2DBatchStats } = self.motmot;
       let contexts = 0;
       const get = OffscreenCanvas.prototype.getContext;
       OffscreenCanvas.prototype.getContext = function (type, ...args) {
@@ -516,7 +516,7 @@ test('auto in an OffscreenCanvas worker stays lazy, keeps identical pixels and s
       function run(direct) {
         const canvas = new OffscreenCanvas(320, 320);
         const root = new Wall({ canvas, width: 320, height: 320, direct, alpha: true, pixelRatio: 1 });
-        const app = new Muser([root]);
+        const app = new Mot([root]);
         app.render();
         const mount = contexts;
         const frames = [];
@@ -586,6 +586,6 @@ test('auto in an OffscreenCanvas worker stays lazy, keeps identical pixels and s
   assert.equal(result.mount, 0);
   assert.equal(result.requests, 1);
   assert.equal(result.batches[10], result.batches[9]);
-  if (process.env.MUSER_ANGLE === 'metal') assert.ok(result.batches.at(-1) > 0);
-  if (!process.env.MUSER_ANGLE) assert.equal(result.batches.at(-1), 0);
+  if (process.env.MOTMOT_ANGLE === 'metal') assert.ok(result.batches.at(-1) > 0);
+  if (!process.env.MOTMOT_ANGLE) assert.equal(result.batches.at(-1), 0);
 });

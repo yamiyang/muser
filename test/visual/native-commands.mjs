@@ -1,5 +1,5 @@
 // Compare exact RGBA bytes, painter effects and lifecycle events inside the
-// same browser. Observe GL independently of Muser's own submission counters.
+// same browser. Observe GL independently of Motmot's own submission counters.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -12,18 +12,18 @@ before(async () => {
     entryPoints: [fileURLToPath(new URL('../../src/index.ts', import.meta.url))],
     bundle: true,
     write: false,
-    globalName: 'muser',
+    globalName: 'motmot',
   });
   source = bundle.outputFiles[0].text;
-  const args = process.env.MUSER_ANGLE
-    ? ['--enable-gpu', '--use-angle=' + process.env.MUSER_ANGLE]
+  const args = process.env.MOTMOT_ANGLE
+    ? ['--enable-gpu', '--use-angle=' + process.env.MOTMOT_ANGLE]
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'];
   browser = await chromium.launch({ args });
 });
 after(async () => browser?.close());
 
 async function exercise(scenario) {
-  const { Element, Muser, configure2DBatching, get2DBatchStats, useElement } = window.muser;
+  const { Element, Mot, configure2DBatching, get2DBatchStats, useElement } = window.motmot;
   let draws = 0,
     fills = 0,
     requests = 0,
@@ -247,7 +247,7 @@ async function exercise(scenario) {
       pixelRatio: 1,
       alpha: true,
     });
-    const app = new Muser([root]);
+    const app = new Mot([root]);
     const stats = () => ({ ...get2DBatchStats(canvas), gpuDraws: draws, fills, textureWrites: uploads });
     let previous = stats();
     function capture(phase) {
@@ -436,7 +436,7 @@ test('auto preserves reads, writes and antialiased clips on an app-supplied root
   t.after(() => page.close());
   await page.addScriptTag({ content: source });
   const results = await page.evaluate(() => {
-    const { Element, Muser, configure2DBatching } = window.muser;
+    const { Element, Mot, configure2DBatching } = window.motmot;
 
     function run(mode, offscreen) {
       configure2DBatching(mode);
@@ -459,7 +459,7 @@ test('auto preserves reads, writes and antialiased clips on an app-supplied root
         }
       }
       const root = new Root({ canvas, width: 8, height: 8, pixelRatio: 1, alpha: true });
-      const app = new Muser([root]);
+      const app = new Mot([root]);
       try {
         ctx.beginPath();
         ctx.arc(4, 4, 3.25, 0, 2 * Math.PI);
@@ -503,7 +503,7 @@ test('automatic startup waits for sustained updates and retries when the UI reco
   t.after(() => page.close());
   await page.addScriptTag({ content: source });
   const actual = await page.evaluate(() => {
-    const { Element, Muser } = window.muser;
+    const { Element, Mot } = window.motmot;
     let now = 0,
       requests = 0;
     Object.defineProperty(performance, 'now', { value: () => now });
@@ -523,7 +523,7 @@ test('automatic startup waits for sustained updates and retries when the UI reco
         };
       }
     }
-    const app = new Muser([new Board({ width: 32, height: 16, pixelRatio: 1, alpha: true })]);
+    const app = new Mot([new Board({ width: 32, height: 16, pixelRatio: 1, alpha: true })]);
     let frame = 0;
     for (let i = 0; i < 16; i++) {
       now += 100;

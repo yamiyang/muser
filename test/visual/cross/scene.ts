@@ -4,7 +4,7 @@ import { groups, changedSources, aliasedSurfaces } from './groups';
 import { lazy } from './lazy';
 import { failures } from './failures';
 import { clipping } from './clipping';
-import { Element, Muser, useElement, type Brush } from '../../../src';
+import { Element, Mot, useElement, type Brush } from '../../../src';
 import ordered from '../scenes/ordered';
 import recovery from '../scenes/recovery';
 
@@ -75,7 +75,7 @@ async function composition(pixelRatio: number) {
   const canvas = paper();
   document.body.append(canvas);
   const stage = new Stage({ canvas, width: 88, height: 40, alpha: true, pixelRatio });
-  const app = new Muser([stage]);
+  const app = new Mot([stage]);
   app.render();
   const group = stage.childMap.group;
   const tile = group.childMap.tile;
@@ -203,7 +203,7 @@ async function teardown() {
   try {
     for (let i = 0; i < rounds; i++) {
       const stage = new Stage({ canvas, width: 88, height: 40, alpha: true });
-      const app = new Muser([stage]);
+      const app = new Mot([stage]);
       app.render();
       const group = stage.childMap.group,
         tile = group.childMap.tile;
@@ -247,7 +247,7 @@ async function teardown() {
 async function changingResolution() {
   const canvas = paper();
   const root = new Stage({ canvas, width: 88, height: 40, alpha: true, pixelRatio: 1 });
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render();
   const tile = root.childMap.group.childMap.tile;
   let color = 0;

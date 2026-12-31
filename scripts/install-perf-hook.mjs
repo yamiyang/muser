@@ -19,7 +19,7 @@ if (!process.env.CI && existsSync(cwd + '.git')) {
       );
     } else {
       git('config', '--local', 'core.hooksPath', '.githooks');
-      console.log('Installed the local Muser performance hook.');
+      console.log('Installed the local Motmot performance hook.');
     }
   }
 }

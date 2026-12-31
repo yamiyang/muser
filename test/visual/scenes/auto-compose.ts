@@ -14,7 +14,7 @@ class Row extends Element<{ value: number }> {
 
 class PreconfiguredRow extends Row {
   created() {
-    // A canvas can already have an alpha-enabled context when Muser first
+    // A canvas can already have an alpha-enabled context when Motmot first
     // asks for the configured opaque context.
     this.canvas.getContext('2d', { alpha: true });
   }

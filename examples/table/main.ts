@@ -1,4 +1,4 @@
-import { TableElement, TableHeader, sortRows, type Columns } from 'muser-table';
+import { TableElement, TableHeader, sortRows, type Columns } from 'motmot-table';
 
 const columns: Columns = {
   sku: { label: 'SKU', width: 160, fixed: 'left' },

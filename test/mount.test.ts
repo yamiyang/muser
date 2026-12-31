@@ -1,4 +1,4 @@
-import { Element, Muser, useElement } from '../src';
+import { Element, Mot, useElement } from '../src';
 import { Inputs } from '../src/render/inputs';
 
 function surface() {
@@ -140,7 +140,7 @@ test('failed single painters never publish staged placements or duplicate child 
     }
   }
   const root = new Panel(surface());
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   const initial = root.view.placements;
   expect(() => app.render({ x: 3 })).toThrow('parent failed');
   expect(initial).toHaveLength(0);

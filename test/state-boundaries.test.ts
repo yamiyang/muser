@@ -1,4 +1,4 @@
-import { useElement, ComponentRenderer, Element, Muser, RootRenderer } from '../src';
+import { useElement, ComponentRenderer, Element, Mot, RootRenderer } from '../src';
 
 function surface() {
   const canvas = document.createElement('canvas');
@@ -39,7 +39,7 @@ test('nested data keeps its identity and a replacement invalidates the top-level
   }
   const root = new Table(surface());
   const initial = root.state.rows;
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render();
   expect(root.state.rows).toBe(initial);
   initial[0].label = 'B';
@@ -67,7 +67,7 @@ test('reading another root does not subscribe its canvas or join its frame', asy
     }
   }
   const reader = new Reader(surface());
-  const app = new Muser([source, reader]);
+  const app = new Mot([source, reader]);
   app.render();
   const change = source.setState({ count: 1 });
   await reader.setState({ tick: 0 });
@@ -86,7 +86,7 @@ test('reading another root does not subscribe its canvas or join its frame', asy
 test('a failed mount lets other roots render and can be retried with the same props', () => {
   const first = new Counter(surface()),
     second = new Counter(surface());
-  const app = new Muser([first, second]);
+  const app = new Mot([first, second]);
   first.failure = Error('first failed');
   expect(() => app.render({ start: 3 })).toThrow(first.failure);
   expect(second.painted).toEqual([3]);
@@ -101,7 +101,7 @@ test('flush reports the first error and settles each root independently in that 
   const a = new Counter(surface()),
     b = new Counter(surface()),
     c = new Counter(surface());
-  const app = new Muser([a, b, c]);
+  const app = new Mot([a, b, c]);
   app.render();
   a.failure = Error('first failed');
   c.failure = Error('last failed');
@@ -133,7 +133,7 @@ test('flush reports the first error and settles each root independently in that 
 
 test('a throwing patch getter cannot partially write before mount or replace pending state', async () => {
   const root = new Counter(surface());
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   const bad = {
     count: 99,
     get other(): number {
@@ -156,7 +156,7 @@ test('a throwing patch getter cannot partially write before mount or replace pen
 test('destroying one root settles duplicate pending writes and leaves its sibling scheduled', async () => {
   const first = new Counter(surface()),
     second = new Counter(surface());
-  const app = new Muser([first, second]);
+  const app = new Mot([first, second]);
   app.render();
   const updates = [first.setState({ count: 1 }), first.setState({ count: 1 })];
   const pending = second.setState({ count: 2 });
@@ -219,7 +219,7 @@ test('a failed layout keeps its last hit targets until retry while a sibling com
     right = surface();
   const first = new Panel(left),
     second = new Panel(right);
-  const app = new Muser([first, second]);
+  const app = new Mot([first, second]);
   const hits: string[] = [];
   first.tile.addEventListener('click', ({ x }) => hits.push('first-' + x));
   second.tile.addEventListener('click', ({ x }) => hits.push('second-' + x));
@@ -246,7 +246,7 @@ test('a failed layout keeps its last hit targets until retry while a sibling com
 
 test('a proxy patch enumerates exactly once, interleaving each value with its descriptor', async () => {
   const root = new Counter(surface());
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render();
   const calls: string[] = [];
   const patch = new Proxy(
@@ -288,7 +288,7 @@ test('small and large read sets switch inputs without confusing equal prop and s
     }
   }
   const root = new Selector(surface());
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render({ value: 9 });
   await root.setState({ value: 2 });
   expect(jest.getTimerCount()).toBe(0);
@@ -320,7 +320,7 @@ test('two symbols with the same description remain separate state dependencies',
     }
   }
   const root = new Reader(surface());
-  const app = new Muser([root]);
+  const app = new Mot([root]);
   app.render();
   Reflect.set(root.state, other, 1);
   expect(jest.getTimerCount()).toBe(0);
@@ -386,7 +386,7 @@ test('retained siblings keep separate lifecycle and frame promises for a write a
     }
   }
   const stage = new Stage(surface());
-  const app = new Muser([stage]);
+  const app = new Mot([stage]);
   app.render();
   const { left, right } = stage;
   const pending = left.setState({ value: 1 });

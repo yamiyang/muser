@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-const remote = process.env.MUSER_REACT_URL;
+const remote = process.env.MOTMOT_REACT_URL;
 
 test(
   'Production benchmark exercises all three screens and commits each action',
@@ -18,7 +18,7 @@ test(
       '--steps=1',
     ]);
     for (const page of ['overview', 'orders', 'inventory']) {
-      for (const mode of ['dom', 'muser'])
+      for (const mode of ['dom', 'motmot'])
         assert.ok(
           stdout.split('\n').some((line) => line.includes(page) && line.includes(mode)),
           page + ' ' + mode
@@ -27,7 +27,7 @@ test(
   }
 );
 
-test('Saved Muser builds run through the paired scroll harness', { skip: !!remote }, async () => {
+test('Saved Motmot builds run through the paired scroll harness', { skip: !!remote }, async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [
     'bench/admin.mjs',
     '--baseline=dist',
@@ -37,14 +37,14 @@ test('Saved Muser builds run through the paired scroll harness', { skip: !!remot
     '--steps=1',
     '--scroll',
   ]);
-  for (const mode of ['baseline', 'muser'])
+  for (const mode of ['baseline', 'motmot'])
     assert.ok(
       stdout.split('\n').some((line) => line.includes('orders') && line.includes(mode)),
       mode
     );
 });
 
-for (const mode of ['dom', 'muser'])
+for (const mode of ['dom', 'motmot'])
   test('Forma ' + mode + ' handles real pointer, keyboard, wheel and resize events', async (t) => {
     const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
     t.after(() => server?.close());
@@ -168,7 +168,7 @@ for (const mode of ['dom', 'muser'])
     assert.ok(!csv.includes(sku));
   });
 
-test('Scrolling one line retains visible DOM labels and repaints only the incoming Muser row', async (t) => {
+test('Scrolling one line retains visible DOM labels and repaints only the incoming Motmot row', async (t) => {
   const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
   t.after(async () => {
@@ -177,7 +177,7 @@ test('Scrolling one line retains visible DOM labels and repaints only the incomi
   });
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   p.setDefaultTimeout(10000);
-  for (const mode of ['dom', 'muser']) {
+  for (const mode of ['dom', 'motmot']) {
     await p.goto(new URL('admin/' + mode + '.html?page=orders', remote ?? server.resolvedUrls.local[0]).href);
     await p.waitForFunction(() => window.admin?.revision === 1);
     const proof = await p.evaluate(async (mode) => {
@@ -187,7 +187,7 @@ test('Scrolling one line retains visible DOM labels and repaints only the incomi
       const copies = [];
       let fullClears = 0;
       const restores = [];
-      if (mode === 'muser') {
+      if (mode === 'motmot') {
         const proto = CanvasRenderingContext2D.prototype;
         const { drawImage, clearRect } = proto;
         proto.drawImage = function (source, ...coords) {
@@ -255,10 +255,10 @@ test('Live admin lab mirrors both directions, compares visually and reruns real 
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(new URL('admin/?lang=zh&page=orders', remote ?? server.resolvedUrls.local[0]).href);
   await p.waitForSelector('#run:enabled');
-  async function checkOptimizations(react, muser, shared) {
+  async function checkOptimizations(react, motmot, shared) {
     for (const [id, pattern] of [
       ['dom-optimization', react],
-      ['muser-optimization', muser],
+      ['motmot-optimization', motmot],
     ]) {
       const note = p.locator('#' + id);
       assert.ok(await note.isVisible());
@@ -298,10 +298,10 @@ test('Live admin lab mirrors both directions, compares visually and reruns real 
     assert.deepEqual(a, b);
   }
   await paired('filter:pending', 'dom', { filter: 'pending' });
-  await paired('sort:amount', 'muser', { sort: 'amount' });
+  await paired('sort:amount', 'motmot', { sort: 'amount' });
   await paired('nav:inventory', 'dom', { page: 'inventory' });
-  await paired('filter:low', 'muser', { filter: 'low' });
-  assert.match(await p.locator('#open-muser').getAttribute('href'), /page=inventory/);
+  await paired('filter:low', 'motmot', { filter: 'low' });
+  assert.match(await p.locator('#open-motmot').getAttribute('href'), /page=inventory/);
   await p.click('[data-value=wipe]');
   await p.locator('#handle').press('ArrowRight');
   assert.equal(await p.locator('#handle').getAttribute('aria-valuenow'), '53');
@@ -314,7 +314,7 @@ test('Live admin lab mirrors both directions, compares visually and reruns real 
   assert.equal(await p.locator('.metric').count(), 4);
   await p.click('#run');
   await p.waitForSelector('#local:visible', { timeout: 45000 });
-  assert.match(await p.textContent('#local'), /React DOM [\d.]+ ms.*Muser [\d.]+ ms/);
+  assert.match(await p.textContent('#local'), /React DOM [\d.]+ ms.*Motmot [\d.]+ ms/);
   await p.setViewportSize({ width: 375, height: 860 });
   await p.click('#language');
   await p.waitForSelector('#run:enabled');
@@ -348,7 +348,7 @@ test('Mobile touch keeps scrolling through row recycling and resizing retains th
     await page.goto(new URL('admin/' + path, remote ?? server.resolvedUrls.local[0]).href);
     return page;
   };
-  for (const mode of ['dom', 'muser']) {
+  for (const mode of ['dom', 'motmot']) {
     const p = await open(mode + '.html?page=orders');
     await p.waitForFunction(() => window.admin?.revision > 0);
     const cdp = await p.context().newCDPSession(p);
@@ -364,7 +364,7 @@ test('Mobile touch keeps scrolling through row recycling and resizing retains th
       }, 298 - y);
     }
     await touch('touchEnd');
-    if (mode === 'muser') {
+    if (mode === 'motmot') {
       const size = () => p.locator('#app canvas').evaluate((c) => [c.width, c.height]);
       const before = await p.evaluate(() => window.admin.revision);
       await p.evaluate(async () => {
@@ -387,7 +387,7 @@ test('Mobile touch keeps scrolling through row recycling and resizing retains th
   }
   const paired = await open('?page=orders');
   await paired.waitForSelector('#run:enabled');
-  const stats = await paired.locator('#muser').evaluate((f) => ({
+  const stats = await paired.locator('#motmot').evaluate((f) => ({
     backing: f.contentDocument.querySelector('#app canvas').width,
     physical: f.getBoundingClientRect().width * devicePixelRatio,
   }));

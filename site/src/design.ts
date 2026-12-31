@@ -1,5 +1,5 @@
-import { metrics, drawText, ellipsize, layoutText } from 'muser-text';
-import type { Theme } from 'muser-ui';
+import { metrics, drawText, ellipsize, layoutText } from 'motmot-text';
+import type { Theme } from 'motmot-ui';
 export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
 // The 2D introduction also uses this face for the original Canvas headline.
 export const wordmark = 'Georgia,"Times New Roman",serif';
@@ -94,9 +94,25 @@ export type Action = {
   label: string;
   run: (pointerX?: number, pointerY?: number) => void;
   cursor: string;
+  order?: number;
+};
+export type Reading = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+  role: 'text' | 'heading' | 'code' | 'listitem';
+  font?: string;
+  order: number;
 };
 export class Pen {
+  // Only public page copy opts in. UI widgets own private editor values.
+  readings?: Reading[];
   actions: Action[] = [];
+  get order() {
+    return this.actions.length + (this.readings?.length ?? 0);
+  }
   record?: (region: { x: number; y: number; w: number; h: number; label: string }) => void;
   constructor(
     public c: CanvasRenderingContext2D,
@@ -127,7 +143,7 @@ export class Pen {
     run: (pointerX?: number, pointerY?: number) => void,
     cursor = 'pointer'
   ) {
-    this.actions.push({ x, y, w, h, label, run, cursor });
+    this.actions.push({ x, y, w, h, label, run, cursor, order: this.order });
     return this.hot(x, y, w, h);
   }
   // Shared by navigation, the guides and the live device. Keep the hit
@@ -244,7 +260,7 @@ export class Pen {
       // Optical sizing can make the smaller face wider than the linear estimate.
       while (fitted > 1 && this.width(value, fitted, 680) > width) fitted--;
     }
-    return this.text(value, x, y, fitted, this.p.ink, 680);
+    return this.text(value, x, y, fitted, this.p.ink, 680, 'left', sans, undefined, 'heading');
   }
   text(
     text: string,
@@ -255,7 +271,8 @@ export class Pen {
     weight = 400,
     align: CanvasTextAlign = 'left',
     family = sans,
-    max?: number
+    max?: number,
+    role: Reading['role'] = size >= 18 && weight >= 600 && family === sans ? 'heading' : 'text'
   ) {
     const c = this.c;
     this.font(size, weight, family);
@@ -268,10 +285,12 @@ export class Pen {
     c.textAlign = align;
     c.textBaseline = 'middle';
     const width = drawText(c, text, x, y, max).width;
-    if (this.record && width) {
+    if ((this.record || this.readings) && width) {
       const w = Math.min(width, max ?? width);
       const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
-      this.record({ x: left, y: y - size * 0.6, w, h: size * 1.2, label: 'Text' });
+      const bounds = { x: left, y: y - size * 0.6, w, h: size * 1.2 };
+      this.record?.({ ...bounds, label: 'Text' });
+      this.readings?.push({ ...bounds, label: text, role, font: c.font, order: this.order });
     }
     return width;
   }
@@ -329,7 +348,7 @@ export class Pen {
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.fillStyle = this.p.ink;
-    drawText(c, 'Muser', x + 43, y + 1);
+    drawText(c, 'Motmot', x + 43, y + 1);
     c.restore();
   }
   button(x: number, y: number, w: number, label: string, run: () => void, primary = true, icon = 'arrow') {

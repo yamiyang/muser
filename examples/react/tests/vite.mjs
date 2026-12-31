@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { createServer, preview } from 'vite';
 
 async function start(t, { dev = false, offline = false, width = 1000 } = {}) {
-  const remote = process.env.MUSER_REACT_URL;
+  const remote = process.env.MOTMOT_REACT_URL;
   const server = remote
     ? null
     : dev
@@ -77,7 +77,7 @@ test('No OffscreenCanvas falls back to regular Canvas and retains updates', asyn
 });
 test(
   'Vite dev transform loads the React peer and worker under StrictMode',
-  { skip: !!process.env.MUSER_REACT_URL },
+  { skip: !!process.env.MOTMOT_REACT_URL },
   async (t) => {
     const p = await start(t, { dev: true });
     assert.equal(await p.locator('output').getAttribute('data-thread'), 'worker');

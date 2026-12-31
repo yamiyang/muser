@@ -8,8 +8,8 @@ let browser, bundle;
 before(async () => {
   const result = await build({
     stdin: {
-      contents: `export { Typography, Icon, Button, ButtonGroup, Grid, Stack, Splitter, Message, Container } from 'muser-ui';
-                 export { useElement, pickAt } from 'muser';`,
+      contents: `export { Typography, Icon, Button, ButtonGroup, Grid, Stack, Splitter, Message, Container } from 'motmot-ui';
+                 export { useElement, pickAt } from 'motmot/core';`,
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },
     bundle: true,
