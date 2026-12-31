@@ -4,7 +4,7 @@
 
 [English](CONTRIBUTING.md) · [工作区准备](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [最近的检查](https://github.com/yamiyang/muser/actions/workflows/canvas.yml)
 
-使用 Node.js 22.12+ 和 npm 10。在核心仓库运行以下命令。首次安装会初始化 packages 下缺少的 Git 子模块，并下载 Chromium。
+使用 Node.js 22.12+ 和 npm 10。在核心仓库运行以下命令。首次安装会初始化 packages 下缺少的 Git 子模块，并下载 Chromium。官网构建还需要 zip 命令。
 
 | 任务 | 命令 |
 | --- | --- |
@@ -12,6 +12,8 @@
 | 核心编译、静态检查、Jest 与像素比对 | `npm run check` |
 | 完整验收 | `npm run verify` |
 | 修改子模块后重新编译 | `npm run build --prefix packages/muser-text`、`npm run build --prefix packages/muser-ui` 或 `npm run build --prefix packages/muser-table` |
+| 构建原生 TS 与 JSX 示例 | `npm run example:app` |
+| 验证生命周期和局部重绘 | `npm test --prefix packages/muser-app` · `npm run bench:app` |
 | 运行 React 示例与性能对比 | `npm run dev --prefix examples/react` 或 `npm run bench --prefix examples/react` |
 | React、JSX 转换与 Worker 验证 | `npm test --prefix examples/react` |
 | 浏览器交互与双语示例 | `npm test --prefix site` |

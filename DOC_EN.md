@@ -1,6 +1,8 @@
 # Runtime guide
 
-[简体中文](doc/INTERNAL.MD) · [Quick start](README.md) · [Rendering tests](test/visual/README.md)
+[简体中文](doc/INTERNAL.MD) · [Quick start](packages/muser-app/README.md) · [Rendering tests](test/visual/README.md)
+
+For application UI, start with [component and painter](https://yamiyang.github.io/muser/?lang=en#/docs/start). This guide covers low-level Element rendering and placement.
 
 ## One component, two placements
 

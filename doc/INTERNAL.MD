@@ -1,6 +1,8 @@
 # Muser 运行时指南
 
-[English](../DOC_EN.md) · [快速开始](../README_CN.md) · [像素测试](../test/visual/README_CN.md)
+[English](../DOC_EN.md) · [快速开始](../packages/muser-app/README_CN.md) · [像素测试](../test/visual/README_CN.md)
+
+开发应用请先看 [component 和 painter 互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start)。本篇讲解底层 Element 的渲染与放置方式。
 
 ## 同一组件，两个位置
 

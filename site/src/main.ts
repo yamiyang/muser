@@ -3,6 +3,7 @@ import { poster } from './gallery';
 import { Panorama, StudioFloor } from './panorama';
 import { Studio, experiments } from './spatial';
 import { Showcase } from './showcase';
+import { NativeGuide, nativeChapters, exampleLink } from './native-guide';
 import { ReactPreview } from './react';
 import { typography } from './typography';
 import { ParticleField } from './particles';
@@ -29,7 +30,6 @@ import {
   groups,
   groupPath,
   homeDemos,
-  inputDemo,
   matches,
   sections,
   snippet,
@@ -198,6 +198,8 @@ function readRoute() {
   localPreview = false;
   reactPreview?.destroy();
   reactPreview = undefined;
+  nativeGuide.destroy();
+  contentsOpen = false;
   tutorial?.destroy();
   tutorial = undefined;
   stopPreview();
@@ -817,7 +819,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     item(g, d, x + (i % cols) * (width + gap), top + Math.floor(i / cols) * 195, width)
   );
   const afterControls = top + 195 * Math.ceil(homeDemos.length / cols) + 30;
-  const start = canvasOnly ? afterControls : studioFeature(g, x, afterControls, w, mobile);
+  const start = canvasOnly ? afterControls : nativeGuide.home(g, x, studioFeature(g, x, afterControls, w, mobile), w);
   g.line(x, start, x + w, start);
   g.heading(t('真实场景', 'In practice'), x, start + 53, w, mobile ? 23 : 30);
   const examples = [
@@ -918,6 +920,27 @@ function chips(
   });
   return y + 56;
 }
+const snippetModes = ['tsx', 'ts', 'element'] as const;
+let snippetIndex = 0;
+function controlSource(g: Pen, x: number, y: number, w: number, example: Example) {
+  const mode = snippetModes[snippetIndex];
+  const top = chips(
+    g,
+    x,
+    y,
+    w,
+    ['JSX', t('纯 TS', 'Plain TS'), 'Element'],
+    snippetIndex,
+    (i) => {
+      snippetIndex = i;
+      request();
+    },
+    true
+  );
+  const file = mode === 'element' ? 'Element · main.ts' : 'main.' + mode;
+  return code(g, x, top - 6, w, snippet(example, mode), file) + 32;
+}
+
 function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const example = demos.find((d) => d.key === detail);
   const { p } = g;
@@ -948,12 +971,12 @@ function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     back = guideText(g, example.description, x, back + 118, w) - 118;
     if (example.group === 'media') {
       const demo = mediaPanel(g, example, x, back + 155, w, false);
-      return code(g, x, demo.bottom + 24, w, snippet(demo.example)) + 32;
+      return controlSource(g, x, demo.bottom + 24, w, demo.example);
     }
     const extra = Math.max(0, example.h - 125);
     g.box(x, back + 155, w, 175 + extra, 15, p.surface, p.line);
     renderExample(g, example, x + 21, back + 242 + extra / 2, w - 42);
-    return code(g, x, back + 362 + extra, w, snippet(example)) + 32;
+    return controlSource(g, x, back + 362 + extra, w, example);
   }
   const overview = detail === 'overview';
   const all = group ? catalog.find((section) => section.group === group)!.items : demos;
@@ -1171,10 +1194,14 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
 declare const REACT_SOURCE: string;
 declare const TEXT_SOURCE: string;
 declare const TABLE_SOURCE: string;
-const guides = [
-  [t('互动教程', 'Tutorial'), 'start'],
+declare const LESSON_SOURCE: Record<string, string>;
+const nativeGuide = new NativeGuide(request, go, code);
+let contentsOpen = false;
+const chapters = [
+  ...nativeChapters,
+  [t('积木缓存实验', 'Block caching'), 'blocks'],
   [
-    t('组件组合', 'Composition'),
+    t('Element 组合', 'Element trees'),
     'compose',
     t('在父组件中使用子组件', 'Compose child views'),
     t(
@@ -1205,7 +1232,7 @@ class Group extends Element {
 }`,
   ],
   [
-    t('状态与动画', 'Motion'),
+    t('Element 动画', 'Element motion'),
     'motion',
     t('按帧更新', 'Animate state'),
     t('状态变化会触发订阅它的绘制函数。', 'Update the layers that read a changed field.'),
@@ -1229,13 +1256,13 @@ node.destroy();`,
     t('安装 Muser 生态包', 'Set up the ecosystem'),
     t('一次克隆，使用同一份 Muser 运行时。', 'One checkout, one shared Muser runtime.'),
     t(
-      '使用 Git、Node.js 22 和 npm 10。2.0 是源码预览版，npm 默认版本仍是 1.x。递归克隆会取回 packages 下的六个子模块，包括 React 渲染器和 Vite 插件。已有核心仓库可从 npm run setup 开始，它会初始化缺少的子模块、构建各包并安装 Chromium。',
-      'Use Git, Node.js 22 and npm 10. The 2.0 source preview uses six submodules under packages. The default npm release is still 1.x. Already cloned the core? Start at npm run setup to fetch missing submodules, build the packages and install Chromium.'
+      '使用 Git、Node.js 22 和 npm 10。当前版本是源码预览版。克隆仓库并运行 setup，构建核心、子模块和 muser-app。已有仓库可从 npm run setup 开始。只想体验原生组件，可以直接下载互动教程中的入门项目。',
+      'Use Git, Node.js 22 and npm 10 for this source preview. Run setup in the checkout to build the core, submodules and muser-app. To try native components without building the workspace, download the tutorial starter.'
     ),
     `git clone --recurse-submodules https://github.com/yamiyang/muser.git
 cd muser
 npm run setup
-npm run verify`,
+npm run example:app`,
     'Shell',
   ],
   [
@@ -1267,10 +1294,11 @@ npm run verify`,
     t('受控输入框', 'Controlled input'),
     t('用 onChange 将编辑结果写回 value。', 'Write edits back to value in onChange.'),
     t(
-      '按「安装生态包」接入 muser-ui，在页面加入 <canvas></canvas>。透明文本框接入输入法和粘贴服务，光标、选区和文本由画布绘制。',
-      'Follow Install packages for muser-ui and add <canvas></canvas> to your page. A temporary transparent textarea provides composition, paste and mobile keyboard input. Muser paints text, selection and the caret.'
+      '把这段代码放进入门项目的 main.tsx，用 npm run dev 启动。输入后，第二行同步显示可选择的文字。ref 负责聚焦，透明输入通道负责输入法和粘贴，Muser 在画布上绘制文字和光标。',
+      'Replace main.tsx in the starter and run npm run dev. A second line echoes selectable text. The ref focuses the input. A transparent textarea handles composition and paste while Muser draws the text and caret.'
     ),
-    snippet(inputDemo),
+    LESSON_SOURCE['editor.tsx'],
+    'main.tsx',
   ],
   [
     t('虚拟表格', 'Virtual grid'),
@@ -1323,19 +1351,25 @@ npm run test:visual -- layer-order`,
     VERSION,
     t('当前为开发预览版，尚未发布至 npm。', 'Development preview. Build from the GitHub source.'),
     t(
-      '保留 Element、Muse、Muser 和 useElement 入口。created 现在在首次渲染前调用。每层绘制函数负责还原完整画面。旧版内部字段和深层路径不再兼容。',
-      'Element, Muse, Muser and useElement remain public. The created hook now runs before the first paint. Each layer must redraw its full contents. Migrate deep imports to the public package entry.'
+      '新增 muser-app。component 负责组合与状态，painter 提供自定义画笔。原生 JSX 和纯 TypeScript 可在同一棵树里混用。原有 Element 与 useElement 仍可用，已有 Element 可用 Control 接入。',
+      'New in muser-app, component manages state and composition while painter handles custom drawing. Native JSX and plain TypeScript share one tree. Element and useElement remain available. Wrap existing Elements with Control.'
     ),
-    `// Register a plugin with a cleanup function
-app.use(instance => {
-  const root = instance.childs[0];
-  return root.addEventListener('click', ({ x, y }) => {
-    console.log(x, y);
-  });
-});
-app.destroy();`,
+    LESSON_SOURCE['main.ts'],
+    'main.ts',
   ],
 ];
+const guideGroups = [
+  [t('原生开发', 'Native development'), ['start', 'component', 'painter', 'lifecycle', 'ecosystem']],
+  [t('应用实践', 'Working with UI'), ['form', 'text', 'table']],
+  [
+    t('内核与扩展', 'Core & integrations'),
+    ['blocks', 'compose', 'motion', 'worker', 'react', 'tests', 'changes'],
+  ],
+] as const;
+const guides = guideGroups.flatMap(([, paths]) =>
+  paths.map((path) => chapters.find((row) => row[1] === path)!)
+);
+
 function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const i = Math.max(
     0,
@@ -1344,31 +1378,73 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const section = guides[i],
     p = g.p;
   let top = y + 56;
-  if (mobile)
-    top =
-      chips(
-        g,
-        x,
-        y + 26,
-        w,
-        guides.map((a) => a[0]),
-        i,
-        (n) => go('docs/' + guides[n][1])
-      ) + 20;
-  else {
-    g.text(t('开发文档', 'Guides'), x, top, 17, p.ink, 650);
-    guides.forEach(([name, target], j) => {
-      const sy = top + 32 + j * 49;
-      if (!g.visible(sy, 42)) return;
-      const hot = g.action(x, sy, 186, 42, name, () => go('docs/' + target));
-      if (j === i || hot) g.box(x, sy, 186, 42, 8, i === j ? p.pale : p.soft);
-      g.text(name, x + 15, sy + 21, 15, i === j ? p.accent : p.body, i === j ? 600 : 450);
+  let menuEnd = top;
+  if (mobile) {
+    const label = contentsOpen ? t('收起目录', 'Close menu') : t('章节目录', 'Contents');
+    const link = guides[0][0];
+    g.action(x, y + 12, 102, 42, link, () => go('docs/start'));
+    g.text(link, x, y + 33, 15, p.accent, 570);
+    if (i && w > 350)
+      g.text(
+        ' /  ' + section[0],
+        x + g.width(link, 15, 570) + 4,
+        y + 33,
+        14,
+        p.muted,
+        450,
+        'left',
+        sans,
+        w - 205
+      );
+    const hot = g.action(x + w - 112, y + 12, 112, 42, label, () => {
+      contentsOpen = !contentsOpen;
+      request();
     });
+    g.text(label, x + w - 24, y + 33, 14, hot ? p.accent : p.ink, 560, 'right');
+    g.icon(contentsOpen ? 'close' : 'menu', x + w - 8, y + 33, p.ink, 16);
+    g.line(x, y + 62, x + w, y + 62);
+    top = y + 91;
+    if (contentsOpen) {
+      for (const [name, paths] of guideGroups) {
+        g.text(name, x, top, 13, p.muted, 560);
+        top =
+          chips(
+            g,
+            x,
+            top + 20,
+            w,
+            paths.map((path) => chapters.find((c) => c[1] === path)![0]),
+            paths.findIndex((path) => path === section[1]),
+            (n) => go('docs/' + paths[n]),
+            true
+          ) + 12;
+      }
+    }
+  } else {
+    let sy = top - 4;
+    for (const [group, paths] of guideGroups) {
+      g.text(group, x + 14, sy, 13, p.muted, 600);
+      sy += 20;
+      for (const target of paths) {
+        const name = chapters.find((c) => c[1] === target)![0];
+        const active = target === section[1];
+        if (g.visible(sy, 38)) {
+          const hot = g.action(x, sy, 190, 38, name, () => go('docs/' + target));
+          if (active || hot) g.box(x, sy, 190, 38, 9, active ? p.pale : p.soft);
+          g.text(name, x + 14, sy + 19, 15, active ? p.accent : p.body, active ? 610 : 450);
+        }
+        sy += 40;
+      }
+      sy += 29;
+    }
+    menuEnd = sy;
     x += 236;
     w -= 236;
   }
   let end: number;
-  if (i === 0) {
+  if (nativeChapters.some((ch) => ch[1] === section[1])) {
+    end = nativeGuide.paint(g, x, top + 8, w, section[1]);
+  } else if (section[1] === 'blocks') {
     tutorial ??= new Tutorial(request);
     let cy = tutorial.paint(g, x, top + 8, w, code, copy) + 16;
     const example = new URL(
@@ -1657,10 +1733,10 @@ new Muser([new Tile({
       );
     } else if (section[1] === 'ecosystem') {
       note(
-        t('接入应用', 'In your app'),
+        t('接入已有项目', 'Add Muser to your app'),
         t(
-          '在互动教程创建的 my-app 目录运行下面的命令。第一行安装核心与文字排版，第二行按需安装控件和表格。两个扩展包都依赖 muser-text。',
-          'Run this in my-app from the tutorial. Install the runtime and Muser Text first. Add UI and Table as needed. Both use the same text package.'
+          '先打开 packages/muser-app/example/dist/curves.html 验证构建。再到与 muser 仓库同级的应用目录执行下面的命令。表格可按需另装。',
+          'Open packages/muser-app/example/dist/curves.html to check the build. In your own app next to the muser checkout, install these five local packages. Add the table separately if needed.'
         )
       );
       end = code(
@@ -1668,9 +1744,42 @@ new Muser([new Tile({
         x,
         end + 28,
         w,
-        'npm install ../muser ../muser/packages/muser-text\nnpm install ../muser/packages/muser-ui ../muser/packages/muser-table',
+        'npm install ../muser ../muser/packages/muser-text ../muser/packages/muser-layout ../muser/packages/muser-ui ../muser/packages/muser-app',
         'Shell'
       );
+      note(
+        t('配置原生 JSX', 'Configure native JSX'),
+        t(
+          '在 tsconfig.json 合并下面的选项。只在个别 TSX 文件中启用时，可在文件顶部指定 /** @jsxImportSource muser-app */。纯 TS 不需要 JSX 配置。把互动教程的入口挂在一个 <canvas></canvas> 上。',
+          'Merge these options into tsconfig.json. For a single TSX file, set /** @jsxImportSource muser-app */ at the top. Plain TypeScript needs no JSX configuration. Mount the tutorial entry on one <canvas></canvas>.'
+        )
+      );
+      end = code(
+        g,
+        x,
+        end + 28,
+        w,
+        JSON.stringify(
+          {
+            compilerOptions: {
+              target: 'ES2020',
+              module: 'ESNext',
+              moduleResolution: 'bundler',
+              jsx: 'react-jsx',
+              jsxImportSource: 'muser-app',
+              strict: true,
+            },
+          },
+          null,
+          2
+        ),
+        'tsconfig.json'
+      );
+      note(
+        t('添加虚拟表格', 'Add the virtual grid'),
+        t('使用表格示例时，再安装 muser-table。', 'Install muser-table to follow the grid example.')
+      );
+      end = code(g, x, end + 28, w, 'npm install ../muser/packages/muser-table', 'Shell');
       note(
         t('联调与验证', 'Verify changes'),
         t(
@@ -1689,8 +1798,8 @@ new Muser([new Tile({
       note(
         t('焦点与输入', 'Focus and input'),
         t(
-          'Tab 切换画布内的控件，方向键选择，回车确认，Esc 关闭浮层。切换页面前调用 blurUI(canvas)，卸载时调用 destroy()。宿主页面负责无障碍语义，密码遮罩只影响显示。',
-          'Tab moves focus, arrows select, Enter confirms and Escape closes overlays. Use blurUI(canvas) before navigation and destroy() on disposal. Provide accessibility semantics in the host. Password masking only changes the display.'
+          'Tab 切换画布内的控件，方向键选择，回车确认，Esc 关闭浮层。原生应用卸载时调用 app.unmount()。宿主页面负责无障碍语义，密码遮罩只影响显示。',
+          'Tab moves focus, arrows select, Enter confirms and Escape closes overlays. Call app.unmount() when disposing the native application. Provide accessibility semantics in the host. Password masking only changes the display.'
         )
       );
       note(
@@ -1728,7 +1837,7 @@ new Muser([new Tile({
     () => go(next ? 'docs/' + next[1] : 'components'),
     false
   );
-  return end + 120;
+  return Math.max(menuEnd, end + 120);
 }
 let sample = 0,
   identity = '',
@@ -1854,7 +1963,20 @@ function examples(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       width,
       45
     );
-    return sy + 453;
+    const base = sy + 464;
+    g.heading(t('原生应用示例', 'Native examples'), x, base, w, 22);
+    const stack = w < 460;
+    const size = stack ? w : Math.min(240, (w - 14) / 2);
+    g.button(x, base + 30, size, t('曲线编辑器 · JSX', 'Curve editor · JSX'), () => exampleLink('curves'));
+    g.button(
+      stack ? x : x + size + 14,
+      base + (stack ? 92 : 30),
+      size,
+      t('会话界面 · TS', 'Chat · TypeScript'),
+      () => exampleLink('chat'),
+      false
+    );
+    return base + (stack ? 185 : 122);
   }
   if (sample === 1) {
     if (!source.length) {
@@ -2440,7 +2562,8 @@ window.addEventListener('keydown', (e) => {
     request();
   }
 });
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', (event) => {
+  if (!event.persisted) nativeGuide.destroy();
   finishOpening();
   mediaPreview?.player.pause();
   showcase.destroy();

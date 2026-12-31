@@ -24,6 +24,14 @@ Drag the orange stack to rotate it. Pause the animation and switch between Twist
 
 ## [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start)
 
+[Build an interactive wave](https://yamiyang.github.io/muser/?lang=en#/docs/start). Click to inspect the render, paint and layout counters. Compare JSX with plain TypeScript. [Download the starter](https://yamiyang.github.io/muser/muser-starter.zip), extract it and run `npm install` and `npm run dev` inside muser-starter. Open the [local app](http://127.0.0.1:8000/). Stop the server before running `npm run dev:ts` for plain TS.
+
+[Components](https://yamiyang.github.io/muser/?lang=en#/docs/component) shows how a key keeps a counter’s state when it moves. [Painters](https://yamiyang.github.io/muser/?lang=en#/docs/painter) maps pointer coordinates to a waveform. [State and lifecycle](https://yamiyang.github.io/muser/?lang=en#/docs/lifecycle) covers subscriptions, timers and cleanup. See [Muser App](../packages/muser-app/README.md) for setup in an existing project.
+
+Try the [plain TS chat](https://yamiyang.github.io/muser/native/chat.html?lang=en) and the [JSX curve editor](https://yamiyang.github.io/muser/native/curves.html?lang=en). The wave preview and downloadable starter use [the same files](src/lesson/). Building the site requires the zip command to package the preview dependencies.
+
+## [Block caching](https://yamiyang.github.io/muser/?lang=en#/docs/blocks)
+
 Move a block, change its color, then turn caching off and move again. The board runs in a separate Muser root so the counters only track painter calls for the experiment. Below it, five steps take you from setup to your own app. Pick a corner radius and starting cell, then use Copy main.ts to keep your changes.
 
 ## [React on Canvas](https://yamiyang.github.io/muser/?lang=en#/docs/react)

@@ -375,10 +375,11 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     run(doc?.root.spec.children ?? [], width, height, pixelRatio, true);
   }
   function point(clientX: number, clientY: number) {
+    // A detached canvas has no CSS box. Its host forwards logical coordinates.
     const bounds = canvas.getBoundingClientRect();
     return {
-      x: ((clientX - bounds.left) * stage.config.width) / (bounds.width || 1),
-      y: ((clientY - bounds.top) * stage.config.height) / (bounds.height || 1),
+      x: (clientX - bounds.left) * (bounds.width ? stage.config.width / bounds.width : 1),
+      y: (clientY - bounds.top) * (bounds.height ? stage.config.height / bounds.height : 1),
     };
   }
   const pointers = bindPointers(canvas, () => doc?.root, point);

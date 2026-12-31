@@ -1,6 +1,6 @@
 [![Muser](site/preview-zh.png)](https://yamiyang.github.io/muser/?lang=zh)
 
-[English](README.md) · **简体中文**　 [官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [文档](https://yamiyang.github.io/muser/?lang=zh#/docs/ecosystem) · [贡献](CONTRIBUTING_CN.md) · [性能趋势](https://yamiyang.github.io/muser/react/trends/)
+[English](README.md) · **简体中文**　 [官网](https://yamiyang.github.io/muser/?lang=zh) · [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start) · [文档](https://yamiyang.github.io/muser/?lang=zh#/docs/component) · [贡献](CONTRIBUTING_CN.md) · [性能趋势](https://yamiyang.github.io/muser/react/trends/)
 
 ## 现代组件式 WebGL 框架
 
@@ -16,7 +16,7 @@
 | 项目 | 用途 |
 | --- | --- |
 | [Muser](src) | 组件、事件、动画和图层合成 |
-| [Muser App](packages/muser-app) | 用纯 TypeScript 或 JSX 组合原生组件与自定义画笔 · [交互曲线示例](packages/muser-app/example/curves) |
+| [Muser App](packages/muser-app/README_CN.md) | 用纯 TS 和 JSX 组合[原生组件](https://yamiyang.github.io/muser/?lang=zh#/docs/component)与[自定义画笔](https://yamiyang.github.io/muser/?lang=zh#/docs/painter) · [下载起步项目](https://yamiyang.github.io/muser/muser-starter.zip) |
 | [Muser Three](packages/muser-three/README_CN.md) | 用嵌套组件搭建 Three.js 场景，自动合批绘制 · [3D 组件库](https://yamiyang.github.io/muser/three/components/?lang=zh) · [千车试验场](https://yamiyang.github.io/muser/three/fleet/) · [交互面板](https://yamiyang.github.io/muser/three/) |
 | [Muser React](packages/muser-react) | [接入 React](https://yamiyang.github.io/muser/?lang=zh#/docs/react)，复用图层，支持 Worker 绘制 · [三种渲染方式同屏对比](https://yamiyang.github.io/muser/react/?compare=1&lang=zh) |
 | [Muser Layout](packages/muser-layout) | 弹性行列布局、文字测量与图层定位 |

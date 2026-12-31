@@ -287,9 +287,14 @@ test('all published TypeScript snippets typecheck against the actual package dec
   const files = new Map();
   for (const lang of ['zh', 'en']) {
     const { demos, snippet } = catalog(lang);
-    for (const d of demos) files.set(path.join(dir, lang + '-' + d.key + '.ts'), snippet(d));
+    for (const d of demos) {
+      for (const mode of ['tsx', 'ts', 'element']) {
+        const file = lang + '-' + d.key + '-' + mode + (mode === 'tsx' ? '.tsx' : '.ts');
+        files.set(path.join(dir, file), snippet(d, mode));
+      }
+    }
   }
-  assert.equal(files.size, demos.length * 2);
+  assert.equal(files.size, demos.length * 6);
   const root = path.resolve(dir, '..');
   for (const file of ['composition.md', 'composition.zh.md']) {
     const doc = readFileSync(path.join(root, 'packages/muser-ui/docs', file), 'utf8');
@@ -301,7 +306,7 @@ test('all published TypeScript snippets typecheck against the actual package dec
     const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
     files.set(path.join(dir, name + '.ts'), source);
   }
-  for (const repo of ['.', 'packages/muser-ui', 'packages/muser-table', 'packages/muser-text', 'packages/muser-layout', 'packages/muser-react', 'packages/vite-plugin-muser']) {
+  for (const repo of ['.', 'packages/muser-app', 'packages/muser-ui', 'packages/muser-table', 'packages/muser-text', 'packages/muser-layout', 'packages/muser-react', 'packages/vite-plugin-muser']) {
     const base = path.join(root, repo);
     for (const file of ['README.md', 'README_CN.md']) {
       const markdown = readFileSync(path.join(base, file), 'utf8');
@@ -316,6 +321,8 @@ test('all published TypeScript snippets typecheck against the actual package dec
     target: ts.ScriptTarget.ES2020,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.NodeJs,
+    jsx: ts.JsxEmit.ReactJSX,
+    jsxImportSource: 'muser-app',
     strict: true,
     skipLibCheck: true,
     types: [],
@@ -375,8 +382,219 @@ test('The standalone board moves a cached block and repaints it on a color chang
   assert.deepEqual(await sample(), [1, 1, orange, white]);
 });
 
+test('Native gallery entries mount, draw and unmount on a real canvas', async (t) => {
+  // Compile the exact copied modules together, then isolate each in its own canvas.
+  const { demos, snippet } = catalog('zh');
+  const files = new Map();
+  for (const d of demos)
+    for (const mode of ['tsx', 'ts']) files.set('entry:' + d.key + '.' + mode, snippet(d, mode));
+  const names = [...files.keys()];
+  const script = await build({
+    stdin: {
+      contents: 'window.entries = [' + names.map((name) => '()=>import("' + name + '")').join(',') + '];',
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    write: false,
+    jsx: 'automatic',
+    jsxImportSource: 'muser-app',
+    plugins: [
+      {
+        name: 'gallery',
+        setup(builder) {
+          builder.onResolve({ filter: /^entry:/ }, (args) => ({ namespace: 'gallery', path: args.path }));
+          builder.onLoad({ filter: /.*/, namespace: 'gallery' }, (args) => ({
+            contents: files.get(args.path) + '\nexport {app};',
+            loader: args.path.endsWith('tsx') ? 'tsx' : 'ts',
+            resolveDir: process.cwd(),
+          }));
+        },
+      },
+    ],
+  });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  await page.route('https://yamiyang.github.io/muser/media/*', (route) =>
+    route.fulfill({ path: 'media/' + path.basename(route.request().url()) })
+  );
+  await page.addScriptTag({ content: script.outputFiles[0].text });
+  await page.evaluate(async (names) => {
+    for (const [i, mount] of window.entries.entries()) {
+      const canvas = document.createElement('canvas');
+      document.body.replaceChildren(canvas);
+      const { app } = await mount();
+      try {
+        await app.flush();
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+        if (!pixels.data.some((b) => b)) throw Error('Empty canvas for ' + names[i]);
+      } finally {
+        app.unmount();
+      }
+    }
+  }, names);
+});
+
+test('Component details copy the selected native or Element entry point', async (t) => {
+  const p = await open(t, 'components/Select');
+  const { demos, snippet } = catalog('zh');
+  const select = demos.find((d) => d.key === 'Select');
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copied = text;
+        },
+      },
+    });
+  });
+  for (const [mode, label] of [
+    ['tsx', 'JSX'],
+    ['ts', '纯 TS'],
+    ['element', 'Element'],
+  ]) {
+    await painted(p, label);
+    await click(p, ...(await p.evaluate((label) => window.labels.get(label), label)));
+    await click(p, ...(await p.evaluate(() => window.labels.get('复制'))));
+    assert.equal(await p.evaluate(() => window.copied), snippet(select, mode));
+  }
+});
+
+test('Native tutorial runs the copied TS and JSX modules, updates one painter and downloads the starter', async (t) => {
+  const p = await open(t, 'docs');
+  await painted(p, '画一条会变化的曲线');
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copied = text;
+        },
+      },
+    });
+  });
+  const label = (key) => p.evaluate((key) => window.labels.get(key), key);
+  const counts = () =>
+    p.evaluate(() =>
+      window.painted
+        .filter((s) => /^\d+$/.test(s))
+        .slice(-3)
+        .map(Number)
+    );
+  const [cx, cy] = await label('画笔执行');
+  const tile = () =>
+    p.screenshot({ clip: { x: Math.floor(cx - 100), y: cy - 275, width: 200, height: 140 } });
+  for (const [mode, file] of [
+    ['原生 JSX', 'demo.tsx'],
+    ['纯 TS', 'plain.ts'],
+  ]) {
+    await click(p, ...(await label(mode)));
+    await painted(p, file);
+    assert.deepEqual(await counts(), [1, 1, 1]);
+    const before = await tile();
+    await click(p, cx, cy - 74);
+    await p.waitForFunction(() => window.painted.filter((s) => /^\d+$/.test(s)).slice(-2)[0] === '2');
+    assert.deepEqual(await counts(), [1, 2, 1]);
+    assert.ok(!before.equals(await tile()));
+    await click(p, cx, cy - 224);
+    await p.waitForFunction(() => window.painted.filter((s) => /^\d+$/.test(s)).slice(-2)[0] === '3');
+    assert.deepEqual(await counts(), [1, 3, 1]);
+    const [, codeY] = await label(file);
+    await click(p, 1220, codeY);
+    assert.equal(await p.evaluate(() => window.copied), readFileSync('src/lesson/' + file, 'utf8').trim());
+  }
+  const [download] = await Promise.all([
+    p.waitForEvent('download'),
+    click(p, ...(await label('下载入门项目'))),
+  ]);
+  assert.equal(download.suggestedFilename(), 'muser-starter.zip');
+  assert.equal(await download.failure(), null);
+  await readGuide(p, 'npm run dev:ts');
+  await readGuide(p, 'main.ts');
+  await readGuide(p, 'curve.ts');
+  await route(p, 'docs/lifecycle');
+  await painted(p, 'main.ts');
+  await route(p, 'docs/start');
+  await painted(p, 'demo.tsx');
+  assert.deepEqual(await counts(), [1, 1, 1]);
+});
+
+test('Touch docs navigate to keyed native counters and the painter guide in both languages', async (t) => {
+  const p = await open(t, 'docs/start', 375, 824, true);
+  for (const lang of ['zh', 'en']) {
+    const zh = lang === 'zh';
+    await p.goto(url + '?lang=' + lang + '#/docs/start');
+    await settle(p);
+    const menu = zh ? '章节目录' : 'Contents';
+    const [x, y] = await p.evaluate((s) => window.labels.get(s), zh ? '画笔执行' : 'Draws');
+    await p.touchscreen.tap(x, y - 185);
+    await painted(p, '2');
+    await tapLabel(p, menu);
+    await settle(p);
+    await p.evaluate(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      const draw = proto.drawImage;
+      proto.drawImage = function (image, ...args) {
+        if (this.canvas.id === 'site' && args[2] === 280 && args[3] === 96) {
+          window.pairY = args[1] + this.canvas.getBoundingClientRect().top;
+        }
+        return draw.call(this, image, ...args);
+      };
+    });
+    await tapLabel(p, zh ? '组件与布局' : 'Components');
+    await p.waitForURL(/#\/docs\/component$/);
+    await painted(p, 'A · 0');
+    const swap = zh ? '交换位置' : 'Swap positions';
+    await painted(p, swap);
+    const top = await p.evaluate(() => window.pairY + 21);
+    await p.touchscreen.tap(74, top);
+    await painted(p, 'A · 1');
+    await p.touchscreen.tap(74, top + 54);
+    await settle(p);
+    await p.touchscreen.tap(219, top);
+    await painted(p, 'A · 2');
+    await tapLabel(p, menu);
+    await settle(p);
+    await tapLabel(p, zh ? '自定义画笔' : 'Painters');
+    await p.waitForURL(/#\/docs\/painter$/);
+    await painted(p, 'curve.ts');
+    await readGuide(p, zh ? '打开曲线编辑器' : 'Open curve editor');
+  }
+});
+
+test('The homepage wave mounts on demand and examples link to the two localized native apps', async (t) => {
+  const p = await open(t, 'home');
+  await positionCard(p, 'muser-app', 210);
+  const [x, y] = await p.evaluate(() => window.labels.get('画笔执行'));
+  await click(p, x, y - 200);
+  await p.waitForFunction(() => window.labels.get('2')?.[0] === window.labels.get('画笔执行')[0]);
+  await click(p, ...(await p.evaluate(() => window.labels.get('查看完整教程'))));
+  await p.waitForURL(/#\/docs\/start$/);
+  await painted(p, 'demo.tsx');
+  await route(p, 'examples/profile');
+  await readGuide(p, '原生应用示例');
+  await p.evaluate(() => {
+    window.open = (href) => {
+      window.opened = href;
+    };
+  });
+  for (const [name, path] of [
+    ['曲线编辑器 · JSX', 'curves.html'],
+    ['会话界面 · TS', 'chat.html'],
+  ]) {
+    await click(p, ...(await p.evaluate((s) => window.labels.get(s), name)));
+    const target = new URL(await p.evaluate(() => window.opened));
+    const file = new URL(url).protocol === 'file:' && path === 'chat.html' ? 'index.html' : path;
+    assert.equal(target.pathname.split('/').pop(), file);
+    assert.equal(target.searchParams.get('lang'), 'zh');
+  }
+});
+
 test('The tutorial counts real paints through movement, recoloring and a cache comparison', async (t) => {
-  const p = await open(t, 'docs/start');
+  const p = await open(t, 'docs/blocks');
   const stage = async (title, counts, pixel, color) => {
     await painted(p, title);
     const result = await p.evaluate(([x, y]) => {
@@ -414,7 +632,7 @@ test('The tutorial counts real paints through movement, recoloring and a cache c
 });
 
 test('The tutorial exports an editable main.ts from the reader’s choices', async (t) => {
-  const p = await open(t, 'docs/start');
+  const p = await open(t, 'docs/blocks');
   await p.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: {
@@ -454,7 +672,7 @@ test('The tutorial exports an editable main.ts from the reader’s choices', asy
 });
 
 test('The block tutorial also works by touch and resets when leaving the guide', async (t) => {
-  const p = await open(t, 'docs/start', 375, 820, true);
+  const p = await open(t, 'docs/blocks', 375, 820, true);
   const y = await p.evaluate(() => window.labels.get('积木缓存')[1] + 144);
   await p.touchscreen.tap(226, y);
   await painted(p, '复用了积木');
@@ -462,7 +680,7 @@ test('The block tutorial also works by touch and resets when leaving the guide',
   await painted(p, '积木换色了');
   await route(p, 'docs/compose');
   await painted(p, '在父组件中使用子组件');
-  await route(p, 'docs');
+  await route(p, 'docs/blocks');
   await painted(p, '首次绘制');
   await painted(p, '1 / 3');
 });
@@ -470,9 +688,10 @@ test('The block tutorial also works by touch and resets when leaving the guide',
 test('The ecosystem guide connects submodule setup, controls and the sortable grid', async (t) => {
   const p = await open(t, 'docs/ecosystem');
   await painted(p, 'git clone --recurse-submodules https://github.com/yamiyang/muser.git');
-  await painted(p, 'npm install ../muser ../muser/packages/muser-text');
+  await readGuide(p, '接入已有项目');
+  await readGuide(p, '配置原生 JSX');
   await route(p, 'docs/form');
-  await painted(p, '焦点与输入');
+  await readGuide(p, '焦点与输入');
   await route(p, 'docs/table');
   await readGuide(p, '只画可见行');
   await readGuide(p, "    data: sortRows(rows, sort, 'zh-CN'),");
@@ -504,7 +723,7 @@ async function openTutorial(p) {
   await p.evaluate(() => scrollTo(0, 0));
   await settle(p);
   await click(p, ...(await p.evaluate(() => window.labels.get('互动教程'))));
-  await painted(p, '移动积木，需要重画吗？');
+  await painted(p, '画一条会变化的曲线');
 }
 
 test('a canvas-only homepage, theme, live sculpture controls and routing', async (t) => {
@@ -525,8 +744,8 @@ test('a canvas-only homepage, theme, live sculpture controls and routing', async
   await click(p, next, y);
   await painted(p, '波浪');
   await openTutorial(p);
-  await click(p, 160, 230);
-  await painted(p, '在父组件中使用子组件');
+  await click(p, ...(await p.evaluate(() => window.labels.get('组件与布局'))));
+  await painted(p, '同一个组件，两份独立状态');
   await click(p, ...(await p.evaluate(() => window.labels.get('组件库'))));
   await p.waitForURL(/#\/components$/);
   await click(p, ...(await p.evaluate(() => window.labels.get('表单'))));
@@ -948,12 +1167,12 @@ test('English URLs, language switch, code samples and localized popups', async (
       d.key
     );
   }
-  await route(p, 'docs/start');
+  await route(p, 'docs/blocks');
   await painted(p, 'Does moving mean repainting?');
   await painted(p, 'Build it yourself');
   await readGuide(p, 'Codex Skill');
   await p.mouse.click(1079, 39);
-  await p.waitForURL(/lang=zh#\/docs\/start/);
+  await p.waitForURL(/lang=zh#\/docs\/blocks/);
   await painted(p, '移动积木，需要重画吗？');
 });
 

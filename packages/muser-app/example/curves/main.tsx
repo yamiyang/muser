@@ -2,11 +2,18 @@
 import { createApp, component, Column, Row, Text, Button, type LocalPointer } from 'muser-app';
 import { Graph, handleAt, position, type Curve } from './curve';
 
+const en = new URLSearchParams(location.search).get('lang') === 'en';
+const t = (zh: string, english: string) => (en ? english : zh);
+const canvas = document.querySelector('canvas')!;
+document.documentElement.lang = en ? 'en' : 'zh-CN';
+document.title = 'Muser · ' + t('缓动曲线', 'Easing curve');
+canvas.setAttribute('aria-label', t('缓动曲线 · 本地演示', 'Easing curve · Local demo'));
+
 const initial: Curve = [0.64, 0.08, 0.36, 0.92];
 const presets: [string, Curve][] = [
-  ['匀速', [0.25, 0.25, 0.75, 0.75]],
-  ['加速', [0.45, 0.03, 0.8, 0.45]],
-  ['减速', [0.2, 0.55, 0.55, 0.97]],
+  [t('匀速', 'Linear'), [0.25, 0.25, 0.75, 0.75]],
+  [t('加速', 'Ease in'), [0.45, 0.03, 0.8, 0.45]],
+  [t('减速', 'Ease out'), [0.2, 0.55, 0.55, 0.97]],
 ];
 const theme = {
   accent: '#2448DC',
@@ -58,14 +65,14 @@ const Editor = component(({ state, computed, onMount }) => {
             MUSER / MOTION
           </Text>
           <Text fontSize={23} lineHeight={32} fontWeight={700}>
-            缓动曲线
+            {t('缓动曲线', 'Easing')}
           </Text>
         </Column>
         <Button testId="reset" theme={theme} variant="outline" width={70} onClick={() => play(initial)}>
-          重置
+          {t('重置', 'Reset')}
         </Button>
         <Button testId="play" theme={theme} width={76} onClick={() => play()}>
-          播放
+          {t('播放', 'Play')}
         </Button>
       </Row>
       <Graph
@@ -92,7 +99,7 @@ const Editor = component(({ state, computed, onMount }) => {
         ))}
       </Row>
       <Text fontSize={13} lineHeight={20} color="#586987">
-        拖动青色圆点调节曲线，轻点图表预览进度。
+        {t('拖动青色圆点调节曲线，轻点图表预览进度。', 'Drag the dots to edit. Tap the graph to preview.')}
       </Text>
     </Column>
   );
@@ -100,7 +107,7 @@ const Editor = component(({ state, computed, onMount }) => {
 
 const width = () => Math.min(820, innerWidth);
 const height = () => Math.min(780, innerHeight);
-const app = createApp(document.querySelector('canvas')!, { width: width(), height: height() });
+const app = createApp(canvas, { width: width(), height: height() });
 app.render(<Editor />);
 function resize() {
   app.resize(width(), height(), devicePixelRatio);

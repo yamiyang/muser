@@ -4,7 +4,7 @@ During setup, Muser installs a repository-local pre-commit hook if you have no c
 
 [简体中文](CONTRIBUTING_CN.md) · [Workspace setup](https://yamiyang.github.io/muser/?lang=en#/docs/ecosystem) · [Latest checks](https://github.com/yamiyang/muser/actions/workflows/canvas.yml)
 
-Use Node.js 22.12+ with npm 10. Run commands in the core repository. Setup initializes missing Git submodules under packages and downloads Chromium.
+Use Node.js 22.12+ with npm 10. Run commands in the core repository. Setup initializes missing Git submodules under packages and downloads Chromium. The site build also uses the zip command.
 
 | Task | Command |
 | --- | --- |
@@ -12,6 +12,8 @@ Use Node.js 22.12+ with npm 10. Run commands in the core repository. Setup initi
 | Compile the runtime, lint and run Jest and pixel tests | `npm run check` |
 | Run all package, website and inventory checks | `npm run verify` |
 | Rebuild a changed submodule before retesting | `npm run build --prefix packages/muser-text`, `npm run build --prefix packages/muser-ui` or `npm run build --prefix packages/muser-table` |
+| Build native TS and JSX examples | `npm run example:app` |
+| Test lifecycle and local redraws | `npm test --prefix packages/muser-app` · `npm run bench:app` |
 | Run the React app and compare updates | `npm run dev --prefix examples/react` or `npm run bench --prefix examples/react` |
 | Verify React, JSX and Worker integration | `npm test --prefix examples/react` |
 | Check browser behavior and bilingual examples | `npm test --prefix site` |

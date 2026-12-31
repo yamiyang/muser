@@ -1,27 +1,62 @@
 # Muser App
 
-Native components and Canvas painters share one layout tree. Write plain TypeScript, JSX or both. The native entry and JSX runtimes have no React dependency.
+**English** · [简体中文](README_CN.md) · [Interactive tutorial](https://yamiyang.github.io/muser/?lang=en#/docs/start)
 
-**原生应用层预览版** · [纯 TS 会话](example/main.ts) · [JSX 曲线编辑器](example/curves/main.tsx) · [纯 TS 曲线画笔](example/curves/curve.ts)
+Build a Canvas interface with TypeScript, JSX or both. A `component` owns state and composes the view. A `painter` gives one part of that view a Canvas 2D drawing function. Both use the same layout tree and lifecycle. The native runtime and JSX transform run without React.
 
-## 运行示例
+## Start with a working project
 
-在包含子模块的 Muser 根目录运行以下命令。建议使用 Node 22 和 npm 10。
+[Download the starter](https://yamiyang.github.io/muser/muser-starter.zip), extract it and open the `muser-starter` directory. With Node.js 22 and npm 10, run `npm install` and `npm run dev`, then open the [local page](http://127.0.0.1:8000/). Stop the server with Ctrl+C and use `npm run dev:ts` to try plain TypeScript. Both versions share `curve.ts`. The archive includes five Muser preview packages. The first install downloads the build tools.
+
+## Run the examples from source
+
+This is the Muser 2.x source preview. Use Git, Node.js 22.12+ in the 22.x series and npm 10. The checkout includes the runtime and its companion packages.
 
 ```sh
+git clone --recurse-submodules https://github.com/yamiyang/muser.git muser
+cd muser
 npm run setup
 npm run example:app
 ```
 
-浏览器直接打开 `packages/muser-app/example/dist/curves.html` 即可拖动控制点。打开同目录的 `index.html` 可以编辑和发送本地消息，加载历史并选择文字。
+Setup installs and builds the workspace, installs Chromium for browser tests and sets up the repository's performance hook. Open either generated file directly in a browser.
 
-本版本从源码构建。假设项目和已构建的 Muser 仓库在同一目录，可在应用项目里安装本地包。
+| File under `packages/muser-app/example/dist/` · Live demo | Try this | Source |
+| --- | --- | --- |
+| `curves.html` · [Curves](https://yamiyang.github.io/muser/native/curves.html?lang=en) | Drag a control point and play the easing curve. | [JSX editor](example/curves/main.tsx) · [TypeScript painter](example/curves/curve.ts) |
+| `index.html` · [Chat](https://yamiyang.github.io/muser/native/chat.html?lang=en) | Type and send a local message. Load earlier messages while reading. | [TypeScript chat](example/main.ts) |
+
+## Build a first app
+
+Make a button flip a Bézier curve. Start in the `muser` checkout from the previous step. The commands below create a sibling project and link five local packages. Keep the checkout in place while using those links.
 
 ```sh
-npm install ../Muser ../Muser/packages/muser-layout ../Muser/packages/muser-text ../Muser/packages/muser-ui ../Muser/packages/muser-app
+cd ..
+mkdir my-app
+cd my-app
+npm init -y
+npm install ../muser ../muser/packages/muser-layout ../muser/packages/muser-text ../muser/packages/muser-ui ../muser/packages/muser-app
+npm install -D esbuild@0.28.2 typescript@5.9.3
 ```
 
-使用 JSX 时，在应用的 tsconfig.json 加入以下选项。也可以在 TSX 文件顶部单独设置 `/** @jsxImportSource muser-app */`。纯 TS 不需要 JSX 配置。
+Create the following four files in `my-app`.
+
+### 1. Give the app a canvas
+
+**index.html**
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muser Curve</title>
+<canvas id="app"></canvas>
+<script src="./main.js"></script>
+```
+
+### 2. Choose Muser's JSX runtime
+
+**tsconfig.json**
 
 ```json
 {
@@ -36,9 +71,11 @@ npm install ../Muser ../Muser/packages/muser-layout ../Muser/packages/muser-text
 }
 ```
 
-## 用 TS 画曲线，用 JSX 组合界面
+`react-jsx` selects TypeScript's automatic JSX transform. `jsxImportSource` directs the generated calls to `muser-app/jsx-runtime`. Use native tags such as `<Column>` and `<Button>`. In a project with another JSX runtime, set `/** @jsxImportSource muser-app */` at the top of a single TSX file.
 
-在 `curve.ts` 定义画笔。画笔按本地逻辑像素绘制。运行时处理像素比、图层合成和屏外裁剪。
+### 3. Draw the curve
+
+**curve.ts**
 
 ```ts
 import { painter, type Computed } from 'muser-app'
@@ -55,53 +92,96 @@ export const Curve = painter<{ bend: Computed<number> }>(
 )
 ```
 
-在 `main.tsx` 组合组件。页面只需一个 `<canvas></canvas>`。这里用 JSX 声明容器和按钮，用 TS 调用画笔。
+Give the painter a height or use flex layout. Coordinates start at its top left, in logical pixels. Muser applies the device pixel ratio. Draw the complete layer synchronously whenever the callback runs.
+
+### 4. Connect the button
+
+**main.tsx**
 
 ```tsx
 import { createApp, component, Column, Button } from 'muser-app'
 import { Curve } from './curve'
 
-const Editor = component(({ state }) => {
-  const bend = state(0.2)
-  const flip = () => bend.update(v => 1 - v)
+const Editor = component(({ state, computed }) => {
+  const flipped = state(false)
+  const bend = computed(() => flipped.value ? 0.9 : 0.1)
+  const flip = () => flipped.update(value => !value)
 
   return () => (
     <Column flex={1} padding={16} gap={12}>
       {Curve({ bend, height: 140 })}
-      <Button onClick={flip}>翻转曲线</Button>
+      <Button onClick={flip}>Flip curve</Button>
     </Column>
   )
 })
 
-const app = createApp(document.querySelector('canvas')!, { width: 360, height: 240 })
+const canvas = document.querySelector<HTMLCanvasElement>('#app')!
+const app = createApp(canvas, { width: 300, height: 224 })
 app.render(Editor())
 ```
 
-同一个画笔可以写成 `<Curve bend={bend} height={140} />`。同一个编辑器也能写成 `app.render(<Editor />)`。要用纯 TS，保留上面的 setup 和挂载代码，把返回函数写成下面这样。
+Check the types, bundle and open `my-app/index.html`.
 
-```ts
-return () => Column({
-  flex: 1, padding: 16, gap: 12,
-  children: [
-    Curve({ bend, height: 140 }),
-    Button({ onClick: flip, children: '翻转曲线' })
-  ]
-})
+```sh
+npx tsc --noEmit
+npx esbuild main.tsx --bundle --outfile=main.js
 ```
 
-## 更新与生命周期
+Click **Flip curve**. The button updates `flipped`, which invalidates `bend`. The editor passes the computed value through to the painter. Only the painter reads `bend.value`, so flipping the curve skips the editor's render function and layout. To display a number as well, read `bend.value` in the render function of the component that owns that label.
 
-- **组件**　`component(setup)` 的 setup 为每个实例运行一次，返回的 render 接收最新 props 和 children。把工厂定义在模块作用域。列表使用稳定的业务 key，父节点下相同类型、相同 key 的实例在重排时保留状态。无 key 时按位置匹配。
-- **画笔**　`painter(setup)` 返回的 draw 接收 ctx、width、height、pixelRatio 和 props。给画笔指定尺寸或 flex。一次性绘制可以使用 `paint({height: 40, draw})` 或 `<Paint height={40} draw={draw} />`。指针事件提供局部坐标和原始 event。保持 draw 同步，并在每次调用时画出这个图层的完整内容。
-- **依赖**　读取 `.value` 的位置决定更新范围。上例只有画笔读取 bend，连续写入会合并。需要文字或布局也跟随时，在对应的 render 中读取。使用 `.update(fn)` 或替换 `.value`，修改对象或数组时返回新引用。计算、渲染和绘制期间禁止写状态。
-- **资源**　setup 提供 state、computed、ref、onMount 和 onCleanup。初次提交且节点引用就绪后调用 onMount，可以返回清理函数。onCleanup 在卸载和未提交的 setup 回滚时都执行。清理按注册逆序执行，组件持有的状态随后释放。模块级共享 state 和 computed 由创建者释放。
-- **引用**　把 `ref()` 的返回值传给原生节点的 ref。挂载后可用 `ref.current?.focus()`、`measure()` 或 `scrollToEnd()`。组件 onMount 收到的 handle 会跟随根节点变化。滚出视口不会卸载逻辑组件。
-- **布局**　固定尺寸下的普通画笔参数、定高文本和受控输入可局部更新。涉及内容测量、选区、尺寸或结构变化时，运行时会重新验证布局。选用 ScrollView 让长列表只绘制可见行。逻辑组件仍占用内存。
-- **错误**　组件声明或布局失败时保留已提交的树，撤销新建实例及未提交的订阅。外部状态写入不会回滚。绘制回调抛错时像素可能已经改变，因此运行时会卸载该应用并释放画布。同步调用可用 try/catch，异步更新可通过 `createApp(canvas, {onError})` 观察错误。
-- **边界**　当前原生应用入口在浏览器主线程管理 HTMLCanvasElement，使用 Canvas 2D 绘制。旧的 Element 可以经 Control 接入。React 适配器在可选的 `muser-app/react` 入口中。
+### Use plain TypeScript
 
-## 验证
+`Curve({ bend, height: 140 })` and `<Curve bend={bend} height={140} />` produce the same declaration. The same goes for `Editor()` and `<Editor />`. For a TS-only app, replace `main.tsx` with **main.ts** below. You can omit both JSX options in tsconfig.json.
 
-在仓库根目录运行 `npm test --prefix packages/muser-app` 和 `npm run bench:app`。测试中可以用 `await app.flush()` 等待已排队的状态更新与绘制任务，再查询 `app.stats()` 或读取像素。flush 不等待显示器呈现。退出页面时调用 `app.unmount()`。
+```ts
+import { createApp, component, Column, Button } from 'muser-app'
+import { Curve } from './curve'
 
-[原生组件测试](test/native.test.cjs) 覆盖重排、动态依赖、失败恢复、跨画笔拖动、卸载与像素。 [局部更新基准](test/native-bench.cjs) 同时检查执行次数和耗时，以便在不同机器上复现。
+const Editor = component(({ state, computed }) => {
+  const flipped = state(false)
+  const bend = computed(() => flipped.value ? 0.9 : 0.1)
+
+  return () => Column({
+    flex: 1, padding: 16, gap: 12,
+    children: [
+      Curve({ bend, height: 140 }),
+      Button({
+        children: 'Flip curve',
+        onClick: () => flipped.update(value => !value)
+      })
+    ]
+  })
+})
+
+const canvas = document.querySelector<HTMLCanvasElement>('#app')!
+const app = createApp(canvas, { width: 300, height: 224 })
+app.render(Editor())
+```
+
+```sh
+npx tsc --noEmit
+npx esbuild main.ts --bundle --outfile=main.js
+```
+
+## From a demo to an application
+
+- **[Components](https://yamiyang.github.io/muser/?lang=en#/docs/component)**. Define factories at module scope. Setup runs once per instance. Its returned render function receives the current props and children. Within one parent, stable keys preserve state for items of the same type through reordering. Unkeyed items match by position.
+- **State**. Read `.value` where the UI depends on it. Write in events or effects using `.value = next` or `.update(fn)`. Replace changed arrays and objects. Keep computations, render functions and drawing free of state writes. Synchronous changes are batched.
+- **[Painters](https://yamiyang.github.io/muser/?lang=en#/docs/painter)**. Use `painter(setup)` for a reusable visual or `<Paint draw={draw} height={40} />` for inline drawing. Pointer callbacks receive local `x`, `y`, dimensions and the original `event`. Use `Control` to embed an existing Muser `Element`.
+- **[Lifecycle](https://yamiyang.github.io/muser/?lang=en#/docs/lifecycle)**. Register resources in setup. Use `onMount` to start timers after refs are attached and return a function that stops them. Use `onCleanup` for resources acquired during setup, including rollback before mount. Cleanups run in reverse order, then scoped state and computed values are disposed. The creator of a shared module-level signal owns its disposal.
+- **Focus and scrolling**. Pass a setup `ref()` to an `Input`, `Textarea` or `ScrollView`. After mount, use `editor.current?.focus()` or `list.current?.scrollToEnd()`. See the [chat composer](example/main.ts). Rows that leave the viewport keep their logical state. Variable-height rows may require initial measurement even when offscreen.
+- **Canvas ownership**. This native entry runs Canvas 2D on the browser's main thread. One app owns one canvas. Call `app.resize(width, height, devicePixelRatio)` when the viewport changes and `app.unmount()` when removing the view. The optional React adapter has its own `muser-app/react` entry.
+- **Failure recovery**. A failed render or layout draft leaves the previous tree active. External state changes persist. A drawing failure can leave partial pixels, so the app releases the canvas and must be remounted. Catch synchronous errors and supply `createApp(canvas, { onError })` to observe asynchronous errors.
+
+## Check what repaints
+
+Use `await app.flush()` before inspecting pixels or reading `app.stats()`. Compare `renders`, `draws` and `layouts` before and after an interaction. Flush waits for pending updates and drawing tasks. Display presentation has its own timing.
+
+Run the [behavior tests](test/native.test.cjs) and [update benchmarks](test/native-bench.cjs) from the Muser repository root.
+
+```sh
+npm test --prefix packages/muser-app
+npm run bench:app
+```
+
+For a closer look at how the lower-level `Element` API reuses a layer, try the [block cache experiment](https://yamiyang.github.io/muser/?lang=en#/docs/blocks).

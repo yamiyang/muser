@@ -89,8 +89,8 @@ const examples: Record<Group, Omit<Example, 'group'>[]> = {
       props: { text: t('点击试用', 'Click me') },
       event: 'action',
       description: t(
-        '使用 action 响应点击，可设置 outline 外观。',
-        'Handle clicks with action. Try the outline variant.'
+        '使用 onClick 响应点击。底层 Element 对应的属性是 action。',
+        'Handle clicks with onClick. The Element API calls this prop action.'
       ),
     },
     {
@@ -970,9 +970,10 @@ export const homeDemos = (['Input', 'Select', 'Slider', 'Button', 'Switch', 'Che
 export const inputDemo = demo('Input');
 
 export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => Element<any>;
-export function snippet(d: Example) {
+export type SnippetMode = 'tsx' | 'ts' | 'element';
+export function snippet(d: Example, mode: SnippetMode = 'tsx') {
   const { key, w, h, initial, props, event } = d;
-  if (key === 'Message') {
+  if (key === 'Message' && mode === 'element') {
     return [
       "import { Button, Message } from 'muser-ui';",
       '',
@@ -1019,7 +1020,9 @@ export function snippet(d: Example) {
         ', action: () => console.log("ok")}).paste({x, y});',
       '  },'
     );
-  if (key === 'NavigationBar') config.push('  expanded: value !== ' + JSON.stringify(initial) + ',');
+  const current = mode === 'element' ? 'value' : 'model.value';
+  if (key === 'NavigationBar')
+    config.push('  expanded: ' + current + ' !== ' + JSON.stringify(initial) + ',');
   const controlled = initial !== null && !event && key !== 'Progress';
   if (
     en &&
@@ -1047,36 +1050,90 @@ export function snippet(d: Example) {
       event === 'onAction' || event === 'onSelect'
         ? '(value) => console.log(value)'
         : '() => console.log("ok")';
-    config.push('  ' + event + ': ' + handler + ',');
+    const prop = key === 'Button' && mode !== 'element' ? 'onClick' : event;
+    config.push('  ' + prop + ': ' + handler + ',');
   }
   if (initial !== null && !event)
     config.unshift(
       '  ' +
         (key === 'Collapse' ? 'open' : 'value') +
         ': ' +
-        (controlled ? 'value' : JSON.stringify(initial)) +
+        (controlled ? current : JSON.stringify(initial)) +
         ','
     );
   if (controlled) config.push('  onChange: update,');
-  return [
-    ...(key === 'Container'
+  const valueType =
+    key === 'FieldPad' ? '{ x: number; y: number }' : Array.isArray(initial) ? 'string[]' : typeof initial;
+  const imports =
+    key === 'Container'
       ? ["import { useElement } from 'muser';", "import { Button, Container } from 'muser-ui';"]
-      : ['import { ' + key + " } from 'muser-ui';"]),
+      : ['import { ' + key + " } from 'muser-ui';"];
+  if (mode !== 'element') {
+    const jsx = mode === 'tsx';
+    const native = ['Input', 'Textarea', 'Button', 'Message'].includes(key);
+    const tag = key === 'Message' ? 'Button' : key;
+    const name = native ? tag : jsx ? 'Control' : 'control';
+    const lines =
+      key === 'Message'
+        ? [
+            '  text: ' + JSON.stringify(t('显示消息', 'Show message')) + ',',
+            '  onClick: () => Message.show(' + JSON.stringify(props) + '),',
+          ]
+        : config;
+    const size = 'width: ' + w + ', height: ' + h;
+    const render = jsx
+      ? [
+          '    <' +
+            name +
+            (native ? '' : ' component={' + key + '}') +
+            ' width={' +
+            w +
+            '} height={' +
+            h +
+            '}',
+          ...(native
+            ? lines.map((line) => {
+                // Native Button and editor props are single-line expressions.
+                const colon = line.indexOf(': ');
+                return '    ' + line.slice(0, colon) + '={' + line.slice(colon + 2, -1) + '}';
+              })
+            : ['      props={{', ...lines.map((line) => '      ' + line), '      }}']),
+          '    />',
+        ]
+      : [
+          '    ' + name + '(' + (native ? '' : key + ', ') + '{',
+          ...(native ? ['      ' + size + ','] : []),
+          ...lines.map((line) => '    ' + line),
+          native ? '    })' : '    }, { style: { ' + size + ' } })',
+        ];
+    return [
+      'import { component, createApp, ' + name + " } from 'muser-app';",
+      ...(native && key !== 'Message' ? [] : imports),
+      '',
+      'const App = component(' + (controlled ? '({ state })' : '()') + ' => {',
+      ...(controlled
+        ? [
+            '  const model = state<' + valueType + '>(' + JSON.stringify(initial) + ');',
+            '  const update = (next: ' + valueType + ') => { model.value = next; };',
+          ]
+        : []),
+      '  return () => (',
+      ...render,
+      '  );',
+      '});',
+      '',
+      "const canvas = document.querySelector('canvas')!;",
+      'const app = createApp(canvas, { ' + size + ' });',
+      jsx ? 'app.render(<App />);' : 'app.render(App());',
+    ].join('\n');
+  }
+  return [
+    ...imports,
     '',
     "const canvas = document.querySelector('canvas')!;",
     'const field = new ' + key + '({ canvas, width: ' + w + ', height: ' + h + ' });',
     '',
-    ...(controlled
-      ? [
-          'function update(value: ' +
-            (key === 'FieldPad'
-              ? '{ x: number; y: number }'
-              : Array.isArray(initial)
-              ? 'string[]'
-              : typeof initial) +
-            ') {',
-        ]
-      : []),
+    ...(controlled ? ['function update(value: ' + valueType + ') {'] : []),
     ...['field.init({', ...config, '});'].map((line) => (controlled ? '  ' : '') + line),
     ...(controlled ? ['}', 'update(' + JSON.stringify(initial) + ');'] : []),
   ].join('\n');

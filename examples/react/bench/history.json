@@ -3889,6 +3889,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "8ea172d6f2122aa8febf646a60c1775640c8235f",
+      "date": "2026-12-31",
+      "subject": "Add native component and painter scopes with interoperable TypeScript and JSX"
+    },
+    {
+      "id": "7248ede7c7",
+      "tree": "7248ede7c78c3bfbacf4229eae5b31623beec9fa",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T07:21:09.981Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 27.2567,
+      "scripts": {
+        "dom": {
+          "sha256": "d73e4bf95bdf56b011b85e894251221b2c2b67561ebe1c3454cec4db91415504",
+          "gzipBytes": 71860
+        },
+        "auto": {
+          "sha256": "d5059b29949609336fb8242a726d0b5c2387a0564c1ee114ee2ea8cc476cca2d",
+          "gzipBytes": 35917
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 18.56,
+            "fcpMs": 93.1175,
+            "fcpP95Ms": 110.99
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 21.9725,
+            "fcpMs": 73.995,
+            "fcpP95Ms": 81.045,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 8.1125,
+            "p95Ms": 10.72,
+            "cpuMs": 8.6593,
+            "frameMs": 6.95,
+            "frameP95Ms": 14.0975,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.2112,
+            "p95Ms": 2.4975,
+            "cpuMs": 2.4781,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.2475,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

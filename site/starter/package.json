@@ -1,0 +1,15 @@
+{
+  "name": "muser-starter",
+  "private": true,
+  "scripts": {
+    "dev": "esbuild main.tsx --bundle --outfile=app.js --servedir=. --serve=127.0.0.1:8000",
+    "dev:ts": "esbuild main.ts --bundle --outfile=app.js --servedir=. --serve=127.0.0.1:8000",
+    "check": "tsc --noEmit",
+    "build": "esbuild main.tsx --bundle --minify --outfile=app.js",
+    "build:ts": "esbuild main.ts --bundle --minify --outfile=app.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

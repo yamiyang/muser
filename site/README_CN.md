@@ -24,6 +24,14 @@
 
 ## [互动教程](https://yamiyang.github.io/muser/?lang=zh#/docs/start)
 
+[用原生组件画波形](https://yamiyang.github.io/muser/?lang=zh#/docs/start)。点按钮，观察组件、画笔和布局的执行次数。切换 JSX 与纯 TS，对照同一个组件的两种写法。[下载入门项目](https://yamiyang.github.io/muser/muser-starter.zip)并解压，在 muser-starter 目录运行 `npm install` 和 `npm run dev`。访问 [本地示例](http://127.0.0.1:8000/)。停止服务后可用 `npm run dev:ts` 切换到纯 TS。
+
+[组件与布局](https://yamiyang.github.io/muser/?lang=zh#/docs/component)演示用 key 保持计数器的独立状态。[自定义画笔](https://yamiyang.github.io/muser/?lang=zh#/docs/painter)讲解用局部坐标控制波形。[状态与生命周期](https://yamiyang.github.io/muser/?lang=zh#/docs/lifecycle)讲解订阅、挂载、计时器与卸载。完整安装说明见 [Muser App](../packages/muser-app/README_CN.md)。
+
+[会话界面](https://yamiyang.github.io/muser/native/chat.html?lang=zh)用纯 TS 处理编辑和历史消息。[曲线编辑器](https://yamiyang.github.io/muser/native/curves.html?lang=zh)把 JSX 控件和 TS 画笔放在同一棵树上。预览与下载项目都取自[同一组源文件](src/lesson/)。官网构建会打包预览依赖，开发环境需要 zip 命令。
+
+## [积木缓存实验](https://yamiyang.github.io/muser/?lang=zh#/docs/blocks)
+
 点空白格移动积木，点积木换色，再关闭缓存移动一次。棋盘有独立的 Muser 根组件，计数器记录绘制函数的执行次数，滚动和悬停不会影响实验。下方五步带你从源码安装到接入自己的项目。选好圆角和初始位置，点「复制 main.ts」就能带走改过的示例。
 
 ## [接入 React](https://yamiyang.github.io/muser/?lang=zh#/docs/react)

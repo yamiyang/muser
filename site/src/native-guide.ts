@@ -1,0 +1,435 @@
+import { createApp } from 'muser-app';
+import { Pair } from './lesson/counters';
+import { Demo as JsxDemo } from './lesson/demo';
+import { Demo as TsDemo } from './lesson/plain';
+import { Pen, mono } from './design';
+import { guideText } from './tutorial';
+import { en, t } from './locale';
+
+declare const LESSON_SOURCE: Record<string, string>;
+type Code = (g: Pen, x: number, y: number, w: number, source: string, file: string) => number;
+export const nativeChapters = [
+  [t('互动教程', 'Tutorial'), 'start'],
+  [t('组件与布局', 'Components'), 'component'],
+  [t('自定义画笔', 'Painters'), 'painter'],
+  [t('状态与生命周期', 'State & lifecycle'), 'lifecycle'],
+];
+
+export function exampleLink(name: 'curves' | 'chat') {
+  const path =
+    location.protocol === 'file:' && !location.pathname.endsWith('/dist/index.html')
+      ? '../packages/muser-app/example/dist/' + (name === 'chat' ? 'index' : name) + '.html'
+      : 'native/' + name + '.html';
+  const href = new URL(path, location.href);
+  href.searchParams.set('lang', en ? 'en' : 'zh');
+  window.open(href.href, '_blank', 'noopener,noreferrer');
+}
+function download() {
+  const link = document.createElement('a');
+  link.href = new URL('muser-starter.zip', location.href).href;
+  link.download = 'muser-starter.zip';
+  link.click();
+}
+
+// The site owns scrolling and keyboard navigation. The lesson owns its
+// canvas, state, hit testing and paint counters, even inside the site.
+class WavePreview {
+  private surface = document.createElement('canvas');
+  private app?: ReturnType<typeof createApp>;
+  private width = 0;
+  private ratio = 0;
+  private label = t('切换波形', 'Change wave');
+  constructor(private request: () => void) {}
+  destroy() {
+    this.app?.unmount();
+    this.app = undefined;
+  }
+  paint(g: Pen, x: number, y: number, width: number, plain: boolean) {
+    const w = Math.floor(width);
+    const pr = devicePixelRatio || 1;
+    if (!g.visible(y, 321)) return;
+    if (!this.app) {
+      this.app = createApp(this.surface, { width: w, height: 258, pixelRatio: pr });
+      const Demo = plain ? TsDemo : JsxDemo;
+      this.app.render(Demo({ label: this.label }));
+    } else if (this.width !== w || this.ratio !== pr) {
+      this.app.resize(w, 258, pr);
+    }
+    this.width = w;
+    this.ratio = pr;
+    const app = this.app;
+    const click = async (u: number, v: number) => {
+      if (this.app !== app) return;
+      this.surface.dispatchEvent(new MouseEvent('click', { clientX: u, clientY: v }));
+      await app.flush();
+      if (this.app === app) this.request();
+    };
+    g.c.save();
+    g.box(x, y, w, 204, 12, '');
+    g.c.rect(x, y + 216, w, 42);
+    g.c.clip();
+    g.c.drawImage(this.surface, x, y, w, 258);
+    g.c.restore();
+    g.action(
+      x,
+      y,
+      w,
+      204,
+      t('点击曲线', 'Change curve'),
+      (u, v) => void click((u ?? x + w / 2) - x, (v ?? y + 100) - y)
+    );
+    const hot = g.action(x, y + 216, w, 42, this.label, () => void click(w / 2, 237));
+    if (hot) g.box(x + 1, y + 217, w - 2, 40, 8, g.down(this.label) ? '#0003' : '#ffffff18');
+    const { renders, draws, layouts } = app.stats();
+    const values = [
+      [t('组件执行', 'Renders'), renders],
+      [t('画笔执行', 'Draws'), draws],
+      [t('布局', 'Layouts'), layouts],
+    ] as const;
+    values.forEach(([name, value], i) => {
+      const left = x + (i * w) / 3;
+      const color = i === 1 ? g.p.accent : g.p.body;
+      if (i) g.line(left, y + 277, left, y + 316, g.p.line);
+      g.text(String(value), left + w / 6, y + 286, 22, color, 620, 'center', mono);
+      g.text(name, left + w / 6, y + 311, 13, color, 480, 'center');
+    });
+  }
+}
+
+export class NativeGuide {
+  private preview: WavePreview;
+  private pair?: { app: ReturnType<typeof createApp>; canvas: HTMLCanvasElement; ratio: number };
+  private plain = false;
+  constructor(private request: () => void, private go: (path: string) => void, private code: Code) {
+    this.preview = new WavePreview(request);
+  }
+  destroy() {
+    this.preview.destroy();
+    this.pair?.app.unmount();
+    this.pair = undefined;
+    this.plain = false;
+  }
+  private showPair(g: Pen, x: number, y: number) {
+    if (!g.visible(y, 96)) return;
+    const ratio = devicePixelRatio || 1;
+    const label = t('交换位置', 'Swap positions');
+    if (!this.pair) {
+      const canvas = document.createElement('canvas');
+      const app = createApp(canvas, { width: 280, height: 96, pixelRatio: ratio });
+      app.render(Pair({ swap: label }));
+      this.pair = { canvas, app, ratio };
+    }
+    const pair = this.pair;
+    if (pair.ratio !== ratio) {
+      pair.app.resize(280, 96, ratio);
+      pair.ratio = ratio;
+    }
+    g.c.drawImage(pair.canvas, x, y, 280, 96);
+    const fire = async (left: number, top: number) => {
+      if (this.pair !== pair) return;
+      pair.canvas.dispatchEvent(new MouseEvent('click', { clientX: left, clientY: top }));
+      await pair.app.flush();
+      if (this.pair === pair) this.request();
+    };
+    g.action(x, y, 134, 42, t('左计数器', 'Left counter'), () => void fire(67, 21));
+    g.action(x + 146, y, 134, 42, t('右计数器', 'Right counter'), () => void fire(213, 21));
+    g.action(x, y + 54, 280, 42, label, () => void fire(140, 75));
+  }
+  private source(g: Pen, x: number, y: number, w: number, name: string) {
+    return this.code(g, x, y, w, LESSON_SOURCE[name], name);
+  }
+  private syntax(g: Pen, x: number, y: number, w: number) {
+    const width = Math.min(w, 236);
+    g.box(x, y, width, 40, 11, g.p.soft);
+    [t('原生 JSX', 'Native JSX'), t('纯 TS', 'Plain TS')].forEach((label, i) => {
+      const left = x + (i * width) / 2;
+      const selected = +this.plain === i;
+      const hot = g.action(left, y, width / 2, 40, label, () => {
+        if (selected) return;
+        this.preview.destroy();
+        this.plain = !!i;
+        this.request();
+      });
+      if (selected) g.surface(left + 3, y + 3, width / 2 - 6, 34, 8, g.p.surface, g.p.line);
+      g.text(
+        label,
+        left + width / 4,
+        y + 20,
+        14,
+        selected || hot ? g.p.accent : g.p.body,
+        selected ? 620 : 480,
+        'center'
+      );
+    });
+  }
+  home(g: Pen, x: number, y: number, w: number) {
+    const stacked = w < 760;
+    const width = stacked ? w : Math.floor((w - 64) / 2);
+    g.line(x, y, x + w, y);
+    const intro = y + (stacked ? 38 : 66);
+    g.text('muser-app', x, intro, 14, g.p.accent, 600, 'left', mono);
+    g.heading(
+      t('用组件组织界面，用画笔画曲线', 'Components and custom drawing'),
+      x,
+      intro + 42,
+      width,
+      stacked ? 23 : 29
+    );
+    const end = guideText(
+      g,
+      t(
+        '点一下波形，看看下面三个数字。只有画笔读取了相位，所以曲线会改变，组件和布局都不用再执行。',
+        'Click the wave and watch the counts. Only the painter reads the phase, so it can draw the next curve without running the component or layout again.'
+      ),
+      x,
+      intro + 87,
+      width
+    );
+    g.button(x, end + 34, Math.min(203, width), t('查看完整教程', 'Open tutorial'), () =>
+      this.go('docs/start')
+    );
+    const top = stacked ? end + 114 : y + 42;
+    this.preview.paint(g, x + w - width, top, width, false);
+    return Math.max(top + 367, end + 122);
+  }
+  paint(g: Pen, x: number, y: number, w: number, page: string) {
+    let cy = y;
+    const heading = (label: string) => {
+      g.heading(label, x, cy + 44, w, 21);
+      cy += 81;
+    };
+    const paragraph = (body: string) => {
+      cy = guideText(g, body, x, cy, w);
+    };
+    const file = (name: string) => {
+      cy = this.source(g, x, cy + 26, w, name);
+    };
+    const example = (name: 'chat' | 'curves') => {
+      g.button(
+        x,
+        cy + 28,
+        Math.min(238, w),
+        name === 'chat' ? t('打开会话示例', 'Open chat example') : t('打开曲线编辑器', 'Open curve editor'),
+        () => exampleLink(name)
+      );
+      cy += 86;
+    };
+    if (page === 'start') {
+      g.heading(t('画一条会变化的曲线', 'Build an interactive wave'), x, y, w, w < 500 ? 28 : 36);
+      cy += 48;
+      paragraph(
+        t(
+          '用 component 组合界面，用 painter 画波形。点一下波形或按钮，看看哪个数字变了。',
+          'Use component for the UI and painter for the wave. Click the wave or button and watch which count changes.'
+        )
+      );
+      const stacked = w < 800;
+      const left = stacked ? w : Math.floor((w - 28) * 0.43);
+      const top = cy + 34;
+      this.preview.paint(g, x, top, left, this.plain);
+      const hint = guideText(
+        g,
+        t(
+          'phase 保存当前相位。组件把它交给 Wave，只有画笔读取 phase.value。点击时，Muser 就只重画波形。',
+          'The component passes phase to Wave. Only its painter reads phase.value, so clicking repaints the wave alone.'
+        ),
+        x,
+        top + 358,
+        left
+      );
+      const bx = stacked ? x : x + left + 28,
+        by = stacked ? hint + 106 : top,
+        bw = w - (bx - x);
+      this.syntax(g, bx, by, bw);
+      const end = this.source(g, bx, by + 12 + 40, bw, this.plain ? 'plain.ts' : 'demo.tsx');
+      const buttonY = hint + 30;
+      g.button(
+        x,
+        buttonY,
+        stacked ? left : Math.min(left, 234),
+        t('下载入门项目', 'Download starter'),
+        download
+      );
+      cy = Math.max(end, buttonY + 50) + 8;
+      heading(t('01   在本地运行', '01   Run it locally'));
+      paragraph(
+        t(
+          '下载并解压 muser-starter.zip，在 muser-starter 目录打开终端。使用 Node.js 22 和 npm 10。压缩包已带上 5 个 Muser 预览包，首次安装还会下载 TypeScript 和 esbuild。',
+          'Unzip muser-starter.zip and open a terminal in the muser-starter folder. Use Node.js 22 and npm 10. The archive includes five Muser preview packages. The first install also downloads TypeScript and esbuild.'
+        )
+      );
+      cy = this.code(g, x, cy + 25, w, 'npm install\nnpm run ' + (this.plain ? 'dev:ts' : 'dev'), 'Terminal');
+      cy += 32;
+      paragraph(
+        t(
+          '打开 http://127.0.0.1:8000/，点击按钮就能看到上方的效果。停止服务后，用 npm run dev:ts 启动纯 TS 版，npm run dev 启动 JSX 版。两者都使用 Muser 自己的运行时，无需安装 React。',
+          'Visit http://127.0.0.1:8000/ and click the button. Stop the server before switching. Use npm run dev:ts for plain TS or npm run dev for JSX. Both use the native Muser runtime without React.'
+        )
+      );
+      heading(t('02   把组件挂到画布', '02   Mount the component'));
+      paragraph(
+        t(
+          'index.html 提供一个 <canvas></canvas>。createApp 绑定画布并设置逻辑尺寸，render 挂载 Demo。窗口变化时用 resize 同步尺寸和像素比。页面销毁时调用 unmount，释放订阅和事件。',
+          'The page provides one <canvas></canvas>. createApp owns the canvas and sets its logical size. render mounts Demo. Call resize when the viewport changes and unmount when leaving the page to release subscriptions and listeners.'
+        )
+      );
+      file(this.plain ? 'main.ts' : 'main.tsx');
+      heading(t('03   改一行，看看波形', '03   Make the wave your own'));
+      paragraph(
+        t(
+          '打开 curve.ts，把 0.23 改成 0.10，保存并刷新。波峰和波谷会靠近中线。再回到组件，把 v + 1 改成 v + 0.25，每次点击的位移就会缩小。',
+          'In curve.ts change 0.23 to 0.10, save and reload. The peaks move closer to the center. In the component, change v + 1 to v + 0.25 to take smaller steps on each click.'
+        )
+      );
+      file('curve.ts');
+      cy += 28;
+      paragraph(
+        t(
+          '已有项目？在「安装生态包」中查看本地依赖和 JSX 配置。想做更复杂的交互，可以试试带控制点和播放预览的编辑器。',
+          'For an existing project, see Install packages for local dependencies and JSX settings. For a larger example, try the curve editor with draggable control points and playback.'
+        )
+      );
+      example('curves');
+    } else if (page === 'component') {
+      g.heading(t('同一个组件，两份独立状态', 'One component, two counters'), x, y, w, w < 500 ? 27 : 36);
+      cy += 50;
+      paragraph(
+        t(
+          '点两次 A，再点「交换位置」。数字会跟着 A 移动。A 用 JSX 创建，B 用函数调用创建。两个实例各自有一份 clicks。',
+          'Click A twice, then swap positions. Its count moves with it. A uses JSX and B uses a function call. Each instance owns its own clicks state.'
+        )
+      );
+      this.showPair(g, x, cy + 27);
+      cy += 162;
+      paragraph(
+        t(
+          '在入门项目中新建 counters.tsx，替换 main.tsx，然后运行 npm run dev。',
+          'Add counters.tsx to the starter, replace main.tsx and run npm run dev.'
+        )
+      );
+      file('counters.tsx');
+      cy = this.code(g, x, cy + 20, w, LESSON_SOURCE['pair-entry.tsx'], 'main.tsx');
+      heading(t('创建一次，按需更新', 'Set up once, update on demand'));
+      paragraph(
+        t(
+          '在模块顶层定义 component。每个实例在 setup 中创建自己的 state 和事件处理函数。返回的渲染函数会收到最新的 props 和 children。在渲染时读取 .value，数据变化时 Muser 会重新执行使用它的组件。',
+          'Define component at module scope. Each instance creates state and handlers during setup. The returned render function receives current props and children. Reading .value in render subscribes that component to updates.'
+        )
+      );
+      heading(t('安排尺寸和位置', 'Arrange the layout'));
+      paragraph(
+        t(
+          "Row 横排，Column 竖排。gap 控制间隔，padding 控制内边距，flex 分配剩余空间。两个按钮均设 flex={1}，所以平分可用宽度。在 Counter 中把 flex={1} 改为 flex={name === 'A' ? 2 : 1}，让 A 分到两倍的空间。",
+          "Row arranges children horizontally and Column vertically. Use gap between children, padding inside a container and flex for the remaining space. In Counter, replace flex={1} with flex={name === 'A' ? 2 : 1} to give A twice the share."
+        )
+      );
+      heading(t('列表里的身份', 'Keep identity in lists'));
+      paragraph(
+        t(
+          '相同父节点下，稳定的 key 和组件类型让状态跟着数据移动。列表用记录 ID 作 key。无 key 时按位置匹配，删除后重新插入会创建新实例。长列表交给 ScrollView，滚出视口仍保留逻辑状态。',
+          'Under one parent, a stable key and type keep state with each item. Use record IDs in lists. Unkeyed children match by position. Removal followed by reinsertion creates a new instance. ScrollView retains logical state offscreen.'
+        )
+      );
+      heading(t('把组件库接进来', 'Use the component library'));
+      paragraph(
+        t(
+          'Button、Input、Textarea 可以直接从 muser-app 导入。要用 muser-ui 的 Select，把它交给 Control，并把 value 和 onChange 放进 props。打开下方示例，选择 JSX 后复制到入门项目的 main.tsx，运行 npm run dev。纯 TS 示例放进 main.ts，用 npm run dev:ts 启动。',
+          'Import Button, Input and Textarea from muser-app. For Select from muser-ui, pass it to Control and put value and onChange in props. Open the example and paste the JSX into main.tsx in the starter. Run npm run dev. For plain TS use main.ts and npm run dev:ts.'
+        )
+      );
+      g.button(x, cy + 28, Math.min(238, w), t('查看 Select 示例', 'Open Select example'), () =>
+        this.go('components/Select')
+      );
+      cy += 86;
+      example('chat');
+    } else if (page === 'painter') {
+      g.heading(t('把绘图变成可复用的组件', 'Turn a drawing into a component'), x, y, w, w < 500 ? 27 : 36);
+      cy += 50;
+      paragraph(
+        t(
+          '打开入门项目的 curve.ts。painter 的 setup 为每个画笔实例运行一次。返回的绘制函数接收 ctx、width、height、pixelRatio 和 props。这里沿横轴计算正弦曲线，叠画 32 次。',
+          'Open curve.ts in the starter. Each painter runs setup once. Its drawing function receives ctx, width, height, pixelRatio and props. This example traces 32 sine curves across the canvas.'
+        )
+      );
+      file('curve.ts');
+      heading(t('让鼠标位置控制相位', 'Use the pointer to set the phase'));
+      paragraph(
+        t(
+          '在 demo.tsx 中用下面的代码替换 Wave 标签。点击画布的不同位置。x 和 width 都是画笔自己的逻辑坐标，嵌套和缩放由 Muser 处理。试试把 onPointerDown 换成 onPointerMove。',
+          'Replace the Wave tag in demo.tsx. Click at different positions. Both x and width use the painter’s local coordinates. Muser accounts for nesting and scaling. Try changing onPointerDown to onPointerMove.'
+        )
+      );
+      cy = this.code(
+        g,
+        x,
+        cy + 26,
+        w,
+        '<Wave height={204} phase={phase}\n  onPointerDown={({ x, width }) => {\n    phase.value = x / width * Math.PI * 2\n  }}\n/>',
+        'demo.tsx'
+      );
+      heading(t('决定谁需要重画', 'Choose what updates'));
+      paragraph(
+        t(
+          '只在绘制函数里读 phase.value，改相位就能跳过组件渲染和布局。尺寸改变仍需布局。画笔每次都要画完整图层，ctx 已设置像素比，无需再缩放。请在事件中写状态，绘制期间只读取。',
+          'When only draw reads phase.value, a phase change skips component render and layout. A size change can still require layout. Redraw the complete layer each time. The context already accounts for device pixels. Write state in event handlers and keep draw read-only.'
+        )
+      );
+      heading(t('直接写绘制函数', 'Inline a drawing'));
+      paragraph(
+        t(
+          '简单图形可直接用 Paint 或 paint({ draw })。需要局部状态或复用时再定义 painter。当前 muser-app 在浏览器主线程使用 Canvas 2D。',
+          'For a small graphic use Paint or paint({ draw }). Define a painter for local state or reuse. The current muser-app runs Canvas 2D on the browser main thread.'
+        )
+      );
+      cy = this.code(
+        g,
+        x,
+        cy + 24,
+        w,
+        "import { Paint } from 'muser-app'\n\nconst dot = <Paint height={48} draw={({ ctx }) => {\n  ctx.beginPath()\n  ctx.arc(24, 24, 16, 0, Math.PI * 2)\n  ctx.fillStyle = '#163fff'\n  ctx.fill()\n}} />",
+        'dot.tsx'
+      );
+      example('curves');
+    } else {
+      g.heading(t('状态从哪里来，何时释放', 'State and lifecycle'), x, y, w, w < 500 ? 27 : 36);
+      cy += 50;
+      paragraph(
+        t(
+          '把下面的计时器放进 main.ts，运行 npm run dev:ts。state 存秒数，computed 按需产生显示文字。onMount 在第一次提交后启动定时器，组件卸载时调用它返回的清理函数。',
+          'Replace main.ts and run npm run dev:ts. State stores seconds and computed derives the label on demand. onMount starts the timer after the first commit. Unmounting calls its cleanup function.'
+        )
+      );
+      cy = this.code(g, x, cy + 20, w, LESSON_SOURCE['timer.ts'], 'main.ts');
+      heading(t('更新和订阅', 'Updates and subscriptions'));
+      paragraph(
+        t(
+          '用 value 赋新值，或用 update 根据上一个值计算下一个值。对象和数组请创建新引用。只订阅本次实际读取的依赖。条件分支切换后，旧依赖会被移除。计算、渲染、绘制期间禁止写入状态。',
+          'Assign to value or use update to derive the next value. Replace object and array references. Muser tracks actual reads and drops obsolete dependencies after a branch changes. Computations, render and draw must not write state.'
+        )
+      );
+      heading(t('引用与清理', 'References and cleanup'));
+      paragraph(
+        t(
+          'setup 中用 ref() 创建引用，传给原生节点的 ref。onMount 中可用 field.current?.focus()。卸载时引用清空，实例状态停止响应写入。onCleanup 注册的函数也会在首次提交前的创建失败时执行。模块级共享状态由创建者调用 dispose()。',
+          'Create refs during setup and pass them to native nodes. Call field.current?.focus() in onMount. Unmount clears the ref and disables writes to owned state. onCleanup also runs when setup is discarded before commit. The creator disposes module-level state.'
+        )
+      );
+      heading(t('验证更新', 'Verify an update'));
+      paragraph(
+        t(
+          '连续写入的数据会合并。用 await app.flush() 等待排队的更新和绘制，再用 app.stats() 查看 renders、draws、layouts 的增量。flush 不等待显示器呈现。下方命令在 Muser 源码仓库中执行。',
+          'Writes can coalesce. Await app.flush() before checking the change in renders, draws and layouts with app.stats(). This waits for queued work, not display presentation. Run these checks in the Muser source checkout.'
+        )
+      );
+      cy = this.code(g, x, cy + 26, w, 'npm test --prefix packages/muser-app\nnpm run bench:app', 'Terminal');
+      heading(t('错误处理', 'Handling errors'));
+      paragraph(
+        t(
+          '组件声明或布局失败时保留上一次已提交的树，外部状态不会自动回滚。绘制出错可能已经改写像素，应用会卸载并释放画布。用 try/catch 处理同步异常，通过 createApp 的 onError 观察异步错误。',
+          'A failed render declaration or layout keeps the last committed tree. External state writes persist. Drawing failures can leave partial pixels, so the app unmounts and releases its canvas. Catch synchronous errors and provide onError to createApp for asynchronous failures.'
+        )
+      );
+    }
+    return cy + 18;
+  }
+}

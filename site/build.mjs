@@ -1,4 +1,6 @@
 import '../examples/blocks/build.mjs';
+import { execFileSync } from 'node:child_process';
+import { buildStarter } from './starter.mjs';
 import { fileURLToPath } from 'node:url';
 import muser from '../packages/vite-plugin-muser/src/index.mjs';
 import { build } from 'esbuild';
@@ -55,10 +57,27 @@ const devices = await build({
   globalName: 'Devices',
 });
 const license = await readFile('../packages/muser-three/node_modules/three/LICENSE', 'utf8');
+// The preview, copied source and starter use the same checked lesson files.
+const lesson = {};
+for (const name of [
+  'main.ts',
+  'main.tsx',
+  'plain.ts',
+  'demo.tsx',
+  'curve.ts',
+  'counters.tsx',
+  'pair-entry.tsx',
+  'timer.ts',
+  'editor.tsx',
+])
+  lesson[name] = (await readFile('src/lesson/' + name, 'utf8')).trim();
 const app = await build({
+  jsx: 'automatic',
+  jsxImportSource: 'muser-app',
   define: {
     MUSER_VERSION: JSON.stringify(JSON.parse(await readFile('../package.json', 'utf8')).version),
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
+    LESSON_SOURCE: JSON.stringify(lesson),
     BLOCK_SOURCE: JSON.stringify(await readFile('../examples/blocks/main.ts', 'utf8')),
     TEXT_SOURCE: JSON.stringify(await readFile('../examples/text/main.ts', 'utf8')),
     REACT_SOURCE: JSON.stringify(await readFile('../examples/react/Counter.tsx', 'utf8')),
@@ -84,8 +103,10 @@ function page(media) {
       'function loadReactDemo(){' +
       demo.outputFiles[0].text +
       '\nreturn ReactDemo;}\n' +
-      'const SITE_MEDIA = ' + JSON.stringify(media) + ';\n' +
-      app.outputFiles[0].text
+      'const SITE_MEDIA = ' +
+      JSON.stringify(media) +
+      ';\n' +
+      app.outputFiles[0].text.replaceAll('</script', '<\\/script')
   );
 }
 
@@ -101,3 +122,10 @@ for (const name of ['peaks.webp', 'river.webm', 'river-poster.webp']) {
 }
 await writeFile('dist/index.html', page({}));
 await writeFile('index.html', page(inline));
+
+// The standalone examples work on file:// as well as under the Pages subpath.
+execFileSync(process.execPath, ['../packages/muser-app/example/build.cjs'], { stdio: 'inherit' });
+await mkdir('dist/native', { recursive: true });
+await copyFile('../packages/muser-app/example/dist/index.html', 'dist/native/chat.html');
+await copyFile('../packages/muser-app/example/dist/curves.html', 'dist/native/curves.html');
+await buildStarter();

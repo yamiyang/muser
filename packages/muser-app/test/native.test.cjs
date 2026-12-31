@@ -591,3 +591,16 @@ test('2,400 dirty items share a frame; 50 rounds of insertion, deletion, reversa
 
   assert.deepEqual(out, { renders: 2400, layouts: 0, frames: 1, visibleRows: 10, start: 2450, end: 2450 });
 });
+
+test('detached preview forwards pointer coordinates in logical pixels at DPR 2', async (t) => {
+  const page = await open(t, `
+    const detached = document.createElement('canvas');
+    const preview = M.createApp(detached, { width: 300, height: 180, pixelRatio: 2 });
+    preview.render(<Column padding={12}>
+      <Paint height={140} draw={() => {}} onClick={({x, y}) => events.push([x, y])} />
+    </Column>);
+    detached.dispatchEvent(new MouseEvent('click', { clientX: 47, clientY: 80 }));
+    preview.unmount();
+  `);
+  assert.deepEqual(await page.evaluate(() => events), [[35, 68]]);
+});
