@@ -21,7 +21,7 @@ for (const mode of ['dom', 'muser', 'index']) {
   });
   const deps = Object.keys(result.metafile.inputs);
   const react = deps.some((k) => /(^|\/)node_modules\/(react|react-dom|react-reconciler)\//.test(k));
-  const muser = deps.some((k) => k.endsWith('dist/element.js'));
+  const muser = deps.some((k) => k.endsWith('dist/element.js') || k.endsWith('dist/esm/element.js'));
   if (
     (mode === 'dom') !== react ||
     (mode === 'muser') !== muser ||

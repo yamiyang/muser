@@ -1,8 +1,9 @@
 {
   "name": "muser",
-  "version": "2.0.0-dev.6",
+  "version": "2.0.0-dev.7",
   "description": "Canvas components, compositing and interaction",
   "main": "dist/index.js",
+  "module": "dist/esm/index.js",
   "types": "dist/index.d.ts",
   "files": [
     "dist"
@@ -14,7 +15,7 @@
     "url": "git+https://github.com/yamiyang/muser.git"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.esm.json",
     "example": "npm run build && node examples/blocks/build.mjs",
     "test": "jest",
     "lint": "eslint src --ext .ts",

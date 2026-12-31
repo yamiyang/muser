@@ -438,8 +438,9 @@ export class View {
     const width = this.pixelWidth,
       height = this.pixelHeight,
       scale = this.host.PR;
-    const strip: SpriteCopy[] = [];
-    for (const p of entries) {
+    const strip: SpriteCopy[] = new Array(entries.length);
+    for (let i = 0; i < entries.length; i++) {
+      const p = entries[i];
       const view = p.child.view;
       const image = view.sprite,
         fill = view.fill;
@@ -461,7 +462,7 @@ export class View {
         !p.child.config.alpha
       )
         return false;
-      strip.push({ image, fill, x, y });
+      strip[i] = { image, fill, x, y };
     }
     for (const p of entries) p.child.view.queuedBy = undefined;
     this.deferredReset = false;
@@ -571,6 +572,18 @@ export class View {
       for (const stamp of strip) copySprite(ctx, stamp.image, x + stamp.x, y + stamp.y);
       return;
     }
+    this.blitSource(ctx, x, y, w, h, visible, identity);
+  }
+
+  private blitSource(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    visible?: WindowRect,
+    identity = false
+  ) {
     const hidden = this.hidden;
     if (hidden?.hasCopies && w === this.pixelWidth && h === this.pixelHeight) {
       const window = localWindow(ctx, x, y, w, h, visible);
@@ -1682,43 +1695,45 @@ export class View {
     );
   }
 
-  deferCopy(placement: Placement) {
-    if (this.hidden) {
-      const { child, plain, radians, x, y, w, h } = placement;
-      const source = child.view;
-      if (
-        plain &&
-        !radians &&
-        source.owned &&
-        !source.escaped &&
-        w > 0 &&
-        h > 0 &&
-        source.pixelWidth &&
-        source.pixelHeight
-      ) {
-        const ratio = this.host.PR;
-        source.queuedBy = this;
-        this.hidden.hasCopies = true;
-        const left = x * ratio,
-          top = y * ratio,
-          width = w * ratio,
-          height = h * ratio;
-        this.hidden.commands.push((ctx, visible) => {
-          if (
-            visible &&
-            (left >= visible.right ||
-              top >= visible.bottom ||
-              left + width <= visible.left ||
-              top + height <= visible.top)
-          )
-            return;
-          source.blit(ctx, left, top, width, height, visible);
-        });
-        return true;
-      }
-      this.realize();
-      return false;
+  private deferHidden(placement: Placement, hidden: HiddenFrame) {
+    const { child, plain, radians, x, y, w, h } = placement;
+    const source = child.view;
+    if (
+      plain &&
+      !radians &&
+      source.owned &&
+      !source.escaped &&
+      w > 0 &&
+      h > 0 &&
+      source.pixelWidth &&
+      source.pixelHeight
+    ) {
+      const ratio = this.host.PR;
+      source.queuedBy = this;
+      hidden.hasCopies = true;
+      const left = x * ratio,
+        top = y * ratio,
+        width = w * ratio,
+        height = h * ratio;
+      hidden.commands.push((ctx, visible) => {
+        if (
+          visible &&
+          (left >= visible.right ||
+            top >= visible.bottom ||
+            left + width <= visible.left ||
+            top + height <= visible.top)
+        )
+          return;
+        source.blit(ctx, left, top, width, height, visible);
+      });
+      return true;
     }
+    this.realize();
+    return false;
+  }
+
+  deferCopy(placement: Placement) {
+    if (this.hidden) return this.deferHidden(placement, this.hidden);
     // On the first plain paste, queue siblings on a private intermediate
     // surface. Let all their atlas writes finish before sampling the pages.
     // A brush command, hook reading pixels or repeated source flushes the
@@ -1917,6 +1932,11 @@ export class View {
       this.initialized = true;
       return;
     }
+    this.setupLayers(result);
+  }
+
+  private setupLayers(result: ReturnType<Element['buildRenderer']>) {
+    const host = this.host;
     const painters = Array.isArray(result) ? result : [result];
     this.layers = painters.map((draw) => {
       if (draw instanceof ComponentRenderer && (!this.parent || painters.length !== 1))
@@ -1993,7 +2013,7 @@ export class View {
       } else {
         // Drop the temporary index after mounting so initial pictures
         // cannot evict the working set of later frames.
-        if (root.mounting === undefined) root.mounting = Sprites.mount() ?? null;
+        if (root.mounting === undefined) root.mounting = Sprites.mount(!root.painted) ?? null;
         if (!root.mounting) return false;
         this.batch = root.mounting;
       }
@@ -2215,6 +2235,21 @@ export class View {
     }
   }
 
+  private drawRegion(ctx: CanvasRenderingContext2D, layer: Layer, painter: RegionPainter) {
+    const config = this.host.config;
+    // Never reuse partially written pixels after an exception.
+    const previous = this.rawOutsidePainter ? undefined : layer.frame;
+    layer.frame = undefined;
+    const frame = painter.composite(
+      ctx,
+      this.host.PR,
+      config.backgroundColor,
+      () => this.reset(ctx, config.backgroundColor),
+      config.cache ? previous : undefined
+    );
+    if (config.cache && !this.rawOutsidePainter) layer.frame = frame;
+  }
+
   // Retained component updates never need the Canvas surface machinery.
   private drawSurface(
     layer: Layer,
@@ -2227,21 +2262,7 @@ export class View {
     } else if (!(hidden && this.drawHidden(layer)) && (this.mounted || !this.drawFresh(layer))) {
       const ctx = this.ctx;
       saved(ctx, () => {
-        if (painter instanceof RegionPainter) {
-          const config = this.host.config;
-          // Never reuse partially written pixels after an exception.
-          const previous = this.rawOutsidePainter ? undefined : layer.frame;
-          layer.frame = undefined;
-          const frame = painter.composite(
-            ctx,
-            this.host.PR,
-            config.backgroundColor,
-            () => this.reset(ctx, config.backgroundColor),
-            config.cache ? previous : undefined
-          );
-          if (config.cache && !this.rawOutsidePainter) layer.frame = frame;
-          return;
-        }
+        if (painter instanceof RegionPainter) return this.drawRegion(ctx, layer, painter);
         const { backgroundColor, cache, direct } = this.host.config;
         const previous = this.retained;
         this.retained = undefined;
@@ -2301,7 +2322,7 @@ export class View {
           this.applyPending();
           this.retained = previous;
         } else {
-          this.release();
+          if (this.hidden || this.deferredReset || this.reusing) this.release();
           if (this.retainable(positions))
             this.retained = { ratio: this.host.PR, background: backgroundColor };
         }

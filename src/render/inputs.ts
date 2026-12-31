@@ -37,9 +37,9 @@ export class Reads {
 
 // Proxies remain stable even when callers destructure props/state in render().
 export class Inputs extends Reads implements ProxyHandler<Values> {
-  // Keep null-prototype semantics (including "__proto__" as a normal key)
-  // and allow records with the same fields to share a fast property layout.
-  private readonly storage: Values = Object.setPrototypeOf({}, null);
+  // Allocate a null-prototype record directly, including "__proto__" as
+  // a normal key. No prototype mutation on the component creation path.
+  private readonly storage: Values = Object.create(null);
   private recording?: Reads;
   private declare propCount?: number;
   declare readonly proxy: Values;

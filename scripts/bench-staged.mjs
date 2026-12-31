@@ -78,6 +78,7 @@ function prepare(cwd) {
     execFileSync(process.execPath, [compiler, '-p', project], { cwd: join(cwd, dir), stdio: 'inherit' });
   }
   build('', '', 'tsconfig.build.json');
+  if (existsSync(join(cwd, 'tsconfig.esm.json'))) build('', '', 'tsconfig.esm.json');
   build(text, 'packages', 'tsconfig.json');
 
   const modules = join(cwd, example, 'node_modules');

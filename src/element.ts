@@ -38,7 +38,7 @@ export abstract class Element<P extends object = object> {
   get data() {
     return this.state;
   }
-  readonly childMap: Record<string, Element> = Object.setPrototypeOf({}, null);
+  readonly childMap: Record<string, Element> = Object.create(null);
   private declare factories?: Record<string, Factory<Values>>;
   get childs(): Record<string, Factory<Values>> {
     return (this.factories ??= new Proxy<Record<string, Factory<Values>>>(Object.create(null), {

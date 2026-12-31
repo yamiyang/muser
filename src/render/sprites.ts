@@ -68,6 +68,9 @@ export function drawLabel(ctx: Context, label: Label, image?: Sprite) {
 interface Sheet {
   canvas: OffscreenCanvas;
   context: Sprite['context'];
+  text?: Label;
+  customFont?: boolean;
+  mounted?: Recovery[];
   tile?: Sprite['context'];
   revision: number;
   x: number;
@@ -113,6 +116,13 @@ let fontVersion = 0;
 fonts?.addEventListener('loadingdone', () => fontVersion++);
 fonts?.addEventListener('loadingerror', () => fontVersion++);
 
+interface RunStyle<T> {
+  box: Fill;
+  label: Label;
+  opaque: boolean;
+  runs: Map<string, T>;
+}
+
 // Sprite and draw-command caches share the font invalidation, packing and
 // admission policies. The values have different validity checks after loss.
 abstract class Pictures<T extends { label: Label }> {
@@ -121,7 +131,7 @@ abstract class Pictures<T extends { label: Label }> {
   private styleOnlyCount = 0;
   // Repeated paints often change only the string, not the shape, colors or
   // font. One hot style per background avoids rebuilding long keys on hits.
-  private hot = new Map<string, { box: Fill; label: Label; opaque: boolean; runs: Map<string, T> }>();
+  private hot = new Map<string, RunStyle<T>>();
   private page?: Sheet;
   private opaquePage?: Sheet;
   private pages = 0;
@@ -133,8 +143,6 @@ abstract class Pictures<T extends { label: Label }> {
   // Pack only whole unscaled bitmaps. Multiple glyphs/sprites can then
   // reach the GPU in a single upload without changing the text rasterizer.
   protected reserve(width: number, height: number, opaque: boolean, eager = false): Region | undefined {
-    // Preserve the packing origin. Changing which runs enter the first
-    // sheet can change the clipped text edge on high-DPI contexts.
     if ((!eager && (!this.pack || this.items.size + this.styleOnlyCount < 8)) || width > 256 || height > 256)
       return;
     let sheet = opaque ? this.opaquePage : this.page;
@@ -148,12 +156,16 @@ abstract class Pictures<T extends { label: Label }> {
       // Mounts and isolated edits interleave writes and reads. Small pages bound the cost
       // of copying a still-referenced backing store on software canvases.
       if (this.pages >= (this.compact ? 24 : 12)) return;
-      const canvas = this.compact
+      // A root may contain just one label. Start with a small page. For
+      // incremental insertions, keep isolated labels at their exact size.
+      const small = this.compact || (eager && this.mounting && !this.pages);
+      const canvas = small
         ? new OffscreenCanvas(Math.max(128, width), Math.max(96, height))
         : new OffscreenCanvas(512, 256);
       const context = canvas.getContext('2d', { alpha: !opaque }) as Sprite['context'] | null;
       if (!context || !context.canvas || !context.drawImage || context.isContextLost?.()) return;
       sheet = { canvas, context, revision: 0, x: 0, y: 0, row: 0 };
+      if (this.mounting) watchMount(sheet);
       if (opaque) this.opaquePage = sheet;
       else this.page = sheet;
       this.pages++;
@@ -229,6 +241,7 @@ abstract class Pictures<T extends { label: Label }> {
     if (!lookupOnly) this.attempts++;
     const { width: w, height: h } = box;
     let style = this.hot.get(box.color);
+    let cached: T | undefined;
     if (style) {
       const b = style.box,
         l = style.label;
@@ -245,31 +258,35 @@ abstract class Pictures<T extends { label: Label }> {
         (label.epoch ?? 0) === (l.epoch ?? 0) &&
         label.font === l.font
       ) {
-        const cached = style.runs.get(label.value);
+        cached = style.runs.get(label.value);
         if (cached && this.valid(cached)) {
           if (!lookupOnly) this.hits++;
           return cached;
         }
-        // A mount index lasts one traversal. The style + text map already
-        // provides the complete identity for this drawing. Avoid inserting
-        // a second long key for each variation. The normal limits apply to
-        // both indexes together, and a lost context is never reused.
-        if (this.mounting && unbacked && !lookupOnly) {
-          if (!cached && (this.items.size + this.styleOnlyCount >= 1024 || this.area + w * h > 1024 * 1024))
-            return;
-          const { font, color, align, baseline, value, x, y, epoch } = label;
-          const image = this.create(box, { font, color, align, baseline, value, x, y, epoch }, opaque);
-          if (!image) return;
-          style.runs.set(value, image);
-          if (!cached) {
-            this.styleOnlyCount++;
-            this.area += w * h;
-          }
-          return image;
-        }
-      } else style = undefined;
+      } else return lookupOnly ? undefined : this.findFull(box, label, unbacked, opaque);
     }
     if (lookupOnly) return;
+    if (!this.mounting || !unbacked) return this.findFull(box, label, unbacked, opaque, style);
+    // A mount index lasts one traversal. For the first style per color,
+    // style + value already identifies the drawing, even on the first miss.
+    if (!cached && (this.items.size + this.styleOnlyCount >= 1024 || this.area + w * h > 1024 * 1024)) return;
+    const { font, color, align, baseline, value, x, y, epoch } = label;
+    const image = this.create(box, { font, color, align, baseline, value, x, y, epoch }, opaque);
+    if (!image) return;
+    if (!style) {
+      style = { box: { ...box }, label: image.label, opaque, runs: new Map() };
+      this.hot.set(box.color, style);
+    }
+    style.runs.set(value, image);
+    if (!cached) {
+      this.styleOnlyCount++;
+      this.area += w * h;
+    }
+    return image;
+  }
+
+  private findFull(box: Fill, label: Label, unbacked: boolean, opaque: boolean, style?: RunStyle<T>) {
+    const { width: w, height: h } = box;
     // Colors have fixed syntax. Prefix the arbitrary font string by its
     // length so neither a font name nor a label can collide at the boundary.
     const key =
@@ -282,8 +299,9 @@ abstract class Pictures<T extends { label: Label }> {
     }
     if (found) {
       this.items.delete(key);
-      this.hot.delete(box.color);
-      style = undefined;
+      // A lost secondary style must not evict a valid mount-only run
+      // with the same background (e.g. on the other alpha page).
+      if (style?.runs.get(label.value) === found) style.runs.delete(label.value);
       this.area -= w * h;
     }
     // A new leaf needs a surface either way. Share the first one directly.
@@ -317,11 +335,17 @@ abstract class Pictures<T extends { label: Label }> {
   }
 }
 
+function sameTypography(a: Label, b: Label) {
+  return a.font === b.font && a.align === b.align && a.baseline === b.baseline && a.epoch === b.epoch;
+}
+
 export class Sprites extends Pictures<Sprite> {
   // Only the short-lived mount index retains these scratch canvases.
   // Published sprites and their restore handlers never capture the index.
   private declare backgrounds?: Map<string, Sprite['context']>;
-  static mount() {
+  private declare firstFrame?: boolean;
+  private declare measurements?: { text: Label; metrics: Map<string, TextMetrics> };
+  static mount(firstFrame = false) {
     const pool = new Sprites();
     // Multiple layers depend on every shared page. Only enable this path
     // on contexts that can report loss. In particular WebKitGTK can round
@@ -333,6 +357,7 @@ export class Sprites extends Pictures<Sprite> {
     )
       return pool.beginBatch();
     pool.mounting = true;
+    pool.firstFrame = firstFrame;
     pool.backgrounds = new Map();
     return pool.beginBatch(true);
   }
@@ -363,6 +388,21 @@ export class Sprites extends Pictures<Sprite> {
     return ctx;
   }
 
+  private measure(ctx: Sprite['context'], label: Label) {
+    // Reuse exact measurements across colors and pages in this synchronous
+    // traversal only. Custom faces can change even between two painters.
+    let sample = this.measurements;
+    if (!sample || !sameTypography(sample.text, label)) {
+      sample = this.measurements = { text: label, metrics: new Map() };
+    }
+    let m = sample.metrics.get(label.value);
+    if (!m) {
+      m = ctx.measureText(label.value);
+      sample.metrics.set(label.value, m);
+    }
+    return m;
+  }
+
   private mountLabel(image: Sprite, box: Fill, opaque: boolean) {
     const { context: ctx, region, label } = image;
     if (
@@ -376,28 +416,57 @@ export class Sprites extends Pictures<Sprite> {
       return false;
     const bg = box.radius === null ? undefined : this.background(box, opaque);
     if (box.radius !== null && !bg) return false;
+    // Preserve the defaults for invalid Canvas font/align assignments.
+    // Keep one saved state across a run instead of re-parsing each label.
+    const { sheet, x, y } = region;
+    const last = sheet.text;
+    const shared = (fonts as (FontFaceSet & { size?: number }) | undefined)?.size === 0;
+    if (!shared || sheet.customFont || !last || !sameTypography(last, label)) {
+      if (last) ctx.restore();
+      ctx.save();
+      ctx.font = label.font;
+      ctx.textAlign = label.align;
+      ctx.textBaseline = label.baseline;
+      sheet.text = label;
+      sheet.customFont = !shared;
+    }
+    const m = shared ? this.measure(ctx, label) : ctx.measureText(label.value);
+    if (!shared) this.measurements = undefined;
+    // A translated clip may round the ink on an edge differently (notably
+    // high-DPI italics). Render those tiles at their local origin instead.
+    if (
+      !(
+        label.x >= m.actualBoundingBoxLeft + 2 &&
+        label.x + m.actualBoundingBoxRight + 2 <= box.width &&
+        label.y >= m.actualBoundingBoxAscent + 2 &&
+        label.y + m.actualBoundingBoxDescent + 2 <= box.height
+      )
+    ) {
+      paintSprite({ image, box, opaque, generation: 0 }, bg);
+      return true;
+    }
+    if (bg) ctx.drawImage(bg.canvas, x, y);
+    else {
+      ctx.fillStyle = box.color;
+      ctx.fillRect(x, y, box.width, box.height);
+    }
+    ctx.fillStyle = label.color;
     ctx.save();
     try {
-      // The original tile bounds must clip overhanging text on every side.
-      ctx.translate(region.x, region.y);
+      // Metrics alone cannot protect neighbors from color glyphs or hinting.
       ctx.beginPath();
-      ctx.rect(0, 0, box.width, box.height);
+      ctx.rect(x, y, box.width, box.height);
       ctx.clip();
-      if (bg) ctx.drawImage(bg.canvas, 0, 0);
-      else fillBox(ctx, box);
-      // Mount pages are immutable whole tiles and cannot be borrowed as
-      // a warm ink strip. Preserve the actual advance only.
-      image.width = drawLabel(ctx, label);
-      if (!ctx.isContextLost?.() && !bg?.isContextLost?.()) {
-        image.revision = 1;
-        region.sheet.revision++;
-      }
-      // A lost destination is not a valid hit. Do not paint over a partial
-      // region or rerun the user painter when falling back to a private tile.
-      return true;
+      ctx.fillText(label.value, x + label.x, y + label.y);
     } finally {
       ctx.restore();
     }
+    image.width = m.width;
+    if (!ctx.isContextLost?.() && !bg?.isContextLost?.()) {
+      image.revision = 1;
+      region.sheet.revision++;
+    }
+    return true;
   }
 
   get(box: Fill, label: Label, unbacked = false, opaque = false) {
@@ -419,7 +488,7 @@ export class Sprites extends Pictures<Sprite> {
     let ctx: OffscreenCanvasRenderingContext2D | null;
     let region: Region | undefined;
     try {
-      region = this.reserve(w, h, opaque);
+      region = this.reserve(w, h, opaque, this.firstFrame && !!label.value);
       canvas = region?.sheet.canvas ?? new OffscreenCanvas(w, h);
       ctx =
         region?.sheet.context ??
@@ -438,45 +507,77 @@ export class Sprites extends Pictures<Sprite> {
       label,
     };
     if (this.backgrounds && this.mountLabel(image, box, opaque) && !image.revision) return;
-    let generation = image.revision;
-    const paint = () => {
-      // A failed restoration must not expose a cleared region as a cache hit.
-      const next = ++generation;
-      image.revision = 0;
-      let c = image.context;
-      if (region) {
-        const sheet = region.sheet;
-        let tile = sheet.tile;
-        if (!tile || tile.isContextLost?.() || tile.canvas.width !== w || tile.canvas.height !== h) {
-          try {
-            const surface = new OffscreenCanvas(w, h);
-            tile = surface.getContext('2d', { alpha: !opaque }) as Sprite['context'] | undefined;
-          } catch {
-            return false;
-          }
-          if (!tile || tile.isContextLost?.()) return false;
-          sheet.tile = tile;
-        } else tile.clearRect(0, 0, w, h);
-        c = tile;
-        c.save();
-      }
-      try {
-        fillBox(c, box);
-        image.width = drawLabel(c, image.label, region && image);
-        if (c.isContextLost?.()) return false;
-        if (region) {
-          image.context.drawImage(c.canvas, region.x, region.y);
-          region.sheet.revision++;
-        }
-        image.revision = next;
-        return true;
-      } finally {
-        if (region) c.restore();
-      }
-    };
-    if (!image.revision && !paint()) return;
-    canvas.addEventListener?.('contextrestored', paint);
+    const entry = { image, box, opaque, generation: image.revision };
+    if (!image.revision && !paintSprite(entry)) return;
+    if (region?.sheet.mounted) region.sheet.mounted.push(entry);
+    else canvas.addEventListener?.('contextrestored', () => paintSprite(entry));
     return image;
+  }
+}
+
+interface Recovery {
+  image: Sprite;
+  box: Fill;
+  opaque: boolean;
+  generation: number;
+}
+
+// One listener per page. Never retain the traversal index or scratch backgrounds.
+function watchMount(sheet: Sheet) {
+  const entries: Recovery[] = [];
+  sheet.mounted = entries;
+  sheet.canvas.addEventListener?.('contextrestored', () => {
+    sheet.text = undefined;
+    for (const entry of entries) entry.image.revision = 0;
+    for (const entry of entries) {
+      try {
+        paintSprite(entry);
+      } catch {
+        // Keep this slot invalid so its owner replays the original drawing.
+        // A failed allocation or copy must not strand the rest of the page.
+      }
+    }
+  });
+}
+
+function paintSprite(entry: Recovery, background?: Sprite['context']) {
+  const { image, box, opaque } = entry;
+  const { region } = image;
+  const { width: w, height: h } = box;
+  // A failed restoration must not expose a cleared region as a cache hit.
+  const next = ++entry.generation;
+  image.revision = 0;
+  let c = image.context;
+  if (region) {
+    const sheet = region.sheet;
+    let tile = sheet.tile;
+    if (!tile || tile.isContextLost?.() || tile.canvas.width !== w || tile.canvas.height !== h) {
+      try {
+        const surface = new OffscreenCanvas(w, h);
+        tile = surface.getContext('2d', { alpha: !opaque }) as Sprite['context'] | undefined;
+      } catch {
+        return false;
+      }
+      if (!tile || tile.isContextLost?.()) return false;
+      sheet.tile = tile;
+    } else tile.clearRect(0, 0, w, h);
+    c = tile;
+    c.save();
+  }
+  try {
+    if (background) c.drawImage(background.canvas, 0, 0);
+    else fillBox(c, box);
+    image.width = drawLabel(c, image.label, region && image);
+    if (c.isContextLost?.() || background?.isContextLost?.()) return false;
+    if (region) {
+      image.context.drawImage(c.canvas, region.x, region.y);
+      if (image.context.isContextLost?.()) return false;
+      region.sheet.revision++;
+    }
+    image.revision = next;
+    return true;
+  } finally {
+    if (region) c.restore();
   }
 }
 

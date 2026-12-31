@@ -159,3 +159,162 @@ test('mount shares exact local runs when the context cannot report a lost page',
   });
   assert.deepEqual(result, { local: true, shared: true });
 });
+
+test('the first page shares font state without leaking it across styles, epochs or restores', async (t) => {
+  const page = await setup(t);
+  const result = await page.evaluate(() => {
+    const { Sprites, drawLabel, copySprite, fillBox } = window.images;
+    const pool = Sprites.mount(true);
+    const box = { width: 30, height: 30, radius: 2, color: '#456' };
+    const label = {
+      font: '12px monospace',
+      color: '#ffffff',
+      align: 'center',
+      baseline: 'middle',
+      x: 15,
+      y: 15,
+    };
+    const entries = [
+      { ...label, value: '01' },
+      { ...label, value: '02' },
+      { ...label, value: '02', epoch: 1 },
+      { ...label, value: 'W', font: 'invalid 12px ???', align: 'start' },
+      { ...label, value: '墨', font: '14px serif' },
+      { ...label, value: '03' },
+      { ...label, value: 'overhang', font: 'italic 18px monospace' },
+    ];
+    const api = OffscreenCanvasRenderingContext2D.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(api, 'font');
+    let assignments = 0;
+    const sprites = [];
+    try {
+      Object.defineProperty(api, 'font', {
+        ...descriptor,
+        set(value) {
+          assignments++;
+          descriptor.set.call(this, value);
+        },
+      });
+      for (const entry of entries.slice(0, 3)) sprites.push(pool.get(box, entry, true));
+    } finally {
+      Object.defineProperty(api, 'font', descriptor);
+    }
+    for (const entry of entries.slice(3)) sprites.push(pool.get(box, entry, true));
+    const verify = () =>
+      sprites.every((sprite, i) => {
+        const expected = new OffscreenCanvas(30, 30).getContext('2d');
+        fillBox(expected, box);
+        const width = drawLabel(expected, entries[i]);
+        const output = new OffscreenCanvas(30, 30).getContext('2d');
+        copySprite(output, sprite, 0, 0);
+        const ref = expected.getImageData(0, 0, 30, 30).data;
+        return width === sprite.width && output.getImageData(0, 0, 30, 30).data.every((n, j) => n === ref[j]);
+      });
+    const before = verify();
+    const pages = new Set(sprites.map((s) => s.canvas));
+    for (const canvas of pages) {
+      canvas.width = canvas.width;
+      canvas.dispatchEvent(new Event('contextrestored'));
+    }
+    return { assignments, pages: pages.size, before, after: verify(), distinct: sprites[1] !== sprites[2] };
+  });
+  assert.deepEqual(result, { assignments: 2, pages: 1, before: true, after: true, distinct: true });
+});
+
+test('one failed restore cannot invalidate the rest of the page or its other alpha mode', async (t) => {
+  const page = await setup(t);
+  const result = await page.evaluate(() => {
+    const { Sprites, ready } = window.images;
+    const pool = Sprites.mount(true);
+    const box = { width: 24, height: 16, radius: null, color: '#123456' };
+    const label = {
+      value: '0',
+      font: '10px monospace',
+      color: '#fff',
+      align: 'center',
+      baseline: 'middle',
+      x: 12,
+      y: 8,
+    };
+    const first = pool.get(box, label, true, false);
+    const entries = ['0', '1', '2', '3'].map((value) => pool.get(box, { ...label, value }, true, true));
+    const { context, canvas } = entries[0];
+    const original = context.drawImage;
+    let calls = 0;
+    const restore = () => {
+      canvas.width = canvas.width;
+      canvas.dispatchEvent(new Event('contextrestored'));
+    };
+    try {
+      context.drawImage = function (...args) {
+        if (++calls === 2) throw Error('failed scratch copy');
+        original.apply(this, args);
+      };
+      restore();
+    } finally {
+      context.drawImage = original;
+    }
+    const partial = entries.map(ready);
+    const retry = pool.get(box, { ...label, value: '1' }, true, true);
+    const other = pool.get(box, label, true, false);
+    restore();
+    const isolated = Sprites.mount(false).get(box, label, true);
+    return {
+      partial,
+      replaced: retry !== entries[1] && ready(retry),
+      same: other === first,
+      recovered: entries.every(ready),
+      incremental: [isolated.canvas.width, isolated.canvas.height],
+    };
+  });
+  assert.deepEqual(result, {
+    partial: [true, false, true, true],
+    replaced: true,
+    same: true,
+    recovered: true,
+    incremental: [24, 16],
+  });
+});
+
+test('only identical immutable typography shares measurements across backgrounds', async (t) => {
+  const page = await setup(t);
+  const result = await page.evaluate(() => {
+    const { Sprites } = window.images;
+    const pool = Sprites.mount(true);
+    const label = {
+      value: '99',
+      font: '12px monospace',
+      color: '#fff',
+      align: 'center',
+      baseline: 'middle',
+      x: 18,
+      y: 12,
+    };
+    const get = (color, changes = {}) =>
+      pool.get({ width: 36, height: 24, radius: null, color }, { ...label, ...changes }, true);
+    const api = OffscreenCanvasRenderingContext2D.prototype;
+    const measure = api.measureText;
+    let reads = 0;
+    const face = new FontFace('IndependentFace', 'local("Arial")');
+    try {
+      api.measureText = function (...args) {
+        reads++;
+        return measure.apply(this, args);
+      };
+      const a = get('#111');
+      const b = get('#222');
+      const simple = reads;
+      get('#333', { epoch: 2 });
+      get('#444', { font: '14px monospace', epoch: 2 });
+      const changed = reads;
+      document.fonts.add(face);
+      get('#555');
+      get('#666');
+      return { simple, changed, withFaces: reads - changed, width: a.width === b.width, different: a !== b };
+    } finally {
+      document.fonts.delete(face);
+      api.measureText = measure;
+    }
+  });
+  assert.deepEqual(result, { simple: 1, changed: 3, withFaces: 2, width: true, different: true });
+});

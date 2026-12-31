@@ -101,7 +101,7 @@ async function compile(dom) {
     dom
   );
   assert.equal(
-    inputs.some((s) => s.endsWith('dist/render/webgl.js')),
+    inputs.some((s) => s.endsWith('dist/render/webgl.js') || s.endsWith('dist/esm/render/webgl.js')),
     !dom
   );
   return result.outputFiles[0].text;
