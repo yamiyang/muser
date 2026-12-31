@@ -11,6 +11,7 @@
 - **Reuse what you paint.** Move a component using its cached image. When data changes, repaint the layers that read it.
 - **Make Canvas readable.** The optional [semantic DOM](packages/native/docs/semantics.md#english) lets screen readers and AI agents find controls by name and operate them.
 - **Test the pixels.** Render in a real browser and compare the result against an approved image.
+- **Inspect a canvas.** Pick components and named regions, copy paths and see which layers repaint with the [opt-in inspector](docs/inspector.md).
 
 ## Motmot ecosystem
 

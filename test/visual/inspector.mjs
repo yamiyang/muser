@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+
+const resolveDir = fileURLToPath(new URL('../../', import.meta.url));
+async function bundle(contents) {
+  return build({
+    stdin: { contents, resolveDir },
+    bundle: true,
+    write: false,
+    metafile: true,
+    minify: true,
+    keepNames: true,
+  });
+}
+
+test('both application entry points omit the inspector when disabled', async () => {
+  for (const path of ['motmot/core', 'motmot']) {
+    const result = await bundle(
+      `import * as sdk from '${path}'; window.sdk = sdk; if (false) import('motmot/inspector')`
+    );
+    assert.ok(!Object.keys(result.metafile.inputs).some((file) => file.includes('/inspector/')));
+  }
+});
+
+test('real canvas picking, owner paints, clipboard, docking and cleanup', async (t) => {
+  const app = await bundle(`
+    import { Element, useElement } from 'motmot/core';
+    import { installInspector } from 'motmot/inspector';
+    class Card extends Element {
+      render() { return (b) => b.rect([0, 0, 60, 40], { fillStyle: this.props.color }); }
+    }
+    class Scene extends Element {
+      state = { tone: 'blue', accessToken: 'private' };
+      render() {
+        const card = useElement(Card, { width: 60, height: 40 });
+        return [() => {}, () => card({color: this.state.tone}).paste({x:10, y:20})];
+      }
+    }
+    const canvas = document.querySelector('canvas');
+    const root = window.root = new Scene({ canvas, width: 180, height: 120 });
+    root.init({});
+    canvas.style.cssText = 'width:360px;height:240px';
+    window.actions = [];
+    for (const type of ['pointerdown','mousedown','touchstart','click']) canvas.addEventListener(type, () => actions.push(type));
+    window.changes = [];
+    window.tool = installInspector(root, {
+      onOpenChange: value => changes.push(value),
+      regions: element => element === root ? [] : [{ name:'Scroll', x:5, y:3, width:35, height:22,
+        children:[{name:'Badge', x:0, y:-6, width:28, height:19}] }]
+    });
+  `);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 1000, height: 700 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+  });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error));
+  page.setDefaultTimeout(4500);
+  await page.route('https://example.org/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<body style="margin:0"><canvas></canvas></body>' })
+  );
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('https://example.org/');
+  await page.addScriptTag({ content: app.outputFiles[0].text });
+  const inspector = page.locator('[data-motmot-inspector]');
+  const selected = inspector.locator('[aria-selected=true]');
+  await page.keyboard.press('Control+Shift+F8');
+  assert.equal(await inspector.locator('section').getAttribute('class'), '');
+  assert.ok(!(await inspector.locator('section').innerText()).includes('private'));
+  assert.equal(await inspector.getByTitle('Copy accessToken').count(), 0);
+  await selected.locator('button').click();
+  await page.mouse.move(36, 50);
+  assert.equal(await inspector.locator('.tag').innerText(), 'Badge · 28 × 19');
+  await page.mouse.click(36, 50);
+  assert.deepEqual(await page.evaluate(() => actions), []);
+  assert.equal(await selected.locator('span').innerText(), 'Badge');
+  assert.match(await inspector.locator('#owner').innerText(), /Owner:/);
+  await inspector.getByTitle('Copy path').click();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /\/Scroll\[0\]\/Badge\[0\]$/);
+  await inspector.getByTitle('Copy color').click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'blue');
+  await inspector.getByText('Flash paints').click();
+  await page.evaluate(() => root.setState({ tone: 'green' }));
+  await inspector.locator('.flash').first().waitFor();
+  assert.equal(await inspector.locator('#metrics b').last().innerText(), '1');
+  await page.mouse.click(36, 50);
+  assert.deepEqual(await page.evaluate(() => actions.splice(0)), ['pointerdown', 'mousedown', 'click']);
+  await inspector.getByTitle('Float').click();
+  const before = await inspector.locator('section').boundingBox();
+  await page.mouse.move(before.x + 50, before.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(before.x - 50, before.y + 70);
+  await page.mouse.up();
+  const after = await inspector.locator('section').boundingBox();
+  assert.equal(after.x, before.x - 100);
+  await inspector.getByTitle('Dock').click();
+  await page.setViewportSize({ width: 360, height: 640 });
+  assert.equal((await inspector.locator('section.bottom').boundingBox()).width, 360);
+  await inspector.getByTitle('Pick element').tap();
+  await page.touchscreen.tap(36, 44);
+  assert.equal(await selected.locator('span').innerText(), 'Card');
+  assert.deepEqual(await page.evaluate(() => actions), []);
+  await inspector.getByTitle('Close').tap();
+  await page.evaluate(() => tool.destroy());
+  await page.keyboard.press('Control+Shift+F8');
+  assert.equal(await inspector.count(), 0);
+  assert.deepEqual(await page.evaluate(() => changes), [true, false]);
+  assert.deepEqual(errors, []);
+});
