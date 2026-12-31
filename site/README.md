@@ -44,7 +44,7 @@ Drag the orange stack to rotate it. Pause the animation and switch between Twist
 
 [Build an interactive wave](https://yamiyang.github.io/motmot/?lang=en#/docs/start). Click to inspect the render, paint and layout counters. Compare JSX with plain TypeScript. [Download the starter](https://yamiyang.github.io/motmot/motmot-starter.zip), extract it and run `npm install` and `npm run dev` inside motmot-starter. Open the [local app](http://127.0.0.1:8000/). Stop the server before running `npm run dev:ts` for plain TS.
 
-[Components](https://yamiyang.github.io/motmot/?lang=en#/docs/component) shows how a key keeps a counter’s state when it moves. [Painters](https://yamiyang.github.io/motmot/?lang=en#/docs/painter) maps pointer coordinates to a waveform. [State and lifecycle](https://yamiyang.github.io/motmot/?lang=en#/docs/lifecycle) covers subscriptions, timers and cleanup. See [Motmot App](../packages/native/README.md) for setup in an existing project.
+[Components](https://yamiyang.github.io/motmot/?lang=en#/docs/component) shows how a key keeps a counter’s state when it moves. [Painters](https://yamiyang.github.io/motmot/?lang=en#/docs/painter) maps pointer coordinates to a waveform. [State and lifecycle](https://yamiyang.github.io/motmot/?lang=en#/docs/lifecycle) covers subscriptions, timers and cleanup. See [Motmot](../packages/native/README.md) for setup in an existing project.
 
 Try the [plain TS chat](https://yamiyang.github.io/motmot/native/chat.html?lang=en) and the [JSX curve editor](https://yamiyang.github.io/motmot/native/curves.html?lang=en). The wave preview and downloadable starter use [the same files](src/lesson/). Building the site requires the zip command to package the preview dependencies.
 

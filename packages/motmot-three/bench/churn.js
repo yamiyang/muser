@@ -15,7 +15,7 @@ export function transparent(api) {
   return grid(api, true);
 }
 
-function grid({ THREE, Motmot, ThreeComponent, ThreeStage }, translucent) {
+function grid({ THREE, Mot, ThreeComponent, ThreeStage }, translucent) {
   const geometry = () => new THREE.BoxGeometry(14, 10, 7);
   const material = () =>
     new THREE.MeshNormalMaterial({

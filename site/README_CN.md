@@ -44,7 +44,7 @@ await button('复制代码').click()
 
 [用原生组件画波形](https://yamiyang.github.io/motmot/?lang=zh#/docs/start)。点按钮，观察组件、画笔和布局的执行次数。切换 JSX 与纯 TS，对照同一个组件的两种写法。[下载入门项目](https://yamiyang.github.io/motmot/motmot-starter.zip)并解压，在 motmot-starter 目录运行 `npm install` 和 `npm run dev`。访问 [本地示例](http://127.0.0.1:8000/)。停止服务后可用 `npm run dev:ts` 切换到纯 TS。
 
-[组件与布局](https://yamiyang.github.io/motmot/?lang=zh#/docs/component)演示用 key 保持计数器的独立状态。[自定义画笔](https://yamiyang.github.io/motmot/?lang=zh#/docs/painter)讲解用局部坐标控制波形。[状态与生命周期](https://yamiyang.github.io/motmot/?lang=zh#/docs/lifecycle)讲解订阅、挂载、计时器与卸载。完整安装说明见 [Motmot App](../packages/native/README_CN.md)。
+[组件与布局](https://yamiyang.github.io/motmot/?lang=zh#/docs/component)演示用 key 保持计数器的独立状态。[自定义画笔](https://yamiyang.github.io/motmot/?lang=zh#/docs/painter)讲解用局部坐标控制波形。[状态与生命周期](https://yamiyang.github.io/motmot/?lang=zh#/docs/lifecycle)讲解订阅、挂载、计时器与卸载。完整安装说明见 [Motmot](../packages/native/README_CN.md)。
 
 [会话界面](https://yamiyang.github.io/motmot/native/chat.html?lang=zh)用纯 TS 处理编辑和历史消息。[曲线编辑器](https://yamiyang.github.io/motmot/native/curves.html?lang=zh)把 JSX 控件和 TS 画笔放在同一棵树上。预览与下载项目都取自[同一组源文件](src/lesson/)。官网构建会打包预览依赖，开发环境需要 zip 命令。
 

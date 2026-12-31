@@ -1,6 +1,6 @@
 // A spiral of 4,096 faceted particles. Mount draws the initial pose, then
 // step(0), step(1), ... advance each particle at its own angular velocity.
-export function motion({ THREE, Motmot, ThreeComponent, ThreeStage }) {
+export function motion({ THREE, Mot, ThreeComponent, ThreeStage }) {
   const count = 4096;
   const width = 960;
   const height = 640;

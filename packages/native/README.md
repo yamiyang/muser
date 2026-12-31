@@ -1,14 +1,16 @@
-# Motmot App
+# Motmot
 
 **English** · [简体中文](README_CN.md) · [Interactive tutorial](https://yamiyang.github.io/motmot/?lang=en#/docs/start)
 
-Each native Motmot instance runs setup once and returns one render function. A `component` renders nodes. A `painter` renders pixels with Canvas 2D. They share state ownership, layout and lifecycle rules. Mix TypeScript and native JSX freely without installing React.
+Each native Motmot instance runs setup once and returns one render function. Use `mot(setup)` to compose nodes and `mot('canvas', setup)` to draw with Canvas 2D after layout. They share state ownership, layout and lifecycle rules. Mix TypeScript and native JSX freely without installing React.
 
 [Automatic batching](docs/batching.md) · [Text selection](docs/selection.md) · [Accessible DOM and AI actions](docs/semantics.md)
 
+Import `mot`, `signal` and `createApp` directly from `motmot`, or use the `Mot` namespace (`Mot.mot`, `Mot.signal`). For an inline drawing use `mot({ height: 80, render({ ctx }) { /* draw here */ } })`. The low-level renderer lives in `motmot/core`.
+
 ## Start with a working project
 
-[Download the starter](https://yamiyang.github.io/motmot/motmot-starter.zip), extract it and open the `motmot-starter` directory. With Node.js 22 and npm 10, run `npm install` and `npm run dev`, then open the [local page](http://127.0.0.1:8000/). Stop the server with Ctrl+C and use `npm run dev:ts` to try plain TypeScript. Both versions share `curve.ts`. The archive includes five Motmot preview packages. The first install downloads the build tools.
+[Download the starter](https://yamiyang.github.io/motmot/motmot-starter.zip), extract it and open the `motmot-starter` directory. With Node.js 22 and npm 10, run `npm install` and `npm run dev`, then open the [local page](http://127.0.0.1:8000/). Stop the server with Ctrl+C and use `npm run dev:ts` to try plain TypeScript. Both versions share `curve.ts`. The archive includes four Motmot preview packages. The first install downloads the build tools.
 
 ## Run the examples from source
 
@@ -30,7 +32,7 @@ Setup installs and builds the workspace, installs Chromium for browser tests and
 
 ## Build a first app
 
-Make a button flip a Bézier curve. Start in the `motmot` checkout from the previous step. The commands below create a sibling project and link five local packages. Keep the checkout in place while using those links.
+Make a button flip a Bézier curve. Start in the `motmot` checkout from the previous step. The commands below create a sibling project and link four local packages. Keep the checkout in place while using those links.
 
 ```sh
 cd ..

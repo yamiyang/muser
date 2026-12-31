@@ -4103,6 +4103,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "4d06d55f5e845e742df2ef8426909065416b2111",
+      "date": "2026-12-31",
+      "subject": "Unify the Motmot application and core packages with mot(), signals and Canvas semantics"
+    },
+    {
+      "id": "caa010a28d",
+      "tree": "caa010a28d3ae31cec5d75203bb1aa74fc860918",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T08:31:13.965Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 27.7524,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b64fa02a3c20702a792ec94c111f6a502bcf2c1a131b032addfe772c8705258e",
+          "gzipBytes": 35919
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 17.69,
+            "fcpMs": 90.8,
+            "fcpP95Ms": 98.015
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 20.3525,
+            "fcpMs": 69.6325,
+            "fcpP95Ms": 72.125,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.9813,
+            "p95Ms": 10.3075,
+            "cpuMs": 8.5317,
+            "frameMs": 6.9512,
+            "frameP95Ms": 13.8875,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.215,
+            "p95Ms": 2.53,
+            "cpuMs": 2.4484,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.185,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

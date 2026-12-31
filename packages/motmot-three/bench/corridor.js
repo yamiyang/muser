@@ -1,6 +1,6 @@
 // A camera flies between two five-tier racks. Each of the 320 bays contains
 // ten storage bins and a section of marked floor. Only the camera moves.
-export function corridor({ THREE, Motmot, ThreeComponent, ThreeStage }) {
+export function corridor({ THREE, Mot, ThreeComponent, ThreeStage }) {
   const width = 960,
     height = 640;
   const bays = 320,

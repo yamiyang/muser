@@ -49,7 +49,7 @@ const homeSummary = t(
   'One component model for Canvas UI and 3D scenes.'
 );
 const siteDescription = en
-  ? 'Motmot is a component-based WebGL framework. Build Canvas UI and 3D scenes with the same TypeScript component model. Nest and reuse components, each with its own state and lifecycle.'
+  ? 'Motmot is a component-based WebGL framework. Build high-performance Canvas UI and 3D scenes in TypeScript. A semantic DOM lets screen readers and AI agents read text and operate controls.'
   : description.content;
 const repo = 'https://github.com/yamiyang/motmot';
 const samples = ['profile', 'table', 'studio'];
@@ -503,7 +503,8 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const summary = g.width(homeSummary, body) <= span
     ? homeSummary
     : t('用组件构建 Canvas 界面与 3D 场景。', 'Compose Canvas UI and 3D scenes.');
-  const copy = g.layout(summary, span, body * 1.44, body, 400);
+  const actions = t('让 AI 读懂画布上的文字，直接操作控件。', 'AI agents can read the canvas and use its controls.');
+  const copy = g.layout(summary + '\n' + actions, span, body * 1.44, body, 400);
   // Centre the complete text and action group, even when a translation wraps.
   const bh = narrow ? 40 : 51;
   const headline = height + (narrow ? 18 : fs) + fs / 2;
@@ -1265,7 +1266,7 @@ node.destroy();`,
     t('安装 Motmot 生态包', 'Set up the ecosystem'),
     t('一次克隆，使用同一份 Motmot 运行时。', 'One checkout, one shared Motmot runtime.'),
     t(
-      '使用 Git、Node.js 22 和 npm 10。当前版本是源码预览版。克隆仓库并运行 setup，构建核心、子模块和 motmot。已有仓库可从 npm run setup 开始。只想体验原生组件，可以直接下载互动教程中的入门项目。',
+      '使用 Git、Node.js 22 和 npm 10。当前版本是源码预览版。克隆仓库并运行 setup，构建主包与子模块。已有仓库可从 npm run setup 开始。只想体验原生组件，可以直接下载互动教程中的入门项目。',
       'Use Git, Node.js 22 and npm 10 for this source preview. Run setup in the checkout to build the core, submodules and motmot. To try native components without building the workspace, download the tutorial starter.'
     ),
     `git clone --recurse-submodules https://github.com/yamiyang/motmot.git
@@ -1387,8 +1388,8 @@ npm run test:visual -- layer-order`,
     VERSION,
     t('当前为开发预览版，尚未发布至 npm。', 'Development preview. Build from the GitHub source.'),
     t(
-      '新增 motmot。component 负责组合与状态，painter 提供自定义画笔。原生 JSX 和纯 TypeScript 可在同一棵树里混用。原有 Element 与 useElement 仍可用，已有 Element 可用 Control 接入。',
-      'New in motmot, component manages state and composition while painter handles custom drawing. Native JSX and plain TypeScript share one tree. Element and useElement remain available. Wrap existing Elements with Control.'
+      '从 motmot 导入 mot 和 signal。用 mot(setup) 组合界面，用 mot("canvas", setup) 绘图。原生 JSX 和纯 TypeScript 可在同一棵树里混用。原有 Element 与 useElement 仍可用，已有 Element 可用 Control 接入。',
+      'Import mot and signal from motmot. Compose nodes with mot(setup) and draw with mot("canvas", setup). Native JSX and plain TypeScript share one tree. Element and useElement remain available. Wrap existing Elements with Control.'
     ),
     LESSON_SOURCE['main.ts'],
     'main.ts',
@@ -1772,7 +1773,7 @@ new Mot([new Tile({
         t('接入已有项目', 'Add Motmot to your app'),
         t(
           '先打开 packages/native/example/dist/curves.html 验证构建。再到与 motmot 仓库同级的应用目录执行下面的命令。表格可按需另装。',
-          'Open packages/native/example/dist/curves.html to check the build. In your own app next to the motmot checkout, install these five local packages. Add the table separately if needed.'
+          'Open packages/native/example/dist/curves.html to check the build. In your own app next to the motmot checkout, install these four local packages. Add the table separately if needed.'
         )
       );
       end = code(

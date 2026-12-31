@@ -24,7 +24,7 @@ npm run dev
 2. 两种写法都把 `phase` 传给 `curve.ts` 中的画笔。画笔读取 `props.phase.value`，因此值改变时 Motmot 可以只重画波形。试着修改 `ctx.fillStyle` 的背景色。
 3. 运行 `npm run check` 检查两个入口的类型。选一种写法构建，再将生成的 `app.js` 和 `index.html` 一起部署。
 
-请保留 `vendor` 里的五个 Motmot 预览包。首次安装时，npm 还会下载 esbuild 和 TypeScript。JSX 由 `motmot` 处理，无需安装 React。
+请保留 `vendor` 里的四个 Motmot 预览包。首次安装时，npm 还会下载 esbuild 和 TypeScript。JSX 由 `motmot` 处理，无需安装 React。
 
 ## Move the wave
 
@@ -41,4 +41,4 @@ Use Node.js 22 and npm 10. In the extracted `motmot-starter` folder, run `npm in
 2. Both components pass `phase` to the painter in `curve.ts`. Only the painter reads `props.phase.value`, so Motmot can repaint just the wave when it changes. Try a new background color in `ctx.fillStyle`.
 3. Run `npm run check` to type-check both entries. Choose a build command and deploy the generated `app.js` alongside `index.html`.
 
-Keep the five Motmot preview packages in `vendor`. On first install npm also downloads esbuild and TypeScript. The native JSX runtime comes from `motmot` and runs without React.
+Keep the four Motmot preview packages in `vendor`. On first install npm also downloads esbuild and TypeScript. The native JSX runtime comes from `motmot` and runs without React.

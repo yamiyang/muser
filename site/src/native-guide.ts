@@ -227,8 +227,8 @@ export class NativeGuide {
       cy += 48;
       paragraph(
         t(
-          '用 component 组合界面，用 painter 画波形。点一下波形或按钮，看看哪个数字变了。',
-          'Use component for the UI and painter for the wave. Click the wave or button and watch which count changes.'
+          '用 mot(setup) 组合界面，用 mot("canvas", setup) 画波形。点一下波形或按钮，看看哪个数字变了。',
+          'Use mot(setup) for the UI and mot("canvas", setup) for the wave. Click the wave or button and watch which count changes.'
         )
       );
       const stacked = w < 800;
@@ -262,8 +262,8 @@ export class NativeGuide {
       heading(t('01   在本地运行', '01   Run it locally'));
       paragraph(
         t(
-          '下载并解压 motmot-starter.zip，在 motmot-starter 目录打开终端。使用 Node.js 22 和 npm 10。压缩包已带上 5 个 Motmot 预览包，首次安装还会下载 TypeScript 和 esbuild。',
-          'Unzip motmot-starter.zip and open a terminal in the motmot-starter folder. Use Node.js 22 and npm 10. The archive includes five Motmot preview packages. The first install also downloads TypeScript and esbuild.'
+          '下载并解压 motmot-starter.zip，在 motmot-starter 目录打开终端。使用 Node.js 22 和 npm 10。压缩包已带上 4 个 Motmot 预览包，首次安装还会下载 TypeScript 和 esbuild。',
+          'Unzip motmot-starter.zip and open a terminal in the motmot-starter folder. Use Node.js 22 and npm 10. The archive includes four Motmot preview packages. The first install also downloads TypeScript and esbuild.'
         )
       );
       cy = this.code(g, x, cy + 25, w, 'npm install\nnpm run ' + (this.plain ? 'dev:ts' : 'dev'), 'Terminal');
@@ -320,14 +320,14 @@ export class NativeGuide {
       heading(t('创建一次，按需更新', 'Set up once, update on demand'));
       paragraph(
         t(
-          '只记一条规则。每个实例执行一次 setup，返回一个按需运行的 render 函数。component 的 render 返回节点，painter 的 render 用 ctx 绘制。两者共享状态和生命周期规则。JSX 和纯 TypeScript 生成同一棵树。',
-          'Each instance runs setup once and returns a render function that runs on demand. A component renders nodes. A painter renders pixels with ctx. They share the same state and lifecycle rules. JSX and plain TypeScript build the same tree.'
+          '只记一条规则。每个实例执行一次 setup，返回一个按需运行的 render 函数。mot(setup) 的 render 返回节点，mot("canvas", setup) 的 render 用 ctx 绘制。两者共享状态和生命周期规则。JSX 和纯 TypeScript 生成同一棵树。',
+          'Each instance runs setup once and returns a render function that runs on demand. Use mot(setup) to return nodes or mot("canvas", setup) to draw with ctx. They share the same state and lifecycle rules. JSX and plain TypeScript build the same tree.'
         )
       );
       paragraph(
         t(
-          '在 render 里读 state 或 computed 的 .value 就会订阅变化。只有 A 读了自己的 clicks.value，所以点击 A 只更新 A。入门项目里只有 Wave 读 phase.value，切换波形时只更新 Wave。ref 用来取得节点，读取 .current 不会订阅变化。',
-          'Reading .value on state or computed during render subscribes that instance. Only A reads its clicks.value, so a click on A updates A alone. Only Wave reads phase.value, so a phase change repaints Wave alone. A ref gives you a node handle. Reading .current creates no subscription.'
+          '在 render 里读 signal 或 computed 的 .value 就会订阅变化。只有 A 读了自己的 clicks.value，所以点击 A 只更新 A。入门项目里只有 Wave 读 phase.value，切换波形时只更新 Wave。ref 用来取得节点，读取 .current 不会订阅变化。',
+          'Reading .value on signal or computed during render subscribes that instance. Only A reads its clicks.value, so a click on A updates A alone. Only Wave reads phase.value, so a phase change repaints Wave alone. A ref gives you a node handle. Reading .current creates no subscription.'
         )
       );
       heading(t('安排尺寸和位置', 'Arrange the layout'));
@@ -361,7 +361,7 @@ export class NativeGuide {
       cy += 50;
       paragraph(
         t(
-          '打开入门项目的 curve.ts。painter 的 setup 为每个画笔实例运行一次。返回的 render 函数接收 ctx、width、height、pixelRatio 和 props。这里沿横轴计算正弦曲线，叠画 32 次。',
+          '打开入门项目的 curve.ts。mot("canvas", setup) 为每个实例执行一次 setup。返回的 render 函数接收 ctx、width、height、pixelRatio 和 props。这里沿横轴计算正弦曲线，叠画 32 次。',
           'Open curve.ts in the starter. Each painter runs setup once. Its render function receives ctx, width, height, pixelRatio and props. This example traces 32 sine curves across the canvas.'
         )
       );
@@ -409,8 +409,8 @@ export class NativeGuide {
       cy += 50;
       paragraph(
         t(
-          '把下面的计时器放进 main.ts，运行 npm run dev:ts。state 存秒数，computed 按需产生显示文字。onMount 在第一次提交后启动定时器，组件卸载时调用它返回的清理函数。',
-          'Replace main.ts and run npm run dev:ts. State stores seconds and computed derives the label on demand. onMount starts the timer after the first commit. Unmounting calls its cleanup function.'
+          '把下面的计时器放进 main.ts，运行 npm run dev:ts。signal 存秒数，computed 按需产生显示文字。onMount 在第一次提交后启动定时器，组件卸载时调用它返回的清理函数。',
+          'Replace main.ts and run npm run dev:ts. A signal stores seconds and computed derives the label on demand. onMount starts the timer after the first commit. Unmounting calls its cleanup function.'
         )
       );
       cy = this.code(g, x, cy + 20, w, LESSON_SOURCE['timer.ts'], 'main.ts');

@@ -4,7 +4,7 @@
 
 ## 用名字找到控件
 
-Motmot App 在一次成功的提交之后，从组件树中提取当前视口的文字、控件名称和操作。画布继续负责绘制。旁边的 `[data-motmot-mirror]` 提供浏览器可识别的语义元素。Tab 顺序仍由 Motmot 的焦点管理器维护。使用读屏或自动化工具时，可以按名称定位按钮。普通 canvas 指针事件与控件共用一次交互。
+Motmot 在一次成功的提交之后，从组件树中提取当前视口的文字、控件名称和操作。画布继续负责绘制。旁边的 `[data-motmot-mirror]` 提供浏览器可识别的语义元素。Tab 顺序仍由 Motmot 的焦点管理器维护。使用读屏或自动化工具时，可以按名称定位按钮。普通 canvas 指针事件与控件共用一次交互。
 
 ```ts
 import { Button, Column, Text, mot, createApp } from 'motmot'
@@ -103,7 +103,7 @@ await page.waitForFunction(() =>
 
 ## English
 
-Motmot App projects visible labels, text and commands from the last committed component tree. The sibling DOM mirror is readable through accessibility tools. The canvas retains its existing keyboard traversal and IME behavior. Use a role locator such as `page.getByRole('button', {name:'增加'})` for the counter above, or look up `canvas[data-motmot-semantics]` and call its `motmotSemantics.snapshot()`.
+Motmot projects visible labels, text and commands from the last committed component tree. The sibling DOM mirror is readable through accessibility tools. The canvas retains its existing keyboard traversal and IME behavior. Use a role locator such as `page.getByRole('button', {name:'增加'})` for the counter above, or look up `canvas[data-motmot-semantics]` and call its `motmotSemantics.snapshot()`.
 
 1. Inspect the frozen `items`, including each item's `role`, `name`, `actions`, logical `bounds` and optional semantic parent ID. The viewport is limited to 2,048 items and each name to 16,384 UTF-16 units. Partly visible rows can include their whole label.
 2. Call `perform({ version, id, action: 'press' })` for an enabled button. A unique `name` can replace the ID. Use `focus` and browser keyboard input for an editor, or `scroll` with a finite nonzero `deltaY` in logical pixels for a scroll view.

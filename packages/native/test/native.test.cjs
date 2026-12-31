@@ -604,3 +604,18 @@ test('detached preview forwards pointer coordinates in logical pixels at DPR 2',
   `);
   assert.deepEqual(await page.evaluate(() => events), [[35, 68]]);
 });
+
+test('Mot and named imports expose the same native API', async (t) => {
+  const page = await open(t, `
+    const Active = M.Mot.mot(({signal}) => {
+      const label = signal('Ready');
+      return () => M.Mot.Text({ children: label.value });
+    });
+    app.render(Active());
+  `);
+  assert.deepEqual(await page.evaluate(() => ({
+    shared: ['mot', 'createApp', 'signal'].every(name => M.Mot[name] === M[name]),
+    removed: ['component', 'painter', 'Component', 'state'].filter(name => name in M),
+    mounted: app.stats().renders,
+  })), { shared: true, removed: [], mounted: 1 });
+});

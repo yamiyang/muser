@@ -1,14 +1,16 @@
-# Motmot App
+# Motmot
 
 [English](README.md) · **简体中文** · [在线互动教程](https://yamiyang.github.io/motmot/?lang=zh#/docs/start)
 
-原生 Motmot 只有一套规则。每个实例运行一次 setup，返回一个按需执行的 render 函数。`component` 返回节点，`painter` 用 Canvas 2D 绘制。两者共用状态、布局和生命周期，JSX 和纯 TS 可以自由混用。
+原生 Motmot 只有一套规则。每个实例运行一次 setup，返回一个按需执行的 render 函数。用 `mot(setup)` 组合节点，用 `mot('canvas', setup)` 在布局完成后绘制 Canvas 2D 图形。两者共用状态、布局和生命周期，JSX 和纯 TS 可以自由混用。
 
 [自动合批](docs/batching.md) · [文字选择](docs/selection.md) · [语义 DOM 与 AI 操作](docs/semantics.md)
 
 ## 用起步项目快速体验
 
-[下载起步项目](https://yamiyang.github.io/motmot/motmot-starter.zip)，解压后进入 `motmot-starter`。用 Node.js 22 和 npm 10 执行 `npm install`、`npm run dev`，然后打开[本地页面](http://127.0.0.1:8000/)。按 Ctrl+C 停止服务，执行 `npm run dev:ts` 切到纯 TS。两种写法共用 `curve.ts`。项目自带五个 Motmot 预览包，首次安装会下载构建工具。
+从 `motmot` 直接导入 `mot`、`signal` 和 `createApp`，也可以通过命名空间 `Mot.mot` 和 `Mot.signal` 访问。内联绘图可用 `mot({ height: 80, render({ ctx }) { /* 在这里画图 */ } })`。底层渲染器位于 `motmot/core`。
+
+[下载起步项目](https://yamiyang.github.io/motmot/motmot-starter.zip)，解压后进入 `motmot-starter`。用 Node.js 22 和 npm 10 执行 `npm install`、`npm run dev`，然后打开[本地页面](http://127.0.0.1:8000/)。按 Ctrl+C 停止服务，执行 `npm run dev:ts` 切到纯 TS。两种写法共用 `curve.ts`。项目自带四个 Motmot 预览包，首次安装会下载构建工具。
 
 ## 从源码运行示例
 
@@ -30,7 +32,7 @@ npm run example:app
 
 ## 从零写一个应用
 
-我们做一个可以翻转贝塞尔曲线的按钮。接着上一步，在 `motmot` 目录里执行下面的命令。新项目 `my-app` 会和仓库同级，通过本地链接使用五个包。使用这些链接期间请保留仓库目录。
+我们做一个可以翻转贝塞尔曲线的按钮。接着上一步，在 `motmot` 目录里执行下面的命令。新项目 `my-app` 会和仓库同级，通过本地链接使用四个包。使用这些链接期间请保留仓库目录。
 
 ```sh
 cd ..
