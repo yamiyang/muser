@@ -387,6 +387,36 @@ test('Splitter reflows nested buttons without dispatching a click on drag releas
   assert.deepEqual(await actions(page), ['Left', 80, 'Right', 'Right']);
 });
 
+test('Splitter consumes only its release click, even when another press precedes the next timer', async (t) => {
+  const page = await splitter(t);
+  const log = await page.evaluate(() => {
+    view.init({
+      renderItem(item, box) {
+        UI.useElement(UI.Button, { key: item, width: box.width, height: box.height })({
+          text: item,
+          action: () => window.log.push(item),
+        }).paste(box);
+      },
+    });
+    function send(type, x) {
+      canvas.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 32, detail: 1, bubbles: true }));
+    }
+    for (const releaseClick of [true, false]) {
+      send('mousedown', 160);
+      send('mousemove', 310);
+      send('mouseup', 310);
+      if (releaseClick) send('click', 310);
+      // The next gesture is distinct, even within the same event loop turn.
+      send('mousedown', 290);
+      send('mouseup', 290);
+      send('click', 290);
+      view.init({ value: 50 });
+    }
+    return window.log;
+  });
+  assert.deepEqual(log, [80, 'Right', 80, 'Right']);
+});
+
 test('Splitter maps scaled touches, ignores other fingers and releases capture on cancel and destroy', async (t) => {
   const page = await splitter(t);
   const actual = await page.evaluate(() => {
