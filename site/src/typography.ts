@@ -1,4 +1,4 @@
-import { layoutText, drawParagraph } from 'motmot-text';
+import { layoutText, drawParagraph } from 'motmot-ui';
 import { Pen, mono } from './design';
 import { t } from './locale';
 

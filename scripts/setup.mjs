@@ -9,8 +9,7 @@ const npm = (dir, ...args) =>
     stdio: 'inherit',
   });
 
-const modules = ['packages/motmot-text', 'packages/motmot-ui', 'packages/motmot-table'];
-modules.push('packages/motmot-layout');
+const modules = ['packages/motmot-text', 'packages/motmot-layout', 'packages/motmot-ui', 'packages/motmot-table'];
 const react = 'packages/motmot-react';
 const vite = 'packages/vite-plugin-motmot';
 const missing = [...modules, react, vite].filter((dir) => !existsSync(root + dir + '/package.json'));
@@ -23,7 +22,7 @@ if (missing.length) {
 }
 npm('.', 'ci');
 npm('.', 'run', 'build:core');
-// Compile text before its consumers with the shared TypeScript compiler.
+// Compile text and layout before their consumers with the shared TypeScript compiler.
 npm('packages', 'ci');
 for (const dir of modules) npm(dir, 'run', 'build');
 // The React adapter has its own pinned reconciler and TypeScript toolchain.

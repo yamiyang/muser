@@ -1,4 +1,4 @@
-import { drawRuns } from 'motmot-text';
+import { drawRuns } from 'motmot-ui';
 import { Pen, mono, sans, wordmark } from './design';
 import { dotMark } from './lab';
 import { en, t } from './locale';
