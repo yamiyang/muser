@@ -15,27 +15,31 @@ const initialSize = query.get('size') === '2400' ? 2400 : 240;
 const requestedLoad = Number(query.get('load'));
 
 type Adapter = typeof import('./CanvasAdapter');
-type TileProps = { Text?: Adapter['Text']; size: Size; index: number; version: number };
+type TileProps = { Text?: Adapter['Text'] | 'span'; size: Size; index: number; version: number };
 const Tile = memo(function Tile({ Text, size, index, version }: TileProps) {
   const { cols, rows } = grids[size];
   const { backgroundColor, color, value } = raceTile(index, version, cols, rows);
+  // The live arena supplies shared geometry in compare.css. The exported
+  // grid also runs in standalone benchmarks that do not load that stylesheet.
+  if (Text === 'span') return <span style={{ backgroundColor, color }}>{value}</span>;
   const style = { ...labelStyle, backgroundColor, color };
   if (!Text) return <span style={{ ...style, lineHeight: '24px' }}>{value}</span>;
   return <Text style={{ ...style, lineHeight: 24 }}>{value}</Text>;
 });
 
-type GridProps = { hosts?: Adapter; size: Size; values: number[]; commit?: () => void };
-export function Grid({ hosts, size, values, commit }: GridProps) {
+type GridProps = { hosts?: Adapter; size: Size; values: number[]; commit?: () => void; useCSS?: boolean };
+export function Grid({ hosts, size, values, commit, useCSS }: GridProps) {
   useLayoutEffect(() => {
     commit?.();
   }, [commit]);
   const Row = hosts?.View ?? 'div';
+  const Text = hosts?.Text ?? (useCSS ? 'span' : undefined);
   const { cols, rows, domStyle, rowStyle } = grids[size];
   return Array.from({ length: rows }, (_, row) => (
     <Row key={row} style={hosts ? rowStyle : domStyle}>
       {Array.from({ length: cols }, (_, col) => {
         const index = row * cols + col;
-        return <Tile key={index} Text={hosts?.Text} size={size} index={index} version={values[index]} />;
+        return <Tile key={index} Text={Text} size={size} index={index} version={values[index]} />;
       })}
     </Row>
   ));
@@ -64,7 +68,7 @@ type Stats = {
 };
 const empty = (): Stats => ({ step: 0, mount: {}, dom: [], canvas: [], pure: [] });
 
-// Give the browser a chance to paint between independent main-thread grids.
+// Observe a task after the animation frame used for the three-grid estimate.
 function nextTask() {
   return new Promise<number>((resolve) => {
     const channel = new MessageChannel();
@@ -181,7 +185,7 @@ function session(
         done(finish('dom', start));
       };
       const start = begin('dom');
-      native.render(<Grid size={size} values={values} commit={commit} />);
+      native.render(<Grid useCSS size={size} values={values} commit={commit} />);
     });
   }
   function sendCanvas() {
@@ -280,9 +284,10 @@ function session(
     }
   }
   async function mountPrimaryGrids() {
-    const elapsed = await sendDOM();
-    // Don't extend a full frame of DOM work with another synchronous render.
-    if (live && elapsed >= 1000 / 60) await nextTask();
+    // Submit the two primary grids in the same rendering opportunity.
+    // A timer after layout can publish a half-empty comparison on slow
+    // frames. Preserve DOM first, including its layout and timing marks.
+    await sendDOM();
     if (live) sendPure();
   }
   async function tick(initial = false) {
@@ -432,7 +437,6 @@ export default function Compare() {
     document.title = t('三种渲染方式同屏对比', 'Three renderers, one grid') + ' · Muser';
   }, []);
   useLayoutEffect(() => {
-    setStats(empty());
     const current = session(domHost.current!, canvasHost.current!, pureHost.current!, options, setStats);
     trial.current = current;
     return () => {
@@ -460,6 +464,7 @@ export default function Compare() {
       url.searchParams.set('load', String(next.load));
       history.replaceState(history.state, '', url);
     }
+    setStats(empty());
     setOptions(next);
   }
   return (

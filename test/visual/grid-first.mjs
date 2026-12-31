@@ -1,5 +1,5 @@
 // Audit the production /?compare=1 page. No timing code is injected.
-// node grid-first.mjs [--dist=... --rounds=8 --sizes=240,2400 --out=live.json --screens=shots]
+// node grid-first.mjs [--dist=... --rounds=8 --sizes=240,2400 --out=live.json --screens=shots --angle=metal]
 // Use --allow-unmarked only for an older bundle without User Timing marks.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -16,6 +16,7 @@ import { gzipSync } from 'node:zlib';
 const here = dirname(fileURLToPath(import.meta.url));
 const { values: opt } = parseArgs({
   options: {
+    angle: { type: 'string' },
     dist: { type: 'string', default: resolve(here, '../../examples/react/dist') },
     rounds: { type: 'string', default: '8' },
     sizes: { type: 'string', default: '240,2400' },
@@ -64,9 +65,11 @@ const server = createServer((req, res) => {
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const root = 'http://127.0.0.1:' + server.address().port;
-const browser = await chromium.launch();
+const args = opt.angle ? ['--enable-gpu', '--use-angle=' + opt.angle] : [];
+const browser = await chromium.launch({ args });
 const report = {
   browser: browser.version(),
+  args,
   viewport,
   rounds,
   sizes,
@@ -76,7 +79,7 @@ const report = {
     [...files].filter(([p]) => p.includes('Compare')).map(([p, v]) => [p, v.sha256])
   ),
   measurement:
-    'Navigation to first matching full-board crop of Chromium CDP PNG screencast frame. metadata.timestamp minus performance.timeOrigin, ms. Capture can sample late or skip frames, and does not measure monitor presentation. Fresh contexts, localhost gzip, reduced motion, default settings.',
+    'Navigation to first matching full-board crop of Chromium CDP PNG screencast frame. metadata.timestamp minus performance.timeOrigin, ms. Capture can sample late or skip frames, and does not measure monitor presentation. Fresh contexts, localhost gzip, reduced motion, browser flags recorded in args.',
   samples: [],
   summary: {},
 };
@@ -163,7 +166,9 @@ async function run(size, iteration) {
       null,
       { timeout: 10000 }
     );
-    await page.waitForTimeout(160);
+    // The adapter may still be compositing a large grid after its JS
+    // commit. Drain the capture stream without moving the measured marks.
+    if (report.cast) await page.waitForTimeout(800);
     if (report.cast) await cdp.send('Page.stopScreencast');
     const { origin, marks, rects, paint, step, domCount } = await page.evaluate(() => {
       const rects = {};
@@ -256,6 +261,7 @@ try {
     if (report.cast) {
       if (!opt['allow-unmarked']) result.queue = med((v) => v.boards.pure.start - v.boards.dom.start);
       result.pureMinusDOM = med((v) => v.boards.pure.visible - v.boards.dom.visible);
+      result.paired = selected.filter((v) => v.boards.pure.visible === v.boards.dom.visible).length;
       result.pureLater = selected.filter((v) => v.boards.pure.visible > v.boards.dom.visible).length;
     }
     report.summary[n] = result;

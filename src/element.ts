@@ -59,7 +59,7 @@ export abstract class Element<P extends object = object> {
     direct: boolean;
     pixelRatio: number;
   };
-  private declare tools?: Brush;
+  private tools?: Brush;
   get brush() {
     return (this.tools ??= createBrush(this));
   }

@@ -41,7 +41,7 @@ export class Inputs extends Reads implements ProxyHandler<Values> {
   // and allow records with the same fields to share a fast property layout.
   private readonly storage: Values = Object.setPrototypeOf({}, null);
   private recording?: Reads;
-  private propCount?: number;
+  private declare propCount?: number;
   declare readonly proxy: Values;
   constructor(private readonly owner?: View) {
     super();
@@ -50,8 +50,7 @@ export class Inputs extends Reads implements ProxyHandler<Values> {
     this.proxy = new Proxy(this.storage, this);
   }
 
-  readonly get = Inputs.read;
-  private static read(this: Inputs, target: Values, key: PropertyKey) {
+  get(target: Values, key: PropertyKey) {
     this.track(key);
     return target[key as string];
   }
@@ -126,7 +125,7 @@ export class Inputs extends Reads implements ProxyHandler<Values> {
       const value = source[key];
       // A later full declaration must check for keys added by a merge.
       // Invalidate only after evaluating getters, which may re-enter patch().
-      if (!this.owner) this.propCount = undefined;
+      if (this.propCount !== undefined) this.propCount = undefined;
       const store = this.storage;
       if (key in store) {
         if (Object.is(store[key], value)) return;
@@ -139,7 +138,7 @@ export class Inputs extends Reads implements ProxyHandler<Values> {
     const entries: [string, unknown][] = [];
     for (const key of keys)
       if (Object.prototype.propertyIsEnumerable.call(source, key)) entries.push([key, source[key]]);
-    if (!this.owner) this.propCount = undefined;
+    if (this.propCount !== undefined) this.propCount = undefined;
     return this.patchEntries(entries, false);
   }
 

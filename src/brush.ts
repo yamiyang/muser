@@ -109,6 +109,66 @@ function shape(target: Target, style: Style, trace: (ctx: CanvasRenderingContext
   });
 }
 
+function accessors(target: Target) {
+  return {
+    get canvas() {
+      return target.canvas;
+    },
+    get ctx() {
+      return target.context;
+    },
+    get context() {
+      return target.context;
+    },
+  };
+}
+
+// Keep the original own getters and key order even for inherited, reflected
+// or frozen brushes. The three accessor descriptors are only needed when
+// an application interacts with these properties.
+class BrushAccess implements ProxyHandler<object> {
+  constructor(private target?: Target) {}
+
+  private prepare(tools: object) {
+    if (!this.target) return;
+    Object.defineProperties(tools, Object.getOwnPropertyDescriptors(accessors(this.target)));
+    this.target = undefined;
+  }
+
+  get(tools: object, key: PropertyKey, receiver: unknown) {
+    if (this.target) {
+      if (key === 'ctx' || key === 'context') return this.target.context;
+      if (key === 'canvas') return this.target.canvas;
+    }
+    return Reflect.get(tools, key, receiver);
+  }
+
+  getOwnPropertyDescriptor(tools: object, key: PropertyKey) {
+    this.prepare(tools);
+    return Reflect.getOwnPropertyDescriptor(tools, key);
+  }
+
+  set(tools: object, key: PropertyKey, value: unknown, receiver: unknown) {
+    this.prepare(tools);
+    return Reflect.set(tools, key, value, receiver);
+  }
+
+  defineProperty(tools: object, key: PropertyKey, descriptor: PropertyDescriptor) {
+    this.prepare(tools);
+    return Reflect.defineProperty(tools, key, descriptor);
+  }
+
+  deleteProperty(tools: object, key: PropertyKey) {
+    this.prepare(tools);
+    return Reflect.deleteProperty(tools, key);
+  }
+
+  preventExtensions(tools: object) {
+    this.prepare(tools);
+    return Reflect.preventExtensions(tools);
+  }
+}
+
 export function createBrush(target: Target) {
   const x = (v: Unit) => unit(target, v, target.config.width);
   const y = (v: Unit) => unit(target, v, target.config.height);
@@ -156,16 +216,10 @@ export function createBrush(target: Target) {
       ctx.stroke();
     });
   }
-  return {
-    get canvas() {
-      return target.canvas;
-    },
-    get ctx() {
-      return target.context;
-    },
-    get context() {
-      return target.context;
-    },
+  const tools = {
+    canvas: undefined,
+    ctx: undefined,
+    context: undefined,
     clear() {
       const ctx = target.view.brushContext();
       saved(ctx, () => {
@@ -346,6 +400,8 @@ export function createBrush(target: Target) {
       });
     },
   };
+  type BrushAPI = Omit<typeof tools, keyof ReturnType<typeof accessors>> & ReturnType<typeof accessors>;
+  return new Proxy(tools, new BrushAccess(target)) as BrushAPI;
 }
 type CoreBrush = ReturnType<typeof createBrush>;
 // Adapters that implement the original Brush interface remain assignable.

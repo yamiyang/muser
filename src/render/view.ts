@@ -51,6 +51,12 @@ interface DirectPatch {
   x: number;
   y: number;
 }
+interface SpriteCopy {
+  image: Sprite;
+  fill: Fill;
+  x: number;
+  y: number;
+}
 interface RecoveryPatch {
   x: number;
   y: number;
@@ -90,7 +96,7 @@ export class View {
     return (this.frameQueue ??= new Frames(() => this.paint()));
   }
   parent?: Element;
-  declare inheritsRatio?: boolean;
+  inheritsRatio?: boolean;
   placements: Placement[] = [];
   private layers: Layer[] = emptyLayers;
   private barrier = -1;
@@ -98,8 +104,8 @@ export class View {
   private declare stale?: boolean;
   private declare pending?: View[];
   private pendingIndex = -1;
-  private composedIn?: object;
-  private component?: Layer;
+  private declare composedIn?: object;
+  private declare component?: Layer;
   directCount = 0;
   private initialized = false;
   private created = false;
@@ -120,7 +126,9 @@ export class View {
   private deferredReset = false;
   private owned = false;
   private opaque = false;
-  private declare queuedBy?: View;
+  // These are populated for most freshly mounted leaves. Give them
+  // stable slots instead of growing each instance during a traversal.
+  private queuedBy?: View;
   revision = 0;
   private declare compositor?: Batch2D;
   private declare gpu?: Presentation;
@@ -301,16 +309,17 @@ export class View {
     list.replay(ctx);
   }
   private declare mounting?: Sprites | null;
-  private declare fresh?: boolean;
+  private fresh?: boolean;
   private declare readsPixels?: boolean;
   private declare replayRequired?: boolean;
-  private declare batch?: Sprites;
+  private batch?: Sprites;
   private declare escaped?: boolean;
-  private declare fill?: Fill;
-  private declare untraced?: Fill | Command;
+  private fill?: Fill;
+  private untraced?: Fill | Command;
   private declare hidden?: HiddenFrame;
   private declare measuring?: CanvasRenderingContext2D;
-  private declare sprite?: Sprite;
+  private sprite?: Sprite;
+  private declare strip?: SpriteCopy[];
   private declare mounted?: Canvas;
   private declare mountedContext?: CanvasRenderingContext2D;
 
@@ -410,7 +419,75 @@ export class View {
     }
     this.hidden = undefined;
   }
+  // Store immutable copies, never child views. A later paste or hook can
+  // change a child before its parent is sampled. Raw reads, scaling and
+  // effects still get an isolated canvas with the original composition.
+  private sealStrip() {
+    const entries = this.staging!;
+    if (
+      entries.length < 2 ||
+      this.host.disposed ||
+      this.mounted ||
+      !this.host.config.alpha ||
+      this.host.config.backgroundColor ||
+      this.barrier !== -1 ||
+      this.escaped ||
+      !orderedDisjoint(entries, entries.length)
+    )
+      return false;
+    const width = this.pixelWidth,
+      height = this.pixelHeight,
+      scale = this.host.PR;
+    const strip: SpriteCopy[] = [];
+    for (const p of entries) {
+      const view = p.child.view;
+      const image = view.sprite,
+        fill = view.fill;
+      const x = p.x * scale,
+        y = p.y * scale;
+      if (
+        !image ||
+        !fill ||
+        !ready(image) ||
+        view.opaque ||
+        !Number.isInteger(x) ||
+        !Number.isInteger(y) ||
+        x < 0 ||
+        y < 0 ||
+        x + fill.width > width ||
+        y + fill.height > height ||
+        p.w * scale !== fill.width ||
+        p.h * scale !== fill.height ||
+        !p.child.config.alpha
+      )
+        return false;
+      strip.push({ image, fill, x, y });
+    }
+    for (const p of entries) p.child.view.queuedBy = undefined;
+    this.deferredReset = false;
+    this.strip = strip;
+    return true;
+  }
+  private realizeStrip(strip: SpriteCopy[]) {
+    const ctx = this.ensureContext();
+    ctx.clearRect(0, 0, this.pixelWidth, this.pixelHeight);
+    for (const { image, fill, x, y } of strip) {
+      if (ready(image)) copySprite(ctx, image, x, y);
+      else {
+        // Preserve local clipping and path antialiasing after an atlas loss.
+        const tile = context(new OffscreenCanvas(fill.width, fill.height), true);
+        fillBox(tile, fill);
+        if (image.label.value) drawLabel(tile, image.label);
+        if ((tile as CanvasRenderingContext2D & { isContextLost?(): boolean }).isContextLost?.())
+          throw new Error('Canvas 2D context lost');
+        ctx.drawImage(tile.canvas, x, y);
+      }
+    }
+    this.checkContext();
+    this.strip = undefined;
+  }
   private realize() {
+    if (this.strip) this.realizeStrip(this.strip);
     if (this.recordingRects) this.finishRects();
     if (this.packet) {
       this.packet.replay(this.ensureContext());
@@ -478,6 +555,22 @@ export class View {
     visible?: WindowRect,
     identity = false
   ) {
+    const strip = this.strip;
+    // Only a plain translation preserves clipping and alpha. Validate
+    // the whole source before writing the first pixel of the destination.
+    if (
+      strip &&
+      this.parent &&
+      this.pixelWidth === w &&
+      this.pixelHeight === h &&
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
+      this.parent.view.plainSurface(ctx) &&
+      strip.every((stamp) => ready(stamp.image))
+    ) {
+      for (const stamp of strip) copySprite(ctx, stamp.image, x + stamp.x, y + stamp.y);
+      return;
+    }
     const hidden = this.hidden;
     if (hidden?.hasCopies && w === this.pixelWidth && h === this.pixelHeight) {
       const window = localWindow(ctx, x, y, w, h, visible);
@@ -566,6 +659,7 @@ export class View {
   }
 
   private detach() {
+    this.strip = undefined;
     this.packet = this.rectangles = this.recordingRects = undefined;
     this.paints = this.commands = this.previousPatch = this.mask = undefined;
     this.compositor?.dispose();
@@ -604,6 +698,7 @@ export class View {
     this.queuedBy?.release();
   }
   resize() {
+    this.strip = undefined;
     this.packet = this.rectangles = this.recordingRects = undefined;
     this.queuedBy?.release();
     this.dropHidden();
@@ -1123,7 +1218,7 @@ export class View {
         (!view.picture &&
           !view.packet &&
           !view.sprite &&
-          (view.fill || --budget < 0 || !(view.mounted instanceof OffscreenCanvas)))
+          (view.strip || view.fill || --budget < 0 || !(view.mounted instanceof OffscreenCanvas)))
       )
         return false;
     }
@@ -1344,20 +1439,20 @@ export class View {
 
   render(props: object, slots = emptySlots, hidden = false) {
     this.queuedBy?.release();
-    this.invalidate(this.props.patch(props), true);
+    const changed = this.props.patch(props);
+    // Read getters before deciding whether this is still the first paint.
+    // A getter is allowed to initialize the child reentrantly.
+    if (!this.initialized) {
+      this.slots = slots;
+      return this.paint(hidden);
+    }
+    this.invalidate(changed, true);
     if (slots.size || this.slots.size || !this.host.config.cache || this.alias())
       this.layers.forEach((layer) => {
         layer.dirty = true;
       });
     this.slots = slots;
-    if (
-      this.initialized &&
-      !this.drawing &&
-      !this.pending &&
-      !this.stale &&
-      !this.layers.some((layer) => layer.dirty)
-    )
-      return;
+    if (!this.drawing && !this.pending && !this.stale && !this.layers.some((layer) => layer.dirty)) return;
     this.paint(hidden);
   }
 
@@ -1480,7 +1575,7 @@ export class View {
         view.pixelHeight !== p.h * ratio ||
         (!view.picture &&
           !view.sprite &&
-          (view.fill || --budget < 0 || !(view.mounted instanceof OffscreenCanvas)))
+          (view.strip || view.fill || --budget < 0 || !(view.mounted instanceof OffscreenCanvas)))
       )
         return false;
       right = x + view.pixelWidth;
@@ -1783,7 +1878,7 @@ export class View {
     if (this.layers[0]?.draw instanceof RootRenderer)
       throw new Error('RootRenderer requires an exclusive root canvas');
     this.bindState();
-    this.composedIn = this.component = undefined;
+    if (this.composedIn || this.component) this.composedIn = this.component = undefined;
     this.parent = parent;
   }
 
@@ -1878,27 +1973,45 @@ export class View {
       cfg.backgroundColor ||
       this.layers.length !== 1 ||
       typeof layer.draw !== 'function' ||
-      (!this.batch &&
-        (this.pixelWidth * this.pixelHeight > 16384 || !this.pixelWidth || !this.pixelHeight)) ||
+      (!this.batch && (!this.pixelWidth || !this.pixelHeight)) ||
       typeof OffscreenCanvas !== 'function'
     )
       return false;
+    let large = false;
     if (!this.batch) {
       if (this.painted) return false;
       const root = this.root();
       if (!root.host.config.cache || !root.host.config.direct) return false;
-      // Drop the temporary index after mounting so initial pictures
-      // cannot evict the working set of later frames.
-      if (root.mounting === undefined) root.mounting = Sprites.mount() ?? null;
-      if (!root.mounting) return false;
-      this.batch = root.mounting;
+      if (this.pixelWidth * this.pixelHeight > 16384) {
+        if (!cfg.alpha) return false;
+        large = true;
+        if (canRecord(true)) {
+          this.recordingRects = this.rectangles ??= new Rectangles();
+          this.recordingRects.reset();
+          this.recordingRects.canErase = true;
+        }
+      } else {
+        // Drop the temporary index after mounting so initial pictures
+        // cannot evict the working set of later frames.
+        if (root.mounting === undefined) root.mounting = Sprites.mount() ?? null;
+        if (!root.mounting) return false;
+        this.batch = root.mounting;
+      }
     }
     this.fresh = true;
     try {
-      layer.draw(this.host.brush);
-      // A small leaf can turn out to be a container. Finish its pending
-      // copies while context acquisition still saves the fresh state.
-      if (this.deferredReset) this.release();
+      // Large private containers used to enter through drawSurface. Keep
+      // the unbound invocation and its path / rectangle recording semantics.
+      if (large) {
+        const painter = layer.draw;
+        painter(this.host.brush);
+      } else layer.draw(this.host.brush);
+      // Only seal at painter completion. Mid-paint reads flush the prefix.
+      if (this.recordingRects) this.finishRects(true);
+      if (this.deferredReset) {
+        if (this.sealStrip()) return true;
+        this.release();
+      }
       if (this.fill && !this.sprite && !this.picture && this.batch) {
         this.picture = this.commands?.get(this.fill, emptyLabel, !cfg.alpha);
         if (!this.picture) this.sprite = this.batch.get(this.fill, emptyLabel, !this.mounted, !cfg.alpha);
@@ -1915,6 +2028,7 @@ export class View {
       throw error;
     } finally {
       this.fresh = false;
+      if (this.recordingRects) this.recordingRects = undefined;
       this.batch = undefined;
       this.mountedContext?.restore();
     }
@@ -2025,13 +2139,21 @@ export class View {
     }
   }
 
-  private drawLayer(layer: Layer, index: number, hidden: boolean) {
+  private drawLayer(layer: Layer, index: number, hidden: boolean, initial = false) {
     const painter = layer.draw;
     const component = painter instanceof ComponentRenderer;
+    // Setup constructs an empty layer. No previous reads, subscriptions,
+    // or GPU resources need clearing until we repaint or retry a failure.
+    const first = initial && !component;
     if (!component) {
-      this.dropHidden();
-      this.packet = this.fill = this.picture = this.sprite = undefined;
-      this.active = layer.buffer;
+      if (!first) {
+        this.dropHidden();
+        this.packet = this.fill = this.picture = this.sprite = undefined;
+        // A deferred repaint may fail before its first write. Transfer the
+        // committed pixels before starting it, exactly like a backed layer.
+        if (this.strip) this.realizeStrip(this.strip);
+      }
+      if (layer.buffer) this.active = layer.buffer;
       this.barrier = -1;
     }
     // A child can have different dependencies at each placement. Keep
@@ -2049,7 +2171,7 @@ export class View {
     this.staging = positions;
     this.layerIndex = index;
     this.sequence = 0;
-    if (!this.repeating) {
+    if (!first && !this.repeating) {
       layer.propReads.clear();
       layer.stateReads.clear();
       this.unsubscribe(layer);
@@ -2060,8 +2182,10 @@ export class View {
     this.state.collect(layer.stateReads);
     layer.dirty = false;
     try {
-      layer.surfaces?.clear();
-      layer.composition = undefined;
+      if (!first) {
+        layer.surfaces?.clear();
+        layer.composition = undefined;
+      }
       if (component) painter.draw();
       else this.drawSurface(layer, painter, positions, hidden);
       // A cached patch references its old nested placements. Release those
@@ -2069,7 +2193,7 @@ export class View {
       if (layer.placements.length) this.previousPatch = undefined;
       layer.placements = positions;
       if (!component) {
-        layer.order = undefined;
+        if (!first) layer.order = undefined;
         layer.barrier = this.barrier;
       }
     } catch (error) {
@@ -2086,7 +2210,7 @@ export class View {
       if (!component) {
         if (this.reusing || this.deferredReset) for (const p of positions) p.child.view.queuedBy = undefined;
         this.reusing = this.deferredReset = false;
-        this.active = undefined;
+        if (layer.buffer) this.active = undefined;
       }
     }
   }
@@ -2276,7 +2400,7 @@ export class View {
             throw error;
           }
         } else if (single) {
-          this.drawLayer(single, 0, hidden);
+          this.drawLayer(single, 0, hidden, initial);
         } else {
           for (let i = 0; i < this.layers.length; i++) {
             const layer = this.layers[i];

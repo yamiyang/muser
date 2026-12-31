@@ -30,7 +30,7 @@ export class Child<P extends object> {
     this.parent.view.checkPlacement();
     const { parent, element, radians } = this;
     const effects = this.effects;
-    this.effects = undefined;
+    if (effects) this.effects = undefined;
     const plain = !effects && !this.slots?.size;
     const mayClip = plain && !radians;
     const hidden =
@@ -46,8 +46,8 @@ export class Child<P extends object> {
     const placement = {
       child: element,
       revision: element.view.revision,
-      w: element.config.width,
-      h: element.config.height,
+      w: width,
+      h: height,
       x,
       y,
       radians,

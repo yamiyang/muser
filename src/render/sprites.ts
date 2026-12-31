@@ -116,7 +116,9 @@ fonts?.addEventListener('loadingerror', () => fontVersion++);
 // Sprite and draw-command caches share the font invalidation, packing and
 // admission policies. The values have different validity checks after loss.
 abstract class Pictures<T extends { label: Label }> {
+  protected declare mounting?: boolean;
   private items = new Map<string, T>();
+  private styleOnlyCount = 0;
   // Repeated paints often change only the string, not the shape, colors or
   // font. One hot style per background avoids rebuilding long keys on hits.
   private hot = new Map<string, { box: Fill; label: Label; opaque: boolean; runs: Map<string, T> }>();
@@ -131,7 +133,10 @@ abstract class Pictures<T extends { label: Label }> {
   // Pack only whole unscaled bitmaps. Multiple glyphs/sprites can then
   // reach the GPU in a single upload without changing the text rasterizer.
   protected reserve(width: number, height: number, opaque: boolean, eager = false): Region | undefined {
-    if ((!eager && (!this.pack || this.items.size < 8)) || width > 256 || height > 256) return;
+    // Preserve the packing origin. Changing which runs enter the first
+    // sheet can change the clipped text edge on high-DPI contexts.
+    if ((!eager && (!this.pack || this.items.size + this.styleOnlyCount < 8)) || width > 256 || height > 256)
+      return;
     let sheet = opaque ? this.opaquePage : this.page;
     if (sheet && (width > sheet.canvas.width || sheet.context.isContextLost?.())) sheet = undefined;
     if (sheet && sheet.x + width > sheet.canvas.width) {
@@ -160,6 +165,7 @@ abstract class Pictures<T extends { label: Label }> {
   }
   protected clear() {
     this.items.clear();
+    this.styleOnlyCount = 0;
     this.hot.clear();
     this.page = this.opaquePage = undefined;
     this.pages = 0;
@@ -244,6 +250,23 @@ abstract class Pictures<T extends { label: Label }> {
           if (!lookupOnly) this.hits++;
           return cached;
         }
+        // A mount index lasts one traversal. The style + text map already
+        // provides the complete identity for this drawing. Avoid inserting
+        // a second long key for each variation. The normal limits apply to
+        // both indexes together, and a lost context is never reused.
+        if (this.mounting && unbacked && !lookupOnly) {
+          if (!cached && (this.items.size + this.styleOnlyCount >= 1024 || this.area + w * h > 1024 * 1024))
+            return;
+          const { font, color, align, baseline, value, x, y, epoch } = label;
+          const image = this.create(box, { font, color, align, baseline, value, x, y, epoch }, opaque);
+          if (!image) return;
+          style.runs.set(value, image);
+          if (!cached) {
+            this.styleOnlyCount++;
+            this.area += w * h;
+          }
+          return image;
+        }
       } else style = undefined;
     }
     if (lookupOnly) return;
@@ -270,7 +293,7 @@ abstract class Pictures<T extends { label: Label }> {
       this.seen.add(key);
       return;
     }
-    if (this.items.size >= 1024 || this.area + w * h > 1024 * 1024) {
+    if (this.items.size + this.styleOnlyCount >= 1024 || this.area + w * h > 1024 * 1024) {
       if (w * h > 1024 * 1024 || !this.recycleIndex()) return;
       this.items.clear();
       this.hot.clear();
@@ -309,6 +332,7 @@ export class Sprites extends Pictures<Sprite> {
       typeof (OffscreenCanvasRenderingContext2D.prototype as Sprite['context']).isContextLost !== 'function'
     )
       return pool.beginBatch();
+    pool.mounting = true;
     pool.backgrounds = new Map();
     return pool.beginBatch(true);
   }
@@ -361,7 +385,9 @@ export class Sprites extends Pictures<Sprite> {
       ctx.clip();
       if (bg) ctx.drawImage(bg.canvas, 0, 0);
       else fillBox(ctx, box);
-      image.width = drawLabel(ctx, label, image);
+      // Mount pages are immutable whole tiles and cannot be borrowed as
+      // a warm ink strip. Preserve the actual advance only.
+      image.width = drawLabel(ctx, label);
       if (!ctx.isContextLost?.() && !bg?.isContextLost?.()) {
         image.revision = 1;
         region.sheet.revision++;

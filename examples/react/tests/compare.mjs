@@ -181,6 +181,26 @@ test('Delayed adapter never blocks the first DOM or pure grid, even across reset
   assert.equal(await page.evaluate(() => performance.getEntriesByName('race:canvas:commit').length), 1);
 });
 
+test('the first rendering opportunity with DOM tiles also has the pure canvas', async (t) => {
+  const page = await open(t, {
+    size: 2400,
+    async navigate(page, href) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 2 });
+      await page.addInitScript(() => {
+        const check = () => {
+          if (!performance.getEntriesByName('race:dom:commit').length) return requestAnimationFrame(check);
+          window.paired = performance.getEntriesByName('race:pure:commit').length === 1;
+        };
+        requestAnimationFrame(check);
+      });
+      await page.goto(href);
+    },
+  });
+  await page.waitForFunction(() => window.paired !== undefined);
+  assert.equal(await page.evaluate(() => window.paired), true);
+});
+
 test('First commits and queue waits are distinct from the rolling update samples', async (t) => {
   const page = await open(t, { size: 2400 });
   assert.deepEqual(
