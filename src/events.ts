@@ -1,4 +1,4 @@
-import type { Element } from './element';
+import type { RenderNode } from './render/node';
 import { isDOM } from './types';
 import { localPoint, Placement } from './render/renderTree';
 
@@ -11,7 +11,7 @@ export interface ElementEvent {
 }
 export type Listener = (event: ElementEvent) => void;
 type Point = { x: number; y: number };
-type Hits = Map<Element, Point>;
+type Hits = Map<RenderNode, Point>;
 
 export class Events {
   private listeners = new Map<string, Set<Listener>>();
@@ -31,7 +31,7 @@ export class Events {
   }
 }
 
-function visit(node: Element, children: readonly Placement[], point: Point, event: Event, hits: Hits) {
+function visit(node: RenderNode, children: readonly Placement[], point: Point, event: Event, hits: Hits) {
   let bubble = false;
   for (let i = children.length - 1; i >= 0; i--) {
     const p = children[i];
@@ -45,7 +45,7 @@ function visit(node: Element, children: readonly Placement[], point: Point, even
   node.events.emit({ ...point, event, name: event.type, type: bubble ? 'bubble' : 'trigger' });
 }
 
-export function connect(root: Element) {
+export function connect(root: RenderNode) {
   // Checking the surface type internally does not expose it to a painter.
   const canvas = root.view.canvas;
   if (!isDOM(canvas)) return () => {};
@@ -80,7 +80,7 @@ export function connect(root: Element) {
 
 // A projected surface supplies logical coordinates directly, even if its
 // backing canvas is detached or has no DOM event target (OffscreenCanvas).
-function foreground(node: Element, children: readonly Placement[], point: Point): Element {
+function foreground(node: RenderNode, children: readonly Placement[], point: Point): RenderNode {
   for (let i = children.length - 1; i >= 0; i--) {
     const p = children[i];
     const local = localPoint(p, point.x, point.y);
@@ -89,7 +89,7 @@ function foreground(node: Element, children: readonly Placement[], point: Point)
   return node;
 }
 
-export function pickAt(root: Element, x: number, y: number) {
+export function pickAt(root: RenderNode, x: number, y: number) {
   if (root.disposed || !(x >= 0 && y >= 0 && x < root.config.width && y < root.config.height)) return;
   const point = { x, y };
   return {

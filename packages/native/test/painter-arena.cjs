@@ -49,6 +49,7 @@ export function createNativeGrid(canvas,{rows,cols}){
   }
 }`;
 async function bundle(mode, baseline) {
+  if (mode === 'element' && baseline) return readFileSync(baseline, 'utf8');
   let contents =
     mode === 'element' ? "export { createNativeGrid } from '../../../examples/react/NativeGrid'" : grid;
   let resolveDir = __dirname;
@@ -151,6 +152,7 @@ async function run() {
   const { values } = parseArgs({
     options: {
       baseline: { type: 'string' },
+      element: { type: 'string' },
       out: { type: 'string' },
       rounds: { type: 'string', default: '6' },
       angle: { type: 'string' },
@@ -163,7 +165,9 @@ async function run() {
   try {
     const modes = values.baseline ? ['prior', 'auto', 'element'] : ['element', 'auto'];
     const bundles = Object.fromEntries(
-      await Promise.all(modes.map(async (m) => [m, await bundle(m, values.baseline)]))
+      await Promise.all(
+        modes.map(async (m) => [m, await bundle(m, m === 'element' ? values.element : values.baseline)])
+      )
     );
     const trials = [],
       summary = [];

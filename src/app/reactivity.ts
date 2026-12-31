@@ -38,8 +38,7 @@ class Reads {
 
   detach(sub: Subscription, keep?: Reads) {
     if (this.first && !keep?.has(this.first)) this.first.remove(sub);
-    if (this.rest)
-      for (const source of this.rest.keys()) if (!keep?.has(source)) source.remove(sub);
+    if (this.rest) for (const source of this.rest.keys()) if (!keep?.has(source)) source.remove(sub);
   }
 }
 
@@ -185,8 +184,7 @@ class Subscription {
     if (this.reads !== emptyReads) this.reads.detach(this, draft);
     let stale = draft.first && this.attach(draft, draft.first, draft.version);
     if (draft.rest)
-      for (const [source, version] of draft.rest)
-        if (this.attach(draft, source, version)) stale = true;
+      for (const [source, version] of draft.rest) if (this.attach(draft, source, version)) stale = true;
     this.reads = draft;
     // An input could have changed while a new declaration was being validated.
     if (stale) this.notify();
@@ -241,32 +239,44 @@ function checkWrite() {
   if (readOnly) throw Error('Cannot write state while computing, rendering or drawing');
 }
 
-export function signal<T>(initial: T): Signal<T> {
-  const source = new Source();
-  let value = initial;
-  function write(next: T) {
-    if (source.disposed || Object.is(value, next)) return;
-    checkWrite();
-    value = next;
-    publish(source);
+// Share the value descriptor across instances. The source is still local
+// to the owner, including when update/dispose are passed as callbacks.
+class Mutable<T> extends Source {
+  constructor(public current: T) {
+    super();
   }
-  return {
-    get value() {
-      source.read();
-      return value;
-    },
-    set value(next: T) {
-      write(next);
-    },
-    update(fn) {
-      if (source.disposed) return;
-      checkWrite();
-      write(fn(value));
-    },
-    dispose() {
-      source.dispose();
-    },
+  write(next: T) {
+    if (this.disposed || Object.is(this.current, next)) return;
+    checkWrite();
+    this.current = next;
+    publish(this);
+  }
+}
+const storage = Symbol('signal');
+const accessor = {
+  enumerable: true,
+  configurable: true,
+  get<T>(this: { [storage]: Mutable<T> }) {
+    const source = this[storage];
+    source.read();
+    return source.current;
+  },
+  set<T>(this: { [storage]: Mutable<T> }, next: T) {
+    this[storage].write(next);
+  },
+};
+
+export function signal<T>(initial: T): Signal<T> {
+  const source = new Mutable(initial);
+  const result = Object.defineProperty({}, storage, { value: source }) as Signal<T>;
+  Object.defineProperty(result, 'value', accessor);
+  result.update = (fn) => {
+    if (source.disposed) return;
+    checkWrite();
+    source.write(fn(source.current));
   };
+  result.dispose = () => source.dispose();
+  return result;
 }
 
 export function computed<T>(read: () => T): Computed<T> {

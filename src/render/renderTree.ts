@@ -1,4 +1,4 @@
-import type { Element } from '../element';
+import type { RenderNode } from './node';
 
 export interface Position {
   x: number;
@@ -29,7 +29,7 @@ export function orderedDisjoint(items: readonly Position[], count = items.length
 }
 
 export interface Placement extends Position {
-  child: Element;
+  child: RenderNode;
   revision?: number;
   radians: number;
   plain: boolean;

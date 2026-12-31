@@ -1,6 +1,7 @@
 export const VERSION = '2.0.0-dev.8';
 export { Element, type RenderContexts } from './element';
-export { useElement, Child } from './children';
+export { RenderNode } from './render/node';
+export { useRenderNode, useElement, Child } from './children';
 export type { Brush, Style } from './brush';
 export type { Canvas, ElementConfig, Painter, Dispose } from './types';
 export type { ElementEvent } from './events';
@@ -11,3 +12,4 @@ export { regions, type Region, type RegionPainter } from './render/regions';
 export { ComponentRenderer, RootRenderer } from './render/root';
 export { pickAt } from './events';
 export { configure2DBatching, get2DBatchStats, type BatchMode, type BatchStats } from './render/webgl';
+export { lowerPicture, type Picture, type PictureGroup } from './render/picture';

@@ -1,5 +1,5 @@
 import type { Scope, Update } from './native';
-import { Element, type Brush } from 'motmot/core';
+import type { RenderNode, Brush } from 'motmot/core';
 import { layout, type LayoutBox, type LayoutNode } from 'motmot-layout';
 import { Label } from './label';
 import { brushMeasure } from 'motmot-text';
@@ -40,7 +40,8 @@ export interface Live {
   id: number;
   current?: Branch;
   target?: Handle;
-  element?: Element;
+  element?: RenderNode;
+  picture?: import('./batch').LeafPicture;
   declared?: Props;
   scroll?: ScrollState;
   release?: () => void;

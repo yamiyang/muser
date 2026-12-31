@@ -1,4 +1,4 @@
-import type { Element } from './element';
+import type { RenderNode } from './render/node';
 import { getCurrentRenderElement } from './store/global';
 import { saved } from './surface';
 import type { Slot } from './render/view';
@@ -8,7 +8,7 @@ export class Child<P extends object> {
   private declare slots?: Map<string, Slot>;
   private declare effects?: Slot[];
   private radians = 0;
-  constructor(readonly element: Element<P>, private props: P, private parent: Element) {}
+  constructor(readonly element: RenderNode<P>, private props: P, private parent: RenderNode) {}
   process(effect: Slot) {
     (this.effects ??= []).push(effect);
     return this;
@@ -89,8 +89,8 @@ export class Child<P extends object> {
 
 export type Factory<P extends object> = (props: P, config?: ElementConfig) => Child<P>;
 
-export function useElement<P extends object>(
-  Component: new (config: ElementConfig) => Element<P>,
+export function useRenderNode<P extends object>(
+  Component: new (config: ElementConfig) => RenderNode<P>,
   config: ElementConfig = {}
 ): Factory<P> {
   const parent = getCurrentRenderElement();
@@ -101,16 +101,19 @@ export function useElement<P extends object>(
     previous.destroy();
     delete parent.childMap[key];
   }
-  const child = (parent.childMap[key] ??= new Component({ pixelRatio: parent.PR, ...config })) as Element<P>;
+  const child = (parent.childMap[key] ??= new Component({
+    pixelRatio: parent.PR,
+    ...config,
+  })) as RenderNode<P>;
   if (previous !== child && config.pixelRatio === undefined) child.view.inheritsRatio = true;
   if (previous === child && (config.width !== undefined || config.height !== undefined))
     child.resize(config.width ?? child.config.width, config.height ?? child.config.height);
   return factory(parent, child);
 }
 
-export function factory<P extends object>(parent: Element, child: Element<P>): Factory<P> {
+export function factory<P extends object>(parent: RenderNode, child: RenderNode<P>): Factory<P> {
   if (child.view.parent && child.view.parent !== parent) throw new Error('Child belongs to another parent');
-  for (let owner: Element | undefined = parent; owner; owner = owner.view.parent)
+  for (let owner: RenderNode | undefined = parent; owner; owner = owner.view.parent)
     if (owner === child) throw new Error('Circular component tree');
   if (!child.view.parent) child.view.bindParent(parent);
   return (props, config) => {
@@ -119,3 +122,6 @@ export function factory<P extends object>(parent: Element, child: Element<P>): F
     return new Child(child, props, parent);
   };
 }
+
+// Existing class components share the same keyed placement and lifetime.
+export { useRenderNode as useElement };

@@ -1,6 +1,6 @@
-import { Element, useElement, type Brush } from 'motmot/core';
+import { RenderNode, useRenderNode, type Brush } from 'motmot/core';
 import { Button, Input, Textarea } from 'motmot-ui';
-import { canShare, paintRun } from './batch';
+import { canShare, compose, paintRun } from './batch';
 import { CanvasLeaf } from './painting';
 import { brushLabel } from 'motmot-text';
 import { insets, windowOf, type Branch, type Live, type Statistics } from './tree';
@@ -86,14 +86,15 @@ export function retainWidgets(widgets: Branch[]) {
     live.declared = node.props;
   }
 }
-export class Surface extends Element<Frame> {
-  render() {
+export class Surface extends RenderNode<Frame> {
+  buildRenderer() {
     return (b: Brush) => {
       // Read the immutable paint token, never a closed-over layout snapshot.
       void this.props.token;
       const node = this.props.owner.current!;
       const stats = this.props.stats;
       const { width, height } = this.config;
+      if (!node.parent && this.props.batch && compose(this.view, node, stats, this.PR)) return;
       background(b, node.style, 0, 0, width, height);
       const [first, past] = windowOf(node);
       const scroll = node.live.scroll?.offset ?? 0;
@@ -147,7 +148,7 @@ export class Surface extends Element<Frame> {
         const w = leaf(child);
         const ctor = w?.ctor ?? (child.spec.type === 'painter' ? CanvasLeaf : Surface);
         const props = w?.values ?? { owner: child.live, token: (child.paint ??= {}), stats, batch };
-        const handle = useElement<object>(ctor, {
+        const handle = useRenderNode<object>(ctor, {
           key: String(child.live.id),
           width: box.width,
           height: box.height,

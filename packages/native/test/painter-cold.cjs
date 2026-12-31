@@ -1,7 +1,7 @@
 // Run after npm run setup. Freeze the mot() entry on the baseline checkout:
-// node packages/native/test/painter-cold.cjs --save=/tmp/master.js
+// node packages/native/test/painter-cold.cjs --save=/tmp/master.js --save-element=/tmp/element.js
 // Then compare in the candidate checkout (use only a trusted local baseline):
-// node packages/native/test/painter-cold.cjs --baseline=/tmp/master.js --rounds=36 --angle=metal --out=/tmp/cold.json
+// node packages/native/test/painter-cold.cjs --baseline=/tmp/master.js --element=/tmp/element.js --rounds=36 --angle=metal --out=/tmp/cold.json
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { once } = require('node:events');
@@ -20,14 +20,26 @@ const fromReact = createRequire(resolve(dir, 'trends.mjs'));
 const { values } = parseArgs({
   options: {
     save: { type: 'string' },
+    'save-element': { type: 'string' },
+    element: { type: 'string' },
+    updates: { type: 'string', default: '0' },
+    'update-rounds': { type: 'string' },
+    warmup: { type: 'string', default: '8' },
     baseline: { type: 'string' },
     rounds: { type: 'string', default: '12' },
     angle: { type: 'string' },
     out: { type: 'string' },
   },
 });
-const rounds = Number(values.rounds);
-assert(Number.isInteger(rounds) && rounds >= 1 && rounds <= 100);
+function integer(name, min, max) {
+  const n = Number(values[name]);
+  assert(Number.isInteger(n) && n >= min && n <= max, 'Invalid --' + name);
+  return n;
+}
+const steps = integer('updates', 0, 1000);
+const rounds = integer('rounds', steps ? 0 : 1, 100);
+const warmup = integer('warmup', 0, 1000);
+const p95 = (items) => [...items].sort((a, b) => a - b)[Math.ceil(items.length * 0.95) - 1];
 const hash = (script) => createHash('sha256').update(script).digest('hex');
 
 // Same production memoized tiles and inline dimensions as the isolated DOM
@@ -105,7 +117,7 @@ function boot() {
 }
 
 // No readback or additional work on the grid until the browser has reported FCP.
-async function audit() {
+async function audit(tiles) {
   const { mode, rows, cols, size } = window.config;
   const host = document.getElementById('root');
   const { initial, board, submit, first } = window.grid;
@@ -113,17 +125,7 @@ async function audit() {
   const height = rows * 26;
   const rect = host.getBoundingClientRect();
   if (rect.width !== width || rect.height !== height || rect.left || rect.top) throw Error('Grid bounds');
-  const hashes = [];
-  let state = initial;
-  let draws = size;
-  for (const count of [null, 0, size / 10, size]) {
-    let result = first;
-    if (count !== null) {
-      state = state.slice();
-      for (let i = 0; i < count; i++) state[(i * 73) % size]++;
-      draws += count;
-      result = await submit(state);
-    }
+  async function verify(state, count, result, draws) {
     if (mode === 'dom') {
       const spans = host.querySelectorAll('span');
       if (spans.length !== size) throw Error('Tile count');
@@ -151,7 +153,7 @@ async function audit() {
         )
           throw Error('Wrong DOM cell ' + i);
       }
-      continue;
+      return;
     }
     if (mode === 'element') {
       if (result.paints !== (count ?? size + rows)) throw Error('Element painter count');
@@ -168,7 +170,85 @@ async function audit() {
     ctx.drawImage(host, 0, 0);
     const pixels = ctx.getImageData(0, 0, width, height).data;
     const digest = await crypto.subtle.digest('SHA-256', pixels);
-    const hash = Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, '0')).join('');
+    return Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  let state = initial;
+  let draws = size;
+  if (tiles) {
+    // Keep Canvas instrumentation and pixel readback outside the measured loop.
+    let result,
+      step = 0;
+    const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    function advance() {
+      state = state.slice();
+      for (let i = 0; i < tiles; i++) state[((step * tiles + i) * 73) % size]++;
+      step++;
+      draws += tiles;
+    }
+    window.grid.run = async (n) => {
+      const wall = [],
+        pacing = [];
+      await raf();
+      let prev = performance.now();
+      for (let j = 0; j < n; j++) {
+        advance();
+        // One outstanding update. Wait for both the real commit and the next
+        // rAF. Scheduling rAF after mot() flush would add a second frame.
+        const frame = raf();
+        const begin = performance.now();
+        const work = submit(state);
+        result = work?.then ? await work : work;
+        wall.push(performance.now() - begin);
+        await frame;
+        const now = performance.now();
+        pacing.push(now - prev);
+        prev = now;
+        if (mode === 'element' && result.paints !== tiles) throw Error('Element painter count');
+      }
+      await raf();
+      return { wall, pacing };
+    };
+    window.grid.verify = async () => {
+      const hash = await verify(state, tiles, result, draws);
+      return { hash, step, stats: board?.stats?.() ?? result };
+    };
+    // Probe exactly one extra change after measurement and after checking
+    // the timed result. Capture counts before the verification copy.
+    window.grid.probe = async () => {
+      if (!board) return;
+      const calls = { fill: 0, fillText: 0, drawImage: 0, gpuDraws: 0 };
+      function count(context, method, key = method) {
+        const proto = context?.prototype;
+        const original = proto?.[method];
+        if (!original) return;
+        proto[method] = function (...args) {
+          calls[key]++;
+          return original.apply(this, args);
+        };
+      }
+      for (const context of [CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D])
+        for (const key of ['fill', 'fillText', 'drawImage']) count(context, key);
+      for (const method of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
+        count(window.WebGL2RenderingContext, method, 'gpuDraws');
+      advance();
+      const done = await submit(state);
+      const observed = { ...calls };
+      const hash = await verify(state, tiles, done, draws);
+      return { ...observed, hash, stats: board.stats?.() ?? done };
+    };
+    return;
+  }
+  const hashes = [];
+  for (const count of [null, 0, size / 10, size]) {
+    let result = first;
+    if (count !== null) {
+      state = state.slice();
+      for (let i = 0; i < count; i++) state[(i * 73) % size]++;
+      draws += count;
+      result = await submit(state);
+    }
+    const hash = await verify(state, count, result, draws);
+    if (mode === 'dom') continue;
     if (count === 0) {
       if (hash !== hashes[0]) throw Error('No-op changed pixels');
     } else {
@@ -179,7 +259,53 @@ async function audit() {
   return hashes;
 }
 
-async function trial(browser, origin, mode, size, viewport) {
+// Chrome renderer main-thread task time includes the common state generator,
+// script, layout, paint and instrumentation overhead, excluding idle rAF waits.
+async function taskTime(cdp) {
+  const { metrics } = await cdp.send('Performance.getMetrics');
+  return metrics.find((m) => m.name === 'TaskDuration').value * 1000;
+}
+
+async function updateTrial(page, tiles) {
+  const cdp = await page.context().newCDPSession(page);
+  let timeout;
+  try {
+    await cdp.send('Performance.enable');
+    const stalled = new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(Error('Update timed out')), 30000 + 100 * (warmup + steps));
+    });
+    const run = (n) => Promise.race([stalled, page.evaluate((n) => window.grid.run(n), n)]);
+    if (warmup) await run(warmup);
+    const before = await page.evaluate(() => window.grid.board?.stats?.());
+    const start = await taskTime(cdp);
+    const { wall, pacing } = await run(steps);
+    const cpuMs = ((await taskTime(cdp)) - start) / steps;
+    const { hash, stats, step } = await page.evaluate(() => window.grid.verify());
+    assert.equal(step, warmup + steps);
+    if (before) assert.equal(stats.draws - before.draws, tiles * steps);
+    const probe = await Promise.race([stalled, page.evaluate(() => window.grid.probe())]);
+    if (probe) assert.notEqual(hash, probe.hash, 'Probe did not update pixels');
+    return {
+      tiles,
+      hash,
+      probe,
+      before,
+      stats,
+      cpuMs,
+      wall,
+      pacing,
+      wallMs: median(wall),
+      wallP95Ms: p95(wall),
+      frameMs: median(pacing),
+      frameP95Ms: p95(pacing),
+    };
+  } finally {
+    clearTimeout(timeout);
+    await cdp.detach();
+  }
+}
+
+async function trial(browser, origin, mode, size, viewport, tiles) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -204,26 +330,35 @@ async function trial(browser, origin, mode, size, viewport) {
       return { entryMs, commitMs, mountMs: commitMs - entryMs, fcpMs };
     });
     assert(times.mountMs > 0 && times.fcpMs > 0);
-    const hashes = await page.evaluate(audit);
+    const hashes = await page.evaluate(audit, tiles);
+    const result = tiles ? await updateTrial(page, tiles) : { ...times, hashes };
     assert.deepEqual(errors, []);
-    return { ...times, hashes };
+    return result;
   } finally {
     await page.close();
   }
 }
 
 async function run() {
-  const current = await bundle('auto');
-  if (values.save) {
-    writeFileSync(values.save, current, { flag: 'wx' });
-    console.log(values.save, hash(current));
+  if (values.save || values['save-element']) {
+    for (const [file, mode] of [
+      [values.save, 'auto'],
+      [values['save-element'], 'element'],
+    ]) {
+      if (!file) continue;
+      const code = await bundle(mode);
+      writeFileSync(file, code, { flag: 'wx' });
+      console.log(file, hash(code));
+    }
     return;
   }
   const { gridSize } = await import('../../../examples/react/bench/trial.mjs');
-  const scripts = { dom: await domBundle(), element: await bundle('element') };
+  const scripts = { dom: await domBundle(), element: await bundle('element', values.element) };
   if (values.baseline) scripts.prior = await bundle('prior', values.baseline);
-  scripts.mot = current;
+  scripts.mot = await bundle('auto');
   const modes = Object.keys(scripts);
+  const updateRounds =
+    values['update-rounds'] === undefined ? modes.length : integer('update-rounds', 1, 100);
   const args = values.angle ? ['--enable-gpu', '--use-angle=' + values.angle] : [];
   const files = new Map();
   const sizes = [240, 2400];
@@ -270,37 +405,61 @@ async function run() {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const origin = 'http://127.0.0.1:' + server.address().port;
-    const references = new Map();
-    for (let round = 0; round < rounds; round++) {
-      for (const size of round % 2 ? sizes.slice().reverse() : sizes) {
-        const { rows, columns } = gridSize(size);
-        const viewport = { width: columns * 30, height: rows * 26 };
-        const start = (round + sizes.indexOf(size)) % modes.length;
-        const order = modes.slice(start).concat(modes.slice(0, start));
-        if (Math.floor(round / modes.length) % 2) order.reverse();
-        for (const mode of order) {
-          try {
-            const sample = await trial(browser, origin, mode, size, viewport);
-            if (mode !== 'dom') {
-              if (!references.has(size)) references.set(size, sample.hashes);
-              assert.deepEqual(sample.hashes, references.get(size), 'Initial or updated RGBA mismatch');
+    // Finish all cold pages before creating independent update pages. Each
+    // workload rotates every renderer through all positions, in both directions.
+    async function series(count, loads, output) {
+      const references = new Map();
+      for (let round = 0; round < count; round++) {
+        for (const { size, tiles } of round % 2 ? loads.slice().reverse() : loads) {
+          const { rows, columns } = gridSize(size);
+          const viewport = { width: columns * 30, height: rows * 26 };
+          const start = (round + sizes.indexOf(size)) % modes.length;
+          const order = modes.slice(start).concat(modes.slice(0, start));
+          if (Math.floor(round / modes.length) % 2) order.reverse();
+          for (const mode of order) {
+            try {
+              const sample = await trial(browser, origin, mode, size, viewport, tiles);
+              if (mode !== 'dom') {
+                const key = size + '/' + (tiles || 'cold');
+                const pixels = tiles ? [sample.hash, sample.probe.hash] : sample.hashes;
+                if (!references.has(key)) references.set(key, pixels);
+                assert.deepEqual(pixels, references.get(key), 'Initial or updated RGBA mismatch');
+              }
+              output.trials.push({ round, size, mode, ...sample });
+            } catch (error) {
+              throw Error(mode + ' ' + size + '/' + (tiles || 'cold') + ' round ' + (round + 1), {
+                cause: error,
+              });
             }
-            results.trials.push({ round, size, mode, ...sample });
-          } catch (error) {
-            throw Error(mode + ' ' + size + ' round ' + (round + 1), { cause: error });
           }
         }
       }
+      for (const { size, tiles } of loads)
+        for (const mode of modes) {
+          const samples = output.trials.filter(
+            (r) => r.size === size && r.mode === mode && r.tiles === tiles
+          );
+          assert.equal(samples.length, count);
+          const row = tiles ? { size, tiles, mode } : { size, mode };
+          const fields = tiles
+            ? ['cpuMs', 'wallMs', 'wallP95Ms', 'frameMs', 'frameP95Ms']
+            : ['entryMs', 'mountMs', 'commitMs', 'fcpMs'];
+          for (const key of fields) row[key] = +median(samples.map((sample) => sample[key])).toFixed(3);
+          output.summary.push(row);
+        }
+      console.table(output.summary);
     }
-    for (const size of sizes)
-      for (const mode of modes) {
-        const samples = results.trials.filter((r) => r.size === size && r.mode === mode);
-        const row = { size, mode };
-        for (const key of ['entryMs', 'mountMs', 'commitMs', 'fcpMs'])
-          row[key] = +median(samples.map((sample) => sample[key])).toFixed(3);
-        results.summary.push(row);
-      }
-    console.table(results.summary);
+    if (rounds)
+      await series(
+        rounds,
+        sizes.map((size) => ({ size })),
+        results
+      );
+    if (steps) {
+      results.updates = { rounds: updateRounds, warmup, steps, trials: [], summary: [] };
+      const loads = sizes.flatMap((size) => [1, size / 10, size].map((tiles) => ({ size, tiles })));
+      await series(updateRounds, loads, results.updates);
+    }
     if (values.out) writeFileSync(values.out, JSON.stringify(results, null, 2) + '\n');
   } finally {
     server.close();

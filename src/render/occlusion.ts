@@ -1,4 +1,4 @@
-import type { Element } from '../element';
+import type { RenderNode } from './node';
 import { haveOverlay, orderedDisjoint, type Placement, type Position } from './renderTree';
 
 // Small lists are cheaper to scan. On a large canvas, a query only visits
@@ -27,11 +27,11 @@ function buckets(box: Position, visit: (key: string) => boolean): boolean | unde
 /** Index one committed painter, not the component definitions or the order of
  * childMap keys. Every new paint replaces this index, including moves/reorders. */
 export class OcclusionIndex {
-  private rank = new Map<Element, number>();
+  private rank = new Map<RenderNode, number>();
   private grid?: Map<string, number[]>;
   private large: number[] = [];
   private disjoint = false;
-  private memo = new WeakMap<Element, Position & { rank: number; transparent: boolean; exposed: boolean }>();
+  private memo = new WeakMap<RenderNode, Position & { rank: number; transparent: boolean; exposed: boolean }>();
   constructor(private items: Placement[], private barrier: number) {
     this.disjoint = orderedDisjoint(items);
     if (!this.disjoint && items.length > 32) this.grid = new Map();
@@ -58,7 +58,7 @@ export class OcclusionIndex {
     return this.disjoint && this.barrier < 0;
   }
 
-  locate(child: Element) {
+  locate(child: RenderNode) {
     const rank = this.rank.get(child);
     return rank === undefined || rank < 0 ? undefined : this.items[rank];
   }
@@ -87,7 +87,7 @@ export class OcclusionIndex {
 
   // box is the updated descendant's footprint in this parent's coordinates.
   // Earlier siblings only matter when clearing a transparent target.
-  exposed(placement: Placement, target: Element, box: Position, transparent: boolean) {
+  exposed(placement: Placement, target: RenderNode, box: Position, transparent: boolean) {
     if (this.barrier >= 0 && (transparent || this.rank.get(placement.child)! < this.barrier)) return false;
     if (
       this.disjoint &&

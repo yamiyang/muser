@@ -1,4 +1,4 @@
-import { Element, type Brush } from 'motmot/core';
+import { RenderNode, type Brush } from 'motmot/core';
 import type { Branch, Live, Statistics } from './tree';
 import { hit, invalidate, rect } from './tree';
 import type { PaintOptions, Scope } from './native';
@@ -9,8 +9,8 @@ interface Frame {
   stats: Statistics;
 }
 
-export class CanvasLeaf extends Element<Frame> {
-  render() {
+export class CanvasLeaf extends RenderNode<Frame> {
+  buildRenderer() {
     return (brush: Brush) => {
       void this.props.token;
       const node = this.props.owner.current!;
@@ -45,6 +45,9 @@ export class CanvasLeaf extends Element<Frame> {
 export function redraw(scope: Scope, queued?: Set<Live>) {
   const branch = scope.owner?.current;
   if (!scope.active || !scope.dirty || !branch) return;
+  const picture = branch.live.picture;
+  const frame = picture?.placement?.request(picture);
+  if (frame) return frame;
   const owner = branch.live.drawing ? branch.parent?.live : branch.live;
   const element = owner?.element;
   if (!element || element.disposed) return;

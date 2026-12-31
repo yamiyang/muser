@@ -274,3 +274,25 @@ test('wide fan-out invalidates every dependent exactly once and releases dispose
   tick.value++;
   assert.ok(calls.every((n, i) => n === 1 + (i % 2)));
 });
+
+test('signal methods remain bound and enumerable, subscriptions and disposal stay local', () => {
+  const a = signal(3),
+    b = signal(3);
+  const { update, dispose } = a;
+  const proxy = new Proxy(b, {});
+  const events = [];
+  const observer = new Observer(() => events.push(proxy.value));
+  observer.track(() => proxy.value);
+  assert.deepEqual(Object.keys(a), ['value', 'update', 'dispose']);
+  assert.equal(JSON.stringify({ ...b }), '{"value":3}');
+  update((n) => n + 1);
+  assert.equal(a.value, 4);
+  dispose();
+  update(() => assert.fail('cannot update a disposed signal'));
+  assert.deepEqual(events, []);
+  proxy.value = 8;
+  assert.equal(b.value, 8);
+  assert.deepEqual(events, [8]);
+  observer.dispose();
+  b.dispose();
+});

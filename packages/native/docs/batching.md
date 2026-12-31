@@ -4,19 +4,27 @@
 
 让每个画笔按自己的局部坐标绘制完整内容。在事件里改状态，在 render 中按需读值。用稳定的 key 标识列表项。无需声明图层顺序、共享缓存或手动失效区域。
 
-- 同一父层下，若至少两个画笔处于可见区域，边界对齐设备像素，且能沿横轴或纵轴证明兄弟节点互不遮挡，Motmot 可以让它们共享父层。HTML 根画布、带背景的父层、混排文字或需要重采样的边界会走保守路径。
-- 状态、依赖、命中测试、挂载和清理归每个逻辑实例所有。一次更新只执行失效的画笔。重绘共享表面时可以回放其他画笔之前的指令。滚出视口的画笔在再次可见时读取最新状态。
-- 为了保持圆角和曲线的抗锯齿效果，相同的矢量指令可以在局部原点栅格化并复用。每个应用最多缓存 128 项、总计 524,288 个像素。越界或需要读取像素、变换、渐变、Path2D、复合等操作时使用独立画布。回退时先回放已收集的指令，再继续本次回调。
-- 这是 Canvas 2D 表面复用。它可以减少独立画布数量，实际收益取决于画笔内容和更新密度。
+### 一棵树如何提交一帧
+
+组件的 key、信号、依赖、命中测试和挂载清理归各自的逻辑实例所有。物理渲染节点 `RenderNode` 负责画布和 `View`。旧的 `Element` 适配类组件的初始状态与 `render(this)`。两种入口都使用同一个帧队列、图集和 WebGL 合成器。
+
+1. 布局完成后，内核沿横轴或纵轴检查兄弟节点。每一层都需要满足互不遮挡、完整可见和设备像素对齐。透明容器中同级的多个画笔可以共享表面。
+2. 如果整棵树只包含这些画笔和透明容器，内核尝试跳过中间画布。完整矩形、圆角填充和可复用的单行文字可以复用与 Brush 相同的图集。高分屏保留原始文字变换，WebGL 可以合批已栅格化的图片。
+3. 只改变画笔读取的信号时，内核按最新布局顺序提交失效区域。重复写入合并到同一帧。布局、遮挡或分辨率变化时重新检查，已经移除的节点不能再提交。
+4. 直接放在文档根下的画笔、滚动裁剪、混排文字、容器背景和亚像素边界保留逐层合成。共享层可能需要回放邻居指令。滚出视口的画笔在重新可见时读取最新状态。读取像素、变换、渐变、Path2D 等操作可切换到私有画布。回退使用已记录的指令，同一帧不会为探测能力再次调用业务画笔。
 
 ## English
 
-Render a complete visual in local coordinates. Write state in event handlers, read it in render, and give list items stable keys. The runtime manages surface sharing and invalidation.
+Render a complete visual in local coordinates. Write state in event handlers, read it during rendering and give list items stable keys. The runtime manages placement, caching and invalidation.
 
-- A parent can batch two or more visible sibling painters when their device-pixel bounds are integral, fully contained and provably disjoint along one axis. Document roots, backgrounds, text siblings and fractional edges stay on the conservative path.
-- Each logical instance keeps its own subscriptions, hit target, mount and cleanup. Only invalidated painters execute. A shared surface can replay unchanged siblings' commands. Hidden painters observe the latest state when they re-enter the viewport.
-- Repeated vector prefixes can be rasterized at the local origin to preserve antialiasing. Each app can retain up to 128 such tiles totaling 524,288 pixels. Reads, transforms, gradients, Path2D, compositing and unsupported operations switch to a private canvas. Prior commands replay once before the same callback continues.
-- This optimization shares Canvas 2D surfaces. Savings depend on the content and density of changes.
+### How one frame is composed
+
+Each logical instance owns its keys, subscriptions, hit target and lifecycle. A physical `RenderNode` owns a canvas and a `View`. The `Element` adapter preserves class field initialization and `render(this)`. Both APIs share the frame queue, sprite atlas and WebGL compositor.
+
+1. After layout the renderer checks containment, device-pixel alignment and sibling separation on either axis at every level. Several painters under a transparent parent can share a surface.
+2. A tree of such painters and transparent containers can omit intermediate canvases. Full rectangular and rounded fills and supported single-line labels use the Brush atlas. High-DPI text retains its original transform. WebGL can batch the rasterized pictures.
+3. Signal-only updates submit the affected rectangles in committed layout order. Repeated writes share a frame. The renderer rechecks placement on layout, occlusion or scale changes. Removed nodes cannot publish a pending edit.
+4. Direct document children, scrolling clips, mixed text, parent backgrounds and fractional edges keep ordinary layer composition. A shared layer may replay sibling commands. Hidden painters read the latest state on reveal. Pixel reads, transforms, gradients and Path2D can promote a painter to a private canvas. Fallback consumes the recorded commands without invoking a painter again to probe its capabilities.
 
 ## Diagnostics · 诊断
 
@@ -45,9 +53,27 @@ The arena accepts `--baseline=/path/to/previous/packages/native` for a trusted, 
 
 `bench:cold` rotates fresh pages for the 240 and 2,400 cell grids. Compare `mot` (one signal per canvas component), `element` (the site's low-level grid) and `dom` (production React DOM). `mountMs` measures entry to first commit. `fcpMs` includes script loading from navigation until the browser reports first contentful paint. DOM geometry, draw counts and pixel checks for initial, unchanged, 10% and full updates run after timing.
 
-两个网格测试都可以传入已构建的 `packages/native` 目录，或先保存可信版本的绘制脚本再用 `--baseline` 对照。Both grids accept a built `packages/native` directory or a frozen, trusted painter script. Run the first command on the reference revision and the second on the candidate.
+在已构建的参考版本冻结 `mot()` 和 `Element` 两个入口，切换到候选版本后运行第二条命令。旧版本若缺少 `--save-element`，请在参考版本中临时使用这两个新版测试脚本，保持生产代码不变。只加载可信的本地脚本。`bench:cold` 和 `bench:arena` 都接受 `--baseline`、`--element`，输出中 `prior` 表示冻结的 `mot()`，`element` 表示指定的旧版 `Element`。省略 `--element` 时使用当前工作区的底层实现。
+
+Run the first command on the built reference revision and the second on the candidate. If the reference predates `--save-element`, copy only the two current benchmark scripts to its test directory, leaving its runtime untouched. Use only trusted local scripts. Both `bench:cold` and `bench:arena` accept `--baseline` for the earlier `mot()` build (`prior`) and `--element` for the frozen low-level grid (`element`). Omitting `--element` builds the current low-level renderer.
 
 ```sh
-npm run bench:cold --prefix packages/native -- --save=/tmp/motmot-before.js
-npm run bench:cold --prefix packages/native -- --baseline=/tmp/motmot-before.js --rounds=36 --out=cold.json
+npm run bench:cold --prefix packages/native -- --save=/tmp/motmot-before.js --save-element=/tmp/element-before.js
+npm run bench:cold --prefix packages/native -- --baseline=/tmp/motmot-before.js --element=/tmp/element-before.js --rounds=36 --updates=40 --warmup=16 --update-rounds=4 --out=grid.json
 ```
+
+### Updates · 更新
+
+`--updates=40` 在全部冷启动测试结束后，另开页面分别测试单格、10% 和全量更新。每种组合先执行 `--warmup` 次更新，再采集 40 次，重复 `--update-rounds` 轮。只测更新可加 `--rounds=0`。结果在 `updates.summary`，原始样本在 `updates.trials`。
+
+- `cpuMs` 是 Chromium 主线程任务总时长的增量除以采样次数，包含公共数据生成和布局等开销，排除空闲等帧时间。它不计 GPU 执行时间。
+- `wallMs` 从提交数据计到框架完成。React DOM 在提交后同步读取布局，Element 同步返回，mot() 等待 `app.flush()`，可能包含等帧时间。
+- `frameMs` 记录两次更新间隔。提交与下一个动画帧回调都完成后才发起下一次更新。它不保证屏幕已呈现。
+- 计时后核对实际画笔执行次数、DOM 状态和 Canvas 像素。每个 Canvas 页面再提交一次同规模更新，`probe` 记录浏览器的绘制调用和最终像素哈希。画笔只执行一次时，浏览器也可能回放相邻画笔的文字。
+
+`--updates=40` starts fresh pages after the cold series, separately testing a single cell, 10% and the entire grid. Each workload runs `--warmup` edits before measuring 40 updates per trial, repeated for `--update-rounds` rounds. Add `--rounds=0` to measure only updates. Find medians in `updates.summary` and raw samples in `updates.trials`.
+
+- `cpuMs` is the change in Chromium's main-thread TaskDuration per update, including common input generation and layout. It excludes idle frame waits and GPU execution.
+- `wallMs` measures submission to framework completion. React DOM forces a layout read at commit. Element returns synchronously. The wait for `app.flush()` in mot() can include frame scheduling.
+- `frameMs` measures update intervals. Each step awaits both commit and the next animation frame callback. Display presentation has its own timing.
+- After timing, the runner verifies painter counts, DOM state and Canvas pixels. Each Canvas page then executes one extra edit of the same size. Its `probe` records browser draw calls and the resulting pixel hash. A single painter execution may still replay text from neighboring cells.

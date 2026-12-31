@@ -1,6 +1,6 @@
 import type { Presentation } from './presentation';
 import type { Canvas } from '../types';
-import { readyPaint, type Paint, type Fill, type Sprite } from './sprites';
+import { ready, readyPaint, type Paint, type Fill, type Sprite } from './sprites';
 
 /** Policy for ordinary 2D roots in this JS realm. Keep auto for production.
  * The native diagnostic also records external roots and assumes all painter
@@ -286,6 +286,20 @@ class Atlas {
 
   // The first two glyphs ride in the box instance. Longer runs use extra
   // image quads immediately following the box, preserving painter order.
+  // Both physical children and logical pictures append the same quads.
+  appendImage(i: number, x: number, y: number, box: Fill | undefined, image: Paint | Sprite) {
+    if ('rgb' in image) {
+      if (!box || !commandMode() || !this.paint(i, x, y, box, image)) return -1;
+      return i + (image.glyphs ? image.glyphs.length - 1 : 1);
+    }
+    if (
+      !ready(image) ||
+      !this.add(i, x, y, image.canvas, image.region?.sheet.revision ?? image.revision, image.region)
+    )
+      return -1;
+    return i + 1;
+  }
+
   paint(i: number, x: number, y: number, box: Fill, paint: Paint) {
     if (
       !Number.isInteger(x) ||

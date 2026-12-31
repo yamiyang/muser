@@ -1,9 +1,9 @@
-import type { Element } from '../element';
+import type { RenderNode } from '../render/node';
 
 // Synchronous scope. A nested paint always restores its caller, including on failure.
-let owner: Element | null = null;
+let owner: RenderNode | null = null;
 export const getCurrentRenderElement = () => owner;
-export function withOwner<T>(next: Element, task: (element: Element) => T): T {
+export function withOwner<T>(next: RenderNode, task: (element: RenderNode) => T): T {
   const previous = owner;
   owner = next;
   try {

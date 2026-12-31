@@ -247,6 +247,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     live.scroll = undefined;
     live.declared = undefined;
     live.drawing = undefined;
+    live.picture = undefined;
     const el = live.element;
     live.element = undefined;
     if (el && el !== stage) {

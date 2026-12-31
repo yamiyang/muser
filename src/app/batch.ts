@@ -1,4 +1,5 @@
-import type { Branch, Statistics } from './tree';
+import { lowerPicture, type Picture, type RenderNode } from 'motmot/core';
+import type { Branch, Live, Statistics } from './tree';
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -65,6 +66,7 @@ function makePrototype() {
       set(this: Facade, value: unknown) {
         const drawing = this[owner];
         if (
+          drawing.drawing &&
           !drawing.ctx &&
           drawing.ops.length < 4096 &&
           (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)))
@@ -82,6 +84,7 @@ function makePrototype() {
       value(this: Facade, ...args: unknown[]) {
         const drawing = this[owner];
         if (
+          drawing.drawing &&
           !drawing.ctx &&
           drawing.ops.length < 4096 &&
           args.length === count &&
@@ -192,7 +195,7 @@ export class Drawing {
   private height = 0;
   private ratio = 0;
   private token?: object;
-  private drawing = false;
+  drawing = false;
   constructor() {
     this.facade = Object.defineProperty(Object.create((prototype ??= makePrototype())), owner, {
       value: this,
@@ -314,11 +317,16 @@ export class Drawing {
       this.begin(ctx, 0, 0);
       this.replay(ctx);
       this.ops.length = 0;
-      if (!this.drawing) ctx.restore();
+      if (!this.drawing) {
+        // Canvas save/restore excludes the current path. An escaped facade
+        // observes the same end-of-frame reset as the private painter.
+        ctx.beginPath();
+        ctx.restore();
+      }
     }
     return this.ctx;
   }
-  paint(node: Branch, stats: Statistics, dest: Context, x: number, y: number, ratio: number, run?: TextRun) {
+  record(node: Branch, stats: Statistics, ratio: number) {
     const { width, height } = node.box;
     const scope = node.scopes![node.scopes!.length - 1];
     const token = (node.paint ??= {});
@@ -365,7 +373,15 @@ export class Drawing {
         this.ctx?.beginPath();
         this.ctx?.restore();
       }
-    } else stats.replays++;
+      return true;
+    }
+    return false;
+  }
+  paint(node: Branch, stats: Statistics, dest: Context, x: number, y: number, ratio: number, run?: TextRun) {
+    const { width, height } = node.box;
+    const picture = node.live.picture;
+    if (!picture?.prepared && !this.record(node, stats, ratio)) stats.replays++;
+    if (picture) node.live.picture = undefined;
     const tile = run && this.end && !this.ctx ? this.vector(stats, width * ratio, height * ratio) : undefined;
     if (this.ctx || !run || (this.end && !tile)) {
       const source = this.local().canvas;
@@ -422,10 +438,21 @@ export function paintRun(
 
 // An ordered run on either axis provides a linear-time proof of disjointness.
 // Fractional device pixels require the original offscreen resampling step.
-export function canShare(node: Branch, first: number, past: number, scroll: number, ratio: number) {
+export function canShare(
+  node: Branch,
+  first: number,
+  past: number,
+  scroll: number,
+  ratio: number,
+  flatten = false
+) {
   // A document canvas can inherit CSS direction, em units, and currentColor.
   // Its context must never substitute for the children's private offscreen state.
-  if (!node.parent || past - first < 2 || node.style.backgroundColor || typeof OffscreenCanvas !== 'function')
+  if (
+    (!flatten && (!node.parent || past - first < 2)) ||
+    node.style.backgroundColor ||
+    typeof OffscreenCanvas !== 'function'
+  )
     return false;
   let right = -Infinity,
     bottom = -Infinity,
@@ -437,7 +464,13 @@ export function canShare(node: Branch, first: number, past: number, scroll: numb
     if (child.spec.type === 'painter') {
       if (child.live.element) return false;
       count++;
-    } else if (child.spec.type === 'text') return false;
+    } else if (
+      child.spec.type === 'text' ||
+      (flatten &&
+        (child.live.element ||
+          (child.spec.type !== 'row' && child.spec.type !== 'column' && child.spec.type !== 'view')))
+    )
+      return false;
     const { x, y, width, height } = child.box;
     if (
       width <= 0 ||
@@ -458,5 +491,65 @@ export function canShare(node: Branch, first: number, past: number, scroll: numb
     right = x + width;
     bottom = y + height;
   }
-  return count >= 2;
+  return (flatten && count === 0) || (!!node.parent && count >= 2);
+}
+
+// Keep the placement on the logical owner, never on an escaped context.
+// A retained canvas must not keep the application or its signal graph alive.
+export class LeafPicture implements Picture {
+  declare fill: Picture['fill'];
+  declare label: Picture['label'];
+  declare sprite: Picture['sprite'];
+  declare picture: Picture['picture'];
+  declare placement: Picture['placement'];
+  order = 0;
+  prepared = false;
+  x = 0;
+  y = 0;
+  constructor(private live: Live, private stats: Statistics, public ratio: number) {}
+  prepare() {
+    const node = this.live.current!;
+    const drawing = (this.live.drawing ??= new Drawing());
+    if (!this.prepared && !drawing.record(node, this.stats, this.ratio)) this.stats.replays++;
+    this.prepared = true;
+    return !drawing.ctx && lowerPicture(this, drawing.ops, node.box.width, node.box.height, this.ratio);
+  }
+  published() {
+    this.prepared = false;
+    this.stats.batchedPainters++;
+    this.sprite = this.picture = undefined;
+  }
+}
+
+// Only collapse transparent containers when every ancestor proves
+// containment and disjointness. Complete the proof before executing even
+// one painter. A fallback must observe the same callback order and identity.
+export function compose(view: RenderNode['view'], root: Branch, stats: Statistics, ratio: number) {
+  const pictures: LeafPicture[] = [];
+  let visited = 0,
+    groups = 0;
+  function collect(node: Branch, x: number, y: number): boolean {
+    if (node.live.scroll || !canShare(node, 0, node.children.length, 0, ratio, true)) return false;
+    let run = false;
+    for (const child of node.children) {
+      visited++;
+      const left = x + child.box.x * ratio,
+        top = y + child.box.y * ratio;
+      if (child.spec.type === 'painter') {
+        run = true;
+        const item = (child.live.picture ??= new LeafPicture(child.live, stats, ratio));
+        item.order = pictures.length;
+        item.ratio = ratio;
+        item.x = left;
+        item.y = top;
+        pictures.push(item);
+      } else if (!collect(child, left, top)) return false;
+    }
+    if (run) groups++;
+    return true;
+  }
+  if (!collect(root, 0, 0) || !pictures.length || !view.composePictures(pictures)) return false;
+  stats.batches += groups;
+  stats.visited += visited;
+  return true;
 }

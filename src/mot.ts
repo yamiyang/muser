@@ -1,4 +1,4 @@
-import { disposeAll, type Element } from './element';
+import { disposeAll, type RenderNode } from './render/node';
 import type { Dispose, Values } from './types';
 import { receive } from './worker/bridge';
 
@@ -8,7 +8,7 @@ export class Mot {
   private extensions = new Map<Plugin, Dispose>();
   private disconnect?: Dispose;
   private closed = false;
-  constructor(readonly childs: Element[]) {
+  constructor(readonly childs: RenderNode[]) {
     if (childs.some((node) => typeof node.config.canvas === 'string')) this.disconnect = receive(this);
   }
   render(props: Values = {}) {

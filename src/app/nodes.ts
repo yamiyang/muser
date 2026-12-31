@@ -1,4 +1,4 @@
-import type { Element, ElementConfig } from 'motmot/core';
+import type { RenderNode, ElementConfig } from 'motmot/core';
 import type { LayoutStyle, LayoutNode } from 'motmot-layout';
 import type { ButtonProps, InputProps } from 'motmot-ui';
 
@@ -54,7 +54,7 @@ export interface ActionProps extends Base, Omit<ButtonProps, 'text' | 'action'> 
   onClick: () => void;
 }
 export interface EditorProps extends Base, InputProps {}
-export type Component<P extends object> = new (config: ElementConfig) => Element<P>;
+export type Component<P extends object> = new (config: ElementConfig) => RenderNode<P>;
 export interface ControlProps<P extends object> extends Base {
   component: Component<P>;
   props: P;

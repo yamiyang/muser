@@ -4,6 +4,8 @@ export type { Glyph } from './glyphs';
 // Only share complete, position-independent drawings. Never memoize the
 // painter itself: it can read reactive inputs and perform other work.
 export interface Fill {
+  /** Preserve local Canvas units for scaled native drawings. Brush uses device units. */
+  scale?: number;
   width: number;
   height: number;
   color: string;
@@ -28,6 +30,22 @@ export function roundPath(c: Context, a: number, b: number, w: number, h: number
   c.arcTo(a, b, a + w, b, r);
 }
 export function fillBox(ctx: Context, box: Fill) {
+  if (box.scale) {
+    const { width, height, color, radius, scale } = box;
+    ctx.save();
+    try {
+      ctx.scale(scale, scale);
+      fillBox(ctx, {
+        width: width / scale,
+        height: height / scale,
+        color,
+        radius: radius === null ? null : radius / scale,
+      });
+    } finally {
+      ctx.restore();
+    }
+    return;
+  }
   ctx.fillStyle = box.color;
   if (box.radius === null) ctx.fillRect(0, 0, box.width, box.height);
   else {
@@ -46,7 +64,17 @@ function hasInk(m: TextMetrics) {
     m.actualBoundingBoxLeft + m.actualBoundingBoxRight > 0
   );
 }
-export function drawLabel(ctx: Context, label: Label, image?: Sprite) {
+export function drawLabel(ctx: Context, label: Label, image?: Sprite, scale?: number): number {
+  if (scale) {
+    // Changing the font size is not equivalent to scaling a text matrix.
+    ctx.save();
+    try {
+      ctx.scale(scale, scale);
+      return drawLabel(ctx, label) * scale;
+    } finally {
+      ctx.restore();
+    }
+  }
   ctx.font = label.font;
   ctx.fillStyle = label.color;
   ctx.textAlign = label.align;
@@ -231,6 +259,11 @@ abstract class Pictures<T extends { label: Label }> {
     return this;
   }
 
+  // Keep a bounded logical-pixel budget on high-density screens too.
+  private capacity(box: Fill) {
+    return box.scale ? Math.min(4, Math.max(1, box.scale * box.scale)) * 1024 * 1024 : 1024 * 1024;
+  }
+
   protected recycleIndex() {
     return false;
   }
@@ -250,6 +283,7 @@ abstract class Pictures<T extends { label: Label }> {
         w === b.width &&
         h === b.height &&
         box.radius === b.radius &&
+        box.scale === b.scale &&
         label.x === l.x &&
         label.y === l.y &&
         label.color === l.color &&
@@ -269,7 +303,8 @@ abstract class Pictures<T extends { label: Label }> {
     if (!this.mounting || !unbacked) return this.findFull(box, label, unbacked, opaque, style);
     // A mount index lasts one traversal. For the first style per color,
     // style + value already identifies the drawing, even on the first miss.
-    if (!cached && (this.items.size + this.styleOnlyCount >= 1024 || this.area + w * h > 1024 * 1024)) return;
+    if (!cached && (this.items.size + this.styleOnlyCount >= 1024 || this.area + w * h > this.capacity(box)))
+      return;
     const { font, color, align, baseline, value, x, y, epoch } = label;
     const image = this.create(box, { font, color, align, baseline, value, x, y, epoch }, opaque);
     if (!image) return;
@@ -290,7 +325,9 @@ abstract class Pictures<T extends { label: Label }> {
     // Colors have fixed syntax. Prefix the arbitrary font string by its
     // length so neither a font name nor a label can collide at the boundary.
     const key =
-      `${opaque ? 1 : 0},${w},${h},${box.radius},${box.color},${label.x},${label.y},${label.color},` +
+      `${opaque ? 1 : 0},${w},${h},${box.scale ?? 1},${box.radius},${box.color},${label.x},${label.y},${
+        label.color
+      },` +
       `${label.align},${label.baseline},${label.epoch ?? 0},${label.font.length}:${label.font}${label.value}`;
     const found = this.items.get(key);
     if (found && this.valid(found)) {
@@ -311,7 +348,7 @@ abstract class Pictures<T extends { label: Label }> {
       this.seen.add(key);
       return;
     }
-    if (this.items.size + this.styleOnlyCount >= 1024 || this.area + w * h > 1024 * 1024) {
+    if (this.items.size + this.styleOnlyCount >= 1024 || this.area + w * h > this.capacity(box)) {
       if (w * h > 1024 * 1024 || !this.recycleIndex()) return;
       this.items.clear();
       this.hot.clear();
@@ -506,7 +543,7 @@ export class Sprites extends Pictures<Sprite> {
       width: 0,
       label,
     };
-    if (this.backgrounds && this.mountLabel(image, box, opaque) && !image.revision) return;
+    if (!box.scale && this.backgrounds && this.mountLabel(image, box, opaque) && !image.revision) return;
     const entry = { image, box, opaque, generation: image.revision };
     if (!image.revision && !paintSprite(entry)) return;
     if (region?.sheet.mounted) region.sheet.mounted.push(entry);
@@ -567,7 +604,7 @@ function paintSprite(entry: Recovery, background?: Sprite['context']) {
   try {
     if (background) c.drawImage(background.canvas, 0, 0);
     else fillBox(c, box);
-    image.width = drawLabel(c, image.label, region && image);
+    image.width = drawLabel(c, image.label, region && image, box.scale);
     if (c.isContextLost?.() || background?.isContextLost?.()) return false;
     if (region) {
       image.context.drawImage(c.canvas, region.x, region.y);
