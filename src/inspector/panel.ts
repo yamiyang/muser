@@ -53,6 +53,10 @@ button[aria-pressed=true]{background:#184039;color:var(--accent);box-shadow:inse
 .row button{width:16px;padding:3px 0;margin-right:-3px}.row[aria-expanded=true] button{transform:rotate(90deg)}
 .row:not([aria-expanded]) button{visibility:hidden}.row[aria-selected=true]{background:#203b57;color:#edf7ff;box-shadow:inset 3px 0 #71b5ff}
 .row small{margin-left:auto;color:var(--soft);font-size:11px}.row small.hot{color:var(--accent)}
+#overview h3{margin:0;font-size:15px}#overview p{margin:5px 0 16px;color:var(--soft);font-size:12px}
+#overview table{width:100%;border-collapse:collapse;color:var(--ink);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+#overview th{font-weight:500;color:var(--soft);white-space:nowrap}#overview :is(th,td){padding:6px 3px;border-bottom:1px solid var(--line)}
+#overview tr>:first-child{text-align:left;overflow-wrap:anywhere}#overview td:nth-child(2){color:var(--accent)}
 #title{display:flex;align-items:center;gap:6px}#title strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
 #title button{font-size:12px}#path{font:11px/17px ui-monospace,monospace;color:var(--soft);overflow-wrap:anywhere;max-height:51px;overflow:auto;scrollbar-width:thin}
 #bounds{margin:10px 0 14px;display:flex;gap:6px 13px;flex-wrap:wrap;font:12px/20px ui-monospace,monospace}#bounds span{color:var(--soft)}
@@ -73,7 +77,7 @@ button[aria-pressed=true]{background:#184039;color:var(--accent);box-shadow:inse
  <header><i id="logo"></i><strong>Motmot <span>Inspector</span></strong>
  <button id="float" title="Float" aria-label="Float">${icon('float')}</button>
  <button id="close" title="Close" aria-label="Close">${icon('close')}</button></header>
- <div class="tools"><button id="pick" title="Pick element" aria-pressed="true">${icon(
+ <div class="tools"><button id="pick" title="Pick element" aria-pressed="false">${icon(
    'pick'
  )}Pick element</button>
  <button id="flash" aria-pressed="false">${icon('flash')}Flash paints</button></div>
@@ -83,11 +87,19 @@ button[aria-pressed=true]{background:#184039;color:var(--accent);box-shadow:inse
  <div class="bar"><span>Elements</span><span>Paints / s</span></div>
  <div id="tree" role="tree" aria-label="Elements"></div>
  <div id="details">
-  <div id="title"><strong></strong><button id="copy" title="Copy path">${icon('copy')}Copy path</button></div>
+  <div id="overview">
+   <h3>No selection</h3><p>Select a tree item or use Pick element on the canvas.</p>
+   <div class="group">Root paints</div>
+   <table><thead><tr><th>Root</th><th>Per second</th><th>Last · ms</th><th>Total</th></tr></thead><tbody></tbody></table>
+  </div>
+  <div id="selection" hidden>
+  <div id="title"><strong></strong><button id="copy" title="Copy path">${icon('copy')}Copy path</button>
+   <button id="clear" title="Clear selection" aria-label="Clear selection">${icon('close')}</button></div>
   <div id="path"></div><div id="bounds"></div>
   <div class="group">Paints<span id="owner"></span></div>
   <div id="metrics"><div><b></b>Per second</div><div><b></b>Last · ms</div><div><b></b>Total</div></div>
   <div id="layers"></div><div id="properties"></div>
+  </div>
  </div>
  <div id="resize"></div><div id="notice" role="status"></div>
 </section>`;

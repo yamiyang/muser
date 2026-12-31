@@ -46,9 +46,10 @@ test('real canvas picking, owner paints, clipboard, docking and cleanup', async 
     window.actions = [];
     for (const type of ['pointerdown','mousedown','touchstart','click']) canvas.addEventListener(type, () => actions.push(type));
     window.changes = [];
+    window.showRegion = true;
     window.tool = installInspector(root, {
       onOpenChange: value => changes.push(value),
-      regions: element => element === root ? [] : [{ name:'Scroll', x:5, y:3, width:35, height:22,
+      regions: element => element === root || !window.showRegion ? [] : [{ name:'Scroll', x:5, y:3, width:35, height:22,
         children:[{name:'Badge', x:0, y:-6, width:28, height:19}] }]
     });
   `);
@@ -71,10 +72,29 @@ test('real canvas picking, owner paints, clipboard, docking and cleanup', async 
   const inspector = page.locator('[data-motmot-inspector]');
   const selected = inspector.locator('[aria-selected=true]');
   await page.keyboard.press('Control+Shift+F8');
-  assert.equal(await inspector.locator('section').getAttribute('class'), '');
+  const pick = inspector.getByTitle('Pick element');
+  const overview = inspector.locator('#overview');
+  const rootRow = inspector.getByRole('treeitem').first();
+  const noSelection = async () => {
+    await overview.waitFor();
+    assert.equal(await selected.count(), 0);
+    assert.equal(await inspector.locator('.highlight, .tag, .property').count(), 0);
+    assert.equal(await inspector.getByTitle('Copy path').isVisible(), false);
+    assert.equal(await pick.getAttribute('aria-pressed'), 'false');
+  };
+  await noSelection();
+  await page.mouse.click(36, 50);
+  assert.deepEqual(await page.evaluate(() => actions.splice(0)), ['pointerdown', 'mousedown', 'click']);
+  await rootRow.hover();
+  assert.equal(await inspector.locator('.tag').count(), 1);
+  assert.equal(await selected.count(), 0);
+  await page.mouse.move(36, 50);
+  await noSelection();
+  await rootRow.click();
   assert.ok(!(await inspector.locator('section').innerText()).includes('private'));
   assert.equal(await inspector.getByTitle('Copy accessToken').count(), 0);
   await selected.locator('button').click();
+  await pick.click();
   await page.mouse.move(36, 50);
   assert.equal(await inspector.locator('.tag').innerText(), 'Badge · 28 × 19');
   await page.mouse.click(36, 50);
@@ -85,10 +105,21 @@ test('real canvas picking, owner paints, clipboard, docking and cleanup', async 
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /\/Scroll\[0\]\/Badge\[0\]$/);
   await inspector.getByTitle('Copy color').click();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'blue');
+  await pick.click();
+  await page.keyboard.press('Escape');
+  assert.equal(await pick.getAttribute('aria-pressed'), 'false');
+  assert.equal(await selected.locator('span').innerText(), 'Badge');
+  await page.keyboard.press('Escape');
+  await noSelection();
   await inspector.getByText('Flash paints').click();
   await page.evaluate(() => root.setState({ tone: 'green' }));
   await inspector.locator('.flash').first().waitFor();
+  await noSelection();
+  assert.equal(await overview.locator('tbody td').last().innerText(), '1');
+  await inspector.getByText('Badge', { exact: true }).click();
   assert.equal(await inspector.locator('#metrics b').last().innerText(), '1');
+  await page.evaluate(() => (window.showRegion = false));
+  await noSelection();
   await page.mouse.click(36, 50);
   assert.deepEqual(await page.evaluate(() => actions.splice(0)), ['pointerdown', 'mousedown', 'click']);
   await inspector.getByTitle('Float').click();
@@ -106,7 +137,10 @@ test('real canvas picking, owner paints, clipboard, docking and cleanup', async 
   await page.touchscreen.tap(36, 44);
   assert.equal(await selected.locator('span').innerText(), 'Card');
   assert.deepEqual(await page.evaluate(() => actions), []);
-  await inspector.getByTitle('Close').tap();
+  await inspector.getByTitle('Clear selection').tap();
+  await noSelection();
+  await page.keyboard.press('Escape');
+  assert.equal(await inspector.count(), 0);
   await page.evaluate(() => tool.destroy());
   await page.keyboard.press('Control+Shift+F8');
   assert.equal(await inspector.count(), 0);

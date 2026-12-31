@@ -5298,6 +5298,110 @@
             "calls": 0
           }
         ]
+      },
+      "commit": "1d2dbc62721ce72a7be6e6f20481d8ab63f5e135",
+      "date": "2026-12-31",
+      "subject": "Add an opt-in canvas inspector for components, regions and layer paints"
+    },
+    {
+      "id": "5ac3cbcb11",
+      "tree": "5ac3cbcb11316bf53cb3cbdd21a683769f9f82ea",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T18:49:21.134Z",
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13400",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [],
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "canvas": "unavailable_software",
+        "compositing": "disabled_software",
+        "webgl": "unavailable_software"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 37.7009,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b64fa02a3c20702a792ec94c111f6a502bcf2c1a131b032addfe772c8705258e",
+          "gzipBytes": 35919
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 33.2075,
+            "fcpMs": 107.56,
+            "fcpP95Ms": 132.055
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 46.37,
+            "fcpMs": 83.07,
+            "fcpP95Ms": 87.51,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 13.8225,
+            "p95Ms": 17.6575,
+            "cpuMs": 16.971,
+            "frameMs": 16.666,
+            "frameP95Ms": 16.6665,
+            "over25": 1.875
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 5.2112,
+            "p95Ms": 6.4625,
+            "cpuMs": 13.0931,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.67,
+            "over25": 0.625,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ]
       }
     }
   ]

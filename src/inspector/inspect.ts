@@ -36,6 +36,9 @@ export function mount(
   const search = find('input') as HTMLInputElement;
   const picker = find('#pick'),
     flash = find('#flash');
+  const overview = find('#overview'),
+    selection = find('#selection');
+  const summary = shadow.querySelector('tbody')!;
   const metrics = shadow.querySelectorAll<HTMLElement>('#metrics b');
   const collapsed = new Set<string>();
   const entries = new Map<string, Entry>();
@@ -44,22 +47,40 @@ export function mount(
     flashes: Entry[] = [];
   let selected = '',
     hovered = '',
-    picking = true,
+    picking = false,
     flashing = false;
   let previousTree = '',
     previousProperties = '';
 
   async function copy(value: string) {
+    const path = selected;
+    if (!path) return;
     let message = 'Copied';
     try {
       await navigator.clipboard.writeText(value);
     } catch {
       message = 'Clipboard unavailable';
     }
-    if (signal.aborted) return;
+    if (signal.aborted || selected !== path) return;
     text(find('#notice'), message);
     clearTimeout(notice);
     notice = window.setTimeout(() => text(find('#notice'), ''), 1400);
+  }
+
+  function paintValues(element: Element, now: number) {
+    const stats = monitor.watch(element);
+    return [String(stats.rate(now)), stats.count ? stats.duration.toFixed(2) : '—', String(stats.count)];
+  }
+
+  function rootPaints(now: number) {
+    while (summary.rows.length > forest.length) summary.deleteRow(-1);
+    forest.forEach((entry, index) => {
+      const row = summary.rows[index] ?? summary.insertRow();
+      const name = forest.length > 1 ? `${entry.name} [${index}]` : entry.name;
+      [name, ...paintValues(entry.element, now)].forEach((value, i) =>
+        text(row.cells[i] ?? row.insertCell(), value)
+      );
+    });
   }
 
   function details(entry: Entry, now: number) {
@@ -81,14 +102,12 @@ export function mount(
     let owner = entry;
     while (owner.region && owner.parent) owner = owner.parent;
     text(find('#owner'), entry.region ? `Owner: ${owner.name}` : 'Inclusive layer time');
-    const stats = monitor.watch(element);
-    text(metrics[0], String(stats.rate(now)));
-    text(metrics[1], stats.count ? stats.duration.toFixed(2) : '—');
-    text(metrics[2], String(stats.count));
+    paintValues(element, now).forEach((value, i) => text(metrics[i], value));
     text(
       find('#layers'),
-      stats.layers
-        .map(
+      monitor
+        .watch(element)
+        .layers.map(
           (layer, i) =>
             `Layer ${i + 1}   ·   ${layer.count} paints   ·   ${layer.duration.toFixed(2)} ms last`
         )
@@ -128,8 +147,18 @@ export function mount(
   function drawOverlay() {
     highlight(overlay, entries.get(hovered || selected), flashes);
   }
+  function clearSelection() {
+    selected = hovered = previousProperties = '';
+    setPicking(false);
+    find('#details').scrollTop = 0;
+    selection
+      .querySelectorAll('strong, #path, #bounds, #owner, #metrics b, #layers, #properties')
+      .forEach((node) => node.replaceChildren());
+    text(find('#notice'), '');
+  }
   function select(entry: Entry, reveal = false) {
     selected = entry.path;
+    setPicking(false);
     if (reveal) search.value = '';
     for (let node = entry.parent; node; node = node.parent) collapsed.delete(node.path);
     find('#details').scrollTop = 0;
@@ -221,13 +250,17 @@ export function mount(
       badge.classList.toggle('hot', !!rate);
     }
     const entry = entries.get(selected);
+    overview.hidden = !!entry;
+    selection.hidden = !entry;
     if (entry) details(entry, now);
+    else rootPaints(now);
     drawOverlay();
   }
 
   function update() {
     forest = snapshot(roots, options.regions);
     if (!forest.length) return close();
+    const selectedElement = entries.get(selected)?.element;
     entries.clear();
     flashes = [];
     const now = performance.now(),
@@ -244,7 +277,7 @@ export function mount(
     }
     forest.forEach(collect);
     monitor.retain(visible);
-    if (!entries.has(selected)) selected = forest[0].path;
+    if (selected && entries.get(selected)?.element !== selectedElement) clearSelection();
     if (!entries.has(hovered)) hovered = '';
     for (const path of collapsed) if (!entries.has(path)) collapsed.delete(path);
     render();
@@ -262,6 +295,10 @@ export function mount(
     update();
   };
   find('#close').onclick = close;
+  find('#clear').onclick = () => {
+    clearSelection();
+    render();
+  };
   find('#copy').onclick = () => copy(selected);
   search.oninput = render;
   for (const name of [
@@ -283,8 +320,12 @@ export function mount(
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (event.repeat) return;
       if (picking) setPicking(false);
-      else close();
+      else if (selected) {
+        clearSelection();
+        render();
+      } else close();
     },
     { signal, capture: true }
   );
@@ -301,7 +342,6 @@ export function mount(
     event.stopImmediatePropagation();
     if (event.type === 'click') {
       event.preventDefault();
-      setPicking(false);
       select(target, true);
     } else hover(target.path);
   };
