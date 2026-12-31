@@ -5619,6 +5619,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "e3dac89086bc0f98ce2d8278240cc5d009293ce1",
+      "date": "2026-12-31",
+      "subject": "Unify Motmot render nodes, retain Element compatibility and submit disjoint painter edits directly"
+    },
+    {
+      "id": "510ae4f2df",
+      "tree": "510ae4f2dfa01c2a3060958dcf2613613f522145",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T09:12:44.137Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 28.882,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "aa2961bd925b49d255eb18dde29bb27e23ee3fbe03894e78b1b9ac1f672c7f3b",
+          "gzipBytes": 36771
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 17.435,
+            "fcpMs": 86.5,
+            "fcpP95Ms": 95.62
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 20.155,
+            "fcpMs": 66.4375,
+            "fcpP95Ms": 69.42,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.63,
+            "p95Ms": 9.6775,
+            "cpuMs": 8.1076,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.89,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.2037,
+            "p95Ms": 2.4925,
+            "cpuMs": 2.4549,
+            "frameMs": 6.9425,
+            "frameP95Ms": 7.565,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]
