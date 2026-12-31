@@ -1,6 +1,6 @@
 ---
 name: muser
-description: Build, explain, or debug TypeScript Canvas 2D components with Muser, muser-text, muser-ui, muser-table, muser-layout, muser-react and vite-plugin-muser. Use for Muser setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 适用于 Muser 组件开发、性能排查与画布回归测试。
+description: Build, explain, or debug TypeScript Canvas 2D components with Muser, muser-app, muser-text, muser-ui, muser-table, muser-layout, muser-react and vite-plugin-muser. Use for Muser setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 适用于 Muser 组件开发、性能排查与画布回归测试。
 ---
 
 # Muser
@@ -14,13 +14,20 @@ Use this skill for the Muser framework. Keep an existing app’s tooling, langua
 - For a new project, clone [the core](https://github.com/yamiyang/muser) and run `npm ci` and `npm run example` there with Node 22 and npm 10. Open `examples/blocks/index.html` to verify a standalone build. A sibling TypeScript app can then run `npm install ../muser`.
 - For the full ecosystem, clone the core with `--recurse-submodules` and run `npm run setup` from the root. Setup initializes missing submodules and installs a shared compiler and runtime. From a sibling application run `npm install ../muser ../muser/packages/muser-text ../muser/packages/muser-ui ../muser/packages/muser-table`. Multiple runtime copies can break the active render context used by `useElement`. Check resolution from each package if that call fails inside a painter.
 
+## Native applications
+
+- Start new Canvas applications with `muser-app` when available. See `packages/muser-app/README.md` and run `npm run example:app` after setup. Use the plain TypeScript chat in `example/main.ts` or the mixed TS and JSX curve editor in `example/curves/` inside that package.
+- Define `component(setup)` and `painter(setup)` at module scope. Mount with `createApp(canvas).render(App())`. Use `jsxImportSource: "muser-app"` for JSX. Both forms construct the same nodes. Keep state, computed values, refs and cleanup local to setup. Use stable keys for lists.
+- Use Row, Column, ScrollView, Text, Input, Textarea, Button and Control for application UI. Reuse layout, selection, scrolling and IME support. Reserve painter for custom visuals. Its ctx already uses local logical pixels. Read signals in the narrowest render or draw that needs them. Never write state in render or draw.
+- Keep the app instance for resize, flush and unmount. Use `await app.flush()` before comparing pixels and app.stats(). Run `npm test --prefix packages/muser-app` for lifecycle, JSX and real browser tests.
+
 ## React applications
 
 - With Node 22.12+ and the 19.3 React preview integration, run `npm run setup` from the core and start `npm run dev --prefix examples/react`. The working Vite app uses a single React peer. Keep deduplication for React and React DOM in linked projects.
 - Use canvas primitives from `muser-react` or opt a JSX module into `vite-plugin-muser` with a leading `/* @muser */`. The plugin maps a supported tag and style subset. Keep DOM refs, CSS selectors and accessibility semantics in the host. Bridge providers using the Canvas contexts prop.
 - Use worker rendering for View, Text and Button. Controls that need the DOM and tables switch the whole scene to the main thread. Compare actual frame counts with `npm test --prefix examples/react` and local timings with `npm run bench --prefix examples/react`.
 
-## Compose the view
+## Compose a low-level Element view
 
 Start with the component that owns each changing value. A parent usually owns placement and passes appearance or data to the child. Pass values to controlled UI components and render the new value on `onChange`.
 

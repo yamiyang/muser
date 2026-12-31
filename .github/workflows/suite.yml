@@ -42,6 +42,7 @@ jobs:
             muser/package-lock.json
             muser/packages/package-lock.json
             muser/packages/muser-react/package-lock.json
+            muser/packages/muser-app/package-lock.json
             muser/packages/muser-three/package-lock.json
             muser/packages/vite-plugin-muser/package-lock.json
             muser/examples/react/package-lock.json

@@ -1,4 +1,4 @@
-import { ComponentRenderer, Element, Muser, RootRenderer } from '../src';
+import { useElement, ComponentRenderer, Element, Muser, RootRenderer } from '../src';
 
 function surface() {
   const canvas = document.createElement('canvas');
@@ -413,4 +413,30 @@ test('retained siblings keep separate lifecycle and frame promises for a write a
   expect(right.hooks).toEqual([...initial, 'before', 'draw 3', 'updated', 'destroyed']);
   expect([stage.draws, stage.refreshes]).toEqual([1, 2]);
   expect(jest.getTimerCount()).toBe(0);
+});
+
+test('a declarative paste removes omitted props without changing ordinary partial updates', () => {
+  const seen: boolean[] = [];
+  class Leaf extends Element<{ label?: string }> {
+    render() {
+      return () => {
+        seen.push('label' in this.props);
+      };
+    }
+  }
+  class Owner extends Element<{ mode: number }> {
+    render() {
+      return () => {
+        const leaf = useElement(Leaf, { ...surface(), key: 'child', width: 16, height: 16 });
+        leaf(this.props.mode === 0 ? { label: 'Hello' } : {}).paste({ replaceProps: this.props.mode === 2 });
+      };
+    }
+  }
+  const root = new Owner(surface());
+  root.init({ mode: 0 });
+  root.init({ mode: 1 });
+  expect(seen).toEqual([true]);
+  root.init({ mode: 2 });
+  expect(seen).toEqual([true, false]);
+  root.destroy();
 });

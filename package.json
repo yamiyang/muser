@@ -1,6 +1,6 @@
 {
   "name": "muser",
-  "version": "2.0.0-dev.7",
+  "version": "2.0.0-dev.8",
   "description": "Canvas components, compositing and interaction",
   "main": "dist/index.js",
   "module": "dist/esm/index.js",
@@ -16,6 +16,8 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.esm.json",
+    "example:app": "npm run example --prefix packages/muser-app",
+    "bench:app": "npm run bench --prefix packages/muser-app",
     "example": "npm run build && node examples/blocks/build.mjs",
     "test": "jest",
     "lint": "eslint src --ext .ts",
@@ -29,7 +31,7 @@
     "perf:install": "node scripts/install-perf-hook.mjs",
     "perf:staged": "node scripts/record-performance.mjs",
     "setup": "node scripts/setup.mjs",
-    "verify": "npm run check && npm test --prefix packages/muser-text && npm test --prefix packages/muser-layout && npm test --prefix packages/muser-react && npm test --prefix packages/vite-plugin-muser && npm test --prefix examples/react && npm test --prefix packages/muser-three && npm test --prefix site && npm test --prefix lab"
+    "verify": "npm run check && npm test --prefix packages/muser-text && npm test --prefix packages/muser-layout && npm test --prefix packages/muser-ui && npm test --prefix packages/muser-react && npm test --prefix packages/muser-app && npm test --prefix packages/vite-plugin-muser && npm test --prefix examples/react && npm test --prefix packages/muser-three && npm test --prefix site && npm test --prefix lab"
   },
   "devDependencies": {
     "@babel/core": "7.29.21",

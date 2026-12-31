@@ -16,6 +16,7 @@
 | Project | What it does |
 | --- | --- |
 | [Muser](src) | Components, events, animation and layer compositing |
+| [Muser App](packages/muser-app) | Combine native components and painters in TypeScript or JSX · [Interactive curves](packages/muser-app/example/curves) |
 | [Muser Three](packages/muser-three) | Build Three.js scenes with nested components and automatic batching · [3D Kit](https://yamiyang.github.io/muser/three/components/?lang=en) · [1,000 cars](https://yamiyang.github.io/muser/three/fleet/) · [Interactive panel](https://yamiyang.github.io/muser/three/) |
 | [Muser React](packages/muser-react) | [Render a React subtree](https://yamiyang.github.io/muser/?lang=en#/docs/react) with retained layers and an optional worker · [Compare renderers](https://yamiyang.github.io/muser/react/?compare=1&lang=en) |
 | [Muser Layout](packages/muser-layout) | Nested flex rows and columns, text measurement and positioned layers |

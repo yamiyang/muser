@@ -1450,9 +1450,15 @@ export class View {
     }
   }
 
-  render(props: object, slots = emptySlots, hidden = false) {
+  /** Update a retained child's snapshot while it is outside the viewport.
+   * Its next placement consumes the dirty layers. No mount or paint is scheduled. */
+  retainProps(props: object) {
+    if (!this.host.disposed) this.invalidate(this.props.patch(props, true), true);
+  }
+
+  render(props: object, slots = emptySlots, hidden = false, replaceProps = false) {
     this.queuedBy?.release();
-    const changed = this.props.patch(props);
+    const changed = this.props.patch(props, replaceProps);
     // Read getters before deciding whether this is still the first paint.
     // A getter is allowed to initialize the child reentrantly.
     if (!this.initialized) {

@@ -3782,6 +3782,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "583dc2bd9194d06de31724be42bcd3be2b423c7a",
+      "date": "2026-12-31",
+      "subject": "Reduce cold component and Canvas text setup on the first frame"
+    },
+    {
+      "id": "db435aea0c",
+      "tree": "db435aea0c7b1740bd7c5155f19e05021090be0a",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T07:01:02.740Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 29.3966,
+      "scripts": {
+        "dom": {
+          "sha256": "d73e4bf95bdf56b011b85e894251221b2c2b67561ebe1c3454cec4db91415504",
+          "gzipBytes": 71860
+        },
+        "auto": {
+          "sha256": "d5059b29949609336fb8242a726d0b5c2387a0564c1ee114ee2ea8cc476cca2d",
+          "gzipBytes": 35917
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 18.0325,
+            "fcpMs": 96.7075,
+            "fcpP95Ms": 125.905
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 22.1975,
+            "fcpMs": 75.57,
+            "fcpP95Ms": 80.93,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.905,
+            "p95Ms": 10.37,
+            "cpuMs": 8.4142,
+            "frameMs": 6.945,
+            "frameP95Ms": 13.9325,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.3238,
+            "p95Ms": 2.555,
+            "cpuMs": 2.5818,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.5375,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]
