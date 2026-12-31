@@ -1,3 +1,4 @@
+import { compareGrid } from '../bench/comparison.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -59,4 +60,53 @@ test('a shared FCP link selects first load without changing the default metric',
     await page.goto(url.href + query);
     assert.equal(await page.locator('#metric').inputValue(), 'ratio');
   }
+});
+
+test('grid comparisons keep one run, one workload and distinguish zero from missing', () => {
+  const record = {
+    summary: {
+      first: [{ mode: 'auto', size: 2400, mountMs: 6 }, { mode: 'dom', size: 2400, mountMs: 4 }],
+      updates: rows(8, 2, 1).map(r => ({ ...r, over25: r.mode === 'auto' ? 2.5 : 0 })),
+    },
+    scripts: { dom: { gzipBytes: 2048 }, auto: { gzipBytes: 1024 } },
+  };
+  const find = (key, tiles = 2400, mode) => compareGrid(record, 2400, tiles, mode).find(r => r.key === key);
+  assert.equal(find('mountMs').relative, '+50.0%');
+  assert.equal(find('medianMs').relative, '−75.0%');
+  assert.equal(find('medianMs', 2400, 'direct').relative, '−87.5%');
+  assert.equal(find('medianMs', 240).measured, '—');
+  assert.equal(find('mountMs', 240).measured, '6.00');
+  assert.equal(find('over25').baseline, '0.00%');
+  assert.equal(find('over25').difference, '+2.50');
+  assert.equal(find('over25').relative, '—');
+  assert.equal(find('fcpP95Ms').relative, '—');
+  assert.equal(find('gzipBytes').measured, '1.00');
+});
+
+test('the first table matches the chosen workload and fits narrow screens', async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL('../dist/trends/index.html', import.meta.url).href);
+  const table = page.locator('#comparison');
+  const records = readHistory().records;
+  const check = async (size, tiles) => {
+    const record = records.findLast(r => r.summary.updates.some(v => v.size === size && v.tiles === tiles));
+    const expected = compareGrid(record, size, tiles);
+    const row = table.locator('[data-metric="medianMs"]');
+    const update = expected.find(r => r.key === 'medianMs');
+    assert.equal(await table.locator('tbody tr').count(), 10);
+    assert.deepEqual(await row.locator('td').allTextContents(),
+      [update.baseline, update.measured, update.difference, update.relative]);
+    assert.equal(await table.locator('tr').first().isVisible(), true);
+    assert.match(await page.locator('#pair-context').textContent(), new RegExp((record.commit || record.id).slice(0, 10)));
+  };
+  await check(2400, 2400);
+  await page.locator('#loads button').first().click();
+  await check(2400, 240);
+  await page.locator('#sizes button').first().click();
+  await check(240, 24);
+  await page.setViewportSize({ width: 320, height: 640 });
+  assert.ok(await table.evaluate(el => el.getBoundingClientRect().right <= innerWidth &&
+    [...el.querySelectorAll('td,th')].every(c => c.scrollWidth <= c.clientWidth + 1)));
 });
