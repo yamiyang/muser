@@ -99,12 +99,12 @@ test('Use Chromium accessibility names to open the tutorial, switch to TS and co
   });
 
   // Drag the selectable prose, then navigate via a native AT-style .click().
-  const r = await mirror(page).locator('p').filter({ hasText: '用 component' }).boundingBox();
+  const r = await mirror(page).locator('p').filter({ hasText: '用 mot(setup)' }).boundingBox();
   await page.mouse.move(r.x + 2, r.y + r.height / 2);
   await page.mouse.down();
   await page.mouse.move(r.x + 190, r.y + r.height / 2, { steps: 8 });
   await page.mouse.up();
-  assert.match(await page.evaluate(() => getSelection().toString()), /component/);
+  assert.match(await page.evaluate(() => getSelection().toString()), /mot\(setup\)/);
   await button(page, '语义与操作').evaluate((el) => el.click());
   await page.getByRole('heading', { name: '让 AI 读懂并操作画布' }).waitFor();
 });
