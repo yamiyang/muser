@@ -122,9 +122,61 @@ function makePrototype() {
 // Keep this bounded and owned by one application, never a global image cache.
 interface Tiles {
   images: Map<string, OffscreenCanvasRenderingContext2D>;
+  recent: Map<
+    Entry,
+    { ops: Entry[]; w: number; h: number; ratio: number; tile: OffscreenCanvasRenderingContext2D }
+  >;
   area: number;
 }
 const tiles = new WeakMap<Statistics, Tiles>();
+
+function samePrefix(snapshot: Entry[], ops: Entry[], end: number) {
+  if (snapshot.length !== end) return false;
+  for (let i = 0; i < end; i++) if (!Object.is(snapshot[i], ops[i])) return false;
+  return true;
+}
+
+// Keep identical text settings on the parent during a contiguous run.
+// A changed style restores the initial state first: Canvas ignores invalid
+// assignments and must not carry a previous sibling's values forward.
+class TextRun {
+  private snapshot?: Entry[];
+  constructor(private readonly ctx: Context) {}
+  reset() {
+    if (this.snapshot) {
+      this.ctx.restore();
+      this.snapshot = undefined;
+    }
+  }
+  apply(ops: Entry[], start: number) {
+    const stop = ops.length - 4;
+    if (stop <= start || ops[stop] !== 'fillText' || stop - start > 24 || (stop - start) % 2 !== 0) {
+      this.reset();
+      return start;
+    }
+    let i = start;
+    const previous = this.snapshot;
+    if (previous && previous.length === stop - start) {
+      while (i < stop && previous[i - start] === ops[i]) i++;
+      if (i === stop) return stop;
+    }
+    this.reset();
+    let fill = false;
+    for (i = start; i < stop; i += 2) {
+      const key = ops[i];
+      if (key === 'fillStyle') {
+        const value = ops[i + 1];
+        if (typeof value !== 'string' || !/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(value)) return start;
+        fill = true;
+      } else if (key !== 'font' && key !== 'textAlign' && key !== 'textBaseline') return start;
+    }
+    if (!fill) return start;
+    this.snapshot = ops.slice(start, stop);
+    this.ctx.save();
+    for (i = start; i < stop; i += 2) Reflect.set(this.ctx, ops[i], ops[i + 1]);
+    return stop;
+  }
+}
 
 export class Drawing {
   end = 0;
@@ -142,7 +194,9 @@ export class Drawing {
   private token?: object;
   private drawing = false;
   constructor() {
-    this.facade = Object.create((prototype ??= makePrototype()), { [owner]: { value: this } });
+    this.facade = Object.defineProperty(Object.create((prototype ??= makePrototype())), owner, {
+      value: this,
+    });
   }
   private begin(ctx: Context, x: number, y: number) {
     ctx.save();
@@ -205,8 +259,22 @@ export class Drawing {
     if (!this.split || this.end > 256 || w * h > 65536) return;
     if (this.image && !this.image.isContextLost?.()) return this.image;
     let cache = tiles.get(stats);
-    if (!cache) tiles.set(stats, (cache = { images: new Map(), area: 0 }));
-    const key = w + ',' + h + ',' + this.ratio + ':' + JSON.stringify(this.ops.slice(0, this.end));
+    if (!cache) tiles.set(stats, (cache = { images: new Map(), recent: new Map(), area: 0 }));
+    // The first argument (often a fill color) is only a hint. Verify every
+    // operation, its dimensions and scale before sharing rasterized pixels.
+    const hint = this.ops[1];
+    const last = cache.recent.get(hint);
+    if (
+      last &&
+      w === last.w &&
+      h === last.h &&
+      this.ratio === last.ratio &&
+      samePrefix(last.ops, this.ops, this.end) &&
+      !last.tile.isContextLost?.()
+    )
+      return (this.image = last.tile);
+    const ops = this.ops.slice(0, this.end);
+    const key = w + ',' + h + ',' + this.ratio + ':' + JSON.stringify(ops);
     let tile = cache.images.get(key);
     if (!tile || tile.isContextLost?.()) {
       if (cache.images.size >= 128 || cache.area + w * h > 524288) return;
@@ -219,6 +287,7 @@ export class Drawing {
       cache.images.set(key, tile);
       cache.area += w * h;
     }
+    cache.recent.set(hint, { ops, w, h, ratio: this.ratio, tile });
     return (this.image = tile);
   }
   local(): Context {
@@ -249,15 +318,7 @@ export class Drawing {
     }
     return this.ctx;
   }
-  paint(
-    node: Branch,
-    stats: Statistics,
-    dest: Context,
-    x: number,
-    y: number,
-    ratio: number,
-    inline: boolean
-  ) {
+  paint(node: Branch, stats: Statistics, dest: Context, x: number, y: number, ratio: number, run?: TextRun) {
     const { width, height } = node.box;
     const scope = node.scopes![node.scopes!.length - 1];
     const token = (node.paint ??= {});
@@ -305,9 +366,8 @@ export class Drawing {
         this.ctx?.restore();
       }
     } else stats.replays++;
-    const tile =
-      inline && this.end && !this.ctx ? this.vector(stats, width * ratio, height * ratio) : undefined;
-    if (this.ctx || !inline || (this.end && !tile)) {
+    const tile = run && this.end && !this.ctx ? this.vector(stats, width * ratio, height * ratio) : undefined;
+    if (this.ctx || !run || (this.end && !tile)) {
       const source = this.local().canvas;
       if (source.width && source.height) dest.drawImage(source, x, y, width * ratio, height * ratio);
       return;
@@ -317,18 +377,47 @@ export class Drawing {
       dest.drawImage(tile.canvas, x, y);
       if (!this.text) return;
     }
+    const start = run.apply(this.ops, this.end);
     this.begin(dest, x, y);
     try {
-      if (tile) dest.fillStyle = tile.fillStyle;
+      if (tile && start === this.end) dest.fillStyle = tile.fillStyle;
       dest.rect(0, 0, width, height);
       dest.clip();
       dest.beginPath();
-      this.replay(dest, this.end);
+      this.replay(dest, start);
     } finally {
       dest.beginPath();
       dest.restore();
     }
   }
+}
+
+// Do not let shared text state escape into a widget, another layer, or
+// the next frame. A painter may throw or promote to a private canvas here.
+export function paintRun(
+  node: Branch,
+  first: number,
+  past: number,
+  scroll: number,
+  ratio: number,
+  stats: Statistics,
+  dest: Context
+) {
+  const run = new TextRun(dest);
+  let i = first;
+  try {
+    for (; i < past; i++) {
+      const child = node.children[i];
+      if (child.spec.type !== 'painter') break;
+      const { x, y } = child.box;
+      stats.visited++;
+      const drawing = (child.live.drawing ??= new Drawing());
+      drawing.paint(child, stats, dest, x * ratio, (y - scroll) * ratio, ratio, run);
+    }
+  } finally {
+    run.reset();
+  }
+  return i;
 }
 
 // An ordered run on either axis provides a linear-time proof of disjointness.

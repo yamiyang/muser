@@ -31,9 +31,23 @@ Counters are cumulative. Compare actual painter executions (draws), eligible par
 
 ```sh
 npm run bench:arena --prefix packages/native -- --rounds=6 --out=arena.json
+npm run bench:cold --prefix packages/native -- --rounds=12 --out=cold.json
 npm run bench:semantics --prefix packages/native -- --rounds=8 --out=semantics.json
 ```
 
 竞技场可追加 `--baseline=/path/to/previous/packages/native`，目录应为已构建的可信版本。挂载从创建应用计到首次同步提交。更新从提交变更计到对应的动画帧，包含等待时间。首屏和更新使用不同的计时口径。语义测试每轮交替开关镜像，记录每次滚动一行后同步读取浏览器布局的耗时。
 
 The arena accepts `--baseline=/path/to/previous/packages/native` for a trusted, built checkout. Mount measures app creation through first synchronous submission. Updates include waiting for the associated animation frame. The semantics benchmark alternates the mirror on and off and includes a synchronous browser layout read after each one-row scroll.
+
+### Cold start · 冷启动
+
+`bench:cold` 每轮为每种实现打开独立的新页面，轮换顺序，分别比较 240 格和 2400 格。表中 `mot` 使用 `mot('canvas', setup)` 和逐格信号，`element` 是官网同屏竞技场的底层实现，`dom` 是生产版 React DOM。`mountMs` 从应用入口计到首次提交，`fcpMs` 从导航开始计到浏览器报告首次内容绘制，包含脚本加载。计时结束后才检查 DOM 布局、绘制次数及初始、空更新、10% 和全量更新后的像素。
+
+`bench:cold` rotates fresh pages for the 240 and 2,400 cell grids. Compare `mot` (one signal per canvas component), `element` (the site's low-level grid) and `dom` (production React DOM). `mountMs` measures entry to first commit. `fcpMs` includes script loading from navigation until the browser reports first contentful paint. DOM geometry, draw counts and pixel checks for initial, unchanged, 10% and full updates run after timing.
+
+两个网格测试都可以传入已构建的 `packages/native` 目录，或先保存可信版本的绘制脚本再用 `--baseline` 对照。Both grids accept a built `packages/native` directory or a frozen, trusted painter script. Run the first command on the reference revision and the second on the candidate.
+
+```sh
+npm run bench:cold --prefix packages/native -- --save=/tmp/motmot-before.js
+npm run bench:cold --prefix packages/native -- --baseline=/tmp/motmot-before.js --rounds=36 --out=cold.json
+```

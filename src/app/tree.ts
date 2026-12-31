@@ -123,6 +123,52 @@ function shallow(a: object | undefined, b: object | undefined) {
   );
 }
 
+// With fixed main sizes, default cross-axis stretch and no overflow, both
+// axes are known on descent. Work only on the plain style snapshots. If any
+// constraint needs flex distribution or measurement, discard the tentative
+// boxes and let the layout engine solve the entire tree, exactly once.
+function fixedBoxes(node: Branch, width: number, height: number, x = 0, y = 0): LayoutBox | undefined {
+  if (
+    node.measure ||
+    !Number.isSafeInteger(width) ||
+    width < 0 ||
+    !Number.isSafeInteger(height) ||
+    height < 0
+  )
+    return;
+  const style = node.style;
+  for (const key in style) {
+    if (
+      key !== 'width' &&
+      key !== 'height' &&
+      key !== 'flexDirection' &&
+      key !== 'gap' &&
+      key !== 'backgroundColor' &&
+      key !== 'borderRadius'
+    )
+      return;
+  }
+  const row = style.flexDirection === 'row';
+  if (!row && style.flexDirection !== undefined && style.flexDirection !== 'column') return;
+  const gap = style.gap ?? 0;
+  if (!Number.isSafeInteger(gap) || gap < 0) return;
+  const children: LayoutBox[] = [];
+  let cursor = 0;
+  for (let i = 0; i < node.children.length; i++) {
+    const child = node.children[i];
+    const w = !row && child.style.width === undefined ? width : child.style.width;
+    const h = row && child.style.height === undefined ? height : child.style.height;
+    if (typeof w !== 'number' || typeof h !== 'number') return;
+    const next = cursor + (row ? w : h);
+    if (next > (row ? width : height)) return;
+    const box = fixedBoxes(child, w, h, row ? cursor : 0, row ? 0 : cursor);
+    if (!box) return;
+    children.push(box);
+    cursor = next + gap;
+  }
+  return { x, y, width, height, children };
+}
+
 // All validation, measurement and layout run on a draft. No live refs, scroll
 // offsets, event handlers or component state change until the draft succeeds.
 export function plan(
@@ -137,7 +183,8 @@ export function plan(
   force: boolean,
   transaction: Update
 ) {
-  const live = new Set<Live>();
+  const live = previous ? new Set<Live>() : undefined;
+  let count = 0;
   const byKey = new Map<number, Live>();
   const ids = new Map<string, Live>();
   const selection: Branch[] = [];
@@ -162,7 +209,8 @@ export function plan(
       id: allocate(),
       scroll: kind === 'scroll' ? new ScrollState() : undefined,
     };
-    live.add(identity);
+    live?.add(identity);
+    count++;
     if (typeof props.key === 'number') byKey.set(props.key, identity);
     if (props.testId !== undefined) {
       if (ids.has(props.testId)) throw Error('Duplicate testId: ' + props.testId);
@@ -250,16 +298,18 @@ export function plan(
     return node;
   }
   const root = visit(spec, previous);
-  const boxes = layout(root, width, height);
+  const boxes = fixedBoxes(root, width, height) ?? layout(root, width, height);
   function resolve(node: Branch, box: LayoutBox) {
     node.box = box;
     const old = node.live.current;
-    const inset = insets(node.style);
-    if (node.spec.type === 'text') node.measure!(Math.max(0, box.width - inset.left - inset.right));
+    if (node.spec.type === 'text') {
+      const inset = insets(node.style);
+      node.measure!(Math.max(0, box.width - inset.left - inset.right));
+    }
     // Layout measurements can close over a user-provided node. Never retain the previous tree.
-    node.measure = undefined;
-    node.children.forEach((child, i) => resolve(child, box.children[i]));
-    if (!old || old.props.ref !== node.props.ref) changed.push(node);
+    if (node.measure) node.measure = undefined;
+    for (let i = 0; i < node.children.length; i++) resolve(node.children[i], box.children[i]);
+    if (old?.props.ref !== node.props.ref) changed.push(node);
     if (
       old &&
       !force &&
@@ -288,10 +338,10 @@ export function plan(
   resolve(root, boxes);
   function collect(node: Branch) {
     for (const child of node.children) collect(child);
-    if (!live.has(node.live)) retired.push(node);
+    if (!live!.has(node.live)) retired.push(node);
   }
   if (previous) collect(previous);
-  stats.nodes = live.size - 1;
+  stats.nodes = count - 1;
   stats.layouts++;
   return { root, scopes: transaction.scopes, byKey, ids, widgets, changed, retired, selection, scrollers };
 }

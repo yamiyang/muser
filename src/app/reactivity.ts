@@ -10,24 +10,75 @@ export interface Computed<T> {
   dispose(): void;
 }
 
-type Reads = Map<Source, number>;
+// Most painters read one signal. Keep the first edge and its original
+// version inline. Every collection still gets a distinct draft, including
+// re-reads of the same source, so rollback and in-flight dispatch stay isolated.
+class Reads {
+  first?: Source;
+  version = 0;
+  rest?: Map<Source, number>;
+
+  add(source: Source) {
+    if (!this.first) {
+      this.first = source;
+      this.version = source.version;
+    } else if (this.first !== source && !this.rest?.has(source)) {
+      (this.rest ??= new Map()).set(source, source.version);
+    }
+  }
+
+  has(source: Source) {
+    return this.first === source || this.rest?.has(source);
+  }
+
+  delete(source: Source) {
+    if (this.first === source) this.first = undefined;
+    else this.rest?.delete(source);
+  }
+
+  detach(sub: Subscription, keep?: Reads) {
+    if (this.first && !keep?.has(this.first)) this.first.remove(sub);
+    if (this.rest)
+      for (const source of this.rest.keys()) if (!keep?.has(source)) source.remove(sub);
+  }
+}
+
+const emptyReads = new Reads();
 let collecting: Reads | undefined;
 let readOnly = false;
 
 class Source {
-  readonly subscribers = new Set<Subscription>();
+  single?: Subscription;
+  many?: Set<Subscription>;
   version = 0;
   disposed = false;
   dirty = true;
 
   read() {
-    if (collecting && !this.disposed && !collecting.has(this)) collecting.set(this, this.version);
+    if (collecting && !this.disposed) collecting.add(this);
+  }
+
+  subscribe(sub: Subscription) {
+    if (this.many) this.many.add(sub);
+    else if (this.single) {
+      this.many = new Set([this.single, sub]);
+      this.single = undefined;
+    } else this.single = sub;
+  }
+
+  remove(sub: Subscription) {
+    if (this.single === sub) this.single = undefined;
+    else if (this.many?.delete(sub) && this.many.size === 1) {
+      this.single = this.many.values().next().value;
+      this.many = undefined;
+    }
   }
 
   dispose() {
     this.disposed = true;
-    for (const subscription of this.subscribers) subscription.reads.delete(this);
-    this.subscribers.clear();
+    this.single?.reads.delete(this);
+    if (this.many) for (const subscription of this.many) subscription.reads.delete(this);
+    this.single = this.many = undefined;
   }
 }
 
@@ -35,24 +86,27 @@ class Source {
 // derived value must always see a consistent pair, regardless of read order.
 function publish(source: Source) {
   source.version++;
-  if (!source.subscribers.size) return;
-  if (source.subscribers.size === 1) {
-    const only = source.subscribers.values().next().value!;
-    if (typeof only.target === 'function') return only.notify();
-  }
+  if (typeof source.single?.target === 'function') return source.single.notify();
+  if (!source.single && !source.many) return;
+  publishGraph(source);
+}
+
+function publishGraph(source: Source) {
   // Iterating a Set visits each appended entry once, including shared nodes
   // in a diamond. This queue avoids recursion for deep derived chains.
   const changed = new Set([source]);
   const affected = new Map<Subscription, Reads>();
+  function visit(sub: Subscription) {
+    if (sub.target instanceof Source) {
+      if (changed.has(sub.target)) return;
+      sub.target.dirty = true;
+      sub.target.version++;
+      changed.add(sub.target);
+    } else affected.set(sub, sub.reads);
+  }
   for (const node of changed) {
-    for (const sub of node.subscribers) {
-      if (sub.target instanceof Source) {
-        if (changed.has(sub.target)) continue;
-        sub.target.dirty = true;
-        sub.target.version++;
-        changed.add(sub.target);
-      } else affected.set(sub, sub.reads);
-    }
+    if (node.single) visit(node.single);
+    else node.many?.forEach(visit);
   }
   let failure: { error: unknown } | undefined;
   for (const [sub, reads] of affected) {
@@ -69,13 +123,16 @@ function publish(source: Source) {
 }
 
 function intersects(reads: Reads, changed: Set<Source>) {
-  const [smaller, larger] = reads.size < changed.size ? [reads, changed] : [changed, reads];
+  if (reads.first && changed.has(reads.first)) return true;
+  const rest = reads.rest;
+  if (!rest) return false;
+  const [smaller, larger] = rest.size < changed.size ? [rest, changed] : [changed, rest];
   for (const source of smaller.keys()) if (larger.has(source)) return true;
   return false;
 }
 
 class Subscription {
-  reads: Reads = new Map();
+  reads = emptyReads;
   disposed = false;
   private tracking = false;
   private notifying = false;
@@ -101,7 +158,7 @@ class Subscription {
     if (this.tracking) throw Error('Cyclic reactive read');
     const previous = collecting,
       previousReadOnly = readOnly;
-    const draft: Reads = new Map();
+    const draft = new Reads();
     this.tracking = true;
     collecting = draft;
     readOnly ||= this.pure;
@@ -114,19 +171,22 @@ class Subscription {
     }
   }
 
+  private attach(draft: Reads, source: Source, version: number) {
+    if (source.disposed) {
+      draft.delete(source);
+      return false;
+    }
+    if (!this.reads.has(source)) source.subscribe(this);
+    return source.version !== version;
+  }
+
   commit(draft: Reads) {
     if (this.disposed) return;
-    for (const source of this.reads.keys()) {
-      if (!draft.has(source)) source.subscribers.delete(this);
-    }
-    let stale = false;
-    for (const [source, version] of draft) {
-      if (source.disposed) draft.delete(source);
-      else {
-        if (!this.reads.has(source)) source.subscribers.add(this);
-        if (source.version !== version) stale = true;
-      }
-    }
+    if (this.reads !== emptyReads) this.reads.detach(this, draft);
+    let stale = draft.first && this.attach(draft, draft.first, draft.version);
+    if (draft.rest)
+      for (const [source, version] of draft.rest)
+        if (this.attach(draft, source, version)) stale = true;
     this.reads = draft;
     // An input could have changed while a new declaration was being validated.
     if (stale) this.notify();
@@ -134,8 +194,11 @@ class Subscription {
 
   dispose() {
     this.disposed = true;
-    for (const source of this.reads.keys()) source.subscribers.delete(this);
-    this.reads.clear();
+    if (this.reads === emptyReads) return;
+    this.reads.detach(this);
+    // A retained stage may still reference this draft after committing.
+    this.reads.first = this.reads.rest = undefined;
+    this.reads = emptyReads;
   }
 }
 

@@ -120,9 +120,9 @@ type Attempt = (callback: Release) => void;
 export class Scope {
   readonly observer: Observer;
   readonly execute: (arg: any) => unknown;
-  private cleanups: Release[] = [];
-  private mounts: Mount[] = [];
-  private resources: { dispose(): void }[] = [];
+  private cleanups?: Release[];
+  private mounts?: Mount[];
+  private resources?: { dispose(): void }[];
   dirty = true;
   active = true;
   props?: Base;
@@ -148,7 +148,7 @@ export class Scope {
       if (!settingUp) throw Error('Register signals and lifecycle hooks during setup');
     };
     const own = <T extends { dispose(): void }>(item: T) => {
-      this.resources.push(item);
+      (this.resources ??= []).push(item);
       return item;
     };
     try {
@@ -173,11 +173,11 @@ export class Scope {
         },
         onMount: (fn) => {
           check();
-          this.mounts.push(fn);
+          (this.mounts ??= []).push(fn);
         },
         onCleanup: (fn) => {
           check();
-          this.cleanups.push(fn);
+          (this.cleanups ??= []).push(fn);
         },
       });
       if (typeof this.execute !== 'function') throw TypeError('Setup must return a render function');
@@ -195,7 +195,7 @@ export class Scope {
     return equalProps(this.props, props);
   }
   mount(resolve: (live: Live) => Handle, attempt: Attempt) {
-    if (!this.mounts.length) return;
+    if (!this.mounts) return;
     // A component can switch its root between different primitive kinds.
     // Its lifetime and handle follow the scope, not the first physical leaf.
     const current = () => this.owner && resolve(this.owner);
@@ -214,20 +214,19 @@ export class Scope {
     for (const start of this.mounts)
       attempt(() => {
         const release = start(handle);
-        if (typeof release === 'function') this.cleanups.push(release);
+        if (typeof release === 'function') (this.cleanups ??= []).push(release);
       });
-    this.mounts = [];
+    this.mounts = undefined;
   }
   dispose(attempt: Attempt) {
     if (!this.active) return;
     this.active = false;
     this.owner = undefined;
     this.observer.dispose();
-    for (let i = this.cleanups.length - 1; i >= 0; i--) attempt(this.cleanups[i]);
-    for (const resource of this.resources) resource.dispose();
-    this.cleanups = [];
-    this.mounts = [];
-    this.resources = [];
+    if (this.cleanups)
+      for (let i = this.cleanups.length - 1; i >= 0; i--) attempt(this.cleanups[i]);
+    if (this.resources) for (const resource of this.resources) resource.dispose();
+    this.cleanups = this.mounts = this.resources = undefined;
     this.props = this.output = undefined;
   }
 }
@@ -291,6 +290,13 @@ export class Update {
       this.scopes.add(scope);
       const props = decl.props;
       if (scope.painter) {
+        // New scopes are private to the draft. Rollback disposes them in full.
+        // Only an existing, visible scope needs to defer prop changes.
+        if (!old) {
+          scope.props = props;
+          scope.output = decl;
+          break;
+        }
         // Retain the exact declaration when a parent recreated equivalent options.
         if (equalProps(scope.props, props)) spec = scope.output!;
         else

@@ -32,7 +32,7 @@
     "setup": "node scripts/setup.mjs",
     "verify": "npm run check && npm test --prefix packages/motmot-text && npm test --prefix packages/motmot-layout && npm test --prefix packages/motmot-ui && npm test --prefix packages/motmot-react && npm test --prefix packages/native && npm test --prefix packages/vite-plugin-motmot && npm test --prefix examples/react && npm test --prefix packages/motmot-three && npm test --prefix site && npm test --prefix lab",
     "build:core": "tsc -p tsconfig.build.json && tsc -p tsconfig.esm.json",
-    "build:app": "node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json"
+    "build:app": "node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json && node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json --module ESNext --outDir dist/esm --declaration false"
   },
   "devDependencies": {
     "@babel/core": "7.29.21",
@@ -58,6 +58,7 @@
   "exports": {
     ".": {
       "types": "./dist/app/index.d.ts",
+      "module": "./dist/esm/app/index.js",
       "default": "./dist/app/index.js"
     },
     "./core": {
@@ -67,14 +68,17 @@
     },
     "./jsx-runtime": {
       "types": "./dist/app/jsx-runtime.d.ts",
+      "module": "./dist/esm/app/jsx-runtime.js",
       "default": "./dist/app/jsx-runtime.js"
     },
     "./jsx-dev-runtime": {
       "types": "./dist/app/jsx-dev-runtime.d.ts",
+      "module": "./dist/esm/app/jsx-dev-runtime.js",
       "default": "./dist/app/jsx-dev-runtime.js"
     },
     "./react": {
       "types": "./dist/app/react.d.ts",
+      "module": "./dist/esm/app/react.js",
       "default": "./dist/app/react.js"
     },
     "./package.json": "./package.json"

@@ -337,3 +337,58 @@ test('overlapping siblings and document styles retain native compositing and tex
   });
   assert.deepEqual(checks, [0, true, 0, true, 2, true]);
 });
+
+test('shared label runs isolate invalid assignments, private reads and different paths with the same fill', async (t) => {
+  const p = await open(t, '');
+  const checks = await p.evaluate(async () => {
+    const out = [];
+    for (const ratio of [1, 1.5, 2]) {
+      const runs = [true, false].map((painterBatching) => {
+        const c = document.createElement('canvas');
+        document.body.append(c);
+        const app = M.createApp(c, { width: 320, height: 32, pixelRatio: ratio, painterBatching });
+        const step = M.signal(0);
+        const Tile = M.mot('canvas', () => ({ ctx, props: { id } }) => {
+          const n = id === 2 ? step.value : 0;
+          ctx.fillStyle = '#264';
+          ctx.beginPath();
+          ctx.rect(0, 0, id === 3 ? 10 : 32 - n * 2, 24);
+          ctx.fill();
+          if (id === 4) ctx.getTransform();
+          if (id === 5) {
+            ctx.fillText('default', 2, 19);
+            return;
+          }
+          ctx.font = id === 6 ? 'invalid-font' : 'bold 14px monospace';
+          ctx.fillStyle = id === 7 ? 'invalid-color' : n ? '#529afa' : '#fff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (id === 7) ctx.fillText('outside', 30, 5);
+          ctx.fillText('字' + id, 16, 12);
+        });
+        app.render(
+          M.Row({
+            height: 32,
+            children: Array.from({ length: 10 }, (_, id) => Tile({ id, key: id, width: 32, height: 24 })),
+          })
+        );
+        return { c, app, step };
+      });
+      for (let j = 0; j < 3; j++) {
+        for (const { app, step } of runs) {
+          step.value = j;
+          await app.flush();
+        }
+        const [a, b] = runs.map(({ c }) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
+        const { draws, batchedPainters } = runs[0].app.stats();
+        out.push(a.every((v, i) => v === b[i]) && draws === 10 + j && batchedPainters >= 9);
+      }
+      for (const { app, c } of runs) {
+        app.unmount();
+        c.remove();
+      }
+    }
+    return out;
+  });
+  assert.deepEqual(checks, Array(9).fill(true));
+});

@@ -1,6 +1,6 @@
 import { Element, useElement, type Brush } from 'motmot/core';
 import { Button, Input, Textarea } from 'motmot-ui';
-import { canShare, Drawing } from './batch';
+import { canShare, paintRun } from './batch';
 import { CanvasLeaf } from './painting';
 import { brushLabel } from 'motmot-text';
 import { insets, windowOf, type Branch, type Live, type Statistics } from './tree';
@@ -105,6 +105,10 @@ export class Surface extends Element<Frame> {
           box = child.box;
         const x = box.x,
           y = box.y - scroll;
+        if (share && child.spec.type === 'painter') {
+          i = paintRun(node, i, past, scroll, this.PR, stats, b.ctx) - 1;
+          continue;
+        }
         stats.visited++;
         if (child.spec.type === 'text') {
           stats.paintedText++;
@@ -136,9 +140,8 @@ export class Surface extends Element<Frame> {
           }
           continue;
         }
-        if ((share && child.spec.type === 'painter') || child.live.drawing) {
-          const drawing = (child.live.drawing ??= new Drawing());
-          drawing.paint(child, stats, b.ctx, x * this.PR, y * this.PR, this.PR, share);
+        if (child.live.drawing) {
+          child.live.drawing.paint(child, stats, b.ctx, x * this.PR, y * this.PR, this.PR);
           continue;
         }
         const w = leaf(child);

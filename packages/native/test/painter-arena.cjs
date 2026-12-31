@@ -2,21 +2,11 @@
 // painter per cell. Optional baseline is a trusted, built motmot checkout.
 const { build } = require('esbuild');
 const { chromium } = require('playwright');
-const { writeFileSync } = require('node:fs');
+const { readFileSync, statSync, writeFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const assert = require('node:assert/strict');
 const { cpus } = require('node:os');
 const { parseArgs } = require('node:util');
-const { values } = parseArgs({
-  options: {
-    baseline: { type: 'string' },
-    out: { type: 'string' },
-    rounds: { type: 'string', default: '6' },
-    angle: { type: 'string' },
-  },
-});
-const rounds = Number(values.rounds);
-assert(Number.isInteger(rounds) && rounds >= 1 && rounds <= 60);
 const grid = `
 import {createApp,mot,column,row} from 'motmot'
 import {raceTile} from '../../../examples/react/RaceTile'
@@ -58,12 +48,26 @@ export function createNativeGrid(canvas,{rows,cols}){
     stats:()=>app.stats()
   }
 }`;
-async function bundle(mode) {
-  const contents =
+async function bundle(mode, baseline) {
+  let contents =
     mode === 'element' ? "export { createNativeGrid } from '../../../examples/react/NativeGrid'" : grid;
+  let resolveDir = __dirname;
+  if (mode === 'prior') {
+    if (statSync(baseline).isFile()) return readFileSync(baseline, 'utf8');
+    // Let the prior workspace resolve its own package exports (including
+    // motmot/core), but keep the tile data function identical on both sides.
+    resolveDir = resolve(baseline, 'test');
+    assert.equal(
+      JSON.parse(readFileSync(resolve(baseline, 'package.json'), 'utf8')).name,
+      'motmot-native-tests'
+    );
+    contents = grid.replace(
+      "'../../../examples/react/RaceTile'",
+      JSON.stringify(resolve(__dirname, '../../../examples/react/RaceTile'))
+    );
+  }
   const result = await build({
-    stdin: { contents, resolveDir: __dirname, loader: 'ts' },
-    alias: mode === 'prior' ? { 'motmot': resolve(values.baseline) } : undefined,
+    stdin: { contents, resolveDir, loader: 'ts' },
     bundle: true,
     minify: true,
     format: 'iife',
@@ -144,11 +148,23 @@ const median = (list) => {
   return (a[a.length >> 1] + a[(a.length - 1) >> 1]) / 2;
 };
 async function run() {
+  const { values } = parseArgs({
+    options: {
+      baseline: { type: 'string' },
+      out: { type: 'string' },
+      rounds: { type: 'string', default: '6' },
+      angle: { type: 'string' },
+    },
+  });
+  const rounds = Number(values.rounds);
+  assert(Number.isInteger(rounds) && rounds >= 1 && rounds <= 60);
   const args = values.angle ? ['--enable-gpu', '--use-angle=' + values.angle] : [];
   const browser = await chromium.launch({ args });
   try {
     const modes = values.baseline ? ['prior', 'auto', 'element'] : ['element', 'auto'];
-    const bundles = Object.fromEntries(await Promise.all(modes.map(async (m) => [m, await bundle(m)])));
+    const bundles = Object.fromEntries(
+      await Promise.all(modes.map(async (m) => [m, await bundle(m, values.baseline)]))
+    );
     const trials = [],
       summary = [];
     for (const size of [240, 2400]) {
@@ -203,7 +219,9 @@ async function run() {
     await browser.close();
   }
 }
-run().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+module.exports = { bundle, median };
+if (require.main === module)
+  run().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });

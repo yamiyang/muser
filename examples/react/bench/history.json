@@ -4424,6 +4424,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "5342c538fb1683ffe87872064922b17dbfd0bec3",
+      "date": "2026-12-31",
+      "subject": "Pin the React adapter with workspace-aware CI"
+    },
+    {
+      "id": "dbfccd72d3",
+      "tree": "dbfccd72d331da0bd68ba7ba7240a2dc62859777",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2026-12-31T08:43:44.135Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 28.8552,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b64fa02a3c20702a792ec94c111f6a502bcf2c1a131b032addfe772c8705258e",
+          "gzipBytes": 35919
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 18.095,
+            "fcpMs": 90.295,
+            "fcpP95Ms": 106.51
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 21.505,
+            "fcpMs": 76.035,
+            "fcpP95Ms": 83.44,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 8.0488,
+            "p95Ms": 10.445,
+            "cpuMs": 8.6108,
+            "frameMs": 6.9462,
+            "frameP95Ms": 13.8925,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.3225,
+            "p95Ms": 2.625,
+            "cpuMs": 2.6093,
+            "frameMs": 6.945,
+            "frameP95Ms": 7.445,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]
