@@ -1,5 +1,4 @@
-import { metrics, drawText, ellipsize, layoutText } from 'motmot-text';
-import type { Theme } from 'motmot-ui';
+import { metrics, drawText, ellipsize, layoutText, type Theme } from 'motmot-ui';
 export const sans = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
 // The 2D introduction also uses this face for the original Canvas headline.
 export const wordmark = 'Georgia,"Times New Roman",serif';

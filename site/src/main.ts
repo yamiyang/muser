@@ -1795,6 +1795,17 @@ new Mot([new Tile({
         'Shell'
       );
       note(
+        t('从一个入口使用控件、布局和排版', 'Controls, layout and typography in one import'),
+        t(
+          'motmot-ui 直接导出 motmot-layout 和 motmot-text 的函数与类型。只做布局或文字测量时也可以单独导入对应的包。两种方式共用同一份实现和文字测量缓存。',
+          'motmot-ui exports the functions and types from motmot-layout and motmot-text. You can also use either package on its own. Both paths share the same implementation and text measurement cache.'
+        )
+      );
+      end = code(g, x, end + 28, w,
+        "import { Button, layout, layoutText, type LayoutNode, type TextLine } from 'motmot-ui'",
+        'TypeScript'
+      );
+      note(
         t('配置原生 JSX', 'Configure native JSX'),
         t(
           '在 tsconfig.json 合并下面的选项。只在个别 TSX 文件中启用时，可在文件顶部指定 /** @jsxImportSource motmot */。纯 TS 不需要 JSX 配置。把互动教程的入口挂在一个 <canvas></canvas> 上。',
