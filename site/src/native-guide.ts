@@ -1,4 +1,5 @@
 import { createApp } from 'motmot';
+import { Bookmark } from './lesson/bookmark';
 import { Pair } from './lesson/counters';
 import { Demo as JsxDemo } from './lesson/demo';
 import { Demo as TsDemo } from './lesson/plain';
@@ -10,6 +11,7 @@ declare const LESSON_SOURCE: Record<string, string>;
 type Code = (g: Pen, x: number, y: number, w: number, source: string, file: string) => number;
 export const nativeChapters = [
   [t('互动教程', 'Tutorial'), 'start'],
+  [t('第一个组件', 'First component'), 'quickstart'],
   [t('组件与布局', 'Components'), 'component'],
   [t('自定义画笔', 'Painters'), 'painter'],
   [t('状态与生命周期', 'State & lifecycle'), 'lifecycle'],
@@ -24,10 +26,10 @@ export function exampleLink(name: 'curves' | 'chat') {
   href.searchParams.set('lang', en ? 'en' : 'zh');
   window.open(href.href, '_blank', 'noopener,noreferrer');
 }
-function download() {
+function download(name: 'motmot-starter.zip' | 'motmot-skill.zip') {
   const link = document.createElement('a');
-  link.href = new URL('motmot-starter.zip', location.href).href;
-  link.download = 'motmot-starter.zip';
+  link.href = new URL(name, location.href).href;
+  link.download = name;
   link.click();
 }
 
@@ -100,46 +102,60 @@ class WavePreview {
 
 export class NativeGuide {
   private preview: WavePreview;
-  private pair?: { app: ReturnType<typeof createApp>; canvas: HTMLCanvasElement; ratio: number };
+  private sample?: {
+    app: ReturnType<typeof createApp>;
+    canvas: HTMLCanvasElement;
+    ratio: number;
+    kind: 'pair' | 'bookmark';
+  };
   private plain = false;
   constructor(private request: () => void, private go: (path: string) => void, private code: Code) {
     this.preview = new WavePreview(request);
   }
   destroy() {
     this.preview.destroy();
-    this.pair?.app.unmount();
-    this.pair = undefined;
+    this.sample?.app.unmount();
+    this.sample = undefined;
     this.plain = false;
   }
-  private showPair(g: Pen, x: number, y: number) {
-    if (!g.visible(y, 96)) return;
+  private showSample(g: Pen, x: number, y: number, kind: 'pair' | 'bookmark') {
+    const height = kind === 'pair' ? 96 : 56;
+    if (!g.visible(y, height)) return;
     const ratio = devicePixelRatio || 1;
-    const label = t('交换位置', 'Swap positions');
-    if (!this.pair) {
+    if (this.sample?.kind !== kind) {
+      this.sample?.app.unmount();
       const canvas = document.createElement('canvas');
-      const app = createApp(canvas, { width: 280, height: 96, pixelRatio: ratio, semantics: false });
-      app.render(Pair({ swap: label }));
-      this.pair = { canvas, app, ratio };
+      const app = createApp(canvas, { width: 280, height, pixelRatio: ratio, semantics: false });
+      app.render(
+        kind === 'pair'
+          ? Pair({ swap: t('交换位置', 'Swap positions') })
+          : Bookmark({ save: t('收藏', 'Save'), saved: t('已收藏', 'Saved') })
+      );
+      this.sample = { canvas, app, ratio, kind };
     }
-    const pair = this.pair;
-    if (pair.ratio !== ratio) {
-      pair.app.resize(280, 96, ratio);
-      pair.ratio = ratio;
+    const sample = this.sample;
+    if (sample.ratio !== ratio) {
+      sample.app.resize(280, height, ratio);
+      sample.ratio = ratio;
     }
-    g.c.drawImage(pair.canvas, x, y, 280, 96);
+    g.c.drawImage(sample.canvas, x, y, 280, height);
     const fire = async (left: number, top: number) => {
-      if (this.pair !== pair) return;
-      pair.canvas.dispatchEvent(new MouseEvent('click', { clientX: left, clientY: top }));
-      await pair.app.flush();
-      if (this.pair === pair) this.request();
+      if (this.sample !== sample) return;
+      sample.canvas.dispatchEvent(new MouseEvent('click', { clientX: left, clientY: top }));
+      await sample.app.flush();
+      if (this.sample === sample) this.request();
     };
-    // Reuse the child app's committed names and bounds. A swap changes
-    // which counter is on the left without changing either counter's state.
-    for (const item of pair.app.snapshot().items) {
+    // Use the committed names and bounds after each toggle or counter swap.
+    for (const item of sample.app.snapshot().items) {
       if (item.role !== 'button' || !item.bounds || !item.actions.includes('press')) continue;
       const { x: left, y: top, width, height } = item.bounds;
-      g.action(x + left, y + top, width, height, item.name, () =>
-        void fire(left + width / 2, top + height / 2)
+      g.action(
+        x + left,
+        y + top,
+        width,
+        height,
+        item.name,
+        () => void fire(left + width / 2, top + height / 2)
       );
     }
   }
@@ -251,12 +267,8 @@ export class NativeGuide {
       this.syntax(g, bx, by, bw);
       const end = this.source(g, bx, by + 12 + 40, bw, this.plain ? 'plain.ts' : 'demo.tsx');
       const buttonY = hint + 30;
-      g.button(
-        x,
-        buttonY,
-        stacked ? left : Math.min(left, 234),
-        t('下载入门项目', 'Download starter'),
-        download
+      g.button(x, buttonY, stacked ? left : Math.min(left, 234), t('下载入门项目', 'Download starter'), () =>
+        download('motmot-starter.zip')
       );
       cy = Math.max(end, buttonY + 50) + 8;
       heading(t('01   在本地运行', '01   Run it locally'));
@@ -274,6 +286,15 @@ export class NativeGuide {
           'Visit http://127.0.0.1:8000/ and click the button. Stop the server before switching. Use npm run dev:ts for plain TS or npm run dev for JSX. Both use the native Motmot runtime without React.'
         )
       );
+      g.button(
+        x,
+        cy + 24,
+        Math.min(w, 260),
+        t('第一个组件与 AI Skill', 'First component & AI Skill'),
+        () => this.go('docs/quickstart'),
+        false
+      );
+      cy += 74;
       heading(t('02   把组件挂到画布', '02   Mount the component'));
       paragraph(
         t(
@@ -298,6 +319,104 @@ export class NativeGuide {
         )
       );
       example('curves');
+    } else if (page === 'quickstart') {
+      g.heading(t('做一个收藏按钮', 'Build a save button'), x, y, w, w < 500 ? 26 : 36);
+      cy += 48;
+      paragraph(
+        t(
+          '点一下收藏，按钮会变蓝，再点一次就会取消。这个按钮画在 Canvas 上，你可以下载正在运行的代码。',
+          'Press Save, then press it again to undo. This button runs on Canvas. Download the same component to try it locally.'
+        )
+      );
+      g.box(x, cy + 24, w, 104, 14, g.p.soft);
+      this.showSample(g, x + Math.floor((w - 280) / 2), cy + 48, 'bookmark');
+      cy += 150;
+      const stacked = w < 440;
+      const bw = stacked ? w : 210;
+      g.button(x, cy, bw, t('下载入门项目', 'Download starter'), () => download('motmot-starter.zip'));
+      g.button(
+        stacked ? x : x + bw + 12,
+        cy + (stacked ? 60 : 0),
+        bw,
+        t('单独下载 Skill', 'Download Skill'),
+        () => download('motmot-skill.zip'),
+        false
+      );
+      cy += stacked ? 110 : 50;
+      heading(t('01   在本地运行', '01   Run locally'));
+      paragraph(
+        t(
+          '解压入门项目，在 motmot-starter 目录中运行下面两行。推荐 Node.js 22 和 npm 10。项目内含 Motmot 预览包和 AI Skill。',
+          'Unzip the starter and run these commands in motmot-starter with Node.js 22 and npm 10. The preview packages and AI Skill are included.'
+        )
+      );
+      cy = this.code(g, x, cy + 24, w, 'npm install\nnpm run dev:first', 'Terminal');
+      cy += 32;
+      paragraph(
+        t(
+          '打开 http://127.0.0.1:8000/，点击按钮，或从页面起点按两次 Tab，先进入画布再聚焦按钮，然后按空格。按钮的文字和颜色应当一起变化。',
+          'Open http://127.0.0.1:8000/. Click or start at the top of the page and press Tab twice (canvas, then button) followed by Space. The label and color should change together.'
+        )
+      );
+      heading(t('02   让状态决定外观', '02   State and style'));
+      paragraph(
+        t(
+          'mot 的外层函数在每个实例创建时运行一次。signal 保存收藏状态。点击触发 toggle，内层函数重新读取 marked.value，选出新的文字和颜色。',
+          'Each instance runs setup once. A signal holds its saved state. Clicking calls toggle. The inner function reads marked.value again to choose the label and colors.'
+        )
+      );
+      file('bookmark.tsx');
+      cy += 32;
+      paragraph(
+        t(
+          '试着把 bg-blue-600 改成 bg-green-600，保存并刷新。只有已收藏时才会变绿。className 接收样式字符串，style() 把固定的文字样式转成对象，两者都由 motmot 提供。',
+          'Change bg-blue-600 to bg-green-600 and reload. Only the saved button turns green. Use className for utility strings and style() for a fixed style object. Both come from motmot.'
+        )
+      );
+      cy += 32;
+      paragraph(
+        t(
+          '读懂尺寸只需记住一档是 4 个逻辑像素。h-14 把按钮高度设为 56，py-4 在上下各留 16，剩下的 24 刚好容纳 text-base/6 的一行字。把 rounded-xl 换成 rounded-full，就能得到胶囊按钮。',
+          'Each spacing step is 4 logical pixels. The button is 56 high (h-14). Padding of 16 on each side vertically (py-4) leaves exactly 24 for one line of text (text-base/6). Replace rounded-xl with rounded-full to make a pill.'
+        )
+      );
+      heading(t('03   挂到画布上', '03   Mount the button'));
+      paragraph(
+        t(
+          'index.html 提供一个 canvas。createApp 设置逻辑尺寸，render 挂载组件，unmount 释放资源。起步项目已配置 jsxImportSource 为 motmot，无需安装 React。',
+          'The HTML provides a canvas. createApp sets its logical size, render mounts the component and unmount releases resources. The starter uses motmot as jsxImportSource. No React dependency is needed.'
+        )
+      );
+      file('first.tsx');
+      cy += 32;
+      paragraph(
+        t(
+          '按 Ctrl+C 停止服务。运行 npm run check 检查类型，再用 npm run build:first 生成 app.js。将它和 index.html 放在一起即可部署。',
+          'Stop the server with Ctrl+C. Run npm run check to verify types and npm run build:first to generate app.js. Deploy it alongside index.html.'
+        )
+      );
+      heading(t('04   让 AI 接手', '04   Work with AI'));
+      paragraph(
+        t(
+          '用 Codex 打开起步项目就能使用内置 Skill。已有项目可以把单独下载的 motmot 文件夹解压到项目的 .agents/skills/ 下。打开新会话，试试这条指令。',
+          'Open the starter in Codex to use its bundled skill. For an existing project, extract the standalone motmot folder into .agents/skills/ at the project root. Try this prompt in a new session.'
+        )
+      );
+      cy = this.code(
+        g,
+        x,
+        cy + 24,
+        w,
+        t(
+          '$motmot 在 first.tsx 中并排放两个收藏按钮，调整画布宽度。验证点击左边时右边不变，再用键盘测试右边。',
+          '$motmot Place two save buttons side by side in first.tsx and resize the canvas. Verify that clicking the left button leaves the right one unchanged. Test the right button with the keyboard.'
+        ),
+        'Codex'
+      );
+      g.button(x, cy + 28, Math.min(w, 240), t('继续学习组件与布局', 'Explore components'), () =>
+        this.go('docs/component')
+      );
+      cy += 86;
     } else if (page === 'component') {
       g.heading(t('同一个组件，两份独立状态', 'One component, two counters'), x, y, w, w < 500 ? 27 : 36);
       cy += 50;
@@ -307,7 +426,7 @@ export class NativeGuide {
           'Click A twice, then swap positions. Its count moves with it. A uses JSX and B uses a function call. Each instance owns its own clicks state.'
         )
       );
-      this.showPair(g, x, cy + 27);
+      this.showSample(g, x, cy + 27, 'pair');
       cy += 162;
       paragraph(
         t(

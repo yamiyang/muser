@@ -1,16 +1,31 @@
 ---
 name: motmot
-description: Build, explain, or debug TypeScript Canvas 2D components with Motmot, motmot, motmot-text, motmot-ui, motmot-table, motmot-layout, motmot-react and vite-plugin-motmot. Use for Motmot setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 适用于 Motmot 组件开发、性能排查与画布回归测试。
+description: Build, explain, or debug TypeScript Canvas 2D components with Motmot, motmot, motmot-text, motmot-ui, motmot-table, motmot-layout, motmot-react and vite-plugin-motmot. Use for Motmot setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 用于 Motmot 入门、原生 JSX、className 和 style()、鼠标与触屏交互、组件状态、性能排查和画布回归测试。
 ---
 
 # Motmot
 
 Use this skill for the Motmot framework. Keep an existing app’s tooling, language and runtime version unless migration is part of the task.
 
+## Start with a working component
+
+- In an existing project, check its package scripts, JSX settings and installed Motmot exports. Follow local conventions. Use the public API first. Only use repository examples and core test commands in a framework checkout.
+- For a new project, extract the [starter](https://yamiyang.github.io/motmot/motmot-starter.zip). It includes four matching preview packages in `vendor/`. From `motmot-starter/` run `npm install` and `npm run dev:first`. Open http://127.0.0.1:8000/. If the archive predates `dev:first`, use the matching build from the tutorial or run `npm run dev` for the wave.
+- Read [the button](../../../site/src/lesson/bookmark.tsx) and [its entry point](../../../site/src/lesson/first.tsx). The HTML needs a `<canvas></canvas>` and a bundled script loaded after it. Set `"jsx": "react-jsx"` and `"jsxImportSource": "motmot"`. Import `mot`, `createApp`, `Pressable`, `Text` and `style` from `motmot`.
+- Verify Save → Saved → Save with a click and keyboard activation. In the starter, stop the server before switching examples. Run `npm run check` and `npm run build:first`. The deployable pair is `index.html` and `app.js`. The wave uses `npm run dev` for JSX or `npm run dev:ts` for plain TypeScript.
+- When adding a second button, give each instance its own signal inside setup. Use a Row with room for both. Change one and assert the other stays unchanged. For lists, key by record ID and keep state that must survive removal in the owner.
+
+| Web task | Motmot API | Reference |
+| --- | --- | --- |
+| Arrange a page, handle hover or tap, open a dialog | `Row`, `Column`, `View`, `Pressable`, `Dialog` | [Interactive UI recipes](../../../packages/native/docs/native-ui.md) |
+| Style a component | `className` for responsive and pointer states, `style()` for a snapshot | [Utility vocabulary](../../../packages/native/docs/utilities.md) |
+| Select text and edit | `Text selectable`, `Input`, `Textarea` | [Selection](../../../packages/native/docs/selection.md) |
+| Test a canvas action | Accessible role and name, `app.snapshot()`, `await app.flush()` | [Semantics](../../../packages/native/docs/semantics.md) |
+| Draw a custom graphic | `Paint` or `mot('canvas', setup)` | [Painter batching](../../../packages/native/docs/batching.md) |
+
 ## Find the right package
 
 - Check the installed package version and its public exports before using examples. The workflow below targets the 2.x source preview. The older 1.x examples use different drawing and mounting conventions.
-- For a new Canvas UI, start with `motmot`. The [starter](https://yamiyang.github.io/motmot/motmot-starter.zip) includes all four preview packages. From the extracted `motmot-starter` folder use `npm install`, then `npm run dev` for JSX or `npm run dev:ts` for TypeScript. Run `npm run check` to check both entries.
 - For the full source preview, run `git clone --recurse-submodules https://github.com/yamiyang/motmot.git motmot`, then `npm run setup` from the repository root using Node 22.12+ in the 22.x series and npm 10. From a sibling project link the builds with `npm install ../motmot ../motmot/packages/motmot-layout ../motmot/packages/motmot-text ../motmot/packages/motmot-ui`. Add `../motmot/packages/motmot-table` if needed. Multiple copies of core can break the render context used by `useElement`.
 - Start with `src/app/index.ts` for native apps and `src/index.ts` for low-level painting. The website lives in `site/`, the inventory demo in `lab/`. To study low-level layer caching, run `npm run example` and open `examples/blocks/index.html`.
 
@@ -44,7 +59,7 @@ Start with the public exports of `motmot`. See [working TSX examples](../../../p
 - Use canvas primitives from `motmot-react` or opt a JSX module into `vite-plugin-motmot` with a leading `/* @motmot */`. The plugin maps a supported tag and style subset. Keep DOM refs, CSS selectors and accessibility semantics in the host. Bridge providers using the Canvas contexts prop.
 - Use worker rendering for View, Text and Button. Controls that need the DOM and tables switch the whole scene to the main thread. Compare actual frame counts with `npm test --prefix examples/react` and local timings with `npm run bench --prefix examples/react`.
 
-## Compose a low-level Element view
+## Maintain an existing low-level Element view
 
 Start with the component that owns each changing value. A parent usually owns placement and passes appearance or data to the child. Pass values to controlled UI components and render the new value on `onChange`.
 
@@ -60,7 +75,7 @@ Start with the component that owns each changing value. A parent usually owns pl
 
 ## Verify the behavior
 
-Choose checks that exercise the change. Run commands from the core unless specified otherwise.
+For consumer apps, use their own type checks, builds and browser tests. The following commands are for contributors in the Motmot repository.
 
 - Use `layoutText` from `motmot-text` for lines, caret positions and pointer hits. Keep offsets in UTF-16. Use `brushLabel` with the component pixel ratio for bounded labels. Rebuild text before its consumers.
 - Rebuild touched packages in dependency order. For example, run `npm run build`, then `npm run build --prefix packages/motmot-ui` after changing UI code. The website imports package builds.

@@ -6261,6 +6261,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "4455351f391af334ec990615700eb05b6774f96b",
+      "date": "2027-01-01",
+      "subject": "Expose style() and Mot.style() alongside the native JSX style prop"
+    },
+    {
+      "id": "c43e60bba2",
+      "tree": "c43e60bba294ab3e8438abada91750762443414e",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2027-01-01T03:32:12.804Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 26.6135,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b99cc5eb12d61786dca32110a46c682bff4aaedc873632bee6526cede6d8a958",
+          "gzipBytes": 36959
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.4375,
+            "fcpMs": 97.98,
+            "fcpP95Ms": 104.005
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 19.0175,
+            "fcpMs": 87.0725,
+            "fcpP95Ms": 88.475,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4962,
+            "p95Ms": 8.3825,
+            "cpuMs": 8.1277,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.81,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 1.995,
+            "p95Ms": 2.6775,
+            "cpuMs": 2.4268,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.3625,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

@@ -11,7 +11,7 @@ const benchmark = {
   firstRounds: latest.firstRounds, rounds: latest.rounds, steps: latest.steps,
 };
 import { execFileSync } from 'node:child_process';
-import { buildStarter } from './starter.mjs';
+import { buildStarter, starterLessons } from './starter.mjs';
 import { fileURLToPath } from 'node:url';
 import motmot from '../packages/vite-plugin-motmot/src/index.mjs';
 import { build } from 'esbuild';
@@ -70,17 +70,7 @@ const devices = await build({
 const license = await readFile('../packages/motmot-three/node_modules/three/LICENSE', 'utf8');
 // The preview, copied source and starter use the same checked lesson files.
 const lesson = {};
-for (const name of [
-  'main.ts',
-  'main.tsx',
-  'plain.ts',
-  'demo.tsx',
-  'curve.ts',
-  'counters.tsx',
-  'pair-entry.tsx',
-  'timer.ts',
-  'editor.tsx',
-])
+for (const name of [...starterLessons, 'counters.tsx', 'pair-entry.tsx', 'timer.ts', 'editor.tsx'])
   lesson[name] = (await readFile('src/lesson/' + name, 'utf8')).trim();
 const app = await build({
   jsx: 'automatic',

@@ -2,9 +2,11 @@
   "name": "motmot-starter",
   "private": true,
   "scripts": {
+    "dev:first": "esbuild first.tsx --bundle --outfile=app.js --servedir=. --serve=127.0.0.1:8000",
     "dev": "esbuild main.tsx --bundle --outfile=app.js --servedir=. --serve=127.0.0.1:8000",
     "dev:ts": "esbuild main.ts --bundle --outfile=app.js --servedir=. --serve=127.0.0.1:8000",
     "check": "tsc --noEmit",
+    "build:first": "esbuild first.tsx --bundle --minify --outfile=app.js",
     "build": "esbuild main.tsx --bundle --minify --outfile=app.js",
     "build:ts": "esbuild main.ts --bundle --minify --outfile=app.js"
   },

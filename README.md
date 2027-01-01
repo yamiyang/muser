@@ -25,4 +25,4 @@
 | [Motmot UI](packages/motmot-ui) | [66 Canvas components](https://yamiyang.github.io/motmot/?lang=en#/components/overview), including forms, [images and video](https://yamiyang.github.io/motmot/?lang=en#/components/media), and animated controls |
 | [Motmot Table](packages/motmot-table) | A [virtual grid](https://yamiyang.github.io/motmot/?lang=en#/examples/table) that paints only visible rows |
 | [Canvas Lab](https://yamiyang.github.io/motmot/?lang=en&lab=bounds) | Inspect component bounds, magnify pixels and turn the site into particles |
-| [Motmot Skill](.agents/skills/motmot) | Build components and test rendering with Codex |
+| [Motmot Skill](.agents/skills/motmot/SKILL.md) | [First component](https://yamiyang.github.io/motmot/?lang=en#/docs/quickstart) · Build components and test rendering with Codex |

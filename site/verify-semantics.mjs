@@ -139,6 +139,52 @@ test('English touch navigation and semantic scrolling use the viewport rather th
   await page.getByRole('heading', { name: 'A component-based WebGL framework' }).waitFor();
 });
 
+test('First component changes pixels and name, copies the example and downloads the skill', async (t) => {
+  const page = await open(t, '/docs/start');
+  await button(page, '第一个组件').click();
+  await page.waitForURL(/#\/docs\/quickstart$/);
+  // The first click adds a focus tint. Compare states with focus held throughout.
+  const clip = await button(page, '收藏').boundingBox();
+  await button(page, '收藏').click();
+  await button(page, '已收藏').waitFor();
+  const saved = await page.screenshot({ clip });
+  await button(page, '已收藏').click();
+  await button(page, '收藏').waitFor();
+  assert.ok(!saved.equals(await page.screenshot({ clip })));
+  await button(page, '收藏').click();
+  await button(page, '已收藏').waitFor();
+  assert.ok(saved.equals(await page.screenshot({ clip })));
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, '单独下载 Skill').click(),
+  ]);
+  assert.equal(download.suggestedFilename(), 'motmot-skill.zip');
+  assert.equal(await download.failure(), null);
+  await page.evaluate(() => window.scrollBy(0, 610));
+  await mirror(page).getByText('bookmark.tsx', { exact: true }).waitFor();
+  await button(page, '复制代码').first().click();
+  await page.waitForFunction(() => window.copied !== undefined);
+  assert.equal(
+    await page.evaluate(() => window.copied),
+    (await readFile(new URL('./src/lesson/bookmark.tsx', import.meta.url), 'utf8')).trim()
+  );
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await button(page, '组件与布局').click();
+  await button(page, 'A · 0').waitFor();
+  await button(page, '第一个组件').click();
+  await button(page, '收藏').waitFor();
+});
+
+test('First component supports touch through the English chapter menu', async (t) => {
+  const page = await open(t, '/docs/start', { mobile: true });
+  await button(page, 'Contents').tap();
+  await button(page, 'First component').tap();
+  await button(page, 'Save').tap();
+  await button(page, 'Saved').tap();
+  await button(page, 'Save').waitFor();
+  await button(page, 'Download Skill').waitFor();
+});
+
 test('The detached counter demo exposes actual state and keyed identity without changing page pixels', async (t) => {
   const page = await open(t, '/docs/component');
   await button(page, 'A · 0').waitFor();

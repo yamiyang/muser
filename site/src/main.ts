@@ -1406,7 +1406,7 @@ npm run test:visual -- layer-order`,
   ],
 ];
 const guideGroups = [
-  [t('原生开发', 'Native development'), ['start', 'component', 'painter', 'lifecycle', 'ecosystem']],
+  [t('原生开发', 'Native development'), ['start', 'quickstart', 'component', 'painter', 'lifecycle', 'ecosystem']],
   [t('应用实践', 'Working with UI'), ['form', 'text', 'table', 'semantics']],
   [
     t('内核与扩展', 'Core & integrations'),
