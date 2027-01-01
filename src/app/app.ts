@@ -4,6 +4,7 @@ import { bindPointers, redraw } from './painting';
 import { Update, type Scope } from './native';
 import { clientPoint, type RenderNode } from 'motmot/core';
 import { trackLayerFrames } from './layer';
+import { registerInspection } from './inspection';
 import type { ControlHost } from './control-host';
 import type { ControlProps } from './nodes';
 import { type Handle, type Node, type Child } from './nodes';
@@ -610,7 +611,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     owners.delete(canvas);
     report();
   }
-  return {
+  const app = {
     render,
     resize,
     unmount,
@@ -664,6 +665,8 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     selectAll: () => selection.all(),
     clearSelection: () => selection.clear(),
   };
+  registerInspection(app, stage, cleanups);
+  return app;
 }
 export interface Store<S> {
   get(): S;

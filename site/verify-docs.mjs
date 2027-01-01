@@ -34,7 +34,7 @@ function examples(lang) {
 }
 
 const documents = [
-  'README.md', 'README_CN.md', '.agents/skills/kinyo/SKILL.md',
+  'README.md', 'README_CN.md', 'docs/inspector.md', '.agents/skills/kinyo/SKILL.md',
   ...await Promise.all(['packages/native', 'packages/motmot-ui'].map(async (dir) => [
     dir + '/README.md', dir + '/README_CN.md',
     ...(await readdir(join(root, dir, 'docs'))).filter(file => file.endsWith('.md')).map(file => dir + '/docs/' + file),
@@ -49,6 +49,9 @@ async function writeMarkdownExamples(project, add) {
     for (const [index, [, ext, code]] of snippets.entries()) {
       let name = folder + '-' + index + '.' + ext;
       let text = code;
+      if (doc === 'docs/inspector.md') {
+        text = "declare global { interface ImportMeta { readonly env: { readonly DEV: boolean } } }\n" + code;
+      }
       if (doc.endsWith('/batching.md')) {
         text = "import { createApp } from '@kinyo/ui'\ndeclare const app: ReturnType<typeof createApp>\n" + code;
       }

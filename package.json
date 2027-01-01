@@ -22,7 +22,7 @@
     "lint": "eslint src --ext .ts",
     "test:visual:setup": "npm ci --prefix test/visual && npm run browser --prefix test/visual",
     "test:visual": "node test/visual/run.mjs",
-    "test:batch": "node --test --test-concurrency=1 test/visual/bitmap-pixels.mjs test/visual/webgl-batch.mjs test/visual/native-commands.mjs test/visual/strip-restores.mjs test/visual/glyphs.mjs test/visual/gpu-paths.mjs test/visual/direct-root.mjs test/visual/pixel-grid.mjs",
+    "test:batch": "node --test --test-concurrency=1 test/visual/bitmap-pixels.mjs test/visual/webgl-batch.mjs test/visual/native-commands.mjs test/visual/strip-restores.mjs test/visual/glyphs.mjs test/visual/gpu-paths.mjs test/visual/direct-root.mjs test/visual/pixel-grid.mjs test/visual/inspector.mjs",
     "test:cross": "node test/visual/cross.mjs",
     "test:worker": "node --test test/visual/worker-recovery.mjs",
     "test:visual:update": "node test/visual/run.mjs --update",
@@ -69,6 +69,11 @@
       "module": "./dist/esm/index.js",
       "default": "./dist/index.js"
     },
+    "./inspector": {
+      "types": "./dist/inspector/index.d.ts",
+      "module": "./dist/esm/inspector/index.js",
+      "default": "./dist/inspector/index.js"
+    },
     "./jsx-runtime": {
       "types": "./dist/app/jsx-runtime.d.ts",
       "module": "./dist/esm/app/jsx-runtime.js",
@@ -95,6 +100,9 @@
     "*": {
       "core": [
         "dist/index.d.ts"
+      ],
+      "inspector": [
+        "dist/inspector/index.d.ts"
       ],
       "jsx-runtime": [
         "dist/app/jsx-runtime.d.ts"

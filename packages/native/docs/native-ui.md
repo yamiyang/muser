@@ -144,6 +144,6 @@ After a build, run `node --test packages/native/test/friday.test.cjs` for browse
 
 ## Resize on high-density displays
 
-Pass `{ autoResize: true }` to `createApp` when CSS owns both dimensions of your canvas. Kinyo follows the physical content box when available and updates rendering and pointer coordinates together. Set a CSS width and height independently of the canvas backing buffer. Call `app.unmount()` to remove the observer.
+In the source build, pass `{ autoResize: true }` to `createApp` when CSS owns both dimensions of your canvas. Kinyo follows the physical content box when available and updates rendering and pointer coordinates together. Set a CSS width and height independently of the canvas backing buffer. Call `app.unmount()` to remove the observer.
 
 在 CSS 已指定画布宽高时，可给 `createApp` 传 `{ autoResize: true }`。Kinyo 会跟随可用的物理内容尺寸，同步更新绘制和事件坐标。用 `app.unmount()` 卸载时会释放监听。
