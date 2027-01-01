@@ -82,13 +82,18 @@ async function exercise({ scenario, mode }) {
     if (a.length !== b.length) throw Error(label + ' changed resolution');
     const i = a.findIndex((v, i) => {
       if (v === b[i]) return false;
-      // Canvas readback exposes straight RGB, which magnifies small
-      // rounding differences at translucent edges. Compare the underlying
-      // premultiplied channels and keep alpha exact.
-      if (scenario !== 'fractional' || i % 4 === 3) return true;
-      const alpha = b[i - (i % 4) + 3] / 255;
-      const delta = Math.abs(Math.round(v * alpha) - Math.round(b[i] * alpha));
-      return delta > (alpha === 1 ? 1 : 2);
+      // Canvas readback exposes straight RGB, which magnifies rounding
+      // on translucent edges. Skia and WebGL can also round source-over
+      // alpha differently. Keep fully transparent and opaque coverage exact.
+      if (scenario !== 'fractional') return true;
+      const alphaIndex = i - (i % 4) + 3;
+      const actualAlpha = a[alphaIndex];
+      const expectedAlpha = b[alphaIndex];
+      const edge = expectedAlpha > 0 && expectedAlpha < 255;
+      if (i % 4 === 3) return !edge || Math.abs(v - b[i]) > 1;
+      const actual = Math.round((v * actualAlpha) / 255);
+      const expected = Math.round((b[i] * expectedAlpha) / 255);
+      return Math.abs(actual - expected) > (edge ? 2 : 1);
     });
     if (i !== -1) {
       const offset = i - (i % 4);

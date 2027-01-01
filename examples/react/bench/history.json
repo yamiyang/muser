@@ -9023,6 +9023,129 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "64a6e0f41f44d545ed4e90f7044925d3e7098235",
+      "date": "2027-01-01",
+      "subject": "Compare translucent layer rounding in premultiplied color"
+    },
+    {
+      "id": "f5f95558fd",
+      "tree": "f5f95558fdd2742044ec0bb57b44a5360d89d560",
+      "version": "2.0.0-dev.13",
+      "recordedAt": "2027-01-01T08:34:57.578Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 33.0238,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "1fed8b894a95f94351b27b1dede2e783a855ee502d4ac8df40367112eaecddcc",
+          "gzipBytes": 49582
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.4675,
+            "fcpMs": 93.81,
+            "fcpP95Ms": 105.795
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 19.4675,
+            "fcpMs": 80.4375,
+            "fcpP95Ms": 87.45,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.6575,
+            "p95Ms": 8.345,
+            "cpuMs": 8.2622,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.775,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.5288,
+            "p95Ms": 3.16,
+            "cpuMs": 2.9644,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.72,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]
