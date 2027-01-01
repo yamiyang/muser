@@ -799,8 +799,7 @@ test('one visual canvas and its semantics, theme, live sculpture controls and ro
   assert.deepEqual(await background(), [245, 245, 242, 255]);
   await click(p, 1127, 38);
   assert.deepEqual(await background(), [16, 16, 16, 255]);
-  await p.evaluate(() => scrollTo(0, 480));
-  await painted(p, '全部 ' + demos.length + ' 个组件');
+  await readGuide(p, '全部 ' + demos.length + ' 个组件');
   const { next, y } = await revealSculpture(p);
   await click(p, next, y);
   await painted(p, '波浪');
@@ -923,7 +922,7 @@ test('Only the Kinyo wordmark uses the italic serif face in both languages', asy
     const fill = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
       if (this.canvas.id === 'site') {
-        window.faces[text] = this.font;
+        if (!window.faces[text] || /Georgia/i.test(this.font)) window.faces[text] = this.font;
         if (text === 'Kinyo') window.markTop ??= this.getTransform().f;
         if (text === '互动教程' || text === 'Start building') window.actionCenter ??= args[1];
       }
@@ -944,8 +943,7 @@ test('Only the Kinyo wordmark uses the italic serif face in both languages', asy
     const description = await p.locator('meta[name="description"]').getAttribute('content');
     assert.match(description, /WebGL/);
     assert.match(description, /Canvas.*3D (场景|scenes)/);
-    await p.evaluate(() => scrollTo(0, 480));
-    await painted(p, section);
+    await readGuide(p, section);
     const { faces, markTop, actionCenter } = await p.evaluate(() => ({
       faces: window.faces,
       markTop: window.markTop,
