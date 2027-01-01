@@ -15,8 +15,8 @@ import { Tutorial, guideText } from './tutorial';
 import { Entrance } from './entrance';
 import { CanvasLab, dotMark } from './lab';
 import { t, en, locale, switchLanguage } from './locale';
-import { VERSION, Element as Node, Brush, Mot, useElement, ElementConfig, pickAt } from 'motmot/core';
-import * as UI from 'motmot-ui';
+import { VERSION, Element as Node, Brush, Mot, useRenderNode, type RenderNode, ElementConfig, pickAt } from 'motmot/core';
+import * as UI from 'motmot-ui/layers';
 import { TableElement, TableHeader, Row, Sort, sortRows, Columns } from 'motmot-table';
 import { Pen, Action, Reading, mono, palettes, canvasPalettes, tokens, sans, wordmark } from './design';
 import { Sculpture, forms } from './art';
@@ -274,7 +274,7 @@ function external(url = repo) {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 function draw<T extends object>(
-  component: new (config: ElementConfig) => Node<T>,
+  component: new (config: ElementConfig) => RenderNode<T>,
   key: string,
   props: T,
   x: number,
@@ -293,7 +293,7 @@ function draw<T extends object>(
       label: key.startsWith('demo-') ? key.slice(5) : key,
     });
   const ctx = site.context;
-  const child = useElement(component, { width: w, height: h, key, alpha: true });
+  const child = useRenderNode(component, { width: w, height: h, key, alpha: true });
   ctx.save();
   try {
     const pr = site.PR;
@@ -715,7 +715,7 @@ function renderExample(g: Pen, d: Example, x: number, y: number, w: number) {
   if (id === 'Container') {
     props.background = p.pale;
     props.renderContent = ({ x, y, width, height }: UI.Cell) => {
-      useElement(UI.Button, { key: 'action', width, height })({
+      useRenderNode(UI.Button, { key: 'action', width, height })({
         text: t('居中按钮', 'Centered button'),
         theme: tokens(p),
         action: () => toast(t('已点击子组件', 'Child button clicked')),
@@ -948,7 +948,7 @@ function controlSource(g: Pen, x: number, y: number, w: number, example: Example
     x,
     y,
     w,
-    ['JSX', t('纯 TS', 'Plain TS'), 'Element'],
+    ['JSX', t('纯 TS', 'Plain TS'), 'Layer'],
     snippetIndex,
     (i) => {
       snippetIndex = i;
@@ -956,7 +956,7 @@ function controlSource(g: Pen, x: number, y: number, w: number, example: Example
     },
     true
   );
-  const file = mode === 'element' ? 'Element · main.ts' : 'main.' + mode;
+  const file = mode === 'element' ? 'Layer · main.ts' : 'main.' + mode;
   return code(g, x, top - 6, w, snippet(example, mode), file) + 32;
 }
 
@@ -1398,8 +1398,8 @@ npm run test:visual -- layer-order`,
     VERSION,
     t('当前为开发预览版，尚未发布至 npm。', 'Development preview. Build from the GitHub source.'),
     t(
-      '从 motmot 导入 mot 和 signal。用 mot(setup) 组合界面，用 mot("canvas", setup) 绘图。原生 JSX 和纯 TypeScript 可在同一棵树里混用。原有 Element 与 useElement 仍可用，已有 Element 可用 Control 接入。',
-      'Import mot and signal from motmot. Compose nodes with mot(setup) and draw with mot("canvas", setup). Native JSX and plain TypeScript share one tree. Element and useElement remain available. Wrap existing Elements with Control.'
+      '从 motmot 导入 mot 和 signal。用 mot(setup) 组合界面，用 mot("canvas", setup) 绘图。原生 JSX 和纯 TypeScript 可在同一棵树里混用。需要独立缓存和交互的自绘组件，用 mot("layer", setup, options)。',
+      'Import mot and signal from motmot. Compose nodes with mot(setup) and draw with mot("canvas", setup). Native JSX and plain TypeScript share one tree. Use mot("layer", setup, options) for interactive graphics with their own cache.'
     ),
     LESSON_SOURCE['main.ts'],
     'main.ts',
@@ -2547,7 +2547,7 @@ canvas.addEventListener('mousemove', (e) => {
   const target = surface ? undefined : pickAt(site, mouse.x, strip.localY(mouse.y))?.target;
   canvas.style.cursor =
     surface ??
-    (target instanceof UI.Interactive
+    (UI.isInteractive(target)
       ? target.props.disabled
         ? 'not-allowed'
         : target.cursor

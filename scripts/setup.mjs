@@ -24,12 +24,15 @@ npm('.', 'ci');
 npm('.', 'run', 'build:core');
 // Compile text and layout before their consumers with the shared TypeScript compiler.
 npm('packages', 'ci');
-for (const dir of modules) npm(dir, 'run', 'build');
+for (const dir of modules.slice(0, 2)) npm(dir, 'run', 'build');
+// UI components use the public, UI-free runtime in both module formats.
+npm('packages/native', 'ci');
+npm('.', 'run', 'build:runtime');
+for (const dir of modules.slice(2)) npm(dir, 'run', 'build');
 // The React adapter has its own pinned reconciler and TypeScript toolchain.
 npm(react, 'ci');
 npm(react, 'run', 'build');
 npm(vite, 'ci');
-npm('packages/native', 'ci');
 npm('packages/native', 'run', 'build');
 for (const dir of ['packages/motmot-three', 'examples/react', 'site', 'lab']) {
   npm(dir, 'ci');

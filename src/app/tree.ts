@@ -109,7 +109,7 @@ function attachVariants(
   const text = node.spec.type === 'text';
   if (classes?.group) node.groupTargets = [];
   const dynamic = classes?.interactive || classes?.grouped;
-  if (dynamic && !['view', 'row', 'column', 'scroll', 'text', 'control'].includes(node.spec.type))
+  if (dynamic && !['view', 'row', 'column', 'scroll', 'text', 'control', 'layer'].includes(node.spec.type))
     throw new TypeError('Interaction utilities require a styled node');
   const dynamicInk =
     dynamic &&
@@ -206,7 +206,8 @@ export function hit(node: Branch, x: number, y: number): Branch {
   for (let i = end - 1; i >= start; i--) {
     const child = node.children[i],
       b = child.box;
-    if (x >= b.x && y >= b.y && x < b.x + b.width && y < b.y + b.height) return hit(child, x - b.x, y - b.y);
+    if (x >= b.x && y >= b.y && x < b.x + b.width && y < b.y + b.height)
+      return hit(child, x - b.x, y - b.y);
   }
   return node;
 }
@@ -276,7 +277,8 @@ function placeFixed(node: Branch, width: number, height: number, cursor: number)
     width = w;
     height = h;
   }
-  if (!Number.isSafeInteger(width) || width < 0 || !Number.isSafeInteger(height) || height < 0) return false;
+  if (!Number.isSafeInteger(width) || width < 0 || !Number.isSafeInteger(height) || height < 0)
+    return false;
   node.box = { x: row ? cursor : 0, y: row ? 0 : cursor, width, height };
   return true;
 }
@@ -333,7 +335,9 @@ export function plan(
     }
     const classes = props.className ? compile(props.className) : undefined;
     const dark = !!classes?.variants.some((rule) => rule.dark) && prefersDark();
-    const style: Style = classes ? resolveClasses(classes, { width, dark }, props.style) : { ...props.style };
+    const style: Style = classes
+      ? resolveClasses(classes, { width, dark }, props.style)
+      : { ...props.style };
     if (parent && props.gridRow) style.gap = parent.style.columnGap ?? parent.style.gap;
     if (parent && props.coverPadding) {
       const pad = insets(parent.style);
@@ -372,10 +376,10 @@ export function plan(
       if (modal) throw Error('Only one Dialog can be open at a time');
       modal = node;
     }
-    if (props.semantics || kind === 'scroll' || kind === 'text' || kind === 'control')
+    if (props.semantics || kind === 'scroll' || kind === 'text' || kind === 'control' || kind === 'layer')
       node.semanticTree = true;
     if (kind === 'scroll') scrollers.push(node);
-    if (kind === 'control') widgets.push(node);
+    if (kind === 'control' || kind === 'layer') widgets.push(node);
     if (kind === 'text') {
       if (props.runs && props.runs.map((r) => r.text).join('') !== props.text)
         throw TypeError('RichText runs must match text');
@@ -410,7 +414,7 @@ export function plan(
           style.textAlign
         ));
       };
-    } else if (kind === 'control') {
+    } else if (kind === 'control' || kind === 'layer') {
       node.measure =
         props.measure ??
         props.measureContent?.(props.props, { style, brush, pixelRatio: ratio }) ??
@@ -438,7 +442,8 @@ export function plan(
           offset
         );
         if (fixed)
-          offset += (style.flexDirection === 'row' ? branch.box.width : branch.box.height) + (style.gap ?? 0);
+          offset +=
+            (style.flexDirection === 'row' ? branch.box.width : branch.box.height) + (style.gap ?? 0);
         if (branch.semanticTree) node.semanticTree = true;
         return branch;
       });
@@ -545,7 +550,11 @@ export function indexRows(list: Branch) {
   const state = list.live.scroll!;
   list.children.forEach((child, i) => {
     child.flowIndex = i;
-    Object.defineProperty(child.box, 'y', { enumerable: true, configurable: true, get: () => state.rowY(i) });
+    Object.defineProperty(child.box, 'y', {
+      enumerable: true,
+      configurable: true,
+      get: () => state.rowY(i),
+    });
   });
 }
 function flowItem(n: Branch) {
@@ -588,7 +597,7 @@ function reflowRow(node: Branch, value: string, runs: TextProps['runs']) {
         return next;
       };
     } else if (n.live.scroll) supported = false;
-    else if (n.spec.type === 'control') {
+    else if (n.spec.type === 'control' || n.spec.type === 'layer') {
       if (
         n.style.width === undefined ||
         n.style.height === undefined ||
@@ -707,6 +716,7 @@ function stageEdits(root: Branch, nextRoot: Node, edits: Edit[]) {
         edits.push({ node, spec: next, resize });
         return true;
       case 'control':
+      case 'layer':
         return false;
       case 'scroll':
         if (

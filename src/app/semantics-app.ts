@@ -62,7 +62,10 @@ function itemsFor(
     if (w <= 0 || h <= 0) return;
     const bounds = { x: bx, y: by, width: w, height: h };
     const kind = node.spec.type,
-      info = kind === 'control' ? controls.describe?.(node.live.element, p.props!, zh) : undefined,
+      info =
+        kind === 'control' || kind === 'layer'
+          ? controls.describe?.(node.live.element, p.props!, zh)
+          : undefined,
       known = kind === 'text' || kind === 'scroll' ? kind : info?.role,
       role = custom?.role ?? known ?? (custom?.name ? (custom.onPress ? 'button' : 'group') : undefined);
     if (role) {

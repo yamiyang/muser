@@ -4,9 +4,9 @@ Use the public exports from `motmot` with `jsxImportSource: "motmot"`. These exa
 
 ## Choose an entry point
 
-- Import `createApp`, `mot`, layout primitives and all UI components directly from `motmot` in JSX and TypeScript. The app installs focus, selection, popup and accessibility services on its canvas. Existing imports from `motmot-ui/native` resolve to the same components.
-- Use `motmot/runtime` to build a library or a canvas without the standard controls. When mounting the UI library through this entry, pass `{controls: uiHost}` to `createApp` and import `uiHost` from `motmot-ui/native`. Each app has its own adapter.
-- Use `motmot-ui` for existing class constructors with `Control` or `useElement`. Keep setup and subscriptions inside `mot()`. For a custom leaf, `Control.measureContent` supplies the natural content size and `Control.resolveStyle` projects resolved style into drawing props. Both must be pure. The layout engine adds explicit padding once.
+- Import `createApp`, `mot`, layout primitives and all UI components directly from `motmot` in JSX and TypeScript. The app installs focus, selection, popup and accessibility services on its canvas. The `motmot-ui` entry exports the same functions.
+- Use `motmot/runtime` to build a library or a canvas without the standard controls. When mounting the UI library through this entry, pass `{controls: uiHost}` to `createApp` and import `uiHost` from `motmot-ui`. Each app has its own adapter.
+- Use `mot('layer', setup, options)` for a custom canvas leaf. Read props and signals inside its painter. Use `onMount` for resources, `beforePaint` to sync them and `onCleanup` for disposal. Keep `measureContent` and `resolveStyle` pure. For manual placement inside another painter use `useRenderNode` from `motmot/core` and surfaces from `motmot-ui/layers`.
 
 ```tsx
 /** @jsxImportSource motmot */
@@ -75,7 +75,7 @@ For keyboard-only users, keep a visible option to reveal the actions, or display
 | Handle a gesture | `onPointerDown/Move/Up/Cancel` and `onClick`. Use `e.x`, `e.y` relative to the current node, `e.pointerType`, `e.event`, `e.stopPropagation()` and `e.preventDefault()`. |
 | Activate an icon or a whole row | `Pressable label="…"` provides a button name, focus, pressed state, disabled behavior and keyboard activation. Its content is decorative. Keep other interactive controls as siblings. |
 | Render mixed text | `<RichText runs={[{ text: 'Code', code: true }, { text: 'Docs', onClick: showDocs }]} />`. Runs accept bold, italic, strike, color and backgroundColor. Selection is on by default. Tab focuses a link and Enter activates it. |
-| Size a name followed by a badge | In a Row, use `Control` with `component={Typography}` from `motmot-ui` and `props={{text, font, maxLines: 1}}`. Omit width. For custom drawing use `app.measureText(text, '500 14pr system-ui')` in logical pixels after fonts load. |
+| Size a name followed by a badge | In a Row, use `<Typography text={text} font={font} maxLines={1} />`. Omit width. For custom drawing use `app.measureText(text, '500 14pr system-ui')` in logical pixels after fonts load. |
 | Draw a card | `borderColor`, `borderWidth`, `borderBottomWidth`, `borderTopLeftRadius` and corresponding edges/corners. `overflow="hidden"` clips children. Borders paint inside the box. |
 
 Pointer events bubble through containers. Enter and leave follow ancestry. A control or inline link handles its own activation so a click on it does not also trigger a container action. For custom controls use the semantic API described in [accessibility](semantics.md).
@@ -132,8 +132,8 @@ After a build, run `node --test packages/native/test/friday.test.cjs` for browse
 
 ## 中文速查
 
-- JSX 和纯 TS 都从 `motmot` 导入 `createApp`、`mot`、布局和所有控件。已有的 `motmot-ui/native` 导入仍然可用。`motmot-ui` 保留给 `Control` 和 `useElement` 所需的类构造器。
-- 只需要布局、状态和绘图时可导入 `motmot/runtime`。从该入口挂载标准控件时，给 `createApp` 传入 `{controls: uiHost}`，从 `motmot-ui/native` 导入 `uiHost`。
+- JSX 和纯 TS 都从 `motmot` 导入 `createApp`、`mot`、布局和所有控件。自绘组件用 `mot('layer', setup, options)`，在绘制函数内读取信号和属性。手动摆放图层时才需要用 `motmot-ui/layers` 和 `useRenderNode`。[组件迁移指南](https://github.com/yamiyang/motmot-ui/blob/master/docs/migration.zh.md)
+- 只需要布局、状态和绘图时可导入 `motmot/runtime`。从该入口挂载标准控件时，给 `createApp` 传入 `{controls: uiHost}`，从 `motmot-ui` 导入 `uiHost`。
 - Button 的 `p-4` 将四边内边距设置为 16 个逻辑像素。`pl-8` 与 `pr-8` 让文字朝相反方向移动，点击区域仍覆盖整颗按钮。输入框的文字换行、光标和选区共享内边距。
 
 - 消息操作栏用上面的 Message 示例。整行监听悬停，触屏只在点气泡时切换。按钮放在同一行，预留宽度避免消息重新换行。键盘用户需要一个始终可聚焦的展开入口。

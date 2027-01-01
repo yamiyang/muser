@@ -1,5 +1,5 @@
 import { TableHeader, TableElement, Columns, Sort, sortRows, Row } from 'motmot-table';
-import { Button, Checkbox, Switch, Badge, Progress, Link } from 'motmot-ui';
+import { Button, Checkbox, Switch, Badge, Progress, Link } from 'motmot-ui/layers';
 
 const el = (id: string) => document.getElementById(id)!;
 const canvas = (id: string) => el(id) as HTMLCanvasElement;

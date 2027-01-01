@@ -1,5 +1,5 @@
 import { createSemantics, type SemanticItem } from 'motmot';
-import { Button, Input, Switch, Checkbox, Select } from 'motmot-ui';
+import { Button, Input, Textarea, AutoComplete, Switch, Checkbox, Select } from 'motmot-ui/layers';
 import type { Action, Pen, Reading } from './design';
 import { t } from './locale';
 
@@ -62,7 +62,7 @@ export class PageSemantics {
   // Mirror public control labels, never form values or password controls.
   control(id: string, element: unknown, bounds: NonNullable<SemanticItem['bounds']>) {
     const order = this.pen?.order;
-    if (element instanceof Input) {
+    if (element instanceof Input || element instanceof Textarea || element instanceof AutoComplete) {
       if (element.props.password) return;
       const name =
         id === 'identity' ? t('昵称', 'Display name') : element.props.label || element.props.placeholder;
@@ -103,7 +103,7 @@ export class PageSemantics {
             : t('开关', 'Switch')
           : id === 'job'
           ? t('工作方向', 'Role')
-          : element.props.placeholder || t('选择器', 'Select');
+          : (element instanceof Select && element.props.placeholder) || t('选择器', 'Select');
       if (name)
         this.controls.push({
           id,
@@ -117,7 +117,7 @@ export class PageSemantics {
           press: () => {
             if (!element.disposed && element.interactive) {
               element.focus();
-              element.activate();
+              element.activate(bounds.width / 2, bounds.height / 2);
             }
           },
         });

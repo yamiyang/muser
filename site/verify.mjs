@@ -19,7 +19,7 @@ const catalogCode = await build({
   format: 'cjs',
   platform: 'node',
   write: false,
-  external: ['motmot-ui'],
+  external: ['motmot-ui/layers'],
 });
 function catalog(lang) {
   const library = {};
@@ -135,11 +135,17 @@ async function route(p, key) {
   await settle(p);
 }
 test('the directory covers each concrete UI export once, with bilingual names and category links', () => {
-  const ui = req('motmot-ui');
-  const { Element } = req('motmot/core');
+  const ui = req('motmot-ui/layers');
+  const { Element, RenderNode } = req('motmot/core');
   const publicNames = Object.keys(ui).filter(
-    (key) => !['Interactive', 'RangeControl'].includes(key) && ui[key]?.prototype instanceof Element
+    (key) => ui[key]?.prototype instanceof RenderNode
   );
+  assert.equal(publicNames.length, 66);
+  const layers = new Set([...Object.values(ui), ...Object.values(req('motmot-ui'))].map((entry) => entry?.surface));
+  for (const name of publicNames) {
+    assert.equal(ui[name].prototype instanceof Element, false, name);
+    assert.ok(layers.has(ui[name]), name + ' must be backed by a functional layer');
+  }
   for (const language of ['zh', 'en']) {
     const { demos, groups, groupPath, matches } = catalog(language);
     assert.deepEqual(demos.map((d) => d.key).sort(), publicNames.sort());
@@ -307,6 +313,12 @@ test('all published TypeScript snippets typecheck against the actual package dec
     assert.ok(source, file);
     files.set(path.join(dir, file + '.ts'), source[1]);
   }
+  const guide = readFileSync(path.join(root, 'packages/motmot-ui/docs/migration.zh.md'), 'utf8');
+  for (const syntax of ['ts', 'tsx']) {
+    const example = guide.split('```' + syntax + '\n')[1]?.split('```')[0];
+    assert.ok(example, syntax);
+    files.set(path.join(dir, 'migration.' + syntax), example);
+  }
   for (const name of ['blocks', 'table', 'text']) {
     const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
     files.set(path.join(dir, name + '.ts'), source);
@@ -396,7 +408,9 @@ test('Native gallery entries mount, draw and unmount on a real canvas', async (t
   const names = [...files.keys()];
   const script = await build({
     stdin: {
-      contents: 'window.entries = [' + names.map((name) => '()=>import("' + name + '")').join(',') + '];',
+      contents: "import { Element } from 'motmot/core';" +
+        "Element.prototype.buildRenderer = () => { throw Error('UI used the class adapter') };" +
+        'window.entries = [' + names.map((name) => '()=>import("' + name + '")').join(',') + '];',
       resolveDir: process.cwd(),
     },
     bundle: true,
@@ -444,7 +458,7 @@ test('Native gallery entries mount, draw and unmount on a real canvas', async (t
   }, names);
 });
 
-test('Component details copy the selected native or Element entry point', async (t) => {
+test('Component details copy the selected native or layer entry point', async (t) => {
   const p = await open(t, 'components/Select');
   const { demos, snippet } = catalog('zh');
   const select = demos.find((d) => d.key === 'Select');
@@ -460,7 +474,7 @@ test('Component details copy the selected native or Element entry point', async 
   for (const [mode, label] of [
     ['tsx', 'JSX'],
     ['ts', '纯 TS'],
-    ['element', 'Element'],
+    ['element', 'Layer'],
   ]) {
     await painted(p, label);
     await click(p, ...(await p.evaluate((label) => window.labels.get(label), label)));
@@ -2069,7 +2083,7 @@ test('At 2x resolution a button and grid cell use the same measured ellipsis', a
   t.after(() => p.close());
   await p.addScriptTag({
     content: await fixture(`
-    import { Button } from 'motmot-ui';
+    import { Button } from 'motmot-ui/layers';
     import { TableElement } from 'motmot-table';
     import { drawText } from 'motmot-text';
     const value='👩‍💻 canvas typography and long labels';

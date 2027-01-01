@@ -7,10 +7,10 @@ test('Node import and require share the native entry points', async () => {
     'motmot',
     'motmot/core',
     'motmot/runtime',
-    'motmot-ui/native',
+    'motmot-ui',
     'motmot/jsx-runtime',
     'motmot/jsx-dev-runtime',
-    'motmot-ui',
+    'motmot-ui/layers',
   ]) {
     const esm = await import(id);
     const cjs = require(id);
@@ -30,16 +30,16 @@ function bundle(contents) {
   });
 }
 
-test('mixed browser modules share components, state, JSX and the core Element class', async () => {
+test('mixed browser modules share components, JSX and the physical renderer without Element subclasses', async () => {
   const output = await bundle(`
     import * as app from 'motmot';
-    import { Element } from 'motmot/core';
-    import { Button } from 'motmot-ui';
+    import { Element, RenderNode } from 'motmot/core';
+    import { Button } from 'motmot-ui/layers';
     import { jsx } from 'motmot/jsx-runtime';
-    export { app, Element, Button, jsx };
+    export { app, Element, RenderNode, Button, jsx };
     export const legacy = require('motmot');
     export const Base = require('motmot/core').Element;
-    export const Control = require('motmot-ui').Button;
+    export const Control = require('motmot-ui/layers').Button;
     export const dev = require('motmot/jsx-dev-runtime').jsxDEV;
   `);
   const entry = { exports: {} };
@@ -52,7 +52,8 @@ test('mixed browser modules share components, state, JSX and the core Element cl
   }
   assert.equal(Element, Base);
   assert.equal(Button, Control);
-  assert.ok(Button.prototype instanceof Element);
+  assert.ok(!(Button.prototype instanceof Element));
+  assert.ok(Button.prototype instanceof entry.exports.RenderNode);
   assert.equal(jsx, dev);
 });
 
@@ -71,15 +72,21 @@ test('a single native slider leaves unrelated controls out of the browser bundle
     file.replaceAll('\\', '/')
   );
   assert.ok(files.some((file) => file.endsWith('motmot-ui/dist/esm/values.js')));
-  assert.ok(!files.some((file) => /motmot-ui\/dist\/.*(video|image|transfer|presentation|drawer)\.js$/.test(file)));
+  assert.ok(
+    !files.some((file) => /motmot-ui\/dist\/.*(video|image|transfer|presentation|drawer)\.js$/.test(file))
+  );
 });
 
 test('the runtime and JSX build without any UI library code; app exports reuse the public UI factories', async () => {
-  const { metafile } = await bundle("export * from 'motmot/runtime'; export {jsx} from 'motmot/jsx-runtime'");
-  assert.ok(!Object.keys(metafile.inputs).some((file) => file.replaceAll('\\', '/').includes('motmot-ui/')));
+  const { metafile } = await bundle(
+    "export * from 'motmot/runtime'; export {jsx} from 'motmot/jsx-runtime'"
+  );
+  assert.ok(
+    !Object.keys(metafile.inputs).some((file) => file.replaceAll('\\', '/').includes('motmot-ui/'))
+  );
   const runtime = require('motmot/runtime'),
     app = require('motmot'),
-    ui = require('motmot-ui/native');
+    ui = require('motmot-ui');
   assert.equal(runtime.mot, app.mot);
   for (const [name, component] of Object.entries(ui)) {
     assert.equal(app[name], component, name);
@@ -87,11 +94,15 @@ test('the runtime and JSX build without any UI library code; app exports reuse t
     if (name !== 'Grid') assert.equal(runtime[name], undefined, name);
   }
   assert.equal(app.Grid, runtime.Grid);
-  assert.notEqual(app.Button, require('motmot-ui').Button);
+  assert.equal(app.Button, require('motmot-ui').Button);
   const { RenderNode } = require('motmot/core');
-  const controls = Object.entries(require('motmot-ui')).filter(
+  const controls = Object.entries(require('motmot-ui/layers')).filter(
     ([name, C]) => C?.prototype instanceof RenderNode && !['Interactive', 'RangeControl'].includes(name)
   );
-  assert.ok(controls.length >= 66);
-  for (const [name] of controls) assert.equal(typeof ui[name], 'function', name);
+  const { Element } = require('motmot/core');
+  assert.equal(controls.length, 66);
+  for (const [name, Surface] of controls) {
+    assert.equal(typeof ui[name], 'function', name);
+    assert.equal(Surface.prototype instanceof Element, false, name);
+  }
 });

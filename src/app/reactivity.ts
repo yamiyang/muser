@@ -235,6 +235,21 @@ export class Observer {
   }
 }
 
+// A retained child can mount or leave while its parent is drawing. Its
+// resource hooks must not subscribe the parent or inherit its write guard.
+export function runLifecycle<T>(fn: () => T): T {
+  const reads = collecting,
+    guard = readOnly;
+  collecting = undefined;
+  readOnly = false;
+  try {
+    return fn();
+  } finally {
+    collecting = reads;
+    readOnly = guard;
+  }
+}
+
 function checkWrite() {
   if (readOnly) throw Error('Cannot write state while computing, rendering or drawing');
 }

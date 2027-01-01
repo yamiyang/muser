@@ -103,7 +103,7 @@ export interface ControlProps<P extends object> extends Base {
 export const types = ['view', 'column', 'row', 'scroll', 'text', 'control'] as const;
 export type Kind = (typeof types)[number];
 export interface Node {
-  readonly type: Kind | 'component' | 'painter';
+  readonly type: Kind | 'component' | 'painter' | 'layer';
   readonly props: Base;
   readonly children: readonly Node[];
 }

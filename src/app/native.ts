@@ -1,3 +1,4 @@
+import { layer, type LayerComponent, type LayerSetup, type LayerOptions } from './layer';
 import type { Child, Node, Base, Handle, ContainerProps } from './nodes';
 import { withStyle, type Props, type Children } from './primitives';
 import { signal, computed, Observer, type Signal, type Computed } from './reactivity';
@@ -94,15 +95,25 @@ export function mot<P extends object = {}>(
   target: 'canvas',
   setup: (scope: Setup) => Render<Drawing<P>, void>
 ): Factory<P & PaintOptions>;
+export function mot<P extends object>(
+  target: 'layer',
+  setup: LayerSetup<P>,
+  options?: LayerOptions<P>
+): LayerComponent<P>;
 export function mot(props: PaintOptions & { render: InlineRender }): Node;
 export function mot(
-  first: Definition | 'canvas' | (PaintOptions & { render: InlineRender }),
-  setup?: Definition
+  first: Definition | 'canvas' | 'layer' | (PaintOptions & { render: InlineRender }),
+  setup?: Definition | LayerSetup<any>,
+  options?: LayerOptions<any>
 ): unknown {
   if (typeof first === 'function') return declare('component', first);
+  if (first === 'layer') {
+    if (typeof setup !== 'function') throw TypeError('Layers require setup');
+    return layer(setup as LayerSetup<any>, options ?? {}, (render) => declare('component', () => render));
+  }
   if (first === 'canvas') {
     if (typeof setup !== 'function') throw TypeError('Canvas components require setup');
-    return declare('painter', setup);
+    return declare('painter', setup as Definition);
   }
   if (typeof first?.render !== 'function')
     throw TypeError('Expected a setup function or canvas render options');

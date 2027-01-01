@@ -245,7 +245,7 @@ export function bindPointers(
       if (event.isTrusted) canvas.setPointerCapture(id);
     }
     // Native controls own activation (including the keyboard and AT paths).
-    if (name === 'onClick' && node.spec.type === 'control') return;
+    if (name === 'onClick' && (node.spec.type === 'control' || node.spec.type === 'layer')) return;
     for (let n: Branch | undefined = node; n; n = n.parent) {
       if (n.live.current !== n || binding.signal.aborted) return;
       if (

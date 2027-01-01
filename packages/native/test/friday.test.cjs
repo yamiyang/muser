@@ -8,7 +8,7 @@ async function open(t, code, ratio = 2) {
   const f = await fixture(
     browser,
     `
- import {Typography,Select} from 'motmot-ui';
+ import {Typography,Select} from 'motmot-ui/layers';
  const {View,Column,ScrollView,Row,Button,Text,Control,Pressable,Input,mot}=M;
  const app=M.createApp(canvas,{width:400,height:320,pixelRatio:${ratio}});
  Object.assign(window,{app,events:[]});

@@ -9,8 +9,8 @@ async function open(t, code, ratio = 1) {
   const f = await fixture(
     browser,
     `
-    import * as UI from 'motmot-ui/native';
-    import * as Classic from 'motmot-ui';
+    import * as UI from 'motmot-ui';
+    import * as Layers from 'motmot-ui/layers';
     const app=M.createApp(canvas,{width:400,height:320,pixelRatio:${ratio}});
     Object.assign(window,{app,events:[]});
     ${code}
@@ -23,19 +23,19 @@ async function open(t, code, ratio = 1) {
 }
 
 for (const ratio of [1, 1.5, 2]) {
-  test('default control pixels match the existing UI painters at DPR ' + ratio, async (t) => {
+  test('default control pixels match the standalone layers at DPR ' + ratio, async (t) => {
     const page = await open(
       t,
       `
       const change=()=>{};
       const sample=legacy=><M.Column alignItems="start">
-        {legacy ? <M.Control component={Classic.Button} props={{text:'Save 保存',action:change}} width={140} height={40}/>
+        {legacy ? <M.Control component={Layers.Button} props={{text:'Save 保存',action:change}} width={140} height={40}/>
           : <UI.Button width={140} height={40} onClick={change}>Save 保存</UI.Button>}
-        {legacy ? <M.Control component={Classic.Input} props={{value:'输入 abc',onChange:change}} width={180} height={40}/>
+        {legacy ? <M.Control component={Layers.Input} props={{value:'输入 abc',onChange:change}} width={180} height={40}/>
           : <UI.Input value="输入 abc" onChange={change}/>}
-        {legacy ? <M.Control component={Classic.Textarea} props={{value:'Line 1\\nLine 2',onChange:change}} width={180} height={82}/>
+        {legacy ? <M.Control component={Layers.Textarea} props={{value:'Line 1\\nLine 2',onChange:change}} width={180} height={82}/>
           : <UI.Textarea value={'Line 1\\nLine 2'} onChange={change}/>}
-        {legacy ? <M.Control component={Classic.Switch} props={{value:true,onChange:change}} width={46} height={28}/>
+        {legacy ? <M.Control component={Layers.Switch} props={{value:true,onChange:change}} width={46} height={28}/>
           : <UI.Switch value={true} onChange={change}/>}
       </M.Column>;
       window.capture=legacy=>{app.render(sample(legacy));return canvas.toDataURL()};
@@ -168,4 +168,161 @@ test('the UI kit consumes resolved pointer colors and typography without a layou
   await p.mouse.click(26, 24);
   assert.deepEqual(await p.evaluate(() => events), ['press']);
   assert.equal(await p.evaluate(() => app.snapshot().items.find((i) => i.name === 'Save').disabled), true);
+});
+
+test('layer signals repaint on flush and keyed moves preserve setup, cleanup and the last good draft', async (t) => {
+  const page = await open(
+    t,
+    `
+    const cells = new Map();
+    const Chip = M.mot('layer', ({node,signal,computed,props,onMount,onCleanup})=>{
+      const n = signal(1);
+      const twice = computed(()=>n.value*2);
+      if(node instanceof Element) throw Error('legacy layer');
+      onMount(()=>{
+        const id=props.id;
+        events.push('mount '+id);
+        cells.set(id,n);
+        return ()=>events.push('release '+id);
+      });
+      onCleanup(()=>events.push('cleanup '+props.id));
+      return b=>b.rect([0,0,20,20],{fillStyle:twice.value===4?'#ff0000':'#0000ff'});
+    },{width:20,height:20});
+    const render=ids=>app.render(<M.Row>{ids.map(id=><Chip id={id} key={id} testId={id}/>)}</M.Row>);
+    render(['a','b']);
+    Object.assign(window,{render,cells});
+  `
+  );
+  const result = await page.evaluate(async () => {
+    const sample = () => [5, 25].map((x) => canvas.getContext('2d').getImageData(x, 5, 1, 1).data[0]);
+    const old = cells.get('a'),
+      start = sample(),
+      layouts = app.stats().layouts;
+    old.value = 2;
+    await app.flush();
+    const next = sample(),
+      diff = app.stats().layouts - layouts;
+    render(['b', 'a']);
+    let error;
+    try {
+      render(['b', 'b']);
+    } catch (e) {
+      error = e.message;
+    }
+    const moved = sample();
+    render(['b']);
+    old.value = 10;
+    render(['a', 'b']);
+    await app.flush();
+    const fresh = sample();
+    app.unmount();
+    app.unmount();
+    return { start, next, moved, fresh, diff, events, error };
+  });
+  assert.deepEqual(result.start, [0, 0]);
+  assert.deepEqual(result.next, [255, 0]);
+  assert.deepEqual(result.moved, [0, 255]);
+  assert.deepEqual(result.fresh, [0, 0]);
+  assert.equal(result.diff, 0);
+  assert.match(result.error, /Duplicate sibling key/);
+  assert.deepEqual(result.events.slice(0, 5), ['mount a', 'mount b', 'release a', 'cleanup a', 'mount a']);
+  assert.equal(result.events.length, 9);
+});
+
+test('layer setup failures, interrupted mount and cleanup errors release all resources exactly once', async (t) => {
+  const page = await open(
+    t,
+    `
+    window.run = phase=>{
+      const log=[];
+      const Item=M.mot('layer',({onMount,onCleanup,signal})=>{
+        const n=signal(0);
+        onCleanup(()=>log.push('last'));
+        onCleanup(()=>{log.push('cleanup');if(phase==='cleanup')throw Error('cleanup')});
+        if(phase==='setup')throw Error('setup');
+        onMount(()=>{log.push('mount');return ()=>log.push('release')});
+        onMount(()=>{if(phase==='mount')throw Error('mount')});
+        return ()=>{if(phase==='paint')n.value++};
+      });
+      const node=new Item.surface({width:10,height:10});
+      let message;
+      try { node.init({});node.destroy() } catch(e){ message=e.message }
+      node.destroy();node.destroy();
+      return {message,log};
+    };
+  `
+  );
+  for (const phase of ['setup', 'mount', 'paint', 'cleanup']) {
+    const { message, log } = await page.evaluate((phase) => run(phase), phase);
+    assert.match(message, phase === 'paint' ? /Cannot write state/ : new RegExp(phase));
+    assert.deepEqual(
+      log,
+      phase === 'setup' ? ['cleanup', 'last'] : ['mount', 'release', 'cleanup', 'last']
+    );
+  }
+});
+
+test('disabling a focused layer tears down the IME and ignores late composition events', async (t) => {
+  const page = await open(
+    t,
+    `
+    const render=disabled=>app.render(<UI.Input value="原文" onChange={v=>events.push(v)} testId="field" disabled={disabled}/>);
+    render(false);
+    window.render=render;
+  `
+  );
+  const data = await page.evaluate(async () => {
+    const field = app.find('field');
+    field.focus();
+    const editor = document.activeElement;
+    editor.dispatchEvent(new CompositionEvent('compositionstart'));
+    render(true);
+    editor.dispatchEvent(new CompositionEvent('compositionend', { data: '过期' }));
+    await app.flush();
+    const disabled = !editor.isConnected && !field.focus();
+    render(false);
+    const active = field.focus() && document.activeElement !== editor;
+    app.unmount();
+    return { events, disabled, active };
+  });
+  assert.deepEqual(data, { events: [], disabled: true, active: true });
+});
+
+test('flush waits for explicit layer invalidation and ignores stale callbacks after removal', async (t) => {
+  const page = await open(
+    t,
+    `
+    const Swatch = M.mot('layer', ({invalidate, props, onMount}) => {
+      let active = false;
+      onMount(() => { window.toggle = () => { active = !active; void invalidate() } });
+      return b => {
+        events.push(props.color);
+        b.rect([0,0,32,32], {fillStyle: active ? props.color : '#000'});
+      };
+    }, {width:32, height:32});
+    window.render = color => app.render(color ? <Swatch color={color}/> : null);
+    render('#ff0000');
+  `
+  );
+  const result = await page.evaluate(async () => {
+    const pixel = () => [...canvas.getContext('2d').getImageData(5, 5, 1, 1).data];
+    const stale = toggle;
+    toggle();
+    await app.flush();
+    const active = pixel();
+    render('#00ff00');
+    const changed = pixel();
+    render(null);
+    render('#0000ff');
+    const count = events.length;
+    stale();
+    await app.flush();
+    return { active, changed, fresh: pixel(), extra: events.length - count };
+  });
+  assert.deepEqual(result, {
+    active: [255, 0, 0, 255],
+    changed: [0, 255, 0, 255],
+    fresh: [0, 0, 0, 255],
+    extra: 0,
+  });
 });

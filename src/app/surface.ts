@@ -89,7 +89,7 @@ interface Frame {
   stats: Statistics;
 }
 function leaf(node: Branch) {
-  if (node.spec.type !== 'control') return;
+  if (node.spec.type !== 'control' && node.spec.type !== 'layer') return;
   const { component, props, resolveStyle } = node.props;
   return { ctor: component!, values: resolveStyle ? resolveStyle(props, node.style) : props! };
 }

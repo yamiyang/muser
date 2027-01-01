@@ -8,7 +8,7 @@ let browser, bundle;
 before(async () => {
   const result = await build({
     stdin: {
-      contents: "export { AutoComplete, InputOTP, InputTag, Input, Textarea } from 'motmot-ui';",
+      contents: "export { AutoComplete, InputOTP, InputTag, Input, Textarea } from 'motmot-ui/layers';",
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },
     bundle: true,

@@ -9,7 +9,7 @@ before(async () => {
   const result = await build({
     stdin: {
       contents:
-        "export { Card, Statistic, Empty, Result, Descriptions, Timeline } from 'motmot-ui'; export { Element, useElement, pickAt } from 'motmot/core';",
+        "export { Card, Statistic, Empty, Result, Descriptions, Timeline } from 'motmot-ui/layers'; export { Element, useElement, pickAt } from 'motmot/core';",
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },
     bundle: true,

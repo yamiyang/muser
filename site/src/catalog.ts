@@ -1,6 +1,6 @@
 import { t, en } from './locale';
-import * as ui from 'motmot-ui';
-import { ElementConfig, Element } from 'motmot/core';
+import * as ui from 'motmot-ui/layers';
+import { ElementConfig, RenderNode } from 'motmot/core';
 
 export const sections = {
   basic: t('基础', 'Basics'),
@@ -89,8 +89,8 @@ const examples: Record<Group, Omit<Example, 'group'>[]> = {
       props: { text: t('点击试用', 'Click me') },
       event: 'action',
       description: t(
-        '使用 onClick 响应点击。底层 Element 对应的属性是 action。',
-        'Handle clicks with onClick. The Element API calls this prop action.'
+        '使用 onClick 响应点击。底层图层 对应的属性是 action。',
+        'Handle clicks with onClick. The layer API calls this prop action.'
       ),
     },
     {
@@ -969,13 +969,13 @@ function demo(key: Example['key']) {
 export const homeDemos = (['Input', 'Select', 'Slider', 'Button', 'Switch', 'Checkbox'] as const).map(demo);
 export const inputDemo = demo('Input');
 
-export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => Element<any>;
+export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => RenderNode<any>;
 export type SnippetMode = 'tsx' | 'ts' | 'element';
 export function snippet(d: Example, mode: SnippetMode = 'tsx') {
   const { key, w, h, initial, props, event } = d;
   if (key === 'Message' && mode === 'element') {
     return [
-      "import { Button, Message } from 'motmot-ui';",
+      "import { Button, Message } from 'motmot-ui/layers';",
       '',
       "const canvas = document.querySelector('canvas')!;",
       'const button = new Button({ canvas, width: 148, height: 42 });',
@@ -1014,7 +1014,7 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
     config.push(
       "  background: '#ebefff',",
       '  renderContent: ({x, y, width, height}) => {',
-      "    const child = useElement(Button, {key: 'action', width, height});",
+      "    const child = useRenderNode(Button, {key: 'action', width, height});",
       '    child({text: ' +
         JSON.stringify(t('居中按钮', 'Centered button')) +
         ', action: () => console.log("ok")}).paste({x, y});',
@@ -1066,8 +1066,8 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
     key === 'FieldPad' ? '{ x: number; y: number }' : Array.isArray(initial) ? 'string[]' : typeof initial;
   const imports =
     key === 'Container'
-      ? ["import { useElement } from 'motmot/core';", "import { Button, Container } from 'motmot-ui';"]
-      : ['import { ' + key + " } from 'motmot-ui';"];
+      ? ["import { useRenderNode } from 'motmot/core';", "import { Button, Container } from 'motmot-ui/layers';"]
+      : ['import { ' + key + " } from 'motmot-ui/layers';"];
   if (mode !== 'element') {
     const jsx = mode === 'tsx';
     const names: Partial<Record<Example['key'], string>> = {

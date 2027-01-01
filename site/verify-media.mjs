@@ -9,7 +9,7 @@ let browser, bundle;
 before(async () => {
   const result = await build({
     stdin: {
-      contents: "export { Image, Video } from 'motmot-ui';",
+      contents: "export { Image, Video } from 'motmot-ui/layers';",
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },
     bundle: true,

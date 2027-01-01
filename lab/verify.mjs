@@ -143,7 +143,7 @@ test('scrolling keeps only visible custom cells alive and repaints at most a win
       resolveDir: process.cwd(),
       contents: `
     import {TableElement} from 'motmot-table';
-    import {Badge} from 'motmot-ui';
+    import {Badge} from 'motmot-ui/layers';
     window.runWindowCheck=()=>{
       const canvas=document.createElement('canvas');
       const table=new TableElement({canvas,width:200,height:400});
@@ -200,7 +200,7 @@ test('Switch paints a moving thumb at DPR 2, snaps on opt-out and cancels a pend
   const page = await browser.newPage({ reducedMotion: 'no-preference' });
   t.after(() => page.close());
   const bundle = await build({
-    stdin: { resolveDir: process.cwd(), contents: "import {Switch} from 'motmot-ui';window.Toggle=Switch;" },
+    stdin: { resolveDir: process.cwd(), contents: "import {Switch} from 'motmot-ui/layers';window.Toggle=Switch;" },
     bundle: true,
     write: false,
   });

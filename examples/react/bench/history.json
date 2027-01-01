@@ -6582,6 +6582,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "80e7ea84ad68eb3aec5bd609a2235ec7476790d2",
+      "date": "2027-01-01",
+      "subject": "Re-export the complete native UI library from motmot and simplify gallery imports"
+    },
+    {
+      "id": "0e1f31e198",
+      "tree": "0e1f31e1987a3089d24fc9c106c87ec024dbb9da",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2027-01-01T04:18:35.105Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 34.0541,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "e1ad67f81b9c883664e2e41d1aa51661b4a676d266885c91d2439b39ea4a89b7",
+          "gzipBytes": 37015
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.1025,
+            "fcpMs": 95.44,
+            "fcpP95Ms": 105.67
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 17.9775,
+            "fcpMs": 71.63,
+            "fcpP95Ms": 74.87,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.5063,
+            "p95Ms": 8.255,
+            "cpuMs": 8.1278,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.855,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.5562,
+            "p95Ms": 3.3075,
+            "cpuMs": 2.9977,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.6775,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

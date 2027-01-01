@@ -39,3 +39,4 @@ export { style, type UtilityState } from './utilities';
 export { Grid } from './components';
 export { normalize, caption, type Props, type Caption } from './primitives';
 export type { ControlHost } from './control-host';
+export type { LayerComponent, LayerOptions, LayerSetup, LayerScope, LayerSurface } from './layer';

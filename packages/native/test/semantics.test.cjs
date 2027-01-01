@@ -12,7 +12,7 @@ async function open(t, code, opts = '{}') {
   const f = await fixture(
     browser,
     `
-    import {Switch} from 'motmot-ui';
+    import {Switch} from 'motmot-ui/layers';
     const {mot, Paint, Column, ScrollView, Text, Input, Button, Control}=M;
     const app=M.createApp(canvas,${opts});
     Object.assign(window,{app,events:[]});
@@ -471,7 +471,7 @@ test('native button hover, IME drag selection and Select toggle survive mirrored
   const page = await open(
     t,
     `
-    import { Select } from 'motmot-ui';
+    import { Select } from 'motmot-ui/layers';
     app.render(<Column flex={1}>
       <Button height={40} onClick={()=>events.push("click")}>Hover</Button>
       <Input height={40} label="Edit" value="abcdefghijk" onChange={()=>{}}/>

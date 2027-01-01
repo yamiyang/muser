@@ -3,6 +3,7 @@ import { bindShortcuts } from './shortcuts';
 import { bindPointers, redraw } from './painting';
 import { Update, type Scope } from './native';
 import type { RenderNode } from 'motmot/core';
+import { trackLayerFrames } from './layer';
 import type { ControlHost } from './control-host';
 import type { ControlProps } from './nodes';
 import { type Handle, type Node, type Child } from './nodes';
@@ -147,7 +148,10 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     }
   }
   function requestDraw(scope: Scope, queued?: Set<Live>) {
-    const frame = redraw(scope, queued);
+    trackFrame(redraw(scope, queued));
+  }
+  cleanups.add(trackLayerFrames(stage, trackFrame));
+  function trackFrame(frame?: Promise<void>) {
     if (!frame || frames.has(frame)) return;
     frames.add(frame);
     frame.then(

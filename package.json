@@ -32,8 +32,8 @@
     "setup": "node scripts/setup.mjs",
     "verify": "npm run check && npm test --prefix packages/motmot-text && npm test --prefix packages/motmot-layout && npm test --prefix packages/motmot-ui && npm test --prefix packages/motmot-react && npm test --prefix packages/native && npm test --prefix packages/vite-plugin-motmot && npm test --prefix examples/react && npm test --prefix packages/motmot-three && npm test --prefix site && npm test --prefix lab",
     "build:core": "tsc -p tsconfig.build.json && tsc -p tsconfig.esm.json",
-    "build:app": "npm run build:runtime && npm run build:native --prefix packages/motmot-ui && node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json && node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json --module ESNext --outDir dist/esm --declaration false",
-    "build:runtime": "node packages/native/node_modules/typescript/bin/tsc -p tsconfig.runtime.json"
+    "build:app": "npm run build:runtime && npm run build --prefix packages/motmot-ui && node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json && node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json --module ESNext --outDir dist/esm --declaration false",
+    "build:runtime": "node packages/native/node_modules/typescript/bin/tsc -p tsconfig.runtime.json && node packages/native/node_modules/typescript/bin/tsc -p tsconfig.runtime.json --module ESNext --outDir dist/esm --declaration false"
   },
   "devDependencies": {
     "@babel/core": "7.29.21",

@@ -1,4 +1,5 @@
 import type { ComponentRenderer, RootRenderer } from './root';
+import type { Placement } from './renderTree';
 import type { RegionPainter } from './regions';
 import { createBrush, Brush } from '../brush';
 import { Factory, factory } from '../children';
@@ -114,6 +115,25 @@ export abstract class RenderNode<P extends object = object> {
   rendered?(): void;
   updated?(): void;
   destroyed?(): void;
+
+  /** Physical composition, for popup anchors, local hit testing and focus traversal. */
+  get renderParent(): RenderNode | undefined {
+    return this.view.parent;
+  }
+  get placedChildren(): readonly Readonly<Placement>[] {
+    return this.view.placements;
+  }
+  /** Retire absent keyed layers even if another child's cleanup throws. */
+  retainChildren(keys: ReadonlySet<string>) {
+    const release: Dispose[] = [];
+    for (const key of Object.keys(this.childMap)) {
+      if (keys.has(key)) continue;
+      const child = this.childMap[key];
+      delete this.childMap[key];
+      release.push(() => child.destroy());
+    }
+    disposeAll(release);
+  }
 
   get canvas() {
     this.view.expose();

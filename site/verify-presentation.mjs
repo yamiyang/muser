@@ -8,7 +8,7 @@ let browser, bundle;
 before(async () => {
   const result = await build({
     stdin: {
-      contents: `export { Calendar, Carousel } from 'motmot-ui';
+      contents: `export { Calendar, Carousel } from 'motmot-ui/layers';
                  export { Element, useElement, pickAt } from 'motmot/core';`,
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),
     },

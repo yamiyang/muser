@@ -2,7 +2,7 @@ import { createElement, type ReactNode, type FC, type Ref } from 'react';
 import { createHostRoot, discreteEvent } from 'motmot-react/host';
 import { createApp } from './default-app';
 import type { Options } from './app';
-import { button, input, textarea, type EditorProps, type ActionProps } from 'motmot-ui/native';
+import { button, input, textarea, type EditorProps, type ActionProps } from 'motmot-ui';
 import {
   types,
   type Base,
