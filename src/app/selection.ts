@@ -268,7 +268,12 @@ export class Selection {
         p = insets(n.style);
       const box = n.label!.box;
       const py = y - r.y - p.top;
-      return point(n, box.hitTest(x - r.x - p.left, py), box.rowAt?.(py));
+      const row = box.rowAt?.(py);
+      return point(
+        n,
+        box.hitTest(x - r.x - p.left - (n.label!.align ? n.label!.lineOffset(row) : 0), py),
+        row
+      );
     };
     const begin = () => {
       this.stopDrag();

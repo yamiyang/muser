@@ -19,7 +19,7 @@ import {
   type TextProps,
 } from './nodes';
 
-import { tw } from './styles';
+import { mergeStyle, tw } from './utilities';
 export type Props = Base & Style;
 export type Children = Child | true | string | number | readonly Children[];
 type Container = Props & import('./nodes').ContainerProps & { children?: Children };
@@ -43,6 +43,8 @@ const styleFields = {
   alignItems: 1,
   alignSelf: 1,
   gap: 1,
+  rowGap: 1,
+  columnGap: 1,
   padding: 1,
   paddingTop: 1,
   paddingRight: 1,
@@ -73,6 +75,9 @@ const styleFields = {
   borderRightWidth: 1,
   color: 1,
   fontSize: 1,
+  fontStyle: 1,
+  textAlign: 1,
+  textDecoration: 1,
   fontWeight: 1,
   fontFamily: 1,
   lineHeight: 1,
@@ -82,9 +87,7 @@ const styleKeys = new Set(Object.keys(styleFields));
 /** Direct props override nested styles without changing the caller's objects. */
 export function normalize<P extends Props>(props: P): Omit<P, keyof Style> & Base {
   const result: Record<string, unknown> = {};
-  let style: Record<string, unknown> | undefined = props.className
-    ? { ...tw(props.className), ...props.style }
-    : props.style && { ...props.style };
+  let style: Record<string, unknown> | undefined = props.style && { ...props.style };
   for (const key of Object.keys(props)) {
     if (key === 'style') continue;
     const value = props[key as keyof P];
@@ -92,7 +95,11 @@ export function normalize<P extends Props>(props: P): Omit<P, keyof Style> & Bas
       if (value !== undefined) (style ??= {})[key] = value;
     } else result[key] = value;
   }
-  if (style) result.style = style;
+  // Keep conditional declarations separate from inline overrides until
+  // the root viewport and the committed interaction state are known.
+  if (props.className && !props.className.includes(':'))
+    result.style = mergeStyle(tw(props.className), style);
+  else if (style) result.style = style;
   return result as Omit<P, keyof Style> & Base;
 }
 

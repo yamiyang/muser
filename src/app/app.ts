@@ -324,7 +324,8 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
         () => ++sequence,
         stats,
         force,
-        transaction
+        transaction,
+        prefersDark
       );
     } catch (error) {
       transaction.rollback();
@@ -574,11 +575,19 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
   canvas.ownerDocument.addEventListener('keydown', escape, true);
   cleanups.add(() => canvas.ownerDocument.removeEventListener('keydown', escape, true));
   cleanups.add(selection.bind(canvas, (e) => point(e.clientX, e.clientY)));
-  const fonts = () => {
+  let scheme: MediaQueryList | undefined;
+  function prefersDark() {
+    if (!scheme) {
+      scheme = canvas.ownerDocument.defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
+      scheme?.addEventListener('change', refreshLayout);
+    }
+    return scheme?.matches ?? false;
+  }
+  const refreshLayout = () => {
     if (doc && !destroyed) resize(stage.config.width, stage.config.height);
   };
-  document.fonts?.addEventListener('loadingdone', fonts);
-  document.fonts?.addEventListener('loadingerror', fonts);
+  document.fonts?.addEventListener('loadingdone', refreshLayout);
+  document.fonts?.addEventListener('loadingerror', refreshLayout);
   function unmount() {
     if (destroyed) return;
     closing = true;
@@ -586,8 +595,9 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     destroyed = true;
     pending = undefined;
     dirty.clear();
-    document.fonts?.removeEventListener('loadingdone', fonts);
-    document.fonts?.removeEventListener('loadingerror', fonts);
+    scheme?.removeEventListener('change', refreshLayout);
+    document.fonts?.removeEventListener('loadingdone', refreshLayout);
+    document.fonts?.removeEventListener('loadingerror', refreshLayout);
     for (const cleanup of cleanups) attempt(cleanup);
     cleanups.clear();
     if (doc) {

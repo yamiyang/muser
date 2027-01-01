@@ -25,6 +25,8 @@ export interface Handle {
 }
 export interface Style extends LayoutStyle {
   flex?: number;
+  rowGap?: number;
+  columnGap?: number;
   backgroundColor?: string;
   borderRadius?: number;
   borderColor?: string;
@@ -41,6 +43,9 @@ export interface Style extends LayoutStyle {
 
   color?: string;
   fontSize?: number;
+  fontStyle?: 'normal' | 'italic';
+  textAlign?: 'left' | 'center' | 'right';
+  textDecoration?: 'underline' | 'line-through' | 'none';
   fontWeight?: string | number;
   fontFamily?: string;
   lineHeight?: number;

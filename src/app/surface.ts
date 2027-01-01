@@ -21,7 +21,8 @@ function lineText(b: Brush, ratio: number, node: Branch, x: number, y: number) {
   const { box, style, range } = node;
   const inset = insets(style);
   const label = node.label!;
-  background(b, style, x, y, box.width, box.height);
+  const finish = decorated(style) ? frame(b.ctx, style, ratio, x, y, box.width, box.height) : undefined;
+  if (!finish) background(b, style, x, y, box.width, box.height);
   const clip =
     label.width > box.width - inset.left - inset.right ||
     label.height > box.height - inset.top - inset.bottom;
@@ -33,14 +34,29 @@ function lineText(b: Brush, ratio: number, node: Branch, x: number, y: number) {
   }
   x += inset.left;
   y += inset.top;
-  if (label.rich) drawRich(b, ratio, node, x, y);
-  else if (label.single && !range) {
-    brushLabel(b, ratio, label.value, [x, y + label.lineHeight / 2], {
+  function drawLine(value: string, width: number, top: number) {
+    const start = x + label.offset(width);
+    const fillStyle = style.color ?? '#152136';
+    brushLabel(b, ratio, value, [start, top + label.lineHeight / 2], {
       font: label.font,
-      fillStyle: style.color ?? '#152136',
+      fillStyle,
       textAlign: 'left',
       textBaseline: 'middle',
     });
+    if (style.textDecoration && style.textDecoration !== 'none')
+      b.rect(
+        [
+          start,
+          top + (style.textDecoration === 'underline' ? label.lineHeight - 2 : label.lineHeight / 2),
+          width,
+          1 / ratio,
+        ],
+        { fillStyle }
+      );
+  }
+  if (label.rich) drawRich(b, ratio, node, x, y);
+  else if (label.single && !range) {
+    drawLine(label.value, label.width, y);
   } else {
     const lines = label.box.lines,
       bottom = b.ctx.canvas.height / ratio;
@@ -51,17 +67,15 @@ function lineText(b: Brush, ratio: number, node: Branch, x: number, y: number) {
       if (range && range[1] > line.start && range[0] < line.end) {
         const left = line.xAt(range[0]),
           right = line.xAt(range[1]);
-        b.rect([x + left, top, right - left, label.lineHeight], { fillStyle: 'rgba(51,99,255,0.24)' });
+        b.rect([x + label.offset(line.width) + left, top, right - left, label.lineHeight], {
+          fillStyle: 'rgba(51,99,255,0.24)',
+        });
       }
-      brushLabel(b, ratio, line.text, [x, top + label.lineHeight / 2], {
-        font: label.font,
-        fillStyle: style.color ?? '#152136',
-        textAlign: 'left',
-        textBaseline: 'middle',
-      });
+      drawLine(line.text, line.width, top);
     }
   }
   if (clip) b.ctx.restore();
+  finish?.();
 }
 
 interface Frame {

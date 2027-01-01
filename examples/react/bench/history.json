@@ -5940,6 +5940,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "2392ba920d8cbca0bf650e05380ac3071d0f072b",
+      "date": "2027-01-01",
+      "subject": "Bound native list updates, snap and window surfaces, and add interactive JSX primitives"
+    },
+    {
+      "id": "c1092db237",
+      "tree": "c1092db237b0d2c81c5c881d3090a769e90d2ffa",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2027-01-01T03:21:37.320Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 24.4698,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b99cc5eb12d61786dca32110a46c682bff4aaedc873632bee6526cede6d8a958",
+          "gzipBytes": 36959
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.155,
+            "fcpMs": 94.925,
+            "fcpP95Ms": 98.125
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 18.455,
+            "fcpMs": 70.7225,
+            "fcpP95Ms": 77.455,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4737,
+            "p95Ms": 8.0925,
+            "cpuMs": 8.1255,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.135,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 1.8288,
+            "p95Ms": 2.155,
+            "cpuMs": 2.1814,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.985,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

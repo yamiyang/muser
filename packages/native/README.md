@@ -4,7 +4,7 @@
 
 Each native Motmot instance runs setup once and returns one render function. Use `mot(setup)` to compose nodes and `mot('canvas', setup)` to draw with Canvas 2D after layout. They share state ownership, layout and lifecycle rules. Mix TypeScript and native JSX freely without installing React.
 
-[Automatic batching](docs/batching.md) · [Native UI and events](docs/native-ui.md) · [Text selection](docs/selection.md) · [Accessible DOM and AI actions](docs/semantics.md)
+[Automatic batching](docs/batching.md) · [Native UI and events](docs/native-ui.md) · [Utility classes](docs/utilities.md) · [Text selection](docs/selection.md) · [Accessible DOM and AI actions](docs/semantics.md)
 
 Import `mot`, `signal` and `createApp` directly from `motmot`, or use the `Mot` namespace (`Mot.mot`, `Mot.signal`). For an inline drawing use `mot({ height: 80, render({ ctx }) { /* draw here */ } })`. The low-level renderer lives in `motmot/core`.
 

@@ -82,8 +82,10 @@ export function richLayout(
   let index = 0,
     boundary = runs[0]?.text.length ?? 0;
   const typefaces = runs.map((run) => {
-    let face = run.bold ? font.replace(/^\S+ /, '700 ') : font;
-    if (run.italic) face = 'italic ' + face;
+    let face = run.bold
+      ? font.replace(/^(?:italic )?\S+ /, font.startsWith('italic ') ? 'italic 700 ' : '700 ')
+      : font;
+    if (run.italic && !face.startsWith('italic ')) face = 'italic ' + face;
     if (run.code) face = face.replace(/pr .+$/, 'pr monospace');
     return { face, measure: brushMeasure(brush, ratio, face) };
   });
@@ -155,7 +157,9 @@ export function drawRich(b: Brush, pr: number, n: Branch, x: number, y: number) 
       const line = label.box.lines[label.box.rowAt(p.y)];
       const left = line.xAt(Math.max(range[0], p.start)),
         right = line.xAt(Math.min(range[1], p.end));
-      b.rect([x + left, py, right - left, h], { fillStyle: 'rgba(51,99,255,0.24)' });
+      b.rect([x + label.offset(line.width) + left, py, right - left, h], {
+        fillStyle: 'rgba(51,99,255,0.24)',
+      });
     }
     const fillStyle = run.color ?? (run.onClick ? '#2563eb' : n.style.color ?? '#152136');
     brushLabel(b, pr, label.value.slice(p.start, p.end), [px, py + h / 2], {
@@ -164,7 +168,9 @@ export function drawRich(b: Brush, pr: number, n: Branch, x: number, y: number) 
       textAlign: 'left',
       textBaseline: 'middle',
     });
-    if (run.strike || run.onClick)
-      b.rect([px, py + (run.strike ? h / 2 : h - 2), width, 1 / pr], { fillStyle });
+    if (run.strike || n.style.textDecoration === 'line-through')
+      b.rect([px, py + h / 2, width, 1 / pr], { fillStyle });
+    if (run.onClick || n.style.textDecoration === 'underline')
+      b.rect([px, py + h - 2, width, 1 / pr], { fillStyle });
   }
 }

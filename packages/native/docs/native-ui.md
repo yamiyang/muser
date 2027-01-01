@@ -91,12 +91,7 @@ The panel scrolls internally. Tab stays inside. Escape closes an open menu befor
 
 ## Utilities
 
-`className` and `tw('p-3 gap-2')` share a small runtime vocabulary. For the same property, explicit props override `style`, which overrides utilities. Set text styles on Text or RichText. Unsupported utilities throw with the offending token. There is no DOM cascade, CSS selector matching or Tailwind build step.
-
-- Flex and positioning include `flex-row`, `flex-col`, `flex-1`, `grow`, `shrink-0`, `items-start/center/end/stretch`, `justify-start/center/end/between`, `absolute`, `relative`.
-- Spacing uses four logical pixels per step. Try `p-3`, `px-2`, `mt-1`, `gap-2`, `left-1`, `w-full`, `h-10`, `min-w-[120px]`, `w-[92%]`.
-- Try `rounded-md/lg/xl/full`, `overflow-hidden`, `border`, `border-b-2`, `border-slate-200`, `bg-white`, `text-[#334455]`, `font-medium/semibold/bold`, `text-xs/sm/base/lg`, `text-[15px]` and `leading-5`. Slash lists denote alternatives. For arbitrary colors use bracketed hex or a style prop.
-- Handle hover and pressed behavior with events and Pressable. Use ordinary conditional class strings for variants.
+Import `tw` from `motmot`. Use `className="rounded-xl px-3 py-2 bg-white dark:bg-slate-900 hover:bg-blue-500"` on native nodes, or `tw('w-1/2 gap-2')` for a style snapshot. See the [utility reference](utilities.md) for supported classes, inherited text styles, breakpoints and group interactions.
 
 ## Long histories
 
@@ -109,7 +104,7 @@ After a build, run `node --test packages/native/test/friday.test.cjs` for browse
 ## 中文速查
 
 - 消息操作栏用上面的 Message 示例。整行监听悬停，触屏只在点气泡时切换。按钮放在同一行，预留宽度避免消息重新换行。键盘用户需要一个始终可聚焦的展开入口。
-- 样式用 `className="flex-1 rounded-xl px-3 py-2 bg-slate-100"`，每档 4 个逻辑像素。可混用 style 和直接属性，同名属性以直接属性优先。只支持上表里的工具类子集。文字样式直接写在 Text 或 RichText 上。
+- 样式用 `className="flex-1 rounded-xl px-3 py-2 bg-slate-100"`，每档 4 个逻辑像素。可混用 style 和直接属性，同名属性以直接属性优先。参见[工具类速查](utilities.md)。容器文字样式可传给 Text 和 RichText。
 - 长列表用稳定 key，输入框和流式消息各自在组件内读 signal。保留屏外状态和全文选区。插入历史、改变宽度或复杂布局仍会重新排版。用 followEnd 跟随底部，maintainVisibleContentPosition 保持阅读位置。
 - 弹窗放在根节点最后，受控开关由应用持有。折叠正文传函数，收起后清理子树。跨行移动的网格项把持久状态按业务 ID 存在网格外。
 - 单行 Typography 设置 maxLines 为 1 后可省略宽度。要自己排图标，用 app.measureText 和绘制时相同的字体，返回值无需再乘像素比。

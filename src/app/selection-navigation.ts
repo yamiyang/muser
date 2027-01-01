@@ -11,7 +11,12 @@ export function caret(p: Point) {
   const box = rect(node),
     padding = insets(node.style);
   const { x, y, row } = node.label!.box.caretAt(p.at, p.row);
-  return { x: box.x + padding.left + x, y: box.y + padding.top + y, row, height: node.label!.lineHeight };
+  return {
+    x: box.x + padding.left + x + (node.label!.align ? node.label!.lineOffset(row) : 0),
+    y: box.y + padding.top + y,
+    row,
+    height: node.label!.lineHeight,
+  };
 }
 
 // Avoid splitting a UTF-16 offset in a surrogate pair, combining sequence or CRLF.
@@ -77,7 +82,11 @@ export function extend(
   const lines = next.label!.box.lines;
   const target = next === node ? row + direction : direction > 0 ? 0 : lines.length - 1;
   const localX = (preferredX ?? x) - rect(next).x - insets(next.style).left;
-  return point(next, lines[target].indexAt(localX), target);
+  return point(
+    next,
+    lines[target].indexAt(localX - (next.label!.align ? next.label!.lineOffset(target) : 0)),
+    target
+  );
 }
 
 export function viewport(node: Branch) {

@@ -1,7 +1,7 @@
 import type { Scope, Update } from './native';
 import type { RenderNode, Brush } from 'motmot/core';
 import { layout, type LayoutBox, type LayoutNode } from 'motmot-layout';
-import { tw } from './styles';
+import { compile, resolveClasses } from './utilities';
 import { Label } from './label';
 import { brushMeasure } from 'motmot-text';
 import { Typography, defaultTheme, type TypographyProps } from 'motmot-ui';
@@ -22,7 +22,14 @@ export type Props = Base &
   TextProps &
   Omit<ScrollProps, 'onClick'> &
   Partial<EditorProps> &
-  Partial<ControlProps<object>> & { modal?: () => void; text?: string; onClick?: () => void };
+  Partial<ControlProps<object>> & {
+    pressableDisabled?: boolean;
+    coverPadding?: boolean;
+    gridRow?: boolean;
+    modal?: () => void;
+    text?: string;
+    onClick?: () => void;
+  };
 export interface Statistics {
   batches: number;
   batchedPainters: number;
@@ -37,6 +44,8 @@ export interface Statistics {
   visited: number;
 }
 export interface Live {
+  hover?: boolean;
+  pressed?: boolean;
   linkHover?: number;
   linkFocus?: number;
   drawing?: import('./batch').Drawing;
@@ -51,6 +60,12 @@ export interface Live {
   notified?: number;
 }
 export interface Branch extends LayoutNode {
+  groupTargets?: Branch[];
+  providesText?: boolean;
+  textParent?: Branch;
+  textTargets?: Branch[];
+  restyle?: () => boolean;
+
   input?: Node;
   scopes?: Scope[];
   spec: Node;
@@ -78,6 +93,108 @@ export function invalidate(node?: Branch) {
     node.paint = undefined;
     node = node.parent;
   }
+}
+const typography = [
+  'fontSize',
+  'fontFamily',
+  'fontWeight',
+  'fontStyle',
+  'lineHeight',
+  'textAlign',
+  'color',
+  'textDecoration',
+] as const;
+const paintKeys = ['backgroundColor', 'borderColor', 'color', 'textDecoration'] as const;
+function inheritText(target: Style, ancestor?: Branch) {
+  for (let p = ancestor; p; p = p.textParent) {
+    for (const key of typography)
+      if (target[key] === undefined && p.style[key] !== undefined) Reflect.set(target, key, p.style[key]);
+  }
+}
+// Resolve typography along styled containers only. Keep existing imperative
+// styles local on trees that never opted into utilities. Dynamic parents
+// subscribe only their dependent labels, not every branch in the scene.
+function attachVariants(
+  node: Branch,
+  classes: ReturnType<typeof compile> | undefined,
+  width: number,
+  dark: boolean
+) {
+  const parent = node.parent;
+  const text = node.spec.type === 'text';
+  if (classes?.group) node.groupTargets = [];
+  const dynamic = classes?.interactive || classes?.grouped;
+  if (dynamic && !['view', 'row', 'column', 'scroll', 'text'].includes(node.spec.type))
+    throw new TypeError('Use a native container, Text or Pressable for interaction utilities');
+  const dynamicInk =
+    dynamic &&
+    classes?.variants.some(
+      (r) => r.flags.length && (r.style.color !== undefined || r.style.textDecoration !== undefined)
+    );
+  if (dynamicInk && !text) node.textTargets = [];
+  const ancestor = parent?.providesText ? parent : parent?.textParent;
+  let subscribed = false;
+  if (text) {
+    inheritText(node.style, ancestor);
+    for (let p = ancestor; p; p = p.textParent) {
+      if (p.textTargets) {
+        p.textTargets.push(node);
+        subscribed = true;
+      }
+    }
+  } else if (classes && (dynamicInk || typography.some((k) => node.style[k] !== undefined))) {
+    // The next descendant needs this container and its inherited defaults.
+    node.textParent = ancestor;
+    node.providesText = true;
+  } else if (ancestor) node.textParent = ancestor;
+  if (!dynamic && !subscribed) return;
+  let group: Branch | undefined;
+  if (classes?.grouped) {
+    group = parent;
+    while (group && !group.groupTargets) group = group.parent;
+    group?.groupTargets?.push(node);
+  }
+  node.restyle = () => {
+    const disabled = node.props.pressableDisabled;
+    const groupDisabled = group?.props.pressableDisabled;
+    const next = classes
+      ? resolveClasses(
+          classes,
+          {
+            width,
+            dark,
+            disabled,
+            hover: !disabled && node.live.hover,
+            active: !disabled && node.live.pressed,
+            groupHover: !groupDisabled && group?.live.hover,
+            groupActive: !groupDisabled && group?.live.pressed,
+            groupDisabled,
+          },
+          node.props.style
+        )
+      : { ...node.props.style };
+    if (text) inheritText(next, ancestor);
+    let changed = false;
+    const inkChanged = next.color !== node.style.color || next.textDecoration !== node.style.textDecoration;
+    for (const key of paintKeys) {
+      if (next[key] === node.style[key]) continue;
+      if (next[key] === undefined) delete node.style[key];
+      else Reflect.set(node.style, key, next[key]);
+      changed = true;
+    }
+    if (inkChanged && node.textTargets) for (const target of node.textTargets) target.restyle?.();
+    if (changed) invalidate(node);
+    return changed;
+  };
+  node.restyle();
+}
+export function setInteraction(live: Live, field: 'hover' | 'pressed', value: boolean) {
+  if (!!live[field] === value) return false;
+  live[field] = value;
+  const node = live.current;
+  let changed = node?.restyle?.() ?? false;
+  if (node?.groupTargets) for (const target of node.groupTargets) if (target.restyle?.()) changed = true;
+  return changed;
 }
 export function rect(node: Branch): Rect {
   let { x, y, width, height } = node.box;
@@ -118,7 +235,14 @@ export function insets(s: Style) {
   };
 }
 function font(s: Style) {
-  return (s.fontWeight ?? 400) + ' ' + (s.fontSize ?? 15) + 'pr ' + (s.fontFamily ?? 'system-ui, sans-serif');
+  return (
+    (s.fontStyle === 'italic' ? 'italic ' : '') +
+    (s.fontWeight ?? 400) +
+    ' ' +
+    (s.fontSize ?? 15) +
+    'pr ' +
+    (s.fontFamily ?? 'system-ui, sans-serif')
+  );
 }
 function shallow(a: object | undefined, b: object | undefined) {
   if (a === b) return true;
@@ -184,7 +308,8 @@ export function plan(
   allocate: () => number,
   stats: Statistics,
   force: boolean,
-  transaction: Update
+  transaction: Update,
+  prefersDark: () => boolean
 ) {
   const live = previous ? new Set<Live>() : undefined;
   let fixed = true;
@@ -220,9 +345,24 @@ export function plan(
       if (ids.has(props.testId)) throw Error('Duplicate testId: ' + props.testId);
       ids.set(props.testId, identity);
     }
-    const style: Style = props.className ? { ...tw(props.className), ...props.style } : { ...props.style };
+    const classes = props.className ? compile(props.className) : undefined;
+    const dark = !!classes?.variants.some((rule) => rule.dark) && prefersDark();
+    const style: Style = classes ? resolveClasses(classes, { width, dark }, props.style) : { ...props.style };
+    if (parent && props.gridRow) style.gap = parent.style.columnGap ?? parent.style.gap;
+    if (parent && props.coverPadding) {
+      const pad = insets(parent.style);
+      style.left = -pad.left;
+      style.right = -pad.right;
+      style.top = -pad.top;
+      style.bottom = -pad.bottom;
+    }
     if (kind === 'row') style.flexDirection = 'row';
     if (kind === 'column' || kind === 'scroll') style.flexDirection = 'column';
+    const axisGap = style.flexDirection === 'row' ? style.columnGap : style.rowGap;
+    if (axisGap !== undefined) {
+      if (style.columnGap === undefined) style.columnGap = style.gap ?? 0;
+      style.gap = axisGap;
+    }
     if (style.flex !== undefined) {
       style.flexGrow = style.flex;
       style.flexBasis = 0;
@@ -240,6 +380,7 @@ export function plan(
       scopes,
       paint: previous ? undefined : {},
     };
+    if (classes || parent?.providesText || parent?.textParent) attachVariants(node, classes, width, dark);
     attaching.push(node);
     if (props.modal) {
       if (modal) throw Error('Only one Dialog can be open at a time');
@@ -275,11 +416,22 @@ export function plan(
           label.runs === props.runs &&
           label.value === value &&
           label.font === typeface &&
+          label.align === style.textAlign &&
           label.lineHeight === lineHeight &&
           label.limit === w
         )
           return label;
-        return (node.label = new Label(value, typeface, lineHeight, w, brush, ratio, stats, props.runs));
+        return (node.label = new Label(
+          value,
+          typeface,
+          lineHeight,
+          w,
+          brush,
+          ratio,
+          stats,
+          props.runs,
+          style.textAlign
+        ));
       };
     } else if (kind === 'button') {
       node.measure = () => ({
@@ -544,6 +696,9 @@ function stageEdits(root: Branch, nextRoot: Node, edits: Edit[]) {
     if (
       a.key !== b.key ||
       a.modal !== b.modal ||
+      a.pressableDisabled !== b.pressableDisabled ||
+      a.gridRow !== b.gridRow ||
+      a.coverPadding !== b.coverPadding ||
       a.testId !== b.testId ||
       a.className !== b.className ||
       a.ref !== b.ref ||

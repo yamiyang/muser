@@ -17,10 +17,28 @@ export class Label {
     private brush: Brush,
     private ratio: number,
     private stats: Statistics,
-    readonly runs?: readonly Inline[]
+    readonly runs?: readonly Inline[],
+    readonly align?: 'left' | 'right' | 'center'
   ) {}
   withValue(value: string, runs?: readonly Inline[], limit = this.limit) {
-    return new Label(value, this.font, this.lineHeight, limit, this.brush, this.ratio, this.stats, runs);
+    return new Label(
+      value,
+      this.font,
+      this.lineHeight,
+      limit,
+      this.brush,
+      this.ratio,
+      this.stats,
+      runs,
+      this.align
+    );
+  }
+  offset(width: number) {
+    if (!this.align || this.align === 'left') return 0;
+    return Math.max(0, this.limit - width) * (this.align === 'center' ? 0.5 : 1);
+  }
+  lineOffset(row: number) {
+    return this.align ? this.offset(this.box.lines[row].width) : 0;
   }
   private measure() {
     if (this.advance !== undefined) return;
@@ -35,6 +53,10 @@ export class Label {
         this.limit,
         this.lineHeight
       );
+      if (this.align) {
+        for (const part of this.rich.parts)
+          part.x += this.offset(this.rich.lines[this.rich.rowAt(part.y)].width);
+      }
       this.advance = this.wrapped.width;
       return;
     }

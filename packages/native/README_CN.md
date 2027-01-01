@@ -4,7 +4,7 @@
 
 原生 Motmot 只有一套规则。每个实例运行一次 setup，返回一个按需执行的 render 函数。用 `mot(setup)` 组合节点，用 `mot('canvas', setup)` 在布局完成后绘制 Canvas 2D 图形。两者共用状态、布局和生命周期，JSX 和纯 TS 可以自由混用。
 
-[自动合批](docs/batching.md) · [原生交互与样式速查](docs/native-ui.md) · [文字选择](docs/selection.md) · [语义 DOM 与 AI 操作](docs/semantics.md)
+[自动合批](docs/batching.md) · [原生交互与样式速查](docs/native-ui.md) · [工具类与状态样式](docs/utilities.md) · [文字选择](docs/selection.md) · [语义 DOM 与 AI 操作](docs/semantics.md)
 
 ## 用起步项目快速体验
 

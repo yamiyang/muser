@@ -1,6 +1,6 @@
 import { RenderNode, type Brush } from 'motmot/core';
 import type { Branch, Live, Statistics } from './tree';
-import { hit, invalidate, rect, insets } from './tree';
+import { hit, invalidate, rect, insets, setInteraction } from './tree';
 import type { PaintOptions, Scope } from './native';
 
 interface Frame {
@@ -153,6 +153,7 @@ export function bindPointers(
     function notify(live: Live, enter: boolean) {
       const n = live.current;
       if (!n || binding.signal.aborted || hover !== path) return;
+      if (setInteraction(live, 'hover', enter)) repaint();
       opts(n).onHoverChange?.(enter);
       if (live.current === n) opts(n)[enter ? 'onPointerEnter' : 'onPointerLeave']?.(local(n, event, x, y));
     }
@@ -176,6 +177,25 @@ export function bindPointers(
     held.delete(id);
     if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
   }
+  // Track a primary press separately from painter capture. A release
+  // outside the canvas, browser blur or a cancelled touch must also clear it.
+  let pressing: { id: number; path: Live[] } | undefined;
+  function endPress(event?: PointerEvent) {
+    if (!pressing || (event && event.pointerId !== pressing.id)) return;
+    const path = pressing.path;
+    pressing = undefined;
+    for (const live of path) if (setInteraction(live, 'pressed', false)) repaint();
+  }
+  for (const event of ['pointerup', 'pointercancel'] as const)
+    canvas.ownerDocument.addEventListener(event, endPress, { capture: true, signal: binding.signal });
+  canvas.ownerDocument.defaultView?.addEventListener(
+    'blur',
+    () => {
+      endPress();
+      if (last) move(last, true);
+    },
+    { signal: binding.signal }
+  );
   function dispatch(name: Handler, event: PointerEvent) {
     if (name === 'onPointerMove') move(event);
     const current = root();
@@ -184,8 +204,21 @@ export function bindPointers(
     const id = event.pointerId;
     const captured = held.get(id);
     const node = captured ? captured.current : hit(current, x, y);
-    if (name === 'onPointerDown') released = undefined;
+    if (name === 'onPointerDown') {
+      released = undefined;
+      if (event.button === 0 && (!pressing || pressing.id === id || event.isPrimary)) {
+        endPress();
+        const path: Live[] = [];
+        for (let n = node; n; n = n.parent) {
+          if (!n.restyle && !n.groupTargets) continue;
+          path.push(n.live);
+          if (setInteraction(n.live, 'pressed', true)) repaint();
+        }
+        if (path.length) pressing = { id, path };
+      }
+    }
     if (name === 'onPointerUp' || name === 'onPointerCancel') {
+      endPress(event);
       released = name === 'onPointerUp' ? captured?.id : undefined;
       if (captured) release(id);
     }
@@ -239,6 +272,7 @@ export function bindPointers(
   canvas.addEventListener(
     'lostpointercapture',
     (event) => {
+      endPress(event);
       if (held.has(event.pointerId)) dispatch('onPointerCancel', event);
     },
     { signal: binding.signal }
@@ -253,6 +287,7 @@ export function bindPointers(
     dispose() {
       binding.abort();
       hover = [];
+      pressing = undefined;
       last = undefined;
       released = undefined;
       for (const id of held.keys()) release(id);
