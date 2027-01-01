@@ -96,7 +96,13 @@ export function benchmarkCharts(g: Pen, x: number, y: number, w: number) {
   g.heading(t('性能对比', 'Benchmarks'), x, y + 29, w, w >= 760 ? 36 : 28);
   const note = t('每组独立缩放 · 数字为实测值 · — 待测', 'Each metric uses its own scale · — Pending');
   g.text(note, x, y + 58, 13, g.p.body, 500, 'left', sans, w);
-  let top = y + 82;
-  for (const chart of charts) top = drawChart(g, x, top, w, chart) + 12;
-  return top - 12;
+  const top = y + 82;
+  const gap = 12;
+  if (w >= 960) {
+    const width = (w - (charts.length - 1) * gap) / charts.length;
+    return Math.max(...charts.map((chart, index) => drawChart(g, x + index * (width + gap), top, width, chart)));
+  }
+  let next = top;
+  for (const chart of charts) next = drawChart(g, x, next, w, chart) + gap;
+  return next - gap;
 }

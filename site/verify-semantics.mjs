@@ -299,4 +299,9 @@ test('the homepage shortcut and old bookmark reveal the same inline benchmark se
   }
   assert.equal(await page.getByRole('listitem', { name: /Kinyo 2D .* · React DOM .* · R3F \+ UIKit/ }).count(), 4);
   assert.equal(await page.getByRole('listitem', { name: /Kinyo 3D .* · Three.js .* · React Three Fiber/ }).count(), 4);
+  const headings = await Promise.all(['2,400 格网格', '2D 界面', '3D 场景'].map(name =>
+    page.getByRole('heading', { name, exact: true }).boundingBox(),
+  ));
+  assert.ok(headings.every(Boolean));
+  assert.ok(headings.every((box, i) => box.y === headings[0].y && (i === 0 || box.x > headings[i - 1].x)));
 });
