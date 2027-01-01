@@ -2320,6 +2320,7 @@ test('Fractional mobile DPR preserves one-to-one copies of worker and control pi
     isMobile: true, hasTouch: true, reducedMotion: 'reduce',
   });
   t.after(() => p.close());
+  await p.addInitScript(watchLabels);
   await p.addInitScript(() => {
     const ctx = CanvasRenderingContext2D.prototype, draw = ctx.drawImage;
     window.copies = [];
@@ -2338,7 +2339,7 @@ test('Fractional mobile DPR preserves one-to-one copies of worker and control pi
   });
   await p.goto(url + '?lang=zh#/home');
   await settle(p);
-  await p.evaluate(() => scrollTo(0, 2400));
+  await positionCard(p, '整页都是画布。', 180);
   await p.waitForFunction(() => window.copies.some((c) => c.worker));
   await route(p, 'components');
   const copies = await p.evaluate(() => window.copies);
