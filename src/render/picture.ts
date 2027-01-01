@@ -21,8 +21,25 @@ export interface PictureGroup {
 }
 
 type Arg = string | number;
+// Only cache exact, accepted syntax, never browser-dependent font metrics or pixels.
+const colors = new Set<string>();
+let recentFont: string | undefined;
 function hex(value: Arg): value is string {
-  return typeof value === 'string' && /^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(value);
+  if (typeof value !== 'string') return false;
+  if (colors.has(value)) return true;
+  if (!/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(value)) return false;
+  if (colors.size < 32) colors.add(value);
+  return true;
+}
+function corner(a: Arg[], i: number, x1: number, y1: number, x2: number, y2: number, r: number) {
+  return (
+    a[i] === 'arcTo' &&
+    a[i + 1] === x1 &&
+    a[i + 2] === y1 &&
+    a[i + 3] === x2 &&
+    a[i + 4] === y2 &&
+    a[i + 5] === r
+  );
 }
 
 // Invert the same closed path produced by roundPath. Each coordinate,
@@ -31,21 +48,15 @@ function hex(value: Arg): value is string {
 function rounded(a: Arg[], i: number, w: number, h: number) {
   const r = a[i + 1];
   if (typeof r !== 'number' || r <= 0 || 2 * r > Math.min(w, h) || a[i + 2] !== 0) return;
-  i += 3;
-  function corner(x1: number, y1: number, x2: number, y2: number) {
-    return (
-      a[i++] === 'arcTo' && a[i++] === x1 && a[i++] === y1 && a[i++] === x2 && a[i++] === y2 && a[i++] === r
-    );
-  }
   if (
-    corner(w, 0, w, h) &&
-    corner(w, h, 0, h) &&
-    corner(0, h, 0, 0) &&
-    corner(0, 0, w, 0) &&
-    a[i++] === 'closePath' &&
-    a[i++] === 'fill'
+    corner(a, i + 3, w, 0, w, h, r) &&
+    corner(a, i + 9, w, h, 0, h, r) &&
+    corner(a, i + 15, 0, h, 0, 0, r) &&
+    corner(a, i + 21, 0, 0, w, 0, r) &&
+    a[i + 27] === 'closePath' &&
+    a[i + 28] === 'fill'
   )
-    return { radius: r, end: i };
+    return r;
 }
 
 // Lower a recorded Canvas stream to the same Fill and Label understood by
@@ -74,12 +85,13 @@ export function lowerPicture(item: Picture, a: Arg[], w: number, h: number, scal
           font ||
           typeof value !== 'string' ||
           value.length > 256 ||
-          !/^(?:(?:normal|italic|bold|[1-9]00) )?\d+(?:\.\d+)?px (?:monospace|sans-serif|serif|system-ui)$/i.test(
-            value
-          )
+          (value !== recentFont &&
+            !/^(?:(?:normal|italic|bold|[1-9]00) )?\d+(?:\.\d+)?px (?:monospace|sans-serif|serif|system-ui)$/i.test(
+              value
+            ))
         )
           return false;
-        font = value;
+        font = recentFont = value;
         i++;
         break;
       case 'textAlign':
@@ -111,13 +123,12 @@ export function lowerPicture(item: Picture, a: Arg[], w: number, h: number, scal
         break;
       case 'moveTo': {
         if (background) return false;
-        const path = rounded(a, i - 1, w, h);
-        if (!path) return false;
-        const r = path.radius;
+        const r = rounded(a, i - 1, w, h);
+        if (!r) return false;
         radius = r * scale;
         if (radius / scale !== r) return false;
         background = color;
-        i = path.end;
+        i += 28;
         break;
       }
       case 'rect':
@@ -134,7 +145,15 @@ export function lowerPicture(item: Picture, a: Arg[], w: number, h: number, scal
         const x = a[i + 1],
           y = a[i + 2];
         if (typeof x !== 'number' || typeof y !== 'number') return false;
-        label = { value, x, y, color, font: font ?? '10px sans-serif', align, baseline };
+        label = {
+          value,
+          x,
+          y,
+          color,
+          font: font ?? '10px sans-serif',
+          align,
+          baseline,
+        };
         i += 3;
         break;
       }
@@ -143,7 +162,12 @@ export function lowerPicture(item: Picture, a: Arg[], w: number, h: number, scal
     }
   }
   if (!background && !label) return false;
-  item.fill = { width: w * scale, height: h * scale, color: background ?? '#00000000', radius };
+  item.fill = {
+    width: w * scale,
+    height: h * scale,
+    color: background ?? '#00000000',
+    radius,
+  };
   if (scale !== 1) {
     if ((w * scale) / scale !== w || (h * scale) / scale !== h) return false;
     item.fill.scale = scale;

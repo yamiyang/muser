@@ -1,13 +1,24 @@
+import { brushMeasure } from 'motmot-text';
 import { bindShortcuts } from './shortcuts';
 import { bindPointers, redraw } from './painting';
 import { Update, type Scope } from './native';
-import { bindFocusTraversal, blurDetachedUI, Input, Interactive } from 'motmot-ui';
+import {
+  bindFocusTraversal,
+  blurDetachedUI,
+  Input,
+  Interactive,
+  focusedUI,
+  dismissPopup,
+  blurUI,
+} from 'motmot-ui';
 import { type Handle, type Node, type Child } from './nodes';
 import { Surface, retainWidgets } from './surface';
 import { Selection } from './selection';
 import { applicationSemantics } from './semantics-app';
 import { bindScrolling, type ScrollState } from './scroll';
 import {
+  indexRows,
+  within,
   hit,
   insets,
   invalidate,
@@ -71,6 +82,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
   // of them on the next component update without retrying a bad draft in a loop.
   let needsPlan = false;
   let doc: Plan | undefined;
+  let opener: Live | undefined;
   let destroyed = false,
     busy = false,
     closing = false;
@@ -91,12 +103,16 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     if (!options.onError) throw list[0];
     for (const error of list) options.onError(error);
   }
+  // Immediate renders throw to their caller. Also notify onError on fatal
+  // surface failures, without reporting a scheduled render twice.
+  const reported = new WeakSet<Error>();
   function schedule(task: () => void) {
     queueMicrotask(() => {
       if (destroyed) return;
       try {
         task();
       } catch (error) {
+        if (error instanceof Error && reported.has(error)) return;
         if (!options.onError) throw error;
         options.onError(error);
       }
@@ -163,13 +179,22 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
       stage.init({ owner: root.live, token: (root.paint ??= {}), stats, batch });
     } catch (error) {
       unmount();
+      if (
+        options.onError &&
+        error instanceof Error &&
+        /^(?:Canvas 2D context |WebGL context lost|Painter backing store unavailable)/.test(error.message)
+      ) {
+        reported.add(error);
+        options.onError(error);
+      }
       throw error;
     }
     // A focused editor may have just left the viewport. Drop its DOM session
     // immediately, keeping the keyed control itself until structural removal.
     blurDetachedUI(canvas);
-    semantics.commit(root);
+    semantics.commit(doc.modal ?? root);
     selection.refresh();
+    pointers.refresh();
   }
   function reveal(node: Branch) {
     let changed = false;
@@ -202,7 +227,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
       scrollToEnd: () => move(Infinity),
       scrollMetrics: () => (live.current && live.scroll ? metrics(live.scroll) : null),
       focus() {
-        if (!live.current) return false;
+        if (!live.current || (doc?.modal && !within(live.current, doc.modal))) return false;
         reveal(live.current);
         const el = live.element;
         if (!live.current || !(el instanceof Interactive) || el.disposed || !el.interactive) return false;
@@ -210,7 +235,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
         return !!el.host?.isCurrent(el);
       },
       select(start, end) {
-        if (!live.current) return false;
+        if (!live.current || (doc?.modal && !within(live.current, doc.modal))) return false;
         reveal(live.current);
         const el = live.element;
         if (!live.current || !(el instanceof Input) || !el.interactive || el.disposed) return false;
@@ -269,7 +294,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     // A layout miss reuses the staged renders without executing user code twice.
     let patched: Branch[] | undefined;
     try {
-      if (doc && !force && (local || !doc.scopes.size))
+      if (doc && !force && (local || !doc.scopes.length))
         patched = updateControls(doc.root, roots, transaction, local);
     } catch (error) {
       transaction.rollback();
@@ -280,6 +305,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
       try {
         paint();
         retainWidgets(patched);
+        notify();
       } catch (error) {
         closing = true;
         throw error;
@@ -306,6 +332,14 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     }
     needsPlan = false;
     transaction.commit(doc?.scopes);
+    const opening = next.modal && !doc?.modal,
+      leaving = doc?.modal && !next.modal;
+    if (opening) {
+      const active = focusedUI(canvas);
+      opener = active ? doc?.widgets.find((n) => n.live.element === active)?.live : undefined;
+      dismissPopup(canvas);
+      blurUI(canvas);
+    }
     selection.beforeCommit();
     for (const node of next.retired) dispose(node);
     for (const node of next.changed) {
@@ -313,13 +347,15 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
       if (ref) attempt(() => ref(null));
     }
     const fresh: Branch[] = [];
-    walk(next.root, (node) => {
+    for (const node of next.attaching) {
       if (!node.live.current && node.props.onMount) fresh.push(node);
       node.live.current = node;
       if (node.scopes) for (const scope of node.scopes) scope.owner = node.live;
-    });
+    }
+    next.attaching.length = 0;
     next.root.live.element = stage;
     doc = next;
+    if (link && (!link.current?.props.runs?.[link.linkFocus!]?.onClick || opening)) focusLink();
     pointers.reconcile();
     for (const node of next.scrollers) {
       const s = node.live.scroll!,
@@ -330,6 +366,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
         return { key: live.id, y: box.y, height: box.height };
       });
       s.update(rows, node.box.height, height + insets(node.style).bottom, node.props);
+      indexRows(node);
       if (oldOffset !== s.offset) invalidate(node);
     }
     selection.afterCommit();
@@ -351,6 +388,13 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
         const release = node.props.onMount!(handle(node.live));
         if (typeof release === 'function') node.live.release = release;
       });
+    if (opening) {
+      canvas.focus({ preventScroll: true });
+      traverse(false);
+    } else if (leaving) {
+      if (!opener || !handle(opener).focus()) canvas.focus({ preventScroll: true });
+      opener = undefined;
+    }
     transaction.mount(handle);
     notify();
     next.changed.length = next.retired.length = 0;
@@ -405,7 +449,16 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
       y: (clientY - bounds.top) * (bounds.height ? stage.config.height / bounds.height : 1),
     };
   }
-  const pointers = bindPointers(canvas, () => doc?.root, point);
+  let pendingInk = false;
+  function ink() {
+    if (pendingInk) return;
+    pendingInk = true;
+    schedule(() => {
+      pendingInk = false;
+      paint();
+    });
+  }
+  const pointers = bindPointers(canvas, () => doc?.root, point, ink);
   cleanups.add(pointers.dispose);
   cleanups.add(
     bindScrolling(
@@ -423,31 +476,103 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
       () => selection.selectingTouch
     )
   );
-  cleanups.add(
-    bindFocusTraversal(canvas, (reverse, active) => {
-      if (!doc || closing) return false;
-      const widgets = doc.widgets;
-      const start = active
-        ? widgets.findIndex((n) => n.live.element === active)
-        : reverse
-        ? widgets.length
-        : -1;
-      // Composite Elements can have their own tab stops. Preserve UI traversal there.
-      if (active && start < 0) return false;
-      const step = reverse ? -1 : 1;
-      for (let i = start + step; i >= 0 && i < widgets.length; i += step) {
-        const { live, props } = widgets[i];
-        if (props.disabled || (props.component && !(props.component.prototype instanceof Interactive)))
-          continue;
-        if (handle(live).focus()) {
-          const widget = live.element;
-          if (widget instanceof Interactive) widget.props.onFocusVisible?.();
+  let link: Live | undefined;
+  function focusLink(live?: Live, index?: number) {
+    if (link) {
+      link.linkFocus = undefined;
+      invalidate(link.current);
+      ink();
+    }
+    link = live;
+    if (!live?.current) return;
+    blurUI(canvas);
+    canvas.focus({ preventScroll: true });
+    reveal(live.current);
+    live.linkFocus = index;
+    invalidate(live.current);
+    ink();
+  }
+  const linkKey = (e: KeyboardEvent) => {
+    if (!link || e.defaultPrevented || e.isComposing || e.key !== 'Enter' || e.repeat) return;
+    const run = link.current?.props.runs?.[link.linkFocus!];
+    if (run?.onClick) {
+      e.preventDefault();
+      run.onClick();
+    }
+  };
+  const clearLink = () => focusLink();
+  canvas.addEventListener('keydown', linkKey);
+  canvas.addEventListener('blur', clearLink);
+  canvas.addEventListener('pointerdown', clearLink);
+  cleanups.add(() => {
+    canvas.removeEventListener('keydown', linkKey);
+    canvas.removeEventListener('blur', clearLink);
+    canvas.removeEventListener('pointerdown', clearLink);
+  });
+  function traverse(reverse: boolean, active?: ReturnType<typeof focusedUI>) {
+    if (!doc || closing) return false;
+    const modal = doc.modal;
+    const widgets = modal ? doc.widgets.filter((n) => within(n, modal)) : doc.widgets;
+    const step = reverse ? -1 : 1;
+    function nextLink(live: Live, start?: number) {
+      const runs = live.current?.props.runs;
+      if (!runs) return false;
+      for (let i = start ?? (reverse ? runs.length - 1 : 0); i >= 0 && i < runs.length; i += step) {
+        if (runs[i].onClick) {
+          focusLink(live, i);
           return true;
         }
       }
       return false;
-    })
-  );
+    }
+    const from = link ? widgets.findIndex((n) => n.live === link) : -1;
+    if (link && from >= 0 && nextLink(link, link.linkFocus! + step)) return true;
+    if (link) focusLink();
+    const start =
+      from >= 0
+        ? from
+        : active
+        ? widgets.findIndex((n) => n.live.element === active)
+        : reverse
+        ? widgets.length
+        : -1;
+    // Composite Elements can have their own tab stops. Preserve UI traversal there.
+    if (!modal && active && start < 0) return false;
+    for (let j = 1; j <= widgets.length; j++) {
+      let i = start + step * j;
+      if (modal) i = (i + widgets.length * 2) % widgets.length;
+      else if (i < 0 || i >= widgets.length) break;
+      const { live, props } = widgets[i];
+      if (nextLink(live)) return true;
+      if (props.disabled || (props.component && !(props.component.prototype instanceof Interactive)))
+        continue;
+      if (handle(live).focus()) {
+        const widget = live.element;
+        if (widget instanceof Interactive) widget.props.onFocusVisible?.();
+        return true;
+      }
+    }
+    return !!modal;
+  }
+  cleanups.add(bindFocusTraversal(canvas, traverse));
+  const escape = (event: KeyboardEvent) => {
+    const close = doc?.modal?.props.modal;
+    if (
+      !close ||
+      event.key !== 'Escape' ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.defaultPrevented ||
+      event.repeat
+    )
+      return;
+    if (event.target !== canvas && !focusedUI(canvas)?.editing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!dismissPopup(canvas)) close();
+  };
+  canvas.ownerDocument.addEventListener('keydown', escape, true);
+  cleanups.add(() => canvas.ownerDocument.removeEventListener('keydown', escape, true));
   cleanups.add(selection.bind(canvas, (e) => point(e.clientX, e.clientY)));
   const fonts = () => {
     if (doc && !destroyed) resize(stage.config.width, stage.config.height);
@@ -466,7 +591,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     for (const cleanup of cleanups) attempt(cleanup);
     cleanups.clear();
     if (doc) {
-      for (const scope of Array.from(doc.scopes).reverse()) scope.dispose(attempt);
+      for (let i = doc.scopes.length - 1; i >= 0; i--) doc.scopes[i].dispose(attempt);
       const nodes: Branch[] = [];
       walk(doc.root, (n) => nodes.push(n));
       doc = undefined;
@@ -509,6 +634,12 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
         throw error;
       }
       return release;
+    },
+    /** Natural width in logical pixels, rounded up once at the active canvas DPR. */
+    measureText(value: string, font = '400 15pr system-ui, sans-serif') {
+      if (destroyed) throw Error('Cannot measure after unmount');
+      const ratio = stage.PR;
+      return Math.ceil(brushMeasure(stage.brush, ratio, font)(value) * ratio) / ratio;
     },
     find(testId: string) {
       const live = doc?.ids.get(testId);

@@ -367,16 +367,16 @@ export class Selection {
     };
     // The press owns its click even when a commit deletes the selection
     // before mouseup. Programmatic selection has no such ownership.
-    let pressedText = false;
+    let pressedText: (Coordinates & { live: Live; value: string }) | undefined;
     canvas.addEventListener(
       'mousedown',
       (e) => {
         if (e.button !== 0 || this.selectingTouch) return;
-        pressedText = false;
+        pressedText = undefined;
         this.clear();
         const from = find(position(e));
         if (!from) return;
-        pressedText = true;
+        pressedText = { clientX: e.clientX, clientY: e.clientY, live: from.live, value: from.value };
         e.preventDefault();
         if (!focus(from)) return;
         const { signal, finish, update } = begin();
@@ -391,7 +391,18 @@ export class Selection {
       'click',
       (e) => {
         if (e.detail && pressedText) {
-          pressedText = false;
+          const start = pressedText;
+          pressedText = undefined;
+          // Plain taps on a stable label may activate an inline link or a
+          // containing row. A drag never transfers to the item under release.
+          const end = find(position(e));
+          if (
+            end?.live === start.live &&
+            end.value === start.value &&
+            Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < touchSlop &&
+            !this.text()
+          )
+            return;
           e.preventDefault();
           e.stopImmediatePropagation();
         }

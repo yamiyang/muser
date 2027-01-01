@@ -27,6 +27,18 @@ export interface Style extends LayoutStyle {
   flex?: number;
   backgroundColor?: string;
   borderRadius?: number;
+  borderColor?: string;
+  overflow?: 'hidden' | 'visible';
+  borderTopLeftRadius?: number;
+  borderTopRightRadius?: number;
+  borderBottomLeftRadius?: number;
+  borderBottomRightRadius?: number;
+  borderWidth?: number;
+  borderTopWidth?: number;
+  borderBottomWidth?: number;
+  borderLeftWidth?: number;
+  borderRightWidth?: number;
+
   color?: string;
   fontSize?: number;
   fontWeight?: string | number;
@@ -34,6 +46,7 @@ export interface Style extends LayoutStyle {
   lineHeight?: number;
 }
 export interface Base {
+  className?: string;
   semantics?: import('./semantics').Semantics;
   key?: string | number;
   testId?: string;
@@ -41,13 +54,24 @@ export interface Base {
   ref?: (target: Handle | null) => void;
   onMount?: (target: Handle) => void | (() => void);
 }
-export interface ScrollProps extends Base {
+export interface ContainerProps extends Base {
+  onHoverChange?: (hovered: boolean) => void;
+  onPointerEnter?: (e: import('./native').LocalPointer) => void;
+  onPointerLeave?: (e: import('./native').LocalPointer) => void;
+  onPointerDown?: (e: import('./native').LocalPointer) => void;
+  onPointerMove?: (e: import('./native').LocalPointer) => void;
+  onPointerUp?: (e: import('./native').LocalPointer) => void;
+  onPointerCancel?: (e: import('./native').LocalPointer) => void;
+  onClick?: (e: import('./native').LocalPointer) => void;
+}
+export interface ScrollProps extends ContainerProps {
   maintainVisibleContentPosition?: boolean;
   /** True follows the bottom within 1 px. A number sets the tolerance. */
   followEnd?: boolean | number;
   onScroll?: (metrics: ScrollMetrics) => void;
 }
 export interface TextProps extends Base {
+  runs?: readonly import('./rich').Inline[];
   selectable?: boolean;
 }
 export interface ActionProps extends Base, Omit<ButtonProps, 'text' | 'action'> {
@@ -81,9 +105,9 @@ export type Child = Node | false | null | undefined;
 function group(type: Kind, props: Base, children: readonly Child[]): Node {
   return { type, props, children: children.filter((item): item is Node => !!item) };
 }
-export const column = (props: Base, ...children: Child[]) => group('column', props, children);
-export const row = (props: Base, ...children: Child[]) => group('row', props, children);
-export const view = (props: Base, ...children: Child[]) => group('view', props, children);
+export const column = (props: ContainerProps, ...children: Child[]) => group('column', props, children);
+export const row = (props: ContainerProps, ...children: Child[]) => group('row', props, children);
+export const view = (props: ContainerProps, ...children: Child[]) => group('view', props, children);
 export const scrollView = (props: ScrollProps, ...children: Child[]) => group('scroll', props, children);
 export const text = (text: string, props: TextProps = {}): Node => ({
   type: 'text',

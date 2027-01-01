@@ -2,6 +2,7 @@ export { createApp, createStore, type Options, type Store } from './app';
 export { column, row, view, text, button, input, textarea, control, scrollView } from './nodes';
 export type {
   Base,
+  ContainerProps,
   Component as ControlType,
   Handle,
   Rect,
@@ -46,3 +47,7 @@ export type {
   SemanticHost,
   SemanticAction,
 } from './semantics';
+export { Pressable, type PressableProps } from './pressable';
+export { RichText, type Inline } from './rich';
+export { tw } from './styles';
+export { Grid, Dialog, Collapse, Checkbox, RadioGroup } from './components';

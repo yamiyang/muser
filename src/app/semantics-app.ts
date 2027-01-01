@@ -1,6 +1,6 @@
 import { Button, Checkbox, Input, Interactive, Link, Select, Slider, Switch } from 'motmot-ui';
 import type { Handle, Rect } from './nodes';
-import { hit, rect, windowOf, type Branch, type Live } from './tree';
+import { insets, hit, rect, windowOf, type Branch, type Live } from './tree';
 import { semanticHost, type SemanticAccess, type SemanticItem, type SemanticRole } from './semantics';
 
 function roleOf(node: Branch): SemanticRole | undefined {
@@ -127,6 +127,7 @@ function itemsFor(root: Branch, handle: (live: Live) => Handle, zh: boolean, edi
       if (typeof name === 'string' && name) {
         const id = 'n' + node.live.id;
         const item: SemanticItem = { id, name, role, bounds, parent, shortcut: custom?.shortcut };
+        if (custom?.checked !== undefined) item.checked = custom.checked;
         if (data?.disabled) item.disabled = true;
         if ((known === 'switch' || known === 'checkbox') && typeof data?.value === 'boolean')
           item.checked = data.value;
@@ -157,6 +158,28 @@ function itemsFor(root: Branch, handle: (live: Live) => Handle, zh: boolean, edi
         }
         items.push(item);
         if (node.children.length) parent = id;
+      }
+    }
+    if (p.runs && node.label?.rich) {
+      const inset = insets(node.style);
+      const included = new Set<number>();
+      for (const part of node.label.rich.parts) {
+        if (!part.run.onClick || included.has(part.index) || items.length >= 2048) continue;
+        const lx = x + inset.left + part.x,
+          ly = y + inset.top + part.y;
+        const left = Math.max(bx, lx),
+          top = Math.max(by, ly);
+        const width = Math.min(bx + w, lx + part.width) - left,
+          height = Math.min(by + h, ly + node.label.lineHeight) - top;
+        if (width <= 0 || height <= 0 || hit(root, left + width / 2, top + height / 2) !== node) continue;
+        included.add(part.index);
+        items.push({
+          id: 'n' + node.live.id + '-link' + part.index,
+          name: part.run.text,
+          role: 'link',
+          bounds: { x: left, y: top, width, height },
+          press: part.run.onClick,
+        });
       }
     }
     const [first, past] = windowOf(node);

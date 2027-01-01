@@ -1,5 +1,5 @@
-import type { Child, Node, Base, Handle } from './nodes';
-import { normalize, type Props, type Children } from './primitives';
+import type { Child, Node, Base, Handle, ContainerProps } from './nodes';
+import { withStyle, type Props, type Children } from './primitives';
 import { signal, computed, Observer, type Signal, type Computed } from './reactivity';
 import type { Branch, Live, Statistics } from './tree';
 
@@ -25,8 +25,11 @@ export interface LocalPointer {
   pointerId: number;
   buttons: number;
   event: PointerEvent;
+  pointerType: string;
+  stopPropagation(): void;
+  preventDefault(): void;
 }
-export interface PaintOptions extends Props {
+export interface PaintOptions extends Props, ContainerProps {
   onPointerDown?: (event: LocalPointer) => void;
   onPointerMove?: (event: LocalPointer) => void;
   onPointerUp?: (event: LocalPointer) => void;
@@ -56,7 +59,7 @@ function declare(type: 'painter' | 'component', setup: Definition) {
   return (props: Base = {}): NativeNode => ({
     type,
     definition,
-    props: type === 'painter' ? { ...props, ...normalize(props) } : props,
+    props: type === 'painter' ? withStyle(props) : props,
     children: [],
   });
 }
@@ -70,7 +73,8 @@ type InlineProps =
       render?: never;
     };
 
-export const Paint = declare('painter',
+export const Paint = declare(
+  'painter',
   () =>
     function render(frame: Drawing<InlineProps>) {
       const props = frame.props;
@@ -89,13 +93,17 @@ export function mot<P extends object = {}>(
   setup: (scope: Setup) => Render<Drawing<P>, void>
 ): Factory<P & PaintOptions>;
 export function mot(props: PaintOptions & { render: InlineRender }): Node;
-export function mot(first: Definition | 'canvas' | (PaintOptions & { render: InlineRender }), setup?: Definition): unknown {
+export function mot(
+  first: Definition | 'canvas' | (PaintOptions & { render: InlineRender }),
+  setup?: Definition
+): unknown {
   if (typeof first === 'function') return declare('component', first);
   if (first === 'canvas') {
     if (typeof setup !== 'function') throw TypeError('Canvas components require setup');
     return declare('painter', setup);
   }
-  if (typeof first?.render !== 'function') throw TypeError('Expected a setup function or canvas render options');
+  if (typeof first?.render !== 'function')
+    throw TypeError('Expected a setup function or canvas render options');
   return Paint(first);
 }
 
@@ -223,8 +231,7 @@ export class Scope {
     this.active = false;
     this.owner = undefined;
     this.observer.dispose();
-    if (this.cleanups)
-      for (let i = this.cleanups.length - 1; i >= 0; i--) attempt(this.cleanups[i]);
+    if (this.cleanups) for (let i = this.cleanups.length - 1; i >= 0; i--) attempt(this.cleanups[i]);
     if (this.resources) for (const resource of this.resources) resource.dispose();
     this.cleanups = this.mounts = this.resources = undefined;
     this.props = this.output = undefined;
@@ -232,7 +239,7 @@ export class Scope {
 }
 
 export class Update {
-  readonly scopes = new Set<Scope>();
+  readonly scopes: Scope[] = [];
   private fresh: Scope[] = [];
   private pending: { commit(): void; rollback(): void }[] = [];
   constructor(private queue: (s: Scope) => void, private attempt: Attempt, private stats: Statistics) {}
@@ -240,7 +247,7 @@ export class Update {
   private evaluate(scope: Scope, props: Base): Node {
     this.stats.renders++;
     const result = scope.observer.stage(() => scope.execute(props) as Child);
-    const value = result.value;
+    const value = result.value as Child;
     if (value && (typeof value !== 'object' || !value.type)) {
       result.rollback();
       throw TypeError('Component render must return a Motmot node');
@@ -270,14 +277,14 @@ export class Update {
   expand(input: Node, previous: Branch | undefined) {
     let spec = input,
       old = previous;
-    const chain: Scope[] = [];
-    while (spec.type === 'component' || spec.type === 'painter') {
+    let chain: Scope[] | undefined;
+    do {
       // A component returning itself has no primitive boundary. Avoid an
       // unbounded setup loop even if it allocates fresh props each time.
-      if (chain.length >= 512)
-        throw RangeError('Component nesting limit exceeded. Check for recursive renders.');
+      const level = chain?.length ?? 0;
+      if (level >= 512) throw RangeError('Component nesting limit exceeded. Check for recursive renders.');
       const decl = spec as NativeNode;
-      const prior = old?.scopes?.[chain.length];
+      const prior = old?.scopes?.[level];
       let scope: Scope;
       if (prior?.matches(decl)) {
         scope = prior;
@@ -286,8 +293,9 @@ export class Update {
         scope = new Scope(decl, this.queue, this.attempt);
         this.fresh.push(scope);
       }
-      chain.push(scope);
-      this.scopes.add(scope);
+      if (chain) chain.push(scope);
+      else chain = [scope];
+      this.scopes.push(scope);
       const props = decl.props;
       if (scope.painter) {
         // New scopes are private to the draft. Rollback disposes them in full.
@@ -313,21 +321,26 @@ export class Update {
       else {
         spec = this.prepared.get(scope) ?? this.evaluate(scope, props);
       }
-    }
+    } while (spec.type === 'component' || spec.type === 'painter');
     if (old && (old.scopes?.length !== chain.length || old.spec.props.key !== spec.props.key))
       old = undefined;
     return { spec, old, chain };
   }
   rollback() {
     for (const draft of this.pending) draft.rollback();
-    for (const scope of this.fresh.reverse()) scope.dispose(this.attempt);
+    for (let i = this.fresh.length - 1; i >= 0; i--) this.fresh[i].dispose(this.attempt);
   }
-  commit(previous?: Set<Scope>) {
+  commit(previous?: Scope[]) {
     for (const draft of this.pending) draft.commit();
-    if (previous)
-      for (const old of Array.from(previous).reverse()) if (!this.scopes.has(old)) old.dispose(this.attempt);
+    // Preserve traversal order for reverse cleanup. Initial mounts, append-only
+    // updates and stable trees never need a separate membership index.
+    if (!previous || previous.every((scope, i) => scope === this.scopes[i])) return;
+    const retained = new Set(this.scopes);
+    for (let i = previous.length - 1; i >= 0; i--) {
+      if (!retained.has(previous[i])) previous[i].dispose(this.attempt);
+    }
   }
   mount(handle: (l: Live) => Handle) {
-    for (const scope of this.fresh.reverse()) scope.mount(handle, this.attempt);
+    for (let i = this.fresh.length - 1; i >= 0; i--) this.fresh[i].mount(handle, this.attempt);
   }
 }

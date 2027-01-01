@@ -8,8 +8,8 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function open(t) {
-  const f = await fixture(browser);
+async function open(t, setup) {
+  const f = await fixture(browser, setup);
   t.after(f.close);
   await f.page.evaluate(() => {
     // Read the presented pixels without requesting a 2D context on the root.
@@ -462,4 +462,283 @@ test('retained contexts restore paths and styles before external reads and write
     batched: 4,
     styles: ['#00ff00', '#00ff00'],
   });
+});
+
+for (const mode of ['canvas', 'webgl'])
+  test(mode + ' dense clears respect gaps, subsets, reordered keys and scale', (t) => denseEdits(t, mode));
+
+async function denseEdits(t, mode) {
+  const p = await open(
+    t,
+    `import { configure2DBatching } from 'motmot/core'; configure2DBatching('${mode}');`
+  );
+  const clears = await p.evaluate(async () => {
+    const width = 768,
+      height = 520;
+    const { runs, check } = pair(width, height);
+    const [fast] = runs;
+    const ids = Array.from({ length: 480 }, (_, i) => i);
+    const ctx = fast.c.getContext('2d');
+    let gap = 2,
+      ratio = 1;
+    function render() {
+      for (const { app, row } of runs)
+        app.render(
+          M.column(
+            { style: { height } },
+            ...Array.from({ length: 20 }, (_, i) => row(i, ids.slice(24 * i, 24 * i + 24), gap))
+          )
+        );
+    }
+    async function edit(stage, selected) {
+      // Use the application's supplied canvas as a canary: the last device pixel
+      // in the first gap used to be inside a cell before the spacing changed.
+      const x = (28 + gap) * ratio - 1;
+      ctx.save();
+      ctx.fillStyle = '#ff0088';
+      ctx.fillRect(x, 5, 1, 1);
+      ctx.beginPath();
+      ctx.rect(x, 5, 1, 1);
+      const initial = fast.app.stats();
+      const clear = ctx.clearRect;
+      let calls = 0;
+      ctx.clearRect = function (...args) {
+        calls++;
+        return clear.apply(this, args);
+      };
+      try {
+        for (const run of runs) {
+          run.draws.length = 0;
+          for (const id of [...selected].reverse()) {
+            const state = run.values.get(id);
+            state.value = state.value === 1 ? 2 : 1;
+          }
+        }
+        await Promise.all(runs.map(({ app }) => app.flush()));
+        if (
+          ctx.fillStyle !== '#ff0088' ||
+          ctx.globalCompositeOperation !== 'source-over' ||
+          !ctx.isPointInPath(x + 0.5, 5.5)
+        )
+          throw Error(stage + ': changed the supplied canvas state');
+      } finally {
+        delete ctx.clearRect;
+        ctx.restore();
+      }
+      if (ctx.getImageData(x, 5, 1, 1).data.join() !== '255,0,136,255')
+        throw Error(stage + ': changed a pixel between dirty cells');
+      ctx.clearRect(x, 5, 1, 1);
+      await check(stage);
+      const stats = fast.app.stats();
+      if (
+        fast.draws.join() !== selected.join() ||
+        stats.layouts !== initial.layouts ||
+        stats.replays !== initial.replays
+      )
+        throw Error(stage + ': incorrect callback order or unexpected replay');
+      return calls;
+    }
+
+    render();
+    await check('mount');
+    const full = await edit('all', ids);
+    await edit('repeated all', ids);
+    // Same count but different members. A stale mask would erase unedited
+    // cells and leave old colors under the newly antialiased corners.
+    await edit(
+      'subset A',
+      ids.filter((id) => id % 6 !== 0)
+    );
+    await edit(
+      'subset B',
+      ids.filter((id) => id % 6 !== 5)
+    );
+    await edit('all after subsets', ids);
+    gap = 4;
+    for (let i = 0; i < ids.length; i += 24) [ids[i], ids[i + 23]] = [ids[i + 23], ids[i]];
+    render();
+    await check('keyed reorder and wider gaps');
+    await edit('moved cells', ids);
+    for (ratio of [1.5, 2]) {
+      for (const r of runs) r.app.resize(width, height, ratio);
+      await check('resized ' + ratio);
+      await edit('new scale ' + ratio, ids);
+    }
+    for (const r of runs) {
+      r.app.unmount();
+      if (
+        r.mounted.length !== ids.length ||
+        r.cleaned.length !== ids.length ||
+        new Set(r.cleaned).size !== ids.length ||
+        r.errors.length
+      )
+        throw Error('Unexpected lifecycle after dense edits');
+    }
+    return full;
+  });
+  assert.ok(clears <= 1, 'per-cell root clears: ' + clears);
+}
+
+test('dense frames settle mount and cleanup writes and cannot outlive the canvas owner', async (t) => {
+  const p = await open(t);
+  const result = await p.evaluate(async () => {
+    const app = M.createApp(canvas, { width: 200, height: 200 });
+    const states = [],
+      cleaned = [],
+      mounted = [],
+      draws = [];
+    const colors = ['#000000', '#111111', '#222222', '#333333', '#444444', '#555555'];
+    const Cell = M.mot('canvas', ({ signal, onMount, onCleanup }) => {
+      const state = signal(0);
+      let id;
+      onMount(() => {
+        mounted.push(state);
+        state.value = 1;
+        state.value = 2;
+      });
+      onCleanup(() => {
+        cleaned.push(state);
+        if (id === 399) states[0].value = 4;
+      });
+      return ({ ctx, props }) => {
+        id = props.id;
+        states[id] = state;
+        draws.push(id);
+        ctx.fillStyle = colors[state.value];
+        ctx.fillRect(0, 0, 10, 10);
+      };
+    });
+    function render(count) {
+      app.render(
+        M.column(
+          { style: { height: 200 } },
+          ...Array.from({ length: 20 }, (_, y) =>
+            M.row(
+              { key: y, style: { height: 10 } },
+              ...Array.from({ length: Math.min(20, count - 20 * y) }, (_, x) => {
+                const id = 20 * y + x;
+                return Cell({ key: id, id, width: 10, height: 10 });
+              })
+            )
+          )
+        )
+      );
+    }
+    const sample = () => {
+      const ctx = canvas.getContext('2d');
+      return [5, 15, 195].map((n) => ctx.getImageData(n, n, 1, 1).data[0]);
+    };
+    render(400);
+    await app.flush();
+    const initial = sample(),
+      firstDraws = draws.length;
+    const removed = states[399];
+    states.forEach((s) => (s.value = 3));
+    await Promise.resolve();
+    render(399);
+    await app.flush();
+    const fewer = sample();
+    render(400);
+    await app.flush();
+    const restored = sample();
+    removed.value = 5;
+    states.forEach((s) => (s.value = 5));
+    await Promise.resolve();
+    draws.length = 0;
+    app.unmount();
+    app.unmount();
+    const replacement = M.createApp(canvas, { width: 200, height: 200 });
+    replacement.render(M.view({ style: { width: 200, height: 200, backgroundColor: '#cccccc' } }));
+    await app.flush();
+    await replacement.flush();
+    const reused = sample();
+    replacement.unmount();
+    return {
+      initial,
+      firstDraws,
+      fewer,
+      restored,
+      reused,
+      retired: removed !== states[399] && removed.value === 3 && cleaned[0] === removed,
+      extraDraws: draws.length,
+      mounted: mounted.length,
+      cleaned: cleaned.length,
+      distinct: new Set(cleaned).size,
+    };
+  });
+  assert.deepEqual(result, {
+    initial: [34, 34, 34],
+    firstDraws: 800,
+    fewer: [68, 51, 0],
+    restored: [68, 51, 34],
+    reused: [204, 204, 204],
+    retired: true,
+    extraDraws: 0,
+    mounted: 401,
+    cleaned: 401,
+    distinct: 401,
+  });
+});
+
+test('Element compatibility keeps clearRect semantics under a supplied globalAlpha', async (t) => {
+  const p = await open(
+    t,
+    `
+    import { Mot, useElement, configure2DBatching } from 'motmot/core';
+    Object.assign(window, { Mot, useElement });
+    configure2DBatching('canvas');
+  `
+  );
+  const result = await p.evaluate(() => {
+    const cells = [];
+    class Tile extends Base {
+      state = { red: false };
+      created() {
+        cells.push(this);
+      }
+      render() {
+        return (b) => b.rect([0, 0, 8, 8], { fillStyle: this.state.red ? '#ff0000' : '#0000ff' });
+      }
+    }
+    class Root extends Base {
+      render() {
+        return () => {
+          for (let i = 0; i <= 400; i++)
+            useElement(Tile, { key: String(i), width: 8, height: 8, alpha: true })({}).paste({
+              x: (i % 20) * 10,
+              y: Math.floor(i / 20) * 10,
+            });
+        };
+      }
+    }
+    const root = new Root({
+      canvas,
+      width: 200,
+      height: 210,
+      pixelRatio: 1,
+      alpha: true,
+      cache: true,
+      direct: true,
+    });
+    const app = new Mot([root]);
+    app.render();
+    const ctx = canvas.getContext('2d');
+    const sample = (y) => Array.from(ctx.getImageData(3, y, 1, 1).data);
+    const initial = sample(3);
+    // Alpha affects source-over drawing and destination-out, but cannot
+    // weaken a clearRect. A dense clear must match the single-tile result.
+    ctx.globalAlpha = 0.5;
+    cells.pop().setState({ red: true });
+    app.flush();
+    const single = sample(203);
+    for (const tile of cells) tile.setState({ red: true });
+    const direct = app.flush();
+    const dense = sample(3);
+    app.destroy();
+    return { initial, single, dense, direct };
+  });
+  assert.equal(result.direct, 400);
+  assert.deepEqual(result.initial, [0, 0, 255, 255]);
+  assert.equal(result.single[2], 0);
+  assert.deepEqual(result.dense, result.single);
 });

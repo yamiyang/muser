@@ -1,6 +1,6 @@
 import { RenderNode, type Brush } from 'motmot/core';
 import type { Branch, Live, Statistics } from './tree';
-import { hit, invalidate, rect } from './tree';
+import { hit, invalidate, rect, insets } from './tree';
 import type { PaintOptions, Scope } from './native';
 
 interface Frame {
@@ -78,18 +78,106 @@ type Handler = 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCan
 export function bindPointers(
   canvas: HTMLCanvasElement,
   root: () => Branch | undefined,
-  point: (x: number, y: number) => { x: number; y: number }
+  point: (x: number, y: number) => { x: number; y: number },
+  repaint: () => void
 ) {
   const binding = new AbortController();
   const held = new Map<number, Live>();
   // The browser only sees a single DOM target. Preserve the logical target
   // across capture, dragging, and a reconciliation between down and click.
   let released: number | undefined;
+  let hover: Live[] = [];
+  let link: Live | undefined;
+  function linkAt(node: Branch | undefined, x: number, y: number) {
+    if (!node?.label?.rich) return;
+    const box = rect(node),
+      padding = insets(node.style);
+    const px = x - box.x - padding.left,
+      py = y - box.y - padding.top;
+    return node.label.rich.parts.find(
+      (p) =>
+        p.run.onClick && px >= p.x && px < p.x + p.width && py >= p.y && py < p.y + node.label!.lineHeight
+    );
+  }
+  let last: PointerEvent | undefined;
+  const opts = (node: Branch) => node.props as PaintOptions;
+  function local(node: Branch, event: PointerEvent, x: number, y: number) {
+    const box = rect(node);
+    return {
+      x: x - box.x,
+      y: y - box.y,
+      width: box.width,
+      height: box.height,
+      pointerId: event.pointerId,
+      buttons: event.buttons,
+      pointerType: event.pointerType || 'mouse',
+      event,
+      stopPropagation: () => event.stopPropagation(),
+      preventDefault: () => event.preventDefault(),
+    };
+  }
+  // Logical enter/leave compare keyed ancestor chains. Moving between two
+  // children, including mirrored accessible controls, keeps the row hovered.
+  function move(event: PointerEvent, leave = false) {
+    if (event.pointerType === 'touch' || binding.signal.aborted) return;
+    const current = root();
+    if (!current) return;
+    last = leave ? undefined : event;
+    const { x, y } = point(event.clientX, event.clientY);
+    let node: Branch | undefined =
+      leave || x < 0 || y < 0 || x >= current.box.width || y >= current.box.height
+        ? undefined
+        : hit(current, x, y);
+    const part = linkAt(node, x, y);
+    const owner = part ? node!.live : undefined;
+    if (link !== owner || link?.linkHover !== part?.index) {
+      if (link) {
+        link.linkHover = undefined;
+        invalidate(link.current);
+      }
+      link = owner;
+      if (owner) {
+        owner.linkHover = part!.index;
+        invalidate(owner.current);
+      }
+      canvas.style.cursor = owner ? 'pointer' : '';
+      repaint();
+    }
+    const path: Live[] = [];
+    for (; node; node = node.parent) path.push(node.live);
+    path.reverse();
+    const old = hover;
+    let i = 0;
+    while (i < old.length && old[i] === path[i]) i++;
+    hover = path;
+    function notify(live: Live, enter: boolean) {
+      const n = live.current;
+      if (!n || binding.signal.aborted || hover !== path) return;
+      opts(n).onHoverChange?.(enter);
+      if (live.current === n) opts(n)[enter ? 'onPointerEnter' : 'onPointerLeave']?.(local(n, event, x, y));
+    }
+    for (let j = old.length - 1; j >= i; j--) notify(old[j], false);
+    for (; i < path.length; i++) notify(path[i], true);
+  }
+  canvas.addEventListener('pointerover', (e) => move(e), { signal: binding.signal });
+  canvas.addEventListener(
+    'pointerleave',
+    (e) => {
+      if (
+        e.relatedTarget instanceof Element &&
+        e.relatedTarget.closest('[data-motmot-mirror]')?.previousElementSibling === canvas
+      )
+        return;
+      move(e, true);
+    },
+    { signal: binding.signal }
+  );
   function release(id: number) {
     held.delete(id);
     if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
   }
   function dispatch(name: Handler, event: PointerEvent) {
+    if (name === 'onPointerMove') move(event);
     const current = root();
     if (!current) return;
     const { x, y } = point(event.clientX, event.clientY);
@@ -104,26 +192,39 @@ export function bindPointers(
     if (name === 'onClick') {
       const origin = released;
       released = undefined;
-      if (event.detail && origin !== node?.live.id) return;
+      if (event.detail && (origin !== undefined || node?.spec.type === 'painter') && origin !== node?.live.id)
+        return;
     }
-    if (!node || node.spec.type !== 'painter') return;
-    const opts = node.props as PaintOptions;
-    const fn = opts[name];
-    if (name === 'onPointerDown' && (fn || opts.onClick)) {
+    if (!node) return;
+    if (name === 'onClick') {
+      const part = linkAt(node, x, y);
+      if (part) {
+        if (!node.range || node.range[0] === node.range[1]) part.run.onClick?.();
+        return;
+      }
+    }
+    if (
+      name === 'onPointerDown' &&
+      node.spec.type === 'painter' &&
+      (opts(node).onPointerDown || opts(node).onClick)
+    ) {
       held.set(id, node.live);
       if (event.isTrusted) canvas.setPointerCapture(id);
     }
-    if (!fn) return;
-    const box = rect(node);
-    fn({
-      x: x - box.x,
-      y: y - box.y,
-      width: box.width,
-      height: box.height,
-      pointerId: id,
-      buttons: event.buttons,
-      event,
-    });
+    // Native controls own activation (including the keyboard and AT paths).
+    if (name === 'onClick' && ['button', 'control', 'input', 'textarea'].includes(node.spec.type)) return;
+    for (let n: Branch | undefined = node; n; n = n.parent) {
+      if (n.live.current !== n || binding.signal.aborted) return;
+      if (
+        n.spec.type === 'painter' ||
+        n.spec.type === 'view' ||
+        n.spec.type === 'row' ||
+        n.spec.type === 'column' ||
+        n.spec.type === 'scroll'
+      )
+        opts(n)[name]?.(local(n, event, x, y));
+      if (event.cancelBubble) break;
+    }
   }
   const handlers = {
     pointerdown: 'onPointerDown',
@@ -143,11 +244,16 @@ export function bindPointers(
     { signal: binding.signal }
   );
   return {
+    refresh() {
+      if (last) move(last);
+    },
     reconcile() {
       for (const [id, owner] of held) if (!owner.current) release(id);
     },
     dispose() {
       binding.abort();
+      hover = [];
+      last = undefined;
       released = undefined;
       for (const id of held.keys()) release(id);
     },

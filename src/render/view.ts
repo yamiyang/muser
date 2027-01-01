@@ -185,20 +185,27 @@ export class View {
     this.journal.clear();
   }
 
-  private retainPatch(view: View, x: number, y: number) {
+  // Keep one recovery record per committed leaf. A retained image, never
+  // a user callback, is the source of truth if GL loses its context.
+  private retainPatch(source: View | Picture, x: number, y: number) {
     const journal = (this.journal ??= new Map());
-    let patch = journal.get(view);
+    let patch = journal.get(source);
     if (!patch) {
-      patch = { x, y, opaque: !view.host.config.alpha };
-      journal.set(view, patch);
+      patch = { x, y, opaque: false };
+      journal.set(source, patch);
     }
     patch.x = x;
     patch.y = y;
-    patch.opaque = !view.host.config.alpha;
-    patch.fill = view.fill;
-    patch.image = view.picture ?? view.sprite;
-    patch.packet = view.packet;
-    if (view.packet) view.rectangles = undefined;
+    if (source instanceof View) {
+      patch.opaque = !source.host.config.alpha;
+      patch.fill = source.fill;
+      patch.image = source.picture ?? source.sprite;
+      patch.packet = source.packet;
+      if (source.packet) source.rectangles = undefined;
+    } else {
+      patch.fill = source.fill;
+      patch.image = source.picture ?? source.sprite;
+    }
   }
   private declare pool?: Sprites;
   private declare paints?: Paints;
@@ -612,7 +619,14 @@ export class View {
       return;
     }
     const source = this[pixels];
-    if (source.width === w && source.height === h) ctx.drawImage(source, x, y);
+    if (!source.width || !source.height) return;
+    // Fractional DPR division can leave sub-ulp residue on aligned edges.
+    if (Math.abs(source.width - w) < 1e-8 && Math.abs(source.height - h) < 1e-8)
+      ctx.drawImage(
+        source,
+        Math.abs(x - Math.round(x)) < 1e-8 ? Math.round(x) : x,
+        Math.abs(y - Math.round(y)) < 1e-8 ? Math.round(y) : y
+      );
     else ctx.drawImage(source, x, y, w, h);
   }
 
@@ -709,6 +723,16 @@ export class View {
     this.mounted = canvas;
     bindings.set(canvas, (bindings.get(canvas) ?? 0) + 1);
     this.resize();
+  }
+  /** @internal Native layout surfaces only. Never discard a user canvas or control. */
+  releaseLayoutBitmap() {
+    if (!this.owned || !this.mounted || !this.parent || this.alias() || this.drawing || this.host.disposed)
+      return;
+    const tile = this.mounted;
+    this.attach();
+    this.resize();
+    // Detach first so deferred copies can finish against the old store.
+    tile.width = 0;
   }
   // A queued copy may still need to allocate its original dimensions. Do
   // this before RenderNode changes its logical size or inherited pixel ratio.
@@ -1249,6 +1273,20 @@ export class View {
     return true;
   }
 
+  // Shared by physical views and logical leaves. A cold mount uses a
+  // short-lived index. All incremental frames reuse the same bounded pools.
+  private beginEdits(count: number) {
+    return (this.pool ??= new Sprites(count < 8)).beginBatch(count >= 64);
+  }
+
+  private compositorFor(ctx: CanvasRenderingContext2D) {
+    return this.device ?? (this.compositor ??= new Batch2D(ctx.canvas));
+  }
+
+  private commandCache(pool: Sprites, batch?: Batch2D) {
+    return batch?.acceptsCommands ? (this.paints ??= new Paints()).beginBatch(true, pool) : undefined;
+  }
+
   private submitPictures(items: Picture[], partial: boolean) {
     const ctx = this.ctx;
     // Do not touch the destination until every painter has finished.
@@ -1258,15 +1296,10 @@ export class View {
     if (this.host.disposed || this.escaped || !this.plainSurface(ctx)) return false;
     // Check fonts after the callbacks. A cold cache can decline admission,
     // but a sparse edit must not have to replay the entire application.
-    const cached = partial && (this.pool ??= new Sprites(items.length < 8)).beginBatch(items.length >= 64);
-    const pool = cached || Sprites.mount(!this.painted);
+    const pool = (partial && this.beginEdits(items.length)) || Sprites.mount(!this.painted);
     if (!pool) return false;
-    const batch = mayBatch(items.length)
-      ? this.device ?? (this.compositor ??= new Batch2D(ctx.canvas))
-      : undefined;
-    const commands = batch?.acceptsCommands
-      ? (this.paints ??= new Paints()).beginBatch(true, pool)
-      : undefined;
+    const batch = mayBatch(items.length) ? this.compositorFor(ctx) : undefined;
+    const commands = this.commandCache(pool, batch);
     let count = items.length;
     for (const item of items) {
       const box = item.fill,
@@ -1279,25 +1312,10 @@ export class View {
         if (!sprite) return false;
       }
     }
-    const clear = () => {
-      for (const { x, y, fill } of items) ctx.clearRect(x, y, fill.width, fill.height);
-    };
-    const submitted = batch?.run(
-      ctx,
-      count,
-      (atlas) => {
-        let i = 0;
-        for (const item of items) {
-          i = atlas.appendImage(i, item.x, item.y, item.fill, item.picture ?? item.sprite!);
-          if (i < 0) return false;
-        }
-        return true;
-      },
-      partial ? clear : undefined
-    );
+    const submitted = batch && this.submitPatches(ctx, batch, items, count, partial);
     if (!submitted) {
       if (this.gpu) this.syncRoot();
-      if (partial) clear();
+      if (partial) this.clearPatches(ctx, items);
       for (const item of items) {
         if (item.picture) {
           if (copyPaint(ctx, item.fill, item.picture, item.x, item.y)) continue;
@@ -1307,20 +1325,11 @@ export class View {
         }
         // The source can be lost between atlas packing and Canvas fallback.
         // The original renderer must see an empty composition on retry.
-        if (!partial) clear();
+        if (!partial) this.clearPatches(ctx, items);
         return false;
       }
     } else if (this.gpu) {
-      const journal = (this.journal ??= new Map());
-      for (const item of items) {
-        journal.set(item, {
-          x: item.x,
-          y: item.y,
-          fill: item.fill,
-          image: item.picture ?? item.sprite,
-          opaque: false,
-        });
-      }
+      for (const item of items) this.retainPatch(item, item.x, item.y);
     }
     for (const item of items) item.published();
     return true;
@@ -1355,13 +1364,31 @@ export class View {
         return false;
     }
     if (!mayBatch(quads)) return false;
-    const batch = this.device ?? (this.compositor ??= new Batch2D(ctx.canvas));
+    return this.submitPatches(ctx, this.compositorFor(ctx), patches, quads, true);
+  }
+
+  // Only the source adapter differs. Ordering, device policy, image packing,
+  // clearing and presentation are identical for both kinds of placement.
+  private submitPatches(
+    ctx: CanvasRenderingContext2D,
+    batch: Batch2D,
+    patches: DirectPatch[] | Picture[],
+    quads: number,
+    partial: boolean
+  ) {
     return batch.run(
       ctx,
       quads,
       (atlas) => {
         let i = 0;
-        for (const { view, x, y } of patches) {
+        for (const p of patches) {
+          const { x, y } = p;
+          if (!('view' in p)) {
+            i = atlas.appendImage(i, x, y, p.fill, p.picture ?? p.sprite!);
+            if (i < 0) return false;
+            continue;
+          }
+          const view = p.view;
           if (view.packet) {
             if (this.gpu && view.host.config.alpha) atlas.erase(i++, x, y, view.pixelWidth, view.pixelHeight);
             if (!commandMode() || !atlas.append(i, x, y, view.packet)) return false;
@@ -1376,48 +1403,64 @@ export class View {
         }
         return true;
       },
-      () => {
-        // route() proved every alpha rectangle exposed. Keep untouched gaps,
-        // external canvas pixels and any previously composed siblings intact.
-        this.clearPatches(ctx, patches);
-      }
+      partial ? () => this.clearPatches(ctx, patches) : undefined
     );
   }
 
-  private declare mask?: { patches: DirectPatch[]; path: Path2D; ratio: number };
-  private clearPatches(ctx: CanvasRenderingContext2D, patches: DirectPatch[]) {
+  private declare mask?: { bounds: Float64Array; path: Path2D };
+  private clearPatches(ctx: CanvasRenderingContext2D, patches: DirectPatch[] | Picture[]) {
     const ratio = this.host.PR;
-    if (
-      patches.length >= 384 &&
-      typeof Path2D === 'function' &&
-      patches.every((p) => p.view.host.config.alpha)
-    ) {
-      // Destination-out with an opaque integer mask has the same effect
-      // as clearRect over the proven disjoint tiles. It preserves the current
-      // path and any pixels in the gaps, including on a supplied canvas.
-      let mask = this.mask;
-      if (
-        !mask ||
-        mask.patches.length !== patches.length ||
-        mask.ratio !== ratio ||
-        !patches.every((p, i) => p === mask!.patches[i])
-      ) {
+    // Only integer, disjoint placements reach this point. The destination
+    // can contain external pixels in every gap. Never clear a bounding box.
+    if (patches.length >= 384 && typeof Path2D === 'function' && this.plainSurface(ctx)) {
+      // Compare backing coordinates, not object identity: a retained leaf
+      // can move or resize, and two same-length subsets need different masks.
+      const size = patches.length * 4;
+      const previous = this.mask?.bounds;
+      const bounds = previous?.length === size ? previous : new Float64Array(size);
+      let changed = previous !== bounds;
+      let i = 0;
+      for (const p of patches) {
+        const physical = 'view' in p;
+        const w = physical ? (p.view.host.config.alpha ? p.placement.w * ratio : 0) : p.fill.width;
+        const h = physical ? p.placement.h * ratio : p.fill.height;
+        if (
+          !changed &&
+          bounds[i] === p.x &&
+          bounds[i + 1] === p.y &&
+          bounds[i + 2] === w &&
+          bounds[i + 3] === h
+        ) {
+          i += 4;
+          continue;
+        }
+        changed = true;
+        bounds[i++] = p.x;
+        bounds[i++] = p.y;
+        bounds[i++] = w;
+        bounds[i++] = h;
+      }
+      if (changed) {
+        this.mask = undefined;
         const path = new Path2D();
-        for (const p of patches) path.rect(p.x, p.y, p.placement.w * ratio, p.placement.h * ratio);
-        mask = this.mask = { patches, path, ratio };
+        for (let j = 0; j < size; j += 4)
+          if (bounds[j + 2]) path.rect(bounds[j], bounds[j + 1], bounds[j + 2], bounds[j + 3]);
+        this.mask = { bounds, path };
       }
       ctx.save();
       try {
         ctx.globalCompositeOperation = 'destination-out';
         ctx.fillStyle = '#000';
-        ctx.fill(mask.path);
+        ctx.fill(this.mask!.path);
       } finally {
         ctx.restore();
       }
       return;
     }
-    for (const { view, placement, x, y } of patches) {
-      if (view.host.config.alpha) ctx.clearRect(x, y, placement.w * ratio, placement.h * ratio);
+    for (const p of patches) {
+      if (!('view' in p)) ctx.clearRect(p.x, p.y, p.fill.width, p.fill.height);
+      else if (p.view.host.config.alpha)
+        ctx.clearRect(p.x, p.y, p.placement.w * ratio, p.placement.h * ratio);
     }
   }
 
@@ -1465,14 +1508,10 @@ export class View {
       // small batch of existing surfaces a private redraw is cheaper.
       const dense = patches.length >= 64;
       const share = dense || patches.some((p) => !p.view.mounted);
-      const pool = share ? (this.pool ??= new Sprites(patches.length < 8)).beginBatch(dense) : undefined;
+      const pool = share ? this.beginEdits(patches.length) : undefined;
       const commands =
-        pool &&
-        !this.escaped &&
-        mayBatch(patches.length) &&
-        commandMode() &&
-        (this.device ?? (this.compositor ??= new Batch2D(ctx.canvas))).acceptsCommands
-          ? (this.paints ??= new Paints()).beginBatch(true, pool)
+        pool && !this.escaped && mayBatch(patches.length) && commandMode()
+          ? this.commandCache(pool, this.compositorFor(ctx))
           : undefined;
       for (const { view } of patches) {
         const cfg = view.host.config;
@@ -1523,7 +1562,10 @@ export class View {
         this.replay(ctx, group);
       }
       const submitted = !(group && this.gpu) && this.batchDirect(ctx, patches);
-      if (!submitted && this.gpu) this.syncRoot();
+      if (!submitted) {
+        if (this.gpu) this.syncRoot();
+        this.clearPatches(ctx, patches);
+      }
       for (const { view, placement, x, y } of patches) {
         placement.nested = view.placements;
         if (view.parent?.view === this) placement.revision = view.revision;
@@ -1545,12 +1587,10 @@ export class View {
           }
         }
         if (view.sprite?.region && ready(view.sprite)) {
-          if (view.host.config.alpha) ctx.clearRect(x, y, view.pixelWidth, view.pixelHeight);
           copySprite(ctx, view.sprite, x, y);
           continue;
         }
         const source = view[pixels];
-        if (view.host.config.alpha) ctx.clearRect(x, y, source.width, source.height);
         ctx.drawImage(source, x, y);
       }
       this.revision++;
@@ -1712,7 +1752,7 @@ export class View {
       right = x + view.pixelWidth;
       bottom = Math.max(bottom, y + view.pixelHeight);
     }
-    const batch = this.device ?? (this.compositor ??= new Batch2D(ctx.canvas));
+    const batch = this.compositorFor(ctx);
     return batch.run(ctx, entries.length, (atlas) => {
       for (let i = 0; i < entries.length; i++) {
         const p = entries[i],

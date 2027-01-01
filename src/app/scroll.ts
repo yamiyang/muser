@@ -14,6 +14,29 @@ export interface ScrollOptions {
 export class ScrollState {
   private rows: ScrollRow[] = [];
   private ordered = true;
+  // Prefix sums of measured changes. No estimated row heights and no
+  // rewriting every following layout box on each streamed line.
+  private shifts?: Float64Array;
+  rowY(i: number) {
+    let y = this.rows[i].y;
+    if (this.shifts) for (let j = i; j > 0; j -= j & -j) y += this.shifts[j];
+    return y;
+  }
+  resizeRow(i: number, delta: number, options: ScrollOptions) {
+    const tolerance = options.followEnd === true ? 1 : options.followEnd;
+    const follow = typeof tolerance === 'number' && this.max - this.top <= tolerance;
+    const preserve = options.maintainVisibleContentPosition && this.visible()[0] > i;
+    const sums = (this.shifts ??= new Float64Array(this.rows.length + 1));
+    this.rows[i].height += delta;
+    for (let j = i + 1; j < sums.length; j += j & -j) sums[j] += delta;
+    this.content += delta;
+    this.scrollTo(follow ? this.max : this.top + (preserve ? delta : 0));
+  }
+  private overlaps(i: number, start: number, end: number) {
+    const y = this.rowY(i),
+      height = this.rows[i].height;
+    return height > 0 && y < end && y + height > start;
+  }
   private top = 0;
   private viewport = 0;
   private content = 0;
@@ -58,12 +81,12 @@ export class ScrollState {
     if (!follow && options.maintainVisibleContentPosition) {
       const [first, past] = this.visible();
       if (first < past && rows[first]?.key === this.rows[first].key) {
-        target += rows[first].y - this.rows[first].y;
+        target += rows[first].y - this.rowY(first);
       } else if (first < past) {
         anchors = new Map();
         for (let i = first; i < past; i++) {
           const row = this.rows[i];
-          if (intersects(row, this.top, this.top + this.viewport)) anchors.set(row.key, i);
+          if (this.overlaps(i, this.top, this.top + this.viewport)) anchors.set(row.key, i);
         }
       }
     }
@@ -86,9 +109,10 @@ export class ScrollState {
       const index = anchors?.get(key);
       if (index !== undefined && index < anchor) {
         anchor = index;
-        target = this.top + (y - this.rows[index].y);
+        target = this.top + (y - this.rowY(index));
       }
     }
+    this.shifts = undefined;
     this.rows = next;
     this.ordered = ordered;
     this.viewport = viewportHeight;
@@ -124,25 +148,21 @@ export class ScrollState {
       while (first < past) {
         const mid = Math.floor((first + past) / 2);
         const row = rows[mid];
-        if (row.y + row.height <= start) first = mid + 1;
+        if (this.rowY(mid) + row.height <= start) first = mid + 1;
         else past = mid;
       }
       let low = first;
       past = rows.length;
       while (low < past) {
         const mid = Math.floor((low + past) / 2);
-        if (rows[mid].y < end) low = mid + 1;
+        if (this.rowY(mid) < end) low = mid + 1;
         else past = mid;
       }
     }
-    while (first < past && !intersects(rows[first], start, end)) first++;
-    while (past > first && !intersects(rows[past - 1], start, end)) past--;
+    while (first < past && !this.overlaps(first, start, end)) first++;
+    while (past > first && !this.overlaps(past - 1, start, end)) past--;
     return [first, past];
   }
-}
-
-function intersects(row: ScrollRow, start: number, end: number) {
-  return row.height > 0 && row.y < end && row.y + row.height > start;
 }
 
 // A small drift should not turn a stationary long press into a fling.

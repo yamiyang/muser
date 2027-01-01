@@ -216,7 +216,7 @@ async function audit(tiles) {
     // the timed result. Capture counts before the verification copy.
     window.grid.probe = async () => {
       if (!board) return;
-      const calls = { fill: 0, fillText: 0, drawImage: 0, gpuDraws: 0 };
+      const calls = { clearRect: 0, fill: 0, fillText: 0, drawImage: 0, gpuDraws: 0 };
       function count(context, method, key = method) {
         const proto = context?.prototype;
         const original = proto?.[method];
@@ -227,7 +227,7 @@ async function audit(tiles) {
         };
       }
       for (const context of [CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D])
-        for (const key of ['fill', 'fillText', 'drawImage']) count(context, key);
+        for (const key of ['clearRect', 'fill', 'fillText', 'drawImage']) count(context, key);
       for (const method of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'])
         count(window.WebGL2RenderingContext, method, 'gpuDraws');
       advance();

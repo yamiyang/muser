@@ -5833,6 +5833,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "1418f9e6acaa071c953116ff2dbf27baedae3815",
+      "date": "2026-12-31",
+      "subject": "Cover rapid clicks after a splitter drag and pin the gesture fix"
+    },
+    {
+      "id": "fc36538fbd",
+      "tree": "fc36538fbd83d7c4b0bcadbb9055be68ca82d05a",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2027-01-01T03:09:14.265Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 30.4046,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b99cc5eb12d61786dca32110a46c682bff4aaedc873632bee6526cede6d8a958",
+          "gzipBytes": 36959
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.4925,
+            "fcpMs": 93.785,
+            "fcpP95Ms": 101.945
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 19.13,
+            "fcpMs": 72.115,
+            "fcpP95Ms": 86.17,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.6962,
+            "p95Ms": 8.3625,
+            "cpuMs": 8.309,
+            "frameMs": 16.6663,
+            "frameP95Ms": 16.925,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.34,
+            "p95Ms": 2.86,
+            "cpuMs": 2.6981,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.155,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

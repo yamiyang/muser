@@ -1,6 +1,8 @@
 import type { Rect } from './nodes';
 
 export type SemanticRole =
+  | 'radio'
+  | 'dialog'
   | 'heading'
   | 'text'
   | 'button'
@@ -20,6 +22,7 @@ export type SemanticRole =
 export interface Semantics {
   /** Omit this subtree from both projections, including its control labels. */
   private?: boolean;
+  checked?: boolean;
   role?: SemanticRole;
   name?: string;
   shortcut?: string;
@@ -98,6 +101,8 @@ const tags: Partial<Record<SemanticRole, string>> = {
   link: 'a',
 };
 const roles = new Set<SemanticRole>([
+  'radio',
+  'dialog',
   'heading',
   'text',
   'button',
@@ -307,6 +312,8 @@ export function semanticHost(
         const init = { bubbles: false, cancelable: e.cancelable };
         let copy: Event;
         if (e instanceof WheelEvent) copy = new WheelEvent(e.type, e);
+        else if (typeof PointerEvent !== 'undefined' && e instanceof PointerEvent)
+          copy = new PointerEvent(e.type, e);
         else if (e instanceof MouseEvent) copy = new MouseEvent(e.type, e);
         else if (typeof TouchEvent !== 'undefined' && e instanceof TouchEvent) {
           copy = new TouchEvent(e.type, {
@@ -319,7 +326,18 @@ export function semanticHost(
         if (!canvas.dispatchEvent(copy)) e.preventDefault();
         if (copy.bubbles) e.stopPropagation();
       };
-      for (const event of ['mousedown', 'mousemove', 'mouseup', 'dblclick', 'wheel'])
+      for (const event of [
+        'pointerover',
+        'pointermove',
+        'pointerdown',
+        'pointerup',
+        'pointercancel',
+        'mousedown',
+        'mousemove',
+        'mouseup',
+        'dblclick',
+        'wheel',
+      ])
         root.addEventListener(event, delegate, { passive: false, signal });
       // Touch targets survive removal from the tree. Attach the rest of
       // this gesture to its original row so the next move/end still reaches
@@ -350,6 +368,13 @@ export function semanticHost(
         },
         { passive: false, signal }
       );
+      root.addEventListener(
+        'pointerleave',
+        (e) => {
+          if (e.relatedTarget !== canvas) canvas.dispatchEvent(new PointerEvent('pointerleave', e));
+        },
+        { signal }
+      );
       root.addEventListener('mouseleave', (e) => canvas.dispatchEvent(new MouseEvent('mouseleave', e)), {
         signal,
       });
@@ -360,7 +385,14 @@ export function semanticHost(
         if (e.detail > 0 && options.pointer === 'host') return;
         if (e.detail > 0 && options.pointer === 'native' && itemFor(e)?.actions.includes('focus')) {
           e.stopPropagation();
-          if (!canvas.dispatchEvent(new MouseEvent('click', e))) e.preventDefault();
+          if (
+            !canvas.dispatchEvent(
+              typeof PointerEvent !== 'undefined' && e instanceof PointerEvent
+                ? new PointerEvent('click', e)
+                : new MouseEvent('click', e)
+            )
+          )
+            e.preventDefault();
           return;
         }
         const node = itemFor(e);

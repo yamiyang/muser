@@ -1,4 +1,5 @@
 import { lowerPicture, type Picture, type RenderNode } from 'motmot/core';
+import { decorated } from './styles';
 import type { Branch, Live, Statistics } from './tree';
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -68,56 +69,65 @@ function makePrototype() {
         if (
           drawing.drawing &&
           !drawing.ctx &&
-          drawing.ops.length < 4096 &&
+          drawing.size < 4096 &&
           (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)))
         ) {
           if (key !== 'fillStyle') drawing.styled = true;
-          drawing.ops.push(key, value);
+          drawing.ops[drawing.size++] = key;
+          drawing.ops[drawing.size++] = value;
         } else Reflect.set(drawing.local(), key, value);
       },
     });
   }
   for (const key of Object.keys(paths) as Method[]) {
-    const count = paths[key];
-    const text = key === 'fillText' || key === 'strokeText';
-    Object.defineProperty(proto, key, {
-      value(this: Facade, ...args: unknown[]) {
-        const drawing = this[owner];
-        if (
-          drawing.drawing &&
-          !drawing.ctx &&
-          drawing.ops.length < 4096 &&
-          args.length === count &&
-          (!text || typeof args[0] === 'string') &&
-          (key !== 'arcTo' || (typeof args[4] === 'number' && args[4] >= 0))
-        ) {
-          let i = text ? 1 : 0;
-          while (i < count && Number.isFinite(args[i])) i++;
-          if (i === count) {
-            if (text) {
-              if (drawing.end && (drawing.styledPrefix || key !== 'fillText')) drawing.split = false;
-              drawing.text = true;
-            }
-            drawing.ops.push(key, ...(args as Entry[]));
-            if (
-              key === 'fill' ||
-              key === 'stroke' ||
-              key === 'strokeRect' ||
-              (key === 'fillRect' && (drawing.end || args.some((n) => !Number.isInteger(n))))
-            ) {
-              drawing.end = drawing.ops.length;
-              if (drawing.text) drawing.split = false;
-              drawing.styledPrefix = drawing.styled;
-            }
-            return;
-          }
-        }
-        const ctx = drawing.local();
-        return Reflect.apply(ctx[key], ctx, args);
-      },
-    });
+    Object.defineProperty(proto, key, { value: recorder(key) });
   }
   return proto;
+}
+
+// Use fixed-arity emitters on the shared prototype. No rest arrays, spread
+// calls or per-painter closures. Forward the original arguments unchanged for
+// overloads, native WebIDL conversions, and errors (e.g. negative radii).
+function forward(d: Drawing, key: Method, args: IArguments) {
+  const ctx = d.local();
+  return Reflect.apply(ctx[key], ctx, args);
+}
+function recorder(key: Method) {
+  const count = paths[key];
+  const text = key === 'fillText' || key === 'strokeText';
+  return function (this: Facade) {
+    const d = this[owner];
+    if (
+      !d.writable() ||
+      arguments.length !== count ||
+      (text && typeof arguments[0] !== 'string') ||
+      (key === 'arcTo' && (!Number.isFinite(arguments[4]) || arguments[4] < 0))
+    )
+      return forward(d, key, arguments);
+    const ops = d.ops;
+    let i = d.size;
+    ops[i++] = key;
+    if (text) {
+      if (d.end && (d.styledPrefix || key !== 'fillText')) d.split = false;
+      d.text = true;
+      ops[i++] = arguments[0];
+    }
+    let fractional = false;
+    for (let j = text ? 1 : 0; j < count; j++) {
+      const n = arguments[j];
+      if (!Number.isFinite(n)) return forward(d, key, arguments);
+      if (key === 'fillRect' && !Number.isInteger(n)) fractional = true;
+      ops[i++] = n;
+    }
+    d.size = i;
+    if (
+      key === 'fill' ||
+      key === 'stroke' ||
+      key === 'strokeRect' ||
+      (key === 'fillRect' && (d.end || fractional))
+    )
+      d.finishVector();
+  };
 }
 
 // Chromium and WebKit can round the very same antialiased path differently
@@ -127,7 +137,13 @@ interface Tiles {
   images: Map<string, OffscreenCanvasRenderingContext2D>;
   recent: Map<
     Entry,
-    { ops: Entry[]; w: number; h: number; ratio: number; tile: OffscreenCanvasRenderingContext2D }
+    {
+      ops: Entry[];
+      w: number;
+      h: number;
+      ratio: number;
+      tile: OffscreenCanvasRenderingContext2D;
+    }
   >;
   area: number;
 }
@@ -189,6 +205,18 @@ export class Drawing {
   styledPrefix = false;
   private image?: OffscreenCanvasRenderingContext2D;
   readonly ops: Entry[] = [];
+  // Overwrite the last stream to keep its capacity. Readers can only observe
+  // the current prefix, including a promotion in the middle of a draw.
+  size = 0;
+  writable() {
+    return this.drawing && !this.ctx && this.size < 4096;
+  }
+  finishVector() {
+    this.end = this.size;
+    if (this.text) this.split = false;
+    this.styledPrefix = this.styled;
+  }
+
   readonly facade: Facade;
   ctx?: Context;
   private width = 0;
@@ -315,8 +343,8 @@ export class Drawing {
         },
       });
       this.begin(ctx, 0, 0);
-      this.replay(ctx);
-      this.ops.length = 0;
+      this.replay(ctx, 0, this.size);
+      this.ops.length = this.size = 0;
       if (!this.drawing) {
         // Canvas save/restore excludes the current path. An escaped facade
         // observes the same end-of-frame reset as the private painter.
@@ -345,7 +373,7 @@ export class Drawing {
       this.width = width;
       this.height = height;
       this.ratio = ratio;
-      this.ops.length = 0;
+      this.size = 0;
       const ctx = this.ctx;
       if (ctx) {
         const w = Math.round(width * ratio),
@@ -370,6 +398,7 @@ export class Drawing {
         );
       } finally {
         this.drawing = false;
+        if (this.ops.length !== this.size) this.ops.length = this.size;
         this.ctx?.beginPath();
         this.ctx?.restore();
       }
@@ -450,6 +479,7 @@ export function canShare(
   // Its context must never substitute for the children's private offscreen state.
   if (
     (!flatten && (!node.parent || past - first < 2)) ||
+    decorated(node.style) ||
     node.style.backgroundColor ||
     typeof OffscreenCanvas !== 'function'
   )

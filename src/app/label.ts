@@ -1,5 +1,6 @@
 import type { Brush } from 'motmot/core';
 import { layoutText, brushMeasure } from 'motmot-text';
+import { richLayout, type Inline } from './rich';
 import type { Statistics } from './tree';
 
 // A fixed-size row need not shape text until it enters the window. For a
@@ -7,6 +8,7 @@ import type { Statistics } from './tree';
 export class Label {
   private wrapped?: ReturnType<typeof layoutText>;
   private advance?: number;
+  rich?: ReturnType<typeof richLayout>;
   constructor(
     readonly value: string,
     readonly font: string,
@@ -14,14 +16,28 @@ export class Label {
     readonly limit: number,
     private brush: Brush,
     private ratio: number,
-    private stats: Statistics
+    private stats: Statistics,
+    readonly runs?: readonly Inline[]
   ) {}
-  withValue(value: string) {
-    return new Label(value, this.font, this.lineHeight, this.limit, this.brush, this.ratio, this.stats);
+  withValue(value: string, runs?: readonly Inline[], limit = this.limit) {
+    return new Label(value, this.font, this.lineHeight, limit, this.brush, this.ratio, this.stats, runs);
   }
   private measure() {
     if (this.advance !== undefined) return;
     this.stats.measured++;
+    if (this.runs) {
+      this.wrapped = this.rich = richLayout(
+        this.value,
+        this.runs,
+        this.font,
+        this.brush,
+        this.ratio,
+        this.limit,
+        this.lineHeight
+      );
+      this.advance = this.wrapped.width;
+      return;
+    }
     const measure = brushMeasure(this.brush, this.ratio, this.font);
     if (!/[\r\n]/.test(this.value)) {
       const advance = measure(this.value);

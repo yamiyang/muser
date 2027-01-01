@@ -19,9 +19,10 @@ import {
   type TextProps,
 } from './nodes';
 
+import { tw } from './styles';
 export type Props = Base & Style;
 export type Children = Child | true | string | number | readonly Children[];
-type Container = Props & { children?: Children };
+type Container = Props & import('./nodes').ContainerProps & { children?: Children };
 type Label = string | number | boolean | null | undefined | readonly Label[];
 type Caption = { children?: Label; text?: string | number };
 
@@ -59,21 +60,35 @@ const styleFields = {
   bottom: 1,
   backgroundColor: 1,
   borderRadius: 1,
+  borderColor: 1,
+  overflow: 1,
+  borderTopLeftRadius: 1,
+  borderTopRightRadius: 1,
+  borderBottomLeftRadius: 1,
+  borderBottomRightRadius: 1,
+  borderWidth: 1,
+  borderTopWidth: 1,
+  borderBottomWidth: 1,
+  borderLeftWidth: 1,
+  borderRightWidth: 1,
   color: 1,
   fontSize: 1,
   fontWeight: 1,
   fontFamily: 1,
   lineHeight: 1,
 } satisfies Record<keyof Style, 1>;
+const styleKeys = new Set(Object.keys(styleFields));
 
 /** Direct props override nested styles without changing the caller's objects. */
 export function normalize<P extends Props>(props: P): Omit<P, keyof Style> & Base {
   const result: Record<string, unknown> = {};
-  let style: Record<string, unknown> | undefined = props.style && { ...props.style };
+  let style: Record<string, unknown> | undefined = props.className
+    ? { ...tw(props.className), ...props.style }
+    : props.style && { ...props.style };
   for (const key of Object.keys(props)) {
     if (key === 'style') continue;
     const value = props[key as keyof P];
-    if (Object.prototype.hasOwnProperty.call(styleFields, key)) {
+    if (styleKeys.has(key)) {
       if (value !== undefined) (style ??= {})[key] = value;
     } else result[key] = value;
   }
@@ -81,10 +96,35 @@ export function normalize<P extends Props>(props: P): Omit<P, keyof Style> & Bas
   return result as Omit<P, keyof Style> & Base;
 }
 
+/** Same result as `{ ...props, ...normalize(props) }` in one pass for painter declarations. */
+export function withStyle<P extends Props>(props: P): P {
+  const result: Record<string, unknown> = {};
+  const keys = Object.keys(props);
+  let merged = false;
+  for (const key of keys) {
+    const value = props[key as keyof P];
+    if (styleKeys.has(key)) {
+      if (value !== undefined) merged = true;
+      result[key] = value;
+    } else if (key !== 'style') result[key] = value;
+  }
+  if (props.className) return { ...props, ...normalize(props) };
+  if (props.style || merged) {
+    const style: Record<string, unknown> = props.style ? { ...props.style } : {};
+    for (const key of keys) {
+      if (!styleKeys.has(key)) continue;
+      const value = props[key as keyof P];
+      if (value !== undefined) style[key] = value;
+    }
+    result.style = style;
+  }
+  return result as P;
+}
+
 // Root and keyed fragments use a single View. Unkeyed child fragments expand
 // in place so a Row's children still participate in the same flex layout.
 const fragments = new WeakSet<Node>();
-function collect(value: Children, output: Node[] = []): Node[] {
+export function collect(value: Children, output: Node[] = []): Node[] {
   if (value == null || typeof value === 'boolean') return output;
   if (Array.isArray(value)) {
     for (const child of value) collect(child, output);
