@@ -1,96 +1,102 @@
 import { Pen, mono, sans } from './design';
-import { en, t } from './locale';
-import { gridUpdate } from './comparison';
+import { en, locale, t } from './locale';
+import { gridMetrics } from './comparison';
 
 type Localized = { zh: string; en: string };
+type Metric = { label: string; unit: string; values: Array<number | null> };
+type Chart = { title: string; renderers: string[]; metrics: Metric[] };
 type Suite = {
-  id: string;
   title: Localized;
   renderers: string[];
-  metrics: Array<Localized & { id: string; unit: string; values: Array<number | null> }>;
+  metrics: Array<Localized & Omit<Metric, 'label'>>;
 };
 declare const RENDERER_COMPARISON: Suite[];
 
-type Chart = {
-  title: string;
-  metric: string;
-  unit: string;
-  values: { renderer: string; value: number | null }[];
-};
-
-const height = 224;
 const local = (text: Localized) => en ? text.en : text.zh;
+const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+const charts: Chart[] = [
+  {
+    title: t('2,400 格网格', '2,400-cell grid'),
+    renderers: ['Kinyo 2D', 'React DOM'],
+    metrics: gridMetrics
+      .filter(metric => ['fcpMs', 'mountMs', 'medianMs', 'p95Ms'].includes(metric.key))
+      .map(metric => ({
+        label: en ? metric.shortEn : metric.shortZh,
+        unit: metric.unit,
+        values: [metric.kinyo, metric.dom],
+      })),
+  },
+  ...RENDERER_COMPARISON.map(suite => ({
+    title: local(suite.title),
+    renderers: suite.renderers,
+    metrics: suite.metrics.map(metric => ({ label: local(metric), unit: metric.unit, values: metric.values })),
+  })),
+];
 
-const charts: Chart[] = [{
-  title: t('2,400 格全量更新', '2,400 cells, full update'),
-  metric: t('提交耗时中位数', 'Median commit time'),
-  unit: 'ms',
-  values: [
-    { renderer: 'Kinyo 2D', value: gridUpdate?.kinyo ?? null },
-    { renderer: 'React DOM', value: gridUpdate?.dom ?? null },
-  ],
-}];
-for (const [suiteId, metricId] of [['2d', 'first-frame'], ['3d', 'wheel-update-p95']]) {
-  const suite = RENDERER_COMPARISON.find(item => item.id === suiteId);
-  const metric = suite?.metrics.find(item => item.id === metricId);
-  if (!suite || !metric) continue;
-  charts.push({
-    title: local(suite.title), metric: local(metric), unit: metric.unit,
-    values: suite.renderers.map((renderer, index) => ({ renderer, value: metric.values[index] ?? null })),
-  });
-}
-
-function drawChart(g: Pen, x: number, y: number, w: number, chart: Chart) {
-  if (!g.visible(y, height)) return;
-
-  const { p } = g;
-  g.surface(x, y, w, height, 14, p.surface, p.line, 0);
-  g.heading(chart.title, x + 16, y + 27, w - 32, 17);
-  g.text(chart.metric, x + 16, y + 49, 12, p.body, 500, 'left', sans, w - 32);
-
-  const base = y + 170;
-  const span = (w - 32) / chart.values.length;
-  const barWidth = Math.min(48, span * 0.56);
-  const max = Math.max(0, ...chart.values.map(({ value }) => value ?? 0));
-  g.line(x + 16, base, x + w - 16, base);
-
+function drawMetric(g: Pen, x: number, y: number, w: number, metric: Metric, renderers: string[], colors: string[]) {
   const readingStart = g.readings?.length ?? 0;
-  const values = chart.values.map(({ renderer, value }, index) => {
-    const cx = x + 16 + (index + 0.5) * span;
-    const color = index === 0 ? p.accent : index === 1 ? p.body : p.muted;
-    const barHeight = max > 0 && value != null ? 86 * value / max : 0;
-    const position = value === null ? base - 45 : base - barHeight - 13;
-    const display = value === null ? '—' : value.toLocaleString(en ? 'en-US' : 'zh-CN', { maximumFractionDigits: 2 }) + ' ' + chart.unit;
-    if (barHeight > 0) {
-      g.box(cx - barWidth / 2, base - barHeight, barWidth, barHeight, Math.min(5, barHeight / 2), color);
+  const base = y + 69;
+  const slot = w / renderers.length;
+  const barWidth = Math.min(31, slot * 0.61);
+  const max = Math.max(0, ...metric.values.map(value => value ?? 0));
+  g.line(x, base, x + w, base);
+  const values = renderers.map((renderer, index) => {
+    const value = metric.values[index];
+    const color = colors[index];
+    const center = x + (index + 0.5) * slot;
+    const height = value !== null && max > 0 ? 46 * value / max : 0;
+    const text = value === null ? '—' : number.format(value);
+    if (height > 0) {
+      g.box(center - barWidth / 2, base - height, barWidth, height, Math.min(4, height / 2), color);
     }
-    g.text(display, cx, position, 12, value === null ? p.muted : color, 620, 'center', mono, span - 3);
-    const label = g.layout(renderer, span - 3, 13, 11, 560);
-    label.lines.forEach(line =>
-      g.text(line.text, cx, base + 15 + line.y, 11, color, 560, 'center', sans, span - 3),
-    );
-    return renderer + ' ' + (value === null ? t('待测', 'pending') : display);
+    g.text(text, center, value === null ? base - 23 : base - height - 11,
+      11, value === null ? g.p.muted : color, 620, 'center', mono, slot - 3);
+    return renderer + ' ' + (value === null ? t('待测', 'pending') : text + (metric.unit ? ' ' + metric.unit : ''));
   });
+  const label = metric.label + (metric.unit ? ' (' + metric.unit + ')' : '');
+  const wrapped = g.layout(label, w, 14, 12, 550);
+  wrapped.lines.forEach(line =>
+    g.text(line.text, x + w / 2, base + 15 + line.y, 12, g.p.ink, 550, 'center', sans, w),
+  );
   if (g.readings) {
     g.readings.splice(readingStart, g.readings.length - readingStart, {
-      x, y: y + 37, w, h: height - 37,
-      label: [chart.metric, ...values].join(' · '),
+      x, y, w, h: 102, label: [metric.label, ...values].join(' · '),
       role: 'listitem', order: readingStart + g.actions.length,
     });
   }
 }
 
-export function benchmarkCharts(g: Pen, x: number, y: number, w: number) {
-  const row = w >= 760;
-  const gap = 14;
-  const width = row ? (w - 2 * gap) / 3 : w;
-  const top = y + 83;
-  g.heading(t('性能对比', 'Benchmarks'), x, y + 29, w, row ? 36 : 28);
-  g.text(t('耗时越低越好 · — 待测', 'Lower is better · — Pending'), x, y + 58, 13, g.p.body, 500);
-
-  charts.forEach((chart, index) => {
-    drawChart(g, x + (row ? index * (width + gap) : 0), top + (row ? 0 : index * (height + gap)), width, chart);
+function drawChart(g: Pen, x: number, y: number, w: number, chart: Chart) {
+  const { p } = g;
+  const cols = w >= 630 ? chart.metrics.length : 2;
+  const rows = Math.ceil(chart.metrics.length / cols);
+  const rowHeight = 110;
+  const height = 68 + rows * rowHeight + 10;
+  if (!g.visible(y, height)) return y + height;
+  const colors = [p.accent, p.body, p.muted];
+  const gap = 18;
+  const width = (w - 30 - (cols - 1) * gap) / cols;
+  g.surface(x, y, w, height, 14, p.surface, p.line, 0);
+  g.heading(chart.title, x + 15, y + 21, w - 30, 17);
+  let legend = x + 15;
+  chart.renderers.forEach((renderer, index) => {
+    g.box(legend, y + 42, 8, 8, 2, colors[index]);
+    legend += 13 + g.text(renderer, legend + 13, y + 46, 11, p.body, 550) + 13;
   });
-  const rows = row ? 1 : charts.length;
-  return top + rows * (height + gap) - gap;
+  chart.metrics.forEach((metric, index) => {
+    const top = y + 68 + Math.floor(index / cols) * rowHeight;
+    if (g.visible(top, rowHeight)) {
+      drawMetric(g, x + 15 + (index % cols) * (width + gap), top, width, metric, chart.renderers, colors);
+    }
+  });
+  return y + height;
+}
+
+export function benchmarkCharts(g: Pen, x: number, y: number, w: number) {
+  g.heading(t('性能对比', 'Benchmarks'), x, y + 29, w, w >= 760 ? 36 : 28);
+  const note = t('每组独立缩放 · 数字为实测值 · — 待测', 'Each metric uses its own scale · — Pending');
+  g.text(note, x, y + 58, 13, g.p.body, 500, 'left', sans, w);
+  let top = y + 82;
+  for (const chart of charts) top = drawChart(g, x, top, w, chart) + 12;
+  return top - 12;
 }

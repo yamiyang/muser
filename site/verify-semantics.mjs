@@ -272,7 +272,10 @@ test('the three-renderer comparison appears after the homepage hero on desktop a
     const bounds = await comparison.boundingBox();
     assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= height);
     await page.getByRole('listitem', { name: /Kinyo 2D .* · React DOM .* · R3F \+ UIKit/ }).first().waitFor();
-    await page.evaluate((scroll) => window.scrollBy(0, scroll), height * 0.7);
+    for (let i = 0; i < 3 && !await page.getByRole('listitem', { name: /Kinyo 3D .* · Three.js .* · React Three Fiber/ }).count(); i++) {
+      await page.evaluate((scroll) => window.scrollBy(0, scroll), height * 0.45);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    }
     await page.getByRole('listitem', { name: /Kinyo 3D .* · Three.js .* · React Three Fiber/ }).first().waitFor();
     assert.equal(new URL(page.url()).hash, '');
   }
@@ -291,6 +294,9 @@ test('the homepage shortcut and old bookmark reveal the same inline benchmark se
     await heading.waitFor();
     await page.waitForFunction(() => window.scrollY > 0);
   }
-  await page.getByRole('listitem', { name: /^提交耗时中位数 · Kinyo 2D .* ms · React DOM .* ms$/ }).waitFor();
-  assert.equal(await page.getByRole('listitem', { name: /Kinyo [23]D .*·/ }).count(), 3);
+  for (const metric of ['FCP', '首次挂载', '更新中位数', '更新 P95']) {
+    await page.getByRole('listitem', { name: new RegExp('^' + metric + ' · Kinyo 2D .* ms · React DOM .* ms$') }).waitFor();
+  }
+  assert.equal(await page.getByRole('listitem', { name: /Kinyo 2D .* · React DOM .* · R3F \+ UIKit/ }).count(), 4);
+  assert.equal(await page.getByRole('listitem', { name: /Kinyo 3D .* · Three.js .* · React Three Fiber/ }).count(), 4);
 });

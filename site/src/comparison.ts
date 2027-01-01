@@ -26,7 +26,7 @@ declare const GRID_COMPARISON: {
   }>;
 };
 
-export const gridUpdate = GRID_COMPARISON.rows.find(row => row.key === 'medianMs');
+export const gridMetrics = GRID_COMPARISON.rows;
 
 export function gridComparison(g: Pen, x: number, y: number, w: number, open: () => void) {
   const data = GRID_COMPARISON;
@@ -35,7 +35,7 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
   const pad = small ? 7 : 22;
   const rh = small ? 38 : 44;
   const font = small ? (w < 335 ? 11 : 12) : 15;
-  const chart = gridUpdate;
+  const chart = gridMetrics.find(row => row.key === 'medianMs');
   const chartTop = y + (small ? 97 : 121);
   const top = chartTop + (chart?.kinyo != null && chart.dom != null ? 128 : 0);
   const height = rh * (data.rows.length + 1);
