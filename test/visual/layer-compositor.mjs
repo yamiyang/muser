@@ -80,7 +80,12 @@ async function exercise({ scenario, mode }) {
   }
   function equal(a, b, label) {
     if (a.length !== b.length) throw Error(label + ' changed resolution');
-    const i = a.findIndex((v, i) => v !== b[i]);
+    const i = a.findIndex((v, i) => {
+      if (v === b[i]) return false;
+      // Fractional translucent fills can round 8-bit RGB differently in
+      // Skia and WebGL. Keep alpha exact and cap the difference at one.
+      return scenario !== 'fractional' || i % 4 === 3 || Math.abs(v - b[i]) > 1;
+    });
     if (i !== -1) {
       const offset = i - (i % 4);
       throw Error(
