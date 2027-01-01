@@ -1287,6 +1287,15 @@ const chapters = [
     "swatch.tsx",
   ],
   [
+    t('首屏缓存', 'First-frame cache'),
+    'frames',
+    t('让目标页先出图，再接管交互', 'Show the destination while its controls commit'),
+    t('在 createApp 中传入 frameCache 和专用叠层 canvas。先调用 prepare 生成静态首屏，再调用 render 挂载目标组件。', 'Enable frameCache with a dedicated overlay canvas in createApp. Call prepare for the static first frame and render to mount the destination components.'),
+    t('预览用普通函数组合 View、Column、Text 或 RichText。真实组件只在 render 时挂载。先在空闲时准备，滚动或离开链接时用 AbortSignal 取消。实验中出图更早，真实交互仍有提交成本。', 'Compose the preview with plain helpers and View, Column, Text, or RichText. Mount live components through render. Prepare during idle time and cancel with an AbortSignal on scroll or link exit. The first frame can appear sooner while the interactive commit still has its cost.'),
+    LESSON_SOURCE['frame-cache.tsx'],
+    'frame-cache.tsx',
+  ],
+  [
     t("与 AI 协作", "Work with AI"),
     "skill",
     t("用 Kinyo Skill 写应用", "Build with the Kinyo Skill"),
@@ -1574,6 +1583,25 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     for (const line of g.visibleLines(subtitle, top + 60))
       g.text(line.text.trim(), x, top + 60 + line.y, 16, p.body, 450);
     end = guideText(g, section[4], x, top + 86 + subtitle.height, w);
+    if (section[1] === 'frames') {
+      end = guideText(
+        g,
+        t(
+          '把两个 canvas 叠放在同一个容器里。预算以字节计，默认 24 MiB。超预算会优先回收最久未用的位图，设为 0 时走正常渲染。宽高、DPR 和字体变化会使缓存失效。内容或主题版本改变时换 key，或调用 clear()。',
+          'Stack the canvases in one container. The budget is in bytes and defaults to 24 MiB. The cache evicts least-recently-used frames. Use zero for normal rendering. Size, DPR, and font changes invalidate the cache. Change the key or call clear() after a content or theme revision.'
+        ),
+        x,
+        end + 24,
+        w
+      );
+      end = code(g, x, end + 20, w, `<button id="prepare">Prepare the guide</button>
+<button id="open">Open the guide</button>
+<div style="position: relative; width:480px; height:220px">
+  <canvas id="reading" style="display:block"></canvas>
+  <canvas id="preview" hidden
+    style="position:absolute; inset:0; width:100%; height:100%"></canvas>
+</div>`, 'HTML');
+    }
     if (section[1] === 'worker') {
       const top = end + 30,
         height = Math.min(360, w + 12);

@@ -70,7 +70,7 @@ const devices = await build({
 const license = await readFile('../packages/motmot-three/node_modules/three/LICENSE', 'utf8');
 // The preview, copied source and starter use the same checked lesson files.
 const lesson = {};
-for (const name of [...starterLessons, 'counters.tsx', 'pair-entry.tsx', 'timer.ts', 'editor.tsx', 'compose.tsx', 'motion.tsx', 'embedded-canvas.tsx', 'responsive-canvas.tsx'])
+for (const name of [...starterLessons, 'counters.tsx', 'pair-entry.tsx', 'timer.ts', 'editor.tsx', 'compose.tsx', 'motion.tsx', 'embedded-canvas.tsx', 'responsive-canvas.tsx', 'frame-cache.tsx'])
   lesson[name] = publicExample(await readFile('src/lesson/' + name, 'utf8')).trim();
 const app = await build({
   jsx: 'automatic',

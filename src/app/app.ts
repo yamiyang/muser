@@ -1,5 +1,6 @@
 import { brushMeasure } from 'motmot-text';
 import { bindShortcuts } from './shortcuts';
+import { createFrameCache, type FrameCacheOptions } from './frame-cache';
 import { bindPointers, redraw } from './painting';
 import { Update, type Scope } from './native';
 import { clientPoint, type RenderNode } from 'motmot/core';
@@ -39,6 +40,8 @@ export interface Options {
   pixelRatio?: number;
   /** Follow the CSS content box and device pixel ratio. Set both CSS dimensions. */
   autoResize?: boolean;
+  /** Enable an explicit, bounded cache of first frames for navigation. */
+  frameCache?: FrameCacheOptions;
   onError?: (error: unknown) => void;
 }
 
@@ -88,6 +91,13 @@ export function createApp(target?: HTMLCanvasElement | FullscreenOptions, option
 function mountApp(canvas: HTMLCanvasElement, options: Options, ownsCanvas = false) {
   const host = options.controls ?? {};
   if (owners.has(canvas)) throw Error('Canvas already has a Kinyo application');
+  const cacheOptions = options.frameCache;
+  if (cacheOptions) {
+    if (cacheOptions.overlay === canvas || cacheOptions.overlay.ownerDocument !== canvas.ownerDocument)
+      throw new TypeError('Frame caching requires a separate canvas in the same document');
+    if (cacheOptions.maxBytes !== undefined && (!Number.isSafeInteger(cacheOptions.maxBytes) || cacheOptions.maxBytes < 0))
+      throw new RangeError('Frame cache budget must be a non-negative number of bytes');
+  }
   const previousTabIndex = canvas.getAttribute('tabindex');
   const stage = new Surface({
     canvas,
@@ -156,16 +166,42 @@ function mountApp(canvas: HTMLCanvasElement, options: Options, ownsCanvas = fals
     });
   }
   const dirty = new Set<Scope>();
+  let framePaused = false;
+  let previousInert = false;
   const semantics = applicationSemantics(
     canvas,
     options.semantics !== false,
     host,
     handle,
-    () => !busy && !closing && !pending && !dirty.size
+    () => !framePaused && !busy && !closing && !pending && !dirty.size
   );
   cleanups.add(semantics.destroy);
   cleanups.add(bindShortcuts(canvas, semantics.api));
   const frames = new Set<Promise<void>>();
+  const frameCache = cacheOptions && createFrameCache(canvas, cacheOptions, {
+    size: () => ({ width: stage.config.width ?? 0, height: stage.config.height ?? 0, ratio: stage.PR }),
+    async preview(target, size, children): Promise<() => void> {
+      const scratch = mountApp(target, {
+        width: size.width, height: size.height, pixelRatio: size.ratio, semantics: false,
+      });
+      try {
+        scratch.render(...children);
+        await scratch.flush();
+        return scratch.unmount;
+      } catch (error) {
+        scratch.unmount();
+        throw error;
+      }
+    },
+    commit: renderView,
+    suspend(paused) {
+      if (paused) previousInert = canvas.inert;
+      framePaused = paused;
+      canvas.inert = paused || previousInert;
+      semantics.suspend(paused);
+      if (paused) host.blur?.(canvas);
+    },
+  });
   function enqueue(scope: Scope) {
     if (closing || !scope.active) return;
     if (!dirty.size) schedule(drain);
@@ -268,13 +304,13 @@ function mountApp(canvas: HTMLCanvasElement, options: Options, ownsCanvas = fals
       scrollToEnd: () => move(Infinity),
       scrollMetrics: () => (live.current && live.scroll ? metrics(live.scroll) : null),
       focus() {
-        if (!live.current || (doc?.modal && !within(live.current, doc.modal))) return false;
+        if (framePaused || !live.current || (doc?.modal && !within(live.current, doc.modal))) return false;
         reveal(live.current);
         const el = live.element;
         return !!(live.current && el && !el.disposed && host.focus?.(el));
       },
       select(start, end) {
-        if (!live.current || (doc?.modal && !within(live.current, doc.modal))) return false;
+        if (framePaused || !live.current || (doc?.modal && !within(live.current, doc.modal))) return false;
         reveal(live.current);
         const el = live.element;
         return !!(live.current && el && !el.disposed && host.select?.(el, start, end));
@@ -473,11 +509,17 @@ function mountApp(canvas: HTMLCanvasElement, options: Options, ownsCanvas = fals
     }
     report();
   }
-  function render(...children: Child[]) {
+  function renderView(children: readonly Child[]) {
     pending = undefined;
     run(children.filter((child): child is Node => !!child));
   }
+  function render(...children: Child[]) {
+    frameCache?.cancelNavigation();
+    renderView(children);
+  }
   function resize(width: number, height: number, pixelRatio = stage.PR) {
+    if (stage.config.width !== width || stage.config.height !== height || stage.PR !== pixelRatio)
+      frameCache?.api.clear();
     run(doc?.root.spec.children ?? [], width, height, pixelRatio, true);
   }
   stage.onLayoutSize = (width, height, ratio) => {
@@ -619,8 +661,10 @@ function mountApp(canvas: HTMLCanvasElement, options: Options, ownsCanvas = fals
     return scheme?.matches ?? false;
   }
   const refreshLayout = () => {
+    frameCache?.api.clear();
     if (doc && !destroyed) resize(stage.config.width, stage.config.height);
   };
+  if (frameCache) prefersDark();
   document.fonts?.addEventListener('loadingdone', refreshLayout);
   document.fonts?.addEventListener('loadingerror', refreshLayout);
   function unmount() {
@@ -630,6 +674,7 @@ function mountApp(canvas: HTMLCanvasElement, options: Options, ownsCanvas = fals
     destroyed = true;
     pending = undefined;
     dirty.clear();
+    frameCache?.dispose();
     scheme?.removeEventListener('change', refreshLayout);
     document.fonts?.removeEventListener('loadingdone', refreshLayout);
     document.fonts?.removeEventListener('loadingerror', refreshLayout);
@@ -651,6 +696,7 @@ function mountApp(canvas: HTMLCanvasElement, options: Options, ownsCanvas = fals
   const app = {
     canvas,
     render,
+    frameCache: frameCache?.api,
     resize,
     unmount,
     flush,

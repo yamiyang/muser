@@ -1,4 +1,5 @@
 export { createApp, createStore, type Options, type FullscreenOptions, type Store } from './app';
+export type { FrameCacheOptions, FrameResult, FrameView } from './frame-cache';
 export { column, row, view, text, control, scrollView } from './nodes';
 export type {
   Base,

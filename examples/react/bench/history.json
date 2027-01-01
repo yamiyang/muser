@@ -8187,6 +8187,113 @@
       "subject": "Add API-only website mode and MCP browser controls"
     },
     {
+      "id": "910d5f94a9",
+      "tree": "910d5f94a9360f183b53d864af2bf2f42fe947b3",
+      "version": "2.0.0-dev.12",
+      "recordedAt": "2027-01-01T08:13:38.403Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 33.1668,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "6f6b3787725211f573398dcc49f48c75df1c271c699c32860ae2cd5dafb6f724",
+          "gzipBytes": 37917
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.5325,
+            "fcpMs": 99.1875,
+            "fcpP95Ms": 111.45
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 19.0875,
+            "fcpMs": 86.555,
+            "fcpP95Ms": 88.26,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.9863,
+            "p95Ms": 8.585,
+            "cpuMs": 8.5773,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.125,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.6488,
+            "p95Ms": 3.5925,
+            "cpuMs": 3.1541,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.1225,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
+      },
+      "commit": "dd8a266fd1b028e91e1b206ed6b12121374f0a8a",
+      "date": "2027-01-01",
+      "subject": "Add opt-in first-frame caching and a usage guide"
+    },
+    {
       "id": "ad68ebbb10",
       "tree": "ad68ebbb10e5526c8d1c9d5f50326dfee841cbb2",
       "version": "2.0.0-dev.13",
@@ -8279,6 +8386,129 @@
             "cpuMs": 3.3181,
             "frameMs": 16.665,
             "frameP95Ms": 17.145,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
+      },
+      "commit": "fe00b97c9c09d00ddcf40568ee2e38a32c9d0a05",
+      "date": "2027-01-01",
+      "subject": "Add explicit Kinyo 3D instances, shared signal programs and retained rendering optimizations"
+    },
+    {
+      "id": "2bb96cc453",
+      "tree": "2bb96cc453ee626ce57858cec83577fcb6e89e4a",
+      "version": "2.0.0-dev.13",
+      "recordedAt": "2027-01-01T08:14:52.105Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 28.1381,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "1fed8b894a95f94351b27b1dede2e783a855ee502d4ac8df40367112eaecddcc",
+          "gzipBytes": 49582
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 17.1325,
+            "fcpMs": 100.5925,
+            "fcpP95Ms": 122.96
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 20.275,
+            "fcpMs": 83.015,
+            "fcpP95Ms": 85.175,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.7475,
+            "p95Ms": 8.335,
+            "cpuMs": 8.3147,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.7225,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.18,
+            "p95Ms": 2.645,
+            "cpuMs": 2.5961,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.9125,
             "over25": 0,
             "glyphs": 4800,
             "glyphEntries": 0,
