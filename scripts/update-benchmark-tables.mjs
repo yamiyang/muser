@@ -34,8 +34,8 @@ for (const lang of ['en', 'zh']) {
     if (suite.report) sections.push(zh ? `[实测报告](${suite.report})` : `[Run report](${suite.report})`);
   }
   sections.push(zh
-    ? '[查看官网对比](https://yamiyang.github.io/kinyo/?lang=zh#/experiments/benchmarks) · [测试口径与数据填写](benchmarks/README.md)'
-    : '[Website comparison](https://yamiyang.github.io/kinyo/?lang=en#/experiments/benchmarks) · [Method and data](benchmarks/README.md)');
+    ? '[查看官网对比](https://yamiyang.github.io/kinyo/?lang=zh#/home/performance) · [测试口径与数据填写](benchmarks/README.md)'
+    : '[Website comparison](https://yamiyang.github.io/kinyo/?lang=en#/home/performance) · [Method and data](benchmarks/README.md)');
   const file = new URL(zh ? 'README_CN.md' : 'README.md', root);
   const before = await readFile(file, 'utf8');
   const left = before.indexOf(start);

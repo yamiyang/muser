@@ -33,7 +33,9 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
   const pad = small ? 7 : 22;
   const rh = small ? 38 : 44;
   const font = small ? (w < 335 ? 11 : 12) : 15;
-  const top = y + (small ? 97 : 121);
+  const chart = data.rows.find(row => row.key === 'medianMs');
+  const chartTop = y + (small ? 97 : 121);
+  const top = chartTop + (chart?.kinyo != null && chart.dom != null ? 128 : 0);
   const height = rh * (data.rows.length + 1);
   const bottom = top + height;
   const end = bottom + (small ? 140 : 98);
@@ -51,6 +53,22 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
         '2,400 cells · Production React + memo · Cached Kinyo layers · Lower is better'
       );
   g.text(caption, x, y + (small ? 68 : 85), small ? 13 : 16, p.body, 450, 'left', sans, w);
+  if (chart?.kinyo != null && chart.dom != null && g.visible(chartTop, 112)) {
+    const max = Math.max(chart.kinyo, chart.dom);
+    const barX = x + (small ? 93 : 126);
+    const barWidth = x + w - (small ? 81 : 109) - barX;
+    const label = t('提交耗时中位数', 'Median commit time');
+    g.surface(x, chartTop, w, 112, 13, p.surface, p.line, 0);
+    g.heading(label, x + 14, chartTop + 22, w - 28, small ? 13 : 15);
+    const compare = (name: string, value: number, display: string, cy: number, color: string) => {
+      g.box(barX, cy - 5, barWidth, 10, 5, p.line);
+      if (max > 0 && value > 0) g.box(barX, cy - 5, barWidth * value / max, 10, 5, color);
+      g.text(name, x + 14, cy, small ? 11 : 14, p.body, 550);
+      g.text(display + ' ms', x + w - 14, cy, small ? 12 : 15, color, 640, 'right', mono);
+    };
+    compare('Kinyo 2D', chart.kinyo, chart.measured, chartTop + 55, accent);
+    compare('React DOM', chart.dom, chart.baseline, chartTop + 84, p.body);
+  }
   const left = x + pad;
   const react = x + w * (small ? 0.55 : 0.46);
   const kinyo = x + w * (small ? 0.76 : 0.69);
@@ -89,14 +107,6 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
       sans,
       w * (small ? 0.335 : 0.3) - pad
     );
-    const max = Math.max(r.dom ?? 0, r.kinyo ?? 0);
-    if (w >= 870 && max) {
-      const bar = (at: number, value: number | null, color: string) => {
-        if (value) g.box(at - w * 0.155, cy - 3, ((w * 0.155 - 80) * value) / max, 6, 3, color);
-      };
-      bar(react, r.dom, dark ? '#898e99' : '#adb3bf');
-      bar(kinyo, r.kinyo, accent);
-    }
     right(r.baseline, react, cy, p.body);
     right(r.measured, kinyo, cy, accent, true);
     if (!small) right(r.difference + (rate && r.difference !== '—' ? ' pp' : ''), diff, cy, p.body);

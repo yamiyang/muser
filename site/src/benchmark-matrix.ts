@@ -25,8 +25,8 @@ export function benchmarkMatrix(
   g.heading(t('2D / 3D 性能对比', '2D / 3D benchmarks'), x, y + 43, w, small ? 28 : 44);
   y = guideText(
     g,
-    t('— 表示尚未记录实测结果。现有的 React DOM 网格实测与下方场景分别记录。',
-      '— marks an unmeasured cell. The existing React DOM grid measurements use a separate workload.'),
+    t('每行条长按本行数值缩放，越短越好。— 表示待测。',
+      'Bars are scaled within each row. Shorter is better. A dash marks a pending result.'),
     x, y + 83, w,
   );
 
@@ -61,11 +61,19 @@ export function benchmarkMatrix(
           g.text(line.text, x + padding, center - (wrapped.height - wrapped.lineHeight) / 2 + line.y,
             body, p.ink, 520, 'left', sans, metricWidth - padding - 6),
         );
+        const max = Math.max(0, ...metric.values.map(value => value ?? 0));
         metric.values.forEach((value, index) => {
           const centerX = x + metricWidth + (index + 0.5) * cell;
           const display = value === null ? '—' : value.toLocaleString(en ? 'en-US' : 'zh-CN');
-          g.text(display, centerX, center, body, value === null ? p.muted : index === 0 ? p.accent : p.ink,
+          const color = index === 0 ? p.accent : p.body;
+          g.text(display, centerX, center - (value === null ? 0 : 5), body, value === null ? p.muted : color,
             550, 'center', mono, cell - 6);
+          if (value !== null) {
+            const width = cell - 16;
+            const left = centerX - width / 2;
+            g.box(left, center + 9, width, 4, 2, p.line);
+            if (max > 0 && value > 0) g.box(left, center + 9, width * value / max, 4, 2, color);
+          }
         });
         if (g.readings) {
           const values = suite.renderers.map((renderer, index) => {

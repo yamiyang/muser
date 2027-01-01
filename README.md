@@ -95,7 +95,7 @@ One 1,000-car scene with matching models, camera path and wheel animation.
 | Camera motion frame interval p95 (ms) | — | — | — |
 | Draw calls per frame | — | — | — |
 
-[Website comparison](https://yamiyang.github.io/kinyo/?lang=en#/experiments/benchmarks) · [Method and data](benchmarks/README.md)
+[Website comparison](https://yamiyang.github.io/kinyo/?lang=en#/home/performance) · [Method and data](benchmarks/README.md)
 
 <!-- renderer-benchmarks:end -->
 

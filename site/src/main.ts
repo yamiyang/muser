@@ -131,6 +131,7 @@ const strip = new ScrollWindow(canvas);
 const semantics = new PageSemantics(canvas);
 const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
 let pageLength = 0;
+let jumpToBenchmark = false;
 let navigation: Action[] = [];
 let dirty = false;
 function paintViewport() {
@@ -215,9 +216,13 @@ function readRoute() {
   finishOpening();
   fanTarget = fan = 0;
   if (lab.mode) lab.close(true);
+  if (/^#\/?experiments\/benchmarks$/.test(location.hash)) {
+    history.replaceState(history.state, '', '#/home/performance');
+  }
   const [key, sub] = location.hash.replace(/^#\/?/, '').split('/');
   route = routes.includes(key) ? key : 'home';
   detail = sub ?? '';
+  jumpToBenchmark = route === 'home' && detail === 'performance';
   dragging = false;
   display = route === '2d' ? displays.canvas : route === 'home' ? displays.home : displays.studio;
   if (route === 'components') {
@@ -796,13 +801,10 @@ function spatialIntro(g: Pen, x: number, y: number, w: number) {
 }
 
 function openBenchmarks() {
-  go('experiments/benchmarks');
+  go('home/performance');
 }
 
 function experimentIndex(g: Pen, x: number, y: number, w: number) {
-  if (detail === 'benchmarks') {
-    return benchmarkMatrix(g, x, y, w, () => external(repo + '/blob/master/benchmarks/README.md'), external);
-  }
   return experiments(g, x, y, w, () => lab.open(), [
     () => stageLink('three/fleet/'),
     () => stageLink('react/trends/'),
@@ -821,11 +823,22 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
 
   const tableY = y + (mobile ? 24 : 36);
   const tableTop = tableY + strip.top - (mobile ? 65 : 78);
-  const gridEnd = gridComparison(g, x, tableY, w, () => stageLink('react/trends/'));
-  g.button(x, gridEnd, 215, t('2D / 3D 性能对比', '2D / 3D benchmarks'), openBenchmarks, false);
+  if (jumpToBenchmark) {
+    jumpToBenchmark = false;
+    requestAnimationFrame(() => {
+      if (route === 'home' && detail === 'performance') scrollTo(0, tableTop);
+    });
+  }
+  const matrixEnd = canvasOnly
+    ? tableY
+    : benchmarkMatrix(g, x, tableY, w, () => external(repo + '/blob/master/benchmarks/README.md'), external);
+  const gridEnd = gridComparison(g, x, matrixEnd, w, () => stageLink('react/trends/'));
+  if (canvasOnly) {
+    g.button(x, gridEnd, 215, t('2D / 3D 性能对比', '2D / 3D benchmarks'), openBenchmarks, false);
+  }
 
   const { p } = g;
-  const ty = gridEnd + (mobile ? 104 : 120);
+  const ty = gridEnd + (canvasOnly ? 104 : 56);
   const motionLabel = t('组件交互', mobile && w < 305 ? 'Controls' : 'Try the controls');
   const motionHot = g.action(x, ty - 20, mobile ? 145 : 260, 42, motionLabel, () => go('components'));
   const labelWidth = g.text(
@@ -2806,7 +2819,7 @@ try {
 } catch {}
 history.scrollRestoration = 'manual';
 readRoute();
-opening = route === 'home' && !motionPreference.matches && !new URL(location.href).searchParams.has('lab');
+opening = route === 'home' && detail !== 'performance' && !motionPreference.matches && !new URL(location.href).searchParams.has('lab');
 for (const event of ['pointerdown', 'keydown', 'resize', 'wheel', 'scroll', 'hashchange']) {
   window.addEventListener(event, finishOpening, { capture: true, passive: true });
 }

@@ -95,7 +95,7 @@ app.render(<Counter />)
 | 相机移动帧间隔 p95 (ms) | — | — | — |
 | 每帧绘制调用数 | — | — | — |
 
-[查看官网对比](https://yamiyang.github.io/kinyo/?lang=zh#/experiments/benchmarks) · [测试口径与数据填写](benchmarks/README.md)
+[查看官网对比](https://yamiyang.github.io/kinyo/?lang=zh#/home/performance) · [测试口径与数据填写](benchmarks/README.md)
 
 <!-- renderer-benchmarks:end -->
 

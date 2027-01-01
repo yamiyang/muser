@@ -261,24 +261,41 @@ test('Moving Canvas artwork produces zero semantic DOM mutations and Canvas Lab 
   await button(page, '互动教程').waitFor();
 });
 
-test('the paired grid metrics appear just after the homepage hero on desktop and mobile', async (t) => {
+test('the three-renderer comparison appears after the homepage hero on desktop and mobile', async (t) => {
   for (const mobile of [false, true]) {
     const page = await open(t, '', { mobile });
-    const comparison = page.getByRole('heading', { name: 'Kinyo vs React DOM' });
+    const comparison = page.getByRole('heading', { name: /^(2D \/ 3D benchmarks|2D \/ 3D 性能对比)$/ });
     const height = page.viewportSize().height;
     assert.equal(await comparison.count(), 0);
     await page.evaluate((scroll) => window.scrollTo(0, scroll), height * 0.7);
     await comparison.waitFor();
     const bounds = await comparison.boundingBox();
     assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= height);
+    await page.getByRole('listitem', { name: /Kinyo 2D .* · React DOM .* · R3F \+ UIKit/ }).first().waitFor();
+    await page.evaluate((scroll) => window.scrollBy(0, scroll), height * 0.7);
+    await page.getByRole('listitem', { name: /Kinyo 3D .* · Three.js .* · React Three Fiber/ }).first().waitFor();
+    assert.equal(new URL(page.url()).hash, '');
   }
 });
 
-test('the homepage shortcut reaches the paired grid metrics and names both renderers', async (t) => {
+test('the homepage shortcut and old bookmark reveal the same inline benchmark section', async (t) => {
   const page = await open(t);
+  const heading = page.getByRole('heading', { name: '2D / 3D 性能对比' });
   await button(page, '性能对比').click();
+  await heading.waitFor();
+  for (const path of ['/home/performance', '/experiments/benchmarks']) {
+    const url = new URL(page.url());
+    url.hash = path;
+    await page.goto(url.href);
+    await page.waitForURL(/#\/home\/performance$/);
+    await heading.waitFor();
+    await page.waitForFunction(() => window.scrollY > 0);
+  }
+  for (let i = 0; i < 4 && !await page.getByRole('heading', { name: '提交耗时中位数' }).count(); i++) {
+    await page.evaluate(() => window.scrollBy(0, innerHeight * 0.55));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
   await page.getByRole('heading', { name: 'Kinyo vs React DOM' }).waitFor();
+  await page.getByRole('heading', { name: '提交耗时中位数' }).waitFor();
   await page.getByRole('listitem', { name: /更新提交中位数 · React DOM .* ms · Kinyo .* ms · 变化/ }).waitFor();
-  await button(page, '查看性能趋势').waitFor();
-  assert.equal(await page.getByRole('listitem', { name: /React DOM .* · Kinyo/ }).count(), 10);
 });
