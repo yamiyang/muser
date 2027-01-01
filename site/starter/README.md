@@ -19,13 +19,13 @@ Open [the local page](http://127.0.0.1:8000/), click Save, then use Space to und
 
 ### Codex
 
-起步包内置 [.agents/skills/motmot](.agents/skills/motmot/SKILL.md)。用 Codex 打开本目录，在新会话中试试下方指令。已有项目可将整个 `motmot` 技能目录复制到项目的 `.agents/skills/` 下。
+起步包内置 [.agents/skills/kinyo](.agents/skills/kinyo/SKILL.md)。用 Codex 打开本目录，在新会话中试试下方指令。已有项目可将整个 `kinyo` 技能目录复制到项目的 `.agents/skills/` 下。
 
-Open this folder in Codex and try the bundled skill in a new session. For another project, copy the whole `motmot` skill folder into its `.agents/skills/` directory.
+Open this folder in Codex and try the bundled skill in a new session. For another project, copy the whole `kinyo` skill folder into its `.agents/skills/` directory.
 
-> $motmot 在 first.tsx 中并排放两个收藏按钮，调整画布宽度。验证点击左边时右边不变，再用键盘测试右边。
+> $kinyo 在 first.tsx 中并排放两个收藏按钮，调整画布宽度。验证点击左边时右边不变，再用键盘测试右边。
 
-> $motmot Place two save buttons side by side in first.tsx and resize the canvas. Verify that clicking the left button leaves the right one unchanged. Test the right button with the keyboard.
+> $kinyo Place two save buttons side by side in first.tsx and resize the canvas. Verify that clicking the left button leaves the right one unchanged. Test the right button with the keyboard.
 
 ## 让波形动起来
 

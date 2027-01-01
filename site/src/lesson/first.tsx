@@ -1,4 +1,4 @@
-import { createApp } from 'motmot'
+import { createApp } from '@kinyo/ui'
 import { Bookmark } from './bookmark'
 
 const canvas = document.querySelector('canvas')!

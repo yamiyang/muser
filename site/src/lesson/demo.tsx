@@ -1,4 +1,4 @@
-import { Button, Column, component } from 'motmot'
+import { Button, Column, component } from '@kinyo/ui'
 import { Wave } from './curve'
 
 type Props = { label: string }

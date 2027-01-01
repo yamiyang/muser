@@ -1,4 +1,4 @@
-import { component, createApp, Text } from 'motmot'
+import { component, createApp, Text } from '@kinyo/ui'
 
 const Timer = component(({ signal, computed, onMount }) => {
   const seconds = signal(0)

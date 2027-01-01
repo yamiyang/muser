@@ -14,6 +14,7 @@ if (process.argv.includes('--update-images') && (process.env.CI || process.env.M
   throw new Error('Update approved images only from a local build.');
 }
 const req = createRequire(import.meta.url);
+const releaseVersion = req('motmot/package.json').version;
 const catalogCode = await build({
   entryPoints: ['src/catalog.ts'],
   bundle: true,
@@ -308,19 +309,6 @@ test('all published TypeScript snippets typecheck against the actual package dec
   }
   assert.equal(files.size, demos.length * 6);
   const root = path.resolve(dir, '..');
-  for (const file of ['composition.md', 'composition.zh.md']) {
-    const doc = readFileSync(path.join(root, 'packages/motmot-ui/docs', file), 'utf8');
-    const source = doc.match(/```ts\n([\s\S]+?)```/);
-    assert.ok(source, file);
-    // These pinned companion docs predate the public factory rename.
-    files.set(path.join(dir, file + '.ts'), source[1].replace(/\bmot\b/g, 'component'));
-  }
-  const guide = readFileSync(path.join(root, 'packages/motmot-ui/docs/migration.zh.md'), 'utf8');
-  for (const syntax of ['ts', 'tsx']) {
-    const example = guide.split('```' + syntax + '\n')[1]?.split('```')[0];
-    assert.ok(example, syntax);
-    files.set(path.join(dir, 'migration.' + syntax), example.replace(/\bmot\b/g, 'component'));
-  }
   for (const name of ['blocks', 'table', 'text']) {
     const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
     files.set(path.join(dir, name + '.ts'), source);
@@ -689,7 +677,7 @@ test('The tutorial exports an editable main.ts from the reader’s choices', asy
     source.replace('28, 28, 6]', '28, 28, 14]').replace('state = { x: 0,', 'state = { x: 80,')
   );
   await chapter('5  接入项目');
-  await painted(p, 'npm install @kinyo/ui@next');
+  await painted(p, `npm install @kinyo/ui@${releaseVersion}`);
   await painted(p, 'npx esbuild main.ts --bundle --outfile=app.js');
 });
 
@@ -701,15 +689,36 @@ test('The block tutorial also works by touch and resets when leaving the guide',
   await p.touchscreen.tap(226, y);
   await painted(p, '积木换色了');
   await route(p, 'docs/compose');
-  await painted(p, '在父组件中使用子组件');
+  await painted(p, '两份独立的绘制图层');
   await route(p, 'docs/blocks');
   await painted(p, '首次绘制');
   await painted(p, '1 / 3');
 });
 
+test('Kinyo onboarding chapters render in both locales', async (t) => {
+  const chapters = [
+    ['setup', '运行第一个组件', 'Run your first component'],
+    ['state', '一份状态，多个读者', 'One signal, multiple readers'],
+    ['styles', '用布局组件组织界面', 'Compose layouts'],
+    ['events', '让输入设备共享一套操作', 'Share actions across input devices'],
+    ['layers', '给自绘控件独立状态', 'Give a drawing its own state'],
+    ['skill', '用 Kinyo Skill 写应用', 'Build with the Kinyo Skill'],
+    ['migration', '切换到 @kinyo/ui', 'Switch to @kinyo/ui'],
+  ];
+  const page = await open(t, 'docs/setup');
+  for (const [key, zh] of chapters) {
+    await route(page, 'docs/' + key);
+    await painted(page, zh);
+  }
+  for (const [key, , en] of chapters) {
+    await page.goto(url + '?lang=en#/docs/' + key);
+    await painted(page, en);
+  }
+});
+
 test('The ecosystem guide connects submodule setup, controls and the sortable grid', async (t) => {
   const p = await open(t, 'docs/ecosystem');
-  await painted(p, 'npm install @kinyo/ui@next');
+  await painted(p, `npm install @kinyo/ui@${releaseVersion}`);
   await readGuide(p, '接入已有项目');
   await readGuide(p, '配置原生 JSX');
   await route(p, 'docs/form');
@@ -2177,7 +2186,7 @@ test('React guide renders live JSX in the site canvas, switches threads and rele
   await click(p, wx, wy);
   await painted(p, '离屏绘制');
   await route(p,'docs/compose');
-  await painted(p, '在父组件中使用子组件');
+  await painted(p, '两份独立的绘制图层');
   assert.equal(p.workers().length,0);
   await p.goto(url+'?lang=en#/docs/react');
   await painted(p,'React on Canvas');

@@ -56,11 +56,13 @@ if (target) {
 
 以下 Playwright 片段对应 [Chromium 会话测试](../test/semantics.test.cjs)。本地示例有一个「消息」输入框和一个初始禁用的「发送」按钮。测试仅把结果回显为普通 Text。生产应用执行真实发送前应确认收件人与发送授权。
 
-```js
+```ts
+import type { SemanticRequest } from '@kinyo/ui'
+
 const surface = page.locator('canvas[data-motmot-semantics]')
-const read = () => surface.evaluate(el => el.motmotSemantics.snapshot())
-const act = (request) =>
-  surface.evaluate((el, req) => el.motmotSemantics.perform(req), request)
+const read = () => surface.evaluate(el => (el as HTMLCanvasElement).motmotSemantics!.snapshot())
+const act = (request: SemanticRequest) =>
+  surface.evaluate((el, req) => (el as HTMLCanvasElement).motmotSemantics!.perform(req), request)
 
 const view = await read()
 const field = view.items.find(n => n.role === 'textbox' && n.name === '消息')
@@ -76,7 +78,7 @@ if (!send?.actions.includes('press')) throw Error('尚未允许发送')
 const result = await act({ version: ready.version, id: send.id, action: 'press' })
 if (!result.ok) throw Error(result.reason)
 await page.waitForFunction(() =>
-  document.querySelector('canvas[data-motmot-semantics]').motmotSemantics
+  document.querySelector<HTMLCanvasElement>('canvas[data-motmot-semantics]')!.motmotSemantics!
     .snapshot().items.some(n => n.role === 'text' && n.name === '你好，Kinyo')
 )
 ```

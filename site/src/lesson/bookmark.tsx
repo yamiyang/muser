@@ -1,4 +1,4 @@
-import { component, Pressable, Text, style } from 'motmot'
+import { component, Pressable, Text, style } from '@kinyo/ui'
 
 type Labels = { save: string, saved: string }
 

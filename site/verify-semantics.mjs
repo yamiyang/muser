@@ -159,7 +159,7 @@ test('First component changes pixels and name, copies the example and downloads 
     page.waitForEvent('download'),
     button(page, '单独下载 Skill').click(),
   ]);
-  assert.equal(download.suggestedFilename(), 'motmot-skill.zip');
+  assert.equal(download.suggestedFilename(), 'kinyo-skill.zip');
   assert.equal(await download.failure(), null);
   await page.evaluate(() => window.scrollBy(0, 610));
   await mirror(page).getByText('bookmark.tsx', { exact: true }).waitFor();

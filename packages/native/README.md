@@ -38,7 +38,7 @@ Make a button flip a Bézier curve. The commands below create a project and inst
 mkdir my-app
 cd my-app
 npm init -y
-npm install @kinyo/ui@next
+npm install @kinyo/ui@2.0.0-dev.11
 npm install -D esbuild@0.28.2 typescript@5.9.3
 ```
 

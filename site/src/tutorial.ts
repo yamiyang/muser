@@ -1,3 +1,4 @@
+declare const MOTMOT_VERSION: string;
 import { Element, useElement, type Brush } from 'motmot/core';
 import { Pen, mono, sans } from './design';
 import { t } from './locale';
@@ -471,7 +472,7 @@ export class Tutorial {
           'After setup, run these commands from motmot to create a sibling app. In an existing app, run the npm install command in your application directory.'
         );
         sample(
-          'cd ..\nmkdir my-app\ncd my-app\nnpm init -y\nnpm install @kinyo/ui@next\nnpm install --save-dev esbuild@0.28.2',
+          `cd ..\nmkdir my-app\ncd my-app\nnpm init -y\nnpm install @kinyo/ui@${MOTMOT_VERSION}\nnpm install --save-dev esbuild@0.28.2`,
           'Shell'
         );
         prose('新建 index.html，放入画布和两个计数器。', 'Create index.html with a canvas and two counters.');

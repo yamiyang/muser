@@ -6689,6 +6689,220 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "3455c24e81d82918b51b469898ed8230ee50e516",
+      "date": "2027-01-01",
+      "subject": "Add public reactive canvas layers and migrate Motmot UI, tooling and examples"
+    },
+    {
+      "id": "8336e41203",
+      "tree": "8336e4120399c6d690b4d445340b8ae96bdf8c1f",
+      "version": "2.0.0-dev.11",
+      "recordedAt": "2027-01-01T04:49:24.356Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 31.9331,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "e1ad67f81b9c883664e2e41d1aa51661b4a676d266885c91d2439b39ea4a89b7",
+          "gzipBytes": 37015
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.1325,
+            "fcpMs": 92.26,
+            "fcpP95Ms": 99.03
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 18.365,
+            "fcpMs": 72.39,
+            "fcpP95Ms": 76.98,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.77,
+            "p95Ms": 8.285,
+            "cpuMs": 8.3362,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.785,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.4812,
+            "p95Ms": 2.8725,
+            "cpuMs": 2.86,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.6775,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
+      },
+      "commit": "527ff42b4dd674d7895b9cd6cf608d2f07e088aa",
+      "date": "2027-01-01",
+      "subject": "Ship Kinyo component API and verify the onboarding docs against the npm package"
+    },
+    {
+      "id": "0d7bcfdc97",
+      "tree": "0d7bcfdc977611ca723fcd4262624867111375af",
+      "version": "2.0.0-dev.11",
+      "recordedAt": "2027-01-01T04:50:01.169Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 25.586,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "e1ad67f81b9c883664e2e41d1aa51661b4a676d266885c91d2439b39ea4a89b7",
+          "gzipBytes": 37015
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.6625,
+            "fcpMs": 97.29,
+            "fcpP95Ms": 115.095
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 19.0225,
+            "fcpMs": 85.8225,
+            "fcpP95Ms": 87.06,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.5725,
+            "p95Ms": 8.2275,
+            "cpuMs": 8.2109,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.075,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 1.9375,
+            "p95Ms": 2.17,
+            "cpuMs": 2.2848,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.3175,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

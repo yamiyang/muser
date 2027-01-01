@@ -13,6 +13,9 @@ const name = 'kinyo-starter';
 export const starterLessons = [
   'bookmark.tsx',
   'first.tsx',
+  'greeting.tsx',
+  'settings.tsx',
+  'swatch.tsx',
   'curve.ts',
   'demo.tsx',
   'plain.ts',
@@ -58,7 +61,7 @@ export async function buildStarter() {
     }
     // Make the skill usable outside the framework checkout, with the same
     // examples and reference pages in both downloads.
-    const skill = '.agents/skills/motmot';
+    const skill = '.agents/skills/kinyo';
     const target = join(folder, skill);
     await mkdir(join(target, 'agents'), { recursive: true });
     await mkdir(join(target, 'references'), { recursive: true });
@@ -71,7 +74,7 @@ export async function buildStarter() {
         .replaceAll('../../../' + docs + '/', 'references/')
         .replaceAll('../../../site/src/lesson/', 'references/')
     );
-    for (const file of ['first.tsx', 'bookmark.tsx']) {
+    for (const file of ['first.tsx', 'bookmark.tsx', 'greeting.tsx', 'settings.tsx', 'swatch.tsx']) {
       await copyFile(join(folder, file), join(target, 'references', file));
       skillFiles.push('references/' + file);
     }
@@ -88,8 +91,8 @@ export async function buildStarter() {
       skillFiles.push('references/' + file);
     }
     files.push(...skillFiles.map((file) => skill + '/' + file));
-    const standalone = 'motmot-skill.zip';
-    await run('zip', ['-Xq', join(temp, standalone), ...skillFiles.map((file) => 'motmot/' + file)], {
+    const standalone = 'kinyo-skill.zip';
+    await run('zip', ['-Xq', join(temp, standalone), ...skillFiles.map((file) => 'kinyo/' + file)], {
       cwd: join(folder, '.agents/skills'),
     });
     const archive = name + '.zip';

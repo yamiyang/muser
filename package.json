@@ -1,6 +1,6 @@
 {
   "name": "@kinyo/ui",
-  "version": "2.0.0-dev.10",
+  "version": "2.0.0-dev.11",
   "description": "Kinyo UI – a TypeScript component framework for Canvas UI and AI interaction",
   "main": "dist/app/index.js",
   "types": "dist/app/index.d.ts",
@@ -30,6 +30,7 @@
     "perf:install": "node scripts/install-perf-hook.mjs",
     "perf:staged": "node scripts/record-performance.mjs",
     "setup": "node scripts/setup.mjs",
+    "test:docs": "npm run test:docs --prefix site",
     "verify": "npm run check && npm test --prefix packages/motmot-text && npm test --prefix packages/motmot-layout && npm test --prefix packages/motmot-ui && npm test --prefix packages/motmot-react && npm test --prefix packages/native && npm test --prefix packages/vite-plugin-motmot && npm test --prefix examples/react && npm test --prefix packages/motmot-three && npm test --prefix site && npm test --prefix lab",
     "build:core": "tsc -p tsconfig.build.json && tsc -p tsconfig.esm.json",
     "build:app": "npm run build:runtime && npm run build --prefix packages/motmot-ui && node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json && node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json --module ESNext --outDir dist/esm --declaration false",
@@ -85,9 +86,9 @@
     },
     "./package.json": "./package.json",
     "./runtime": {
-      "types": "./dist/app/legacy-runtime.d.ts",
-      "module": "./dist/esm/app/legacy-runtime.js",
-      "default": "./dist/app/legacy-runtime.js"
+      "types": "./dist/app/runtime.d.ts",
+      "module": "./dist/esm/app/runtime.js",
+      "default": "./dist/app/runtime.js"
     }
   },
   "typesVersions": {
@@ -105,7 +106,7 @@
         "dist/app/react.d.ts"
       ],
       "runtime": [
-        "dist/app/legacy-runtime.d.ts"
+        "dist/app/runtime.d.ts"
       ]
     }
   },

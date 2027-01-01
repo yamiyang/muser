@@ -1,4 +1,4 @@
-import { component, type Computed } from 'motmot'
+import { component, type Computed } from '@kinyo/ui'
 
 type WaveProps = { phase: Computed<number> }
 

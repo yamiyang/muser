@@ -5,7 +5,7 @@
 ## Install from npm
 
 ```bash
-npm install @kinyo/ui@next
+npm install @kinyo/ui@2.0.0-dev.11
 ```
 
 Import native components from `@kinyo/ui` and set `jsxImportSource` to `@kinyo/ui` for TSX. Low-level rendering lives at `@kinyo/ui/core` and the Canvas widget catalog at `@kinyo/ui/controls`.
@@ -33,4 +33,4 @@ Import native components from `@kinyo/ui` and set `jsxImportSource` to `@kinyo/u
 | [Kinyo UI](packages/motmot-ui) | [66 Canvas components](https://yamiyang.github.io/motmot/?lang=en#/components/overview), including forms, [images and video](https://yamiyang.github.io/motmot/?lang=en#/components/media), and animated controls |
 | [Kinyo Table](packages/motmot-table) | A [virtual grid](https://yamiyang.github.io/motmot/?lang=en#/examples/table) that paints only visible rows |
 | [Canvas Lab](https://yamiyang.github.io/motmot/?lang=en&lab=bounds) | Inspect component bounds, magnify pixels and turn the site into particles |
-| [Kinyo Skill](.agents/skills/motmot/SKILL.md) | [First component](https://yamiyang.github.io/motmot/?lang=en#/docs/quickstart) · Build components and test rendering with Codex |
+| [Kinyo Skill](.agents/skills/kinyo/SKILL.md) | [First component](https://yamiyang.github.io/motmot/?lang=en#/docs/quickstart) · Build components and test rendering with Codex |

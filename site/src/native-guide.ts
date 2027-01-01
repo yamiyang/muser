@@ -26,7 +26,7 @@ export function exampleLink(name: 'curves' | 'chat') {
   href.searchParams.set('lang', en ? 'en' : 'zh');
   window.open(href.href, '_blank', 'noopener,noreferrer');
 }
-function download(name: 'kinyo-starter.zip' | 'motmot-skill.zip') {
+function download(name: 'kinyo-starter.zip' | 'kinyo-skill.zip') {
   const link = document.createElement('a');
   link.href = new URL(name, location.href).href;
   link.download = name;
@@ -339,7 +339,7 @@ export class NativeGuide {
         cy + (stacked ? 60 : 0),
         bw,
         t('单独下载 Skill', 'Download Skill'),
-        () => download('motmot-skill.zip'),
+        () => download('kinyo-skill.zip'),
         false
       );
       cy += stacked ? 110 : 50;
@@ -369,8 +369,8 @@ export class NativeGuide {
       cy += 32;
       paragraph(
         t(
-          '试着把 bg-blue-600 改成 bg-green-600，保存并刷新。只有已收藏时才会变绿。className 接收样式字符串，style() 把固定的文字样式转成对象，两者都由 motmot 提供。',
-          'Change bg-blue-600 to bg-green-600 and reload. Only the saved button turns green. Use className for utility strings and style() for a fixed style object. Both come from motmot.'
+          '试着把 bg-blue-600 改成 bg-green-600，保存并刷新。只有已收藏时才会变绿。className 接收样式字符串，style() 把固定的文字样式转成对象，两者都由 Kinyo 提供。',
+          'Change bg-blue-600 to bg-green-600 and reload. Only the saved button turns green. Use className for utility strings and style() for a fixed style object. Both come from Kinyo.'
         )
       );
       cy += 32;
@@ -383,8 +383,8 @@ export class NativeGuide {
       heading(t('03   挂到画布上', '03   Mount the button'));
       paragraph(
         t(
-          'index.html 提供一个 canvas。createApp 设置逻辑尺寸，render 挂载组件，unmount 释放资源。起步项目已配置 jsxImportSource 为 motmot，无需安装 React。',
-          'The HTML provides a canvas. createApp sets its logical size, render mounts the component and unmount releases resources. The starter uses motmot as jsxImportSource. No React dependency is needed.'
+          'index.html 提供一个 canvas。createApp 设置逻辑尺寸，render 挂载组件，unmount 释放资源。起步项目已配置 jsxImportSource 为 @kinyo/ui，无需安装 React。',
+          'The HTML provides a canvas. createApp sets its logical size, render mounts the component and unmount releases resources. The starter uses @kinyo/ui as jsxImportSource. No React dependency is needed.'
         )
       );
       file('first.tsx');
@@ -398,8 +398,8 @@ export class NativeGuide {
       heading(t('04   让 AI 接手', '04   Work with AI'));
       paragraph(
         t(
-          '用 Codex 打开起步项目就能使用内置 Skill。已有项目可以把单独下载的 motmot 文件夹解压到项目的 .agents/skills/ 下。打开新会话，试试这条指令。',
-          'Open the starter in Codex to use its bundled skill. For an existing project, extract the standalone motmot folder into .agents/skills/ at the project root. Try this prompt in a new session.'
+          '用 Codex 打开起步项目就能使用内置 Skill。已有项目可以把单独下载的 kinyo 文件夹解压到项目的 .agents/skills/ 下。打开新会话，试试这条指令。',
+          'Open the starter in Codex to use its bundled skill. For an existing project, extract the standalone kinyo folder into .agents/skills/ at the project root. Try this prompt in a new session.'
         )
       );
       cy = this.code(
@@ -408,8 +408,8 @@ export class NativeGuide {
         cy + 24,
         w,
         t(
-          '$motmot 在 first.tsx 中并排放两个收藏按钮，调整画布宽度。验证点击左边时右边不变，再用键盘测试右边。',
-          '$motmot Place two save buttons side by side in first.tsx and resize the canvas. Verify that clicking the left button leaves the right one unchanged. Test the right button with the keyboard.'
+          '$kinyo 在 first.tsx 中并排放两个收藏按钮，调整画布宽度。验证点击左边时右边不变，再用键盘测试右边。',
+          '$kinyo Place two save buttons side by side in first.tsx and resize the canvas. Verify that clicking the left button leaves the right one unchanged. Test the right button with the keyboard.'
         ),
         'Codex'
       );
@@ -466,8 +466,8 @@ export class NativeGuide {
       heading(t('把组件库接进来', 'Use the component library'));
       paragraph(
         t(
-          'Button、Input、Textarea 可以直接从 motmot 导入。要用 motmot-ui 的 Select，把它交给 Control，并把 value 和 onChange 放进 props。打开下方示例，选择 JSX 后复制到入门项目的 main.tsx，运行 npm run dev。纯 TS 示例放进 main.ts，用 npm run dev:ts 启动。',
-          'Import Button, Input and Textarea from motmot. For Select from motmot-ui, pass it to Control and put value and onChange in props. Open the example and paste the JSX into main.tsx in the starter. Run npm run dev. For plain TS use main.ts and npm run dev:ts.'
+          'Button、Input、Textarea 和 Select 均从 @kinyo/ui 导入。把 value 和 onChange 直接传给 Select。打开下方示例，选择 JSX 后复制到入门项目的 main.tsx，运行 npm run dev。纯 TS 示例放进 main.ts，用 npm run dev:ts 启动。',
+          'Import Button, Input, Textarea and Select from @kinyo/ui. Pass value and onChange directly to Select. Open the example and paste the JSX into main.tsx in the starter. Run npm run dev. For plain TS use main.ts and npm run dev:ts.'
         )
       );
       g.button(x, cy + 28, Math.min(238, w), t('查看 Select 示例', 'Open Select example'), () =>
@@ -519,7 +519,7 @@ export class NativeGuide {
         x,
         cy + 24,
         w,
-        "import { Paint } from 'motmot'\n\nconst dot = <Paint height={48} render={({ ctx }) => {\n  ctx.beginPath()\n  ctx.arc(24, 24, 16, 0, Math.PI * 2)\n  ctx.fillStyle = '#163fff'\n  ctx.fill()\n}} />",
+        "import { Paint } from '@kinyo/ui'\n\nconst dot = <Paint height={48} render={({ ctx }) => {\n  ctx.beginPath()\n  ctx.arc(24, 24, 16, 0, Math.PI * 2)\n  ctx.fillStyle = '#163fff'\n  ctx.fill()\n}} />",
         'dot.tsx'
       );
       example('curves');

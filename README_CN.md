@@ -5,7 +5,7 @@
 ## 从 npm 安装
 
 ```bash
-npm install @kinyo/ui@next
+npm install @kinyo/ui@2.0.0-dev.11
 ```
 
 原生组件从 `@kinyo/ui` 导入，TSX 的 `jsxImportSource` 设为 `@kinyo/ui`。底层渲染入口为 `@kinyo/ui/core`，Canvas 控件库入口为 `@kinyo/ui/controls`。
@@ -33,4 +33,4 @@ npm install @kinyo/ui@next
 | [Kinyo UI](packages/motmot-ui) | [66 个画布控件](https://yamiyang.github.io/motmot/?lang=zh#/components/overview)，涵盖表单、[图片与视频](https://yamiyang.github.io/motmot/?lang=zh#/components/media)和 Canvas 动效 |
 | [Kinyo Table](packages/motmot-table) | [虚拟表格](https://yamiyang.github.io/motmot/?lang=zh#/examples/table)，只绘制可见行 |
 | [Canvas Lab](https://yamiyang.github.io/motmot/?lang=zh&lab=bounds) | 在官网查看组件边界、放大像素、体验粒子效果 |
-| [Kinyo Skill](.agents/skills/motmot/SKILL.md) | [第一个组件](https://yamiyang.github.io/motmot/?lang=zh#/docs/quickstart) · 让 Codex 协助开发组件和测试渲染结果 |
+| [Kinyo Skill](.agents/skills/kinyo/SKILL.md) | [第一个组件](https://yamiyang.github.io/motmot/?lang=zh#/docs/quickstart) · 让 Codex 协助开发组件和测试渲染结果 |

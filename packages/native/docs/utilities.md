@@ -1,6 +1,6 @@
 # Utility classes on the native Canvas tree
 
-Import `style`, `View`, `Row`, `Column`, `Text`, `RichText`, `Grid` and `Pressable` from **motmot**. The utility parser lives in the native runtime. The underlying `motmot-ui` package exports themed controls such as Typography and Select. Their control-specific props and themes still govern how they paint.
+Import `style`, `View`, `Row`, `Column`, `Text`, `RichText`, `Grid` and `Pressable` from `@kinyo/ui`. The utility parser lives in the native runtime. The underlying `motmot-ui` package exports themed controls such as Typography and Select. Their control-specific props and themes still govern how they paint.
 
 Use `className` on a node when its appearance should follow the canvas width, color scheme or pointer. Use `style(classes, state?)` for a plain style snapshot. It works without a stylesheet, DOM or build plugin. Each call returns a separate object.
 

@@ -1,4 +1,4 @@
-import { component, createApp, Column, Input, Text } from 'motmot'
+import { component, createApp, Column, Input, Text } from '@kinyo/ui'
 
 const Editor = component(({ signal, ref, onMount }) => {
   const draft = signal('')

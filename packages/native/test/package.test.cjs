@@ -88,6 +88,7 @@ test('the runtime and JSX build without any UI library code; app exports reuse t
     app = require('motmot'),
     ui = require('motmot-ui');
   assert.equal(runtime.component, app.component);
+  assert.equal('mot' in runtime, false);
   for (const [name, component] of Object.entries(ui)) {
     assert.equal(app[name], component, name);
     assert.equal(app.Kinyo[name], component, name);

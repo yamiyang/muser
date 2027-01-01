@@ -1214,61 +1214,99 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
 declare const REACT_SOURCE: string;
 declare const TEXT_SOURCE: string;
 declare const TABLE_SOURCE: string;
+declare const MOTMOT_VERSION: string;
 declare const LESSON_SOURCE: Record<string, string>;
 const nativeGuide = new NativeGuide(request, go, code);
 let contentsOpen = false;
 const chapters = [
   ...nativeChapters,
-  [t('积木缓存实验', 'Block caching'), 'blocks'],
   [
-    t('Element 组合', 'Element trees'),
-    'compose',
-    t('在父组件中使用子组件', 'Compose child views'),
-    t(
-      '用 useElement 创建工厂，调用 paste 放置子组件。',
-      'Create a child with useElement and place it with paste.'
-    ),
-    t(
-      '在 render 中创建子组件，使用稳定的 key 标识实例。绘制函数内读取的 props 和 state 会被追踪。相同子组件可以在多个位置绘制。',
-      'Give each child a stable key. Read state and props inside the returned painter so Kinyo knows which layers to redraw. Call paste twice to draw the same child at two positions.'
-    ),
-    `import { Element, useElement, type Brush } from '@kinyo/ui/core';
-
-class Dot extends Element {
-  render() {
-    return (brush: Brush) => {
-      brush.circle([10, 10, 9], { fillStyle: '#ef581e' });
-    };
-  }
-}
-class Group extends Element {
-  render() {
-    const dot = useElement(Dot, {
-      key: 'dot', width: 20, height: 20, alpha: true
-    });
-    return () => dot({}).paste({ x: 12, y: 12 })
-                        .paste({ x: 48, y: 12 });
-  }
-}`,
+    t("入门配置", "Project setup"),
+    "setup",
+    t("运行第一个组件", "Run your first component"),
+    t("在 Vite 的 TypeScript 项目中安装 @kinyo/ui，或使用官网起步包。", "Install @kinyo/ui in a TypeScript Vite project or download the starter."),
+    t("在 tsconfig 设置 jsx 为 react-jsx，jsxImportSource 为 @kinyo/ui。给 index.html 加一个 canvas 和指向入口文件的模块脚本，再把下方代码放进入口。", "Set jsx to react-jsx and jsxImportSource to @kinyo/ui in tsconfig. Add a canvas and a module script pointing to your entry in index.html. Paste this code into the entry."),
+    LESSON_SOURCE["greeting.tsx"],
+    "greeting.tsx",
   ],
   [
-    t('Element 动画', 'Element motion'),
-    'motion',
-    t('按帧更新', 'Animate state'),
-    t('状态变化会触发订阅它的绘制函数。', 'Update the layers that read a changed field.'),
+    t("响应式状态", "Reactive state"),
+    "state",
+    t("一份状态，多个读者", "One signal, multiple readers"),
+    t("setup 每个组件实例执行一次，返回的函数在依赖变化时更新。", "Setup runs once per instance. The returned function updates when its dependencies change."),
+    t("用 signal 保存可变状态，用 computed 派生数据。只有读取信号的组件或画笔会订阅它。可以在事件里合并多次写入。列表稳定的 key 会让状态跟随对应项。", "Store mutable state in a signal and derive values with computed. Components and painters subscribe when they read signals. Writes from an event can share a frame. Use stable keys to keep state with the right item."),
+    LESSON_SOURCE["settings.tsx"],
+    "settings.tsx",
+  ],
+  [
+    t("布局和样式", "Layout and styles"),
+    "styles",
+    t("用布局组件组织界面", "Compose layouts"),
+    t("用 Row、Column 和 Grid 确定排列方向，再用 width、height、gap、flex 设置尺寸和间距。", "Choose Row, Column or Grid. Size and space children with width, height, gap and flex."),
+    t("className 支持 Kinyo 的工具类，例如 p-4 表示 16 个逻辑像素的内边距。style() 返回样式对象。用 hover: 调整支持的视觉样式，用 md: 按应用宽度生效。", "Kinyo supports className utilities. For example, p-4 adds 16 logical pixels of padding. Use style() for a style object, hover: for supported visual changes and md: for rules based on app width."),
+    LESSON_SOURCE["settings.tsx"],
+    "settings.tsx",
+  ],
+  [
+    t("事件与焦点", "Events and focus"),
+    "events",
+    t("让输入设备共享一套操作", "Share actions across input devices"),
+    t("Button 的 onClick 支持点击及键盘激活。复杂内容可以放在 Pressable 中，并提供 label。", "Button onClick handles clicks and keyboard activation. Use a labelled Pressable for richer content."),
+    t("将 onHoverChange 放在包含工具栏的父 View 上，跨子节点移动时保持显示。可在 View 的 onClick 读取 pointerType 处理触屏。用 stopPropagation 停止冒泡。编辑器使用 onChange 回填受控值，输入法由组件处理。", "Set onHoverChange on the parent View to keep actions visible across descendants. Read pointerType in a View onClick for touch. Use stopPropagation to stop bubbling. Feed editor onChange values back to the component. Kinyo handles IME."),
+    LESSON_SOURCE["settings.tsx"],
+    "settings.tsx",
+  ],
+  [
+    t("独立图层", "Custom layers"),
+    "layers",
+    t("给自绘控件独立状态", "Give a drawing its own state"),
+    t("用 component(setup) 组合界面，用 component('canvas', setup) 绘制图表和插画。", "Use component(setup) to compose UI and component('canvas', setup) to draw charts or graphics."),
+    t("用 component('layer', setup, options) 定义带独立缓存与交互的控件。在绘制函数内读信号。onMount 申请资源，beforePaint 同步外部资源，onCleanup 释放资源。屏外裁剪可保留已挂载状态。", "Use component('layer', setup, options) for an independently cached, interactive control. Read signals in the painter. Acquire resources in onMount, sync them in beforePaint and release them in onCleanup. Clipping can retain mounted state."),
+    LESSON_SOURCE["swatch.tsx"],
+    "swatch.tsx",
+  ],
+  [
+    t("与 AI 协作", "Work with AI"),
+    "skill",
+    t("用 Kinyo Skill 写应用", "Build with the Kinyo Skill"),
+    t("起步包里自带 $kinyo。已有项目可把 Skill 解压到项目根目录的 .agents/skills。", "The starter bundles $kinyo. For an existing project, extract the skill into .agents/skills at the project root."),
+    t("让 AI 用公开 API 加两个独立计数器。请求它在点击、键盘激活和卸载时分别验证行为。用 await app.flush() 等待待绘制帧后再截取画布。", "Ask your agent to add two independent counters using the public API. Verify click, keyboard activation and unmount. Await app.flush() before capturing canvas pixels."),
+    LESSON_SOURCE["settings.tsx"],
+    "settings.tsx",
+  ],
+  [
+    t("迁移指南", "Migration"),
+    "migration",
+    t("切换到 @kinyo/ui", "Switch to @kinyo/ui"),
+    t("升级安装包与 JSX 运行时，然后把组件工厂换成 component。", "Update the package and JSX runtime, then switch the component factory to component."),
+    t("默认从 @kinyo/ui 导入组件和 createApp。手动绘制使用 @kinyo/ui/core，自绘图层构造器在 @kinyo/ui/layers。@kinyo/ui/layout、@kinyo/ui/text 和 @kinyo/ui/table 提供算法与表格入口。", "Import components and createApp from @kinyo/ui. Use @kinyo/ui/core for manual drawing and @kinyo/ui/layers for surface constructors. Use the layout, text and table subpaths for those facilities."),
+    LESSON_SOURCE["greeting.tsx"],
+    "greeting.tsx",
+  ],
+  [t('积木缓存实验', 'Block caching'), 'blocks'],
+  [
+    t('组件嵌套', 'Compose components'),
+    'compose',
+    t('两份独立的绘制图层', 'Two independent drawing layers'),
+    t('把自绘图层和普通 UI 放进同一棵树。', 'Place drawing layers and regular UI in one tree.'),
     t(
-      'setState 在同一根组件内合并帧请求。smoothState 对数值进行插值，infiniteState 按帧递增。它们都返回可主动调用的停止函数。',
-      'setState batches updates per root. smoothState interpolates a number over time. infiniteState adds a fixed amount each frame. Both return a function you can call to stop the animation.'
+      '这个 Row 包含两个 Dot。它们各自接收当前颜色并拥有独立的图层。为同级子组件提供稳定的 key，重排时仍可复用原来的图层。',
+      'The Row holds two Dot components. Each receives its own color and owns an independent layer. Give siblings stable keys so their layers can survive a reorder.'
     ),
-    `// Declare state in the subclass. state = { x: 0, y: 0 }
-await node.setState({ x: 40 });
-const stop = node.smoothState({ x: 168 }, 800);
-const cancel = node.infiniteState({ y: 1 });
-
-// Stop animations before disposal
-stop();
-cancel();
-node.destroy();`,
+    LESSON_SOURCE['compose.tsx'],
+    'compose.tsx',
+  ],
+  [
+    t('组件动画', 'Animate components'),
+    'motion',
+    t('让画笔按帧更新', 'Animate a painter'),
+    t('让画笔读取动画信号。', 'Read the animation signal from the painter.'),
+    t(
+      '在 onMount 启动动画，把停止函数交给 Kinyo。画笔读取 radius，改值只触发绘制。在启用减少动态效果的设备上保持固定半径。',
+      'Start the animation in onMount and return its cancellation callback. The painter reads radius and updates without rerunning component layout. Keep the radius constant when reduced motion is active.'
+    ),
+    LESSON_SOURCE['motion.tsx'],
+    'motion.tsx',
   ],
   [
     t('安装生态包', 'Install packages'),
@@ -1279,7 +1317,7 @@ node.destroy();`,
       '从 npm 安装原生框架、控件、排版、布局和表格。要直接运行示例，可以下载互动教程的入门项目。',
       'The npm package includes the native framework, controls, typography, layout and the virtual grid. Download the tutorial starter to run an example.'
     ),
-    'npm install @kinyo/ui@next',
+    `npm install @kinyo/ui@${MOTMOT_VERSION}`,
     'Shell',
   ],
   [
@@ -1403,7 +1441,7 @@ npm run test:visual -- layer-order`,
   ],
 ];
 const guideGroups = [
-  [t('原生开发', 'Native development'), ['start', 'quickstart', 'component', 'painter', 'lifecycle', 'ecosystem']],
+  [t('原生开发', 'Native development'), ['start', 'setup', 'quickstart', 'component', 'state', 'styles', 'events', 'painter', 'layers', 'lifecycle', 'ecosystem', 'skill', 'migration']],
   [t('应用实践', 'Working with UI'), ['form', 'text', 'table', 'semantics']],
   [
     t('内核与扩展', 'Core & integrations'),
@@ -1499,7 +1537,7 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     const links = [
       [t('独立示例', 'Standalone demo'), example.href],
       ['README', repo + '/blob/master/' + t('README_CN.md', 'README.md')],
-      ['Codex Skill', repo + '/tree/master/.agents/skills/motmot'],
+      ['Codex Skill', repo + '/tree/master/.agents/skills/kinyo'],
     ];
     let dx = x;
 
@@ -1627,8 +1665,8 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       end = guideText(
         g,
         t(
-          '把 motmot() 放在 react() 前面。链接本地包时，让 React 和 React DOM 解析到同一份依赖。',
-          'Place motmot() before react(). Deduplicate React and React DOM when linking local packages.'
+          '把 kinyoPlugin() 放在 react() 前面。链接本地包时，让 React 和 React DOM 解析到同一份依赖。',
+          'Place kinyoPlugin() before react(). Deduplicate React and React DOM when linking local packages.'
         ),
         x,
         end + 79,
@@ -1641,10 +1679,10 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         w,
         `import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import motmot from 'vite-plugin-motmot';
+import kinyoPlugin from 'vite-plugin-motmot';
 
 export default defineConfig({
-  plugins: [motmot(), react()],
+  plugins: [kinyoPlugin(), react()],
   resolve: { dedupe: ['react', 'react-dom'] },
 });`,
         'vite.config.ts'
@@ -1664,6 +1702,25 @@ export default defineConfig({
     }
     if (section[1] === 'text') end = typography(g, x, end + 30, w, request);
     end = code(g, x, end + 36, w, section[5], section[6]);
+    if (section[1] === 'setup') {
+      end = code(
+        g, x, end + 24, w,
+        `npm create vite@latest kinyo-app -- --template vanilla-ts\ncd kinyo-app\nnpm install @kinyo/ui@${MOTMOT_VERSION}\nnpm run dev`,
+        'Terminal'
+      );
+      end = code(g, x, end + 24, w, JSON.stringify({
+        compilerOptions: { jsx: 'react-jsx', jsxImportSource: '@kinyo/ui' },
+      }, null, 2), 'tsconfig.json');
+      g.button(x, end + 20, 190, t('下载起步项目', 'Download starter'), () => external('kinyo-starter.zip'));
+      end += 74;
+    }
+    if (section[1] === 'skill' || section[1] === 'migration') {
+      const skill = section[1] === 'skill';
+      const href = skill ? 'kinyo-skill.zip' : 'https://github.com/yamiyang/motmot-ui/blob/master/docs/migration.zh.md';
+      const label = skill ? t('下载 Kinyo Skill', 'Download Kinyo Skill') : t('查看迁移对照表', 'Read migration table');
+      g.button(x, end + 20, 220, label, () => external(href));
+      end += 74;
+    }
     const note = (heading: string, text: string) => {
       g.heading(heading, x, end + 45, w, 19);
       end = guideText(g, text, x, end + 82, w);
@@ -1708,8 +1765,8 @@ new Mot([new Tile({
       note(
         t('组件与边界', 'Supported components'),
         t(
-          '也可以直接从 motmot-react 导入 Canvas、View、Text、Button、Input、Select、Slider、Switch 和 Table，省去插件。给 Canvas 设置 worker 即可启用内置 Worker。外部 Context 通过 contexts={[ThemeContext]} 显式传入。宿主应用负责无障碍语义。',
-          'Without a plugin, import Canvas, View, Text, Button, Input, Select, Slider, Switch and Table from motmot-react. Set worker on Canvas to use its bundled worker. Bridge outer providers with contexts={[ThemeContext]}. Supply accessibility semantics in the host.'
+          '在已有 React 应用中，从 @kinyo/ui/react 导入 createRoot、View、Text、Button 或 Input，直接渲染到 canvas。上面的 Worker 和 Context 示例来自仓库里的 Vite 插件示例。',
+          'In a React app, import createRoot, View, Text, Button or Input from @kinyo/ui/react and render into a canvas. The worker and context examples above belong to the Vite plugin demo in the repository.'
         )
       );
       note(
@@ -1788,7 +1845,7 @@ new Mot([new Tile({
         x,
         end + 28,
         w,
-        'npm install @kinyo/ui@next',
+        `npm install @kinyo/ui@${MOTMOT_VERSION}`,
         'Shell'
       );
       note(
@@ -1860,8 +1917,8 @@ new Mot([new Tile({
       note(
         t('为自己的应用提供语义', 'Describe your own app'),
         t(
-          'motmot 自动识别普通文字、按钮和输入框。给自定义画笔设置 semantics，指定 role、name 和 onPress。用 semantics={{ private: true }} 排除整棵敏感子树。输入框的值不会自动公开，但如果把用户输入显示在普通文字里，也要标记这段文字。',
-          'motmot recognizes text, buttons and inputs. Give a custom painter a semantics prop with role, name and onPress. Use semantics={{ private: true }} to omit a sensitive subtree. Input values are omitted automatically. Protect any separate text that echoes private input, too.'
+          'Kinyo 自动识别普通文字、按钮和输入框。给自定义画笔设置 semantics，指定 role、name 和 onPress。用 semantics={{ private: true }} 排除整棵敏感子树。输入框的值不会自动公开，但如果把用户输入显示在普通文字里，也要标记这段文字。',
+          'Kinyo recognizes text, buttons and inputs. Give a custom painter a semantics prop with role, name and onPress. Use semantics={{ private: true }} to omit a sensitive subtree. Input values are omitted automatically. Protect any separate text that echoes private input, too.'
         )
       );
     } else if (section[1] === 'form') {

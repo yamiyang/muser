@@ -976,6 +976,7 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx', distribution: 'so
   if (distribution === 'source') return source;
   return source
     .replace(/from 'motmot\/core'/g, "from '@kinyo/ui/core'")
+    .replace(/from 'motmot-ui\/layers'/g, "from '@kinyo/ui/layers'")
     .replace(/from 'motmot-ui'/g, "from '@kinyo/ui/controls'")
     .replace(/from 'motmot'/g, "from '@kinyo/ui'");
 }

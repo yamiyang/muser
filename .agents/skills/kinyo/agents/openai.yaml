@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kinyo Canvas"
+  short_description: "Build and test Kinyo Canvas components and apps"
+  default_prompt: "Use $kinyo to build a Kinyo Canvas control and verify its interaction and rendering."

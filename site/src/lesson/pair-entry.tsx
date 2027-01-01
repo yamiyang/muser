@@ -1,4 +1,4 @@
-import { createApp } from 'motmot'
+import { createApp } from '@kinyo/ui'
 import { Pair } from './counters'
 
 const app = createApp(document.querySelector('canvas')!, {

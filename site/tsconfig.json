@@ -12,9 +12,20 @@
     "types": [],
     "noEmit": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "motmot"
+    "jsxImportSource": "@kinyo/ui",
+    "baseUrl": ".",
+    "paths": {
+      "@kinyo/ui": [
+        "../dist/app/index.d.ts"
+      ],
+      "@kinyo/ui/jsx-runtime": [
+        "../dist/app/jsx-runtime.d.ts"
+      ]
+    }
   },
-  "files": ["src/lesson/main.tsx"],
+  "files": [
+    "src/lesson/main.tsx"
+  ],
   "include": [
     "src"
   ]

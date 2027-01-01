@@ -1,4 +1,4 @@
-import { component, Button, Column, Row } from 'motmot'
+import { component, Button, Column, Row } from '@kinyo/ui'
 
 const Counter = component<{ name: string }>(({ signal }) => {
   const clicks = signal(0)

@@ -50,11 +50,14 @@ export async function packRelease(destination) {
   const stage = await mkdtemp(join(tmpdir(), 'kinyo-ui-'));
   const dist = join(stage, 'dist');
   try {
-    await cp(join(root, 'dist'), dist, { recursive: true });
+    await cp(join(root, 'dist'), dist, {
+      recursive: true,
+      filter: (source) => !/[/\\]legacy-runtime\.(?:js|d\.ts|js\.map)$/.test(source),
+    });
     const targets = new Map([
       ['motmot', join(dist, 'index')],
       ['motmot/core', join(dist, 'index')],
-      ['motmot/runtime', join(dist, 'app/legacy-runtime')],
+      ['motmot/runtime', join(dist, 'app/runtime')],
       ['motmot-ui/layers', join(dist, 'vendor/controls/layers')],
       ['@kinyo/ui/core', join(dist, 'index')],
       ['motmot-react/host', join(dist, 'vendor/react-host/host')],
