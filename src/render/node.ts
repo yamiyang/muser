@@ -7,7 +7,7 @@ import { connect, Events, Listener } from '../events';
 import { checkSize } from '../surface';
 import { View } from './view';
 import { Motion } from './frames';
-import { Canvas, Dispose, ElementConfig, isDOM, Painter, Values } from '../types';
+import { Canvas, Dispose, ElementConfig, Painter, Values } from '../types';
 
 // Cleanup hooks may throw any value. Finish releasing resources before
 // reporting the first failure to the caller of destroy().
@@ -135,6 +135,10 @@ export abstract class RenderNode<P extends object = object> {
     disposeAll(release);
   }
 
+  /** The mounted DOM event target, unchanged while a painter uses a buffer. */
+  get domCanvas(): HTMLCanvasElement | undefined {
+    return this.view.domCanvas;
+  }
   get canvas() {
     this.view.expose();
     return this.view.canvas;
@@ -179,7 +183,8 @@ export abstract class RenderNode<P extends object = object> {
   changeCursor(cursor: string) {
     let root: RenderNode = this;
     while (root.view.parent) root = root.view.parent;
-    if (isDOM(root.canvas)) root.canvas.style.cursor = cursor;
+    const canvas = root.domCanvas;
+    if (canvas) canvas.style.cursor = cursor;
   }
   /** Logical size and optional backing resolution. Resize all inherited
    * surfaces before repainting so a frame cannot mix old and new scales. */

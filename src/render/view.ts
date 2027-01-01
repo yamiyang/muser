@@ -22,7 +22,7 @@ import type { Picture, PictureGroup } from './picture';
 import type { RenderNode } from './node';
 import { checkSize, createSurface, context, resize, saved } from '../surface';
 import { getCurrentRenderElement, withOwner } from '../store/global';
-import { Canvas, Painter, Values } from '../types';
+import { Canvas, isDOM, Painter, Values } from '../types';
 import { type Changes, Inputs, Reads } from './inputs';
 import { Frames, reportFailure } from './frames';
 import { haveOverlay, orderedDisjoint, type Placement } from './renderTree';
@@ -630,6 +630,9 @@ export class View {
     else ctx.drawImage(source, x, y, w, h);
   }
 
+  get domCanvas(): HTMLCanvasElement | undefined {
+    return this.mounted && isDOM(this.mounted) ? this.mounted : undefined;
+  }
   get canvas() {
     this.realize();
     return this.surface();
