@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kinyo · 风电小镇</title>
+  <!--three-->
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f6f7fa; color: #14243b; font: 1rem/1.5 system-ui, sans-serif }
+    main { width: min(100% - 2rem, 960px); margin: 0 auto 2rem }
+    nav, footer { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; padding: 1rem 0 }
+    h1 { font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.05; margin: 1rem 0 }
+    p { margin: 0 0 1.25rem; color: #415874 }
+    a { color: #1745d9; font-weight: 600 }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 1rem; background: #e6eef9 }
+    button { cursor: pointer; border: 0; border-radius: .6rem; background: #1745d9; color: white; padding: .65rem 1.2rem; font: inherit }
+    output { margin-inline-start: auto; color: #415874 }
+  </style>
+</head>
+<body>
+  <main>
+    <nav>
+      <a id="back" href="../../#/experiments">← 返回实验</a>
+      <a id="source" href="https://github.com/yamiyang/kinyo/blob/main/packages/motmot-three/bench/compare/mixed.js">场景源码 ↗</a>
+    </nav>
+    <h1>风电小镇</h1>
+    <p></p>
+    <canvas width="960" height="640"></canvas>
+    <footer><button type="button" hidden></button><output></output></footer>
+  </main>
+  <script>/*bundle*/</script>
+</body>
+</html>

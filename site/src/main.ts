@@ -817,6 +817,7 @@ function experimentIndex(g: Pen, x: number, y: number, w: number) {
         ? 'dist/docs-preview/' : 'docs-preview/';
       location.assign(new URL(path + 'index.html?lang=' + (en ? 'en' : 'zh'), location.href));
     },
+    () => stageLink('three/wind-town/'),
   ]);
 }
 

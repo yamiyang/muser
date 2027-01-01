@@ -411,6 +411,10 @@ export function experiments(g: Pen, x: number, y: number, w: number, openLab: ()
       t('新版 Kinyo 文档预览', 'Native docs preview'),
       t('体验用新版组件实现的文档目录与互动教程。', 'Try the documentation directory and tutorial rebuilt with native components.'),
     ],
+    [
+      t('风电小镇', 'Wind Farm Town'),
+      t('在同一场景中观察风机、船只与静态建筑。', 'Watch independently animated turbines and boats among static buildings.'),
+    ],
   ];
   let sy = top + height + (small ? 24 : 40);
   items.forEach(([name, summary], i) => {

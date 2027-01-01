@@ -75,9 +75,10 @@ jobs:
       - name: Package only the tested site and its revisions
         if: inputs.publish
         run: |
-          mkdir -p public/blocks public/three/fleet public/three/components
+          mkdir -p public/blocks public/three/fleet public/three/components public/three/wind-town
           cp motmot/packages/motmot-three/dist/components/index.html public/three/components/
           cp motmot/packages/motmot-three/dist/fleet/index.html public/three/fleet/
+          cp motmot/packages/motmot-three/dist/wind-town/index.html public/three/wind-town/
           cp motmot/packages/motmot-three/dist/index.html public/three/
           cp motmot/examples/blocks/index.html public/blocks/
           cp -R motmot/site/dist/. public/

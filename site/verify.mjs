@@ -2429,7 +2429,7 @@ test('Phone gestures scroll prepainted pixels and keep the header and content hi
   await painted(p, 'GitHub ↗');
 });
 
-test('all seven destinations are reachable and Labs opens the inspector and four benchmarks', async (t) => {
+test('all seven destinations are reachable and Labs opens its inspector, benchmarks and Wind Farm Town', async (t) => {
   const p = await open(t, 'home', 1440, 880);
   const labels = ['首页', 'Kinyo 2D', 'Kinyo 3D', '文档', '组件库', '示例', '实验'];
   const xs = await p.evaluate((names) => names.map((name) => window.labels.get(name)?.[0]), labels);
@@ -2455,6 +2455,9 @@ test('all seven destinations are reachable and Labs opens the inspector and four
     await choose(name);
     assert.ok((await p.evaluate(() => window.opened)).endsWith('/' + target), name);
   }
+  await readGuide(p, '风电小镇');
+  await choose('风电小镇');
+  assert.ok((await p.evaluate(() => window.opened)).endsWith('/three/wind-town/?lang=zh'));
   await choose('首页');
   await p.waitForURL(/#\/home$/);
   assert.ok(!(await p.title()).includes('预览'));
