@@ -1,6 +1,6 @@
 # Kinyo
 
-**English** · [简体中文](README_CN.md) · [Interactive tutorial](https://yamiyang.github.io/motmot/?lang=en#/docs/start)
+**English** · [简体中文](README_CN.md) · [Interactive tutorial](https://yamiyang.github.io/kinyo/?lang=en#/docs/start)
 
 Each native Kinyo instance runs setup once and returns one render function. Use `component(setup)` to compose nodes and `component('canvas', setup)` to draw with Canvas 2D after layout. They share state ownership, layout and lifecycle rules. Mix TypeScript and native JSX freely without installing React.
 
@@ -10,14 +10,14 @@ Import `component`, `signal` and `createApp` directly from `@kinyo/ui`, or use t
 
 ## Start with a working project
 
-[Download the starter](https://yamiyang.github.io/motmot/kinyo-starter.zip), extract it and open the `kinyo-starter` directory. With Node.js 22 and npm 10, run `npm install` and `npm run dev`, then open the [local page](http://127.0.0.1:8000/). Stop the server with Ctrl+C and use `npm run dev:ts` to try plain TypeScript. Both versions share `curve.ts`. The archive includes the `@kinyo/ui` preview. The first install downloads the build tools.
+[Download the starter](https://yamiyang.github.io/kinyo/kinyo-starter.zip), extract it and open the `kinyo-starter` directory. With Node.js 22 and npm 10, run `npm install` and `npm run dev`, then open the [local page](http://127.0.0.1:8000/). Stop the server with Ctrl+C and use `npm run dev:ts` to try plain TypeScript. Both versions share `curve.ts`. The archive includes the `@kinyo/ui` preview. The first install downloads the build tools.
 
 ## Run the examples from source
 
 This is the Kinyo 2.x source preview. Use Git, Node.js 22.12+ in the 22.x series and npm 10. The checkout includes the runtime and its companion packages.
 
 ```sh
-git clone --recurse-submodules https://github.com/yamiyang/motmot.git motmot
+git clone --recurse-submodules https://github.com/yamiyang/kinyo.git motmot
 cd motmot
 npm run setup
 npm run example:app
@@ -27,8 +27,8 @@ Setup installs and builds the workspace, installs Chromium for browser tests and
 
 | File under `packages/native/example/dist/` · Live demo | Try this | Source |
 | --- | --- | --- |
-| `curves.html` · [Curves](https://yamiyang.github.io/motmot/native/curves.html?lang=en) | Drag a control point and play the easing curve. | [JSX editor](example/curves/main.tsx) · [TypeScript painter](example/curves/curve.ts) |
-| `index.html` · [Chat](https://yamiyang.github.io/motmot/native/chat.html?lang=en) | Type and send a local message. Load earlier messages while reading. | [TypeScript chat](example/main.ts) |
+| `curves.html` · [Curves](https://yamiyang.github.io/kinyo/native/curves.html?lang=en) | Drag a control point and play the easing curve. | [JSX editor](example/curves/main.tsx) · [TypeScript painter](example/curves/curve.ts) |
+| `index.html` · [Chat](https://yamiyang.github.io/kinyo/native/chat.html?lang=en) | Type and send a local message. Load earlier messages while reading. | [TypeScript chat](example/main.ts) |
 
 ## Build a first app
 
@@ -168,10 +168,10 @@ npx esbuild main.ts --bundle --outfile=main.js
 
 ## From a demo to an application
 
-- **[Components](https://yamiyang.github.io/motmot/?lang=en#/docs/component)**. Define factories at module scope. Setup runs once per instance. Its returned render function receives the current props and children. Within one parent, stable keys preserve state for items of the same type through reordering. Unkeyed items match by position.
+- **[Components](https://yamiyang.github.io/kinyo/?lang=en#/docs/component)**. Define factories at module scope. Setup runs once per instance. Its returned render function receives the current props and children. Within one parent, stable keys preserve state for items of the same type through reordering. Unkeyed items match by position.
 - **State**. Read `.value` where the UI depends on it. Write in events or effects using `.value = next` or `.update(fn)`. Replace changed arrays and objects. Keep computations, render functions and drawing free of state writes. Synchronous changes are batched.
-- **[Painters](https://yamiyang.github.io/motmot/?lang=en#/docs/painter)**. Use `component('canvas', setup)` for a reusable visual or `<Paint render={renderCurve} height={40} />` for inline drawing. Pointer callbacks receive local `x`, `y`, dimensions and the original `event`. Use `Control` to embed an existing Kinyo `Element`.
-- **[Lifecycle](https://yamiyang.github.io/motmot/?lang=en#/docs/lifecycle)**. Register resources in setup. Use `onMount` to start timers after refs are attached and return a function that stops them. Use `onCleanup` for resources acquired during setup, including rollback before mount. Cleanups run in reverse order, then scoped state and computed values are disposed. The creator of a shared module-level signal owns its disposal.
+- **[Painters](https://yamiyang.github.io/kinyo/?lang=en#/docs/painter)**. Use `component('canvas', setup)` for a reusable visual or `<Paint render={renderCurve} height={40} />` for inline drawing. Pointer callbacks receive local `x`, `y`, dimensions and the original `event`. Use `Control` to embed an existing Kinyo `Element`.
+- **[Lifecycle](https://yamiyang.github.io/kinyo/?lang=en#/docs/lifecycle)**. Register resources in setup. Use `onMount` to start timers after refs are attached and return a function that stops them. Use `onCleanup` for resources acquired during setup, including rollback before mount. Cleanups run in reverse order, then scoped state and computed values are disposed. The creator of a shared module-level signal owns its disposal.
 - **Focus and scrolling**. Pass a setup `ref()` to an `Input`, `Textarea` or `ScrollView`. After mount, use `editor.current?.focus()` or `list.current?.scrollToEnd()`. See the [chat composer](example/main.ts). Rows that leave the viewport keep their logical state. Variable-height rows may require initial measurement even when offscreen.
 - **Canvas ownership**. This native entry runs Canvas 2D on the browser's main thread. One app owns one canvas. Call `app.resize(width, height, devicePixelRatio)` when the viewport changes and `app.unmount()` when removing the view. The optional React adapter has its own `@kinyo/ui/react` entry. Install its peers with `npm install react@^19.3 react-reconciler@0.34.0`.
 - **Failure recovery**. A failed render or layout draft leaves the previous tree active. External state changes persist. A drawing failure can leave partial pixels, so the app releases the canvas and must be remounted. Catch synchronous errors and supply `createApp(canvas, { onError })` to observe asynchronous errors.
@@ -187,4 +187,4 @@ npm test --prefix packages/native
 npm run bench:app
 ```
 
-For a closer look at how the lower-level `Element` API reuses a layer, try the [block cache experiment](https://yamiyang.github.io/motmot/?lang=en#/docs/blocks).
+For a closer look at how the lower-level `Element` API reuses a layer, try the [block cache experiment](https://yamiyang.github.io/kinyo/?lang=en#/docs/blocks).

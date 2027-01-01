@@ -23,7 +23,7 @@ export default function Mixer() {
   return (
     <>
       <header>
-        <a href={'https://yamiyang.github.io/motmot/?lang=' + (en ? 'en' : 'zh') + '#/docs/react'}>
+        <a href={'https://yamiyang.github.io/kinyo/?lang=' + (en ? 'en' : 'zh') + '#/docs/react'}>
           <i /> Kinyo
         </a>
         <a className="compare" href={'?compare=1&lang=' + (en ? 'en' : 'zh')}>

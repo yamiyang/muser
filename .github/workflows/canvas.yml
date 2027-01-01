@@ -21,11 +21,11 @@ jobs:
         name: Skip scheduled builds when all deployed revisions are current
         run: |
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            for repo in motmot motmot-ui motmot-table motmot-text motmot-layout motmot-react vite-plugin-motmot; do
+            for repo in kinyo kinyo-ui kinyo-table kinyo-text kinyo-layout kinyo-react vite-plugin-kinyo; do
               sha=$(git ls-remote --exit-code "https://github.com/yamiyang/$repo.git" refs/heads/master | cut -f1)
               echo "$repo $sha"
             done > latest.txt
-            if curl -fsS --max-time 20 https://yamiyang.github.io/motmot/revisions.txt -o live.txt && cmp -s latest.txt live.txt; then
+            if curl -fsS --max-time 20 https://yamiyang.github.io/kinyo/revisions.txt -o live.txt && cmp -s latest.txt live.txt; then
               echo 'test=false' >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -37,11 +37,11 @@ jobs:
     if: needs.changes.outputs.test == 'true'
     uses: ./.github/workflows/suite.yml
     with:
-      publish: ${{ github.repository == 'yamiyang/motmot' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
+      publish: ${{ github.repository == 'yamiyang/kinyo' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
 
   deploy:
     needs: tests
-    if: github.repository == 'yamiyang/motmot' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    if: github.repository == 'yamiyang/kinyo' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -58,7 +58,7 @@ jobs:
       - id: head
         name: Skip superseded commits
         run: |
-          latest=$(git ls-remote --exit-code https://github.com/yamiyang/motmot.git refs/heads/master | cut -f1)
+          latest=$(git ls-remote --exit-code https://github.com/yamiyang/kinyo.git refs/heads/master | cut -f1)
           if [[ "$latest" == "$GITHUB_SHA" ]]; then echo 'current=true' >> "$GITHUB_OUTPUT"; fi
       - id: pages
         if: steps.head.outputs.current == 'true'

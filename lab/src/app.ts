@@ -243,6 +243,6 @@ new Badge(sample('状态标签', 'Badge', 76, 28)).init({ text: '已入库' });
 new Progress(sample('进度条', 'Progress', 168, 10)).init({ value: 0.7 });
 new Link(sample('链接', 'Link', 124, 32)).init({
   text: '查看 GitHub ↗',
-  href: 'https://github.com/yamiyang/motmot',
+  href: 'https://github.com/yamiyang/kinyo',
 });
 refresh();

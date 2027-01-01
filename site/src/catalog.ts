@@ -112,7 +112,7 @@ const examples: Record<Group, Omit<Example, 'group'>[]> = {
       w: 142,
       h: 34,
       initial: null,
-      props: { text: t('访问 Kinyo 仓库 ↗', 'Kinyo on GitHub ↗'), href: 'https://github.com/yamiyang/motmot' },
+      props: { text: t('访问 Kinyo 仓库 ↗', 'Kinyo on GitHub ↗'), href: 'https://github.com/yamiyang/kinyo' },
       description: t('打开指定地址，支持 HTTP、HTTPS 和邮件。', 'Open an HTTP, HTTPS or email link.'),
     },
     {
@@ -998,7 +998,7 @@ function sourceSnippet(d: Example, mode: SnippetMode) {
   // Keep copied examples runnable outside the website's media directory.
   const config = Object.entries(props).map(([k, v]) => {
     const asset = d.group === 'media' && (k === 'src' || k === 'poster');
-    return '  ' + k + ': ' + JSON.stringify(asset ? 'https://yamiyang.github.io/motmot/' + v : v) + ',';
+    return '  ' + k + ': ' + JSON.stringify(asset ? 'https://yamiyang.github.io/kinyo/' + v : v) + ',';
   });
   if (d.group === 'media') config.push("  crossOrigin: 'anonymous',");
   if (

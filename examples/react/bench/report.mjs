@@ -339,7 +339,7 @@ function report(data, metrics, compareGrid) {
       revision.scope = 'row';
       if (r.commit && /^[a-f0-9]{7,40}$/i.test(r.commit)) {
         const a = node(revision, 'a', revisionCode(r) + ' ↗');
-        a.href = 'https://github.com/yamiyang/motmot/commit/' + r.commit;
+        a.href = 'https://github.com/yamiyang/kinyo/commit/' + r.commit;
         a.title = r.commit;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';

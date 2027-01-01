@@ -132,7 +132,7 @@ After a build, run `node --test packages/native/test/friday.test.cjs` for browse
 
 ## 中文速查
 
-- JSX 和纯 TS 都从 `@kinyo/ui` 导入 `createApp`、`component`、布局和所有控件。自绘组件用 `component('layer', setup, options)`，在绘制函数内读取信号和属性。手动摆放图层时才需要用 `@kinyo/ui/layers` 和 `useRenderNode`。[组件迁移指南](https://github.com/yamiyang/motmot-ui/blob/master/docs/migration.zh.md)
+- JSX 和纯 TS 都从 `@kinyo/ui` 导入 `createApp`、`component`、布局和所有控件。自绘组件用 `component('layer', setup, options)`，在绘制函数内读取信号和属性。手动摆放图层时才需要用 `@kinyo/ui/layers` 和 `useRenderNode`。[组件迁移指南](https://github.com/yamiyang/kinyo-ui/blob/master/docs/migration.zh.md)
 - 只需要布局、状态和绘图时可导入 `@kinyo/ui/runtime`。从该入口挂载标准控件时，给 `createApp` 传入 `{controls: uiHost}`，从 `@kinyo/ui/controls` 导入 `uiHost`。
 - Button 的 `p-4` 将四边内边距设置为 16 个逻辑像素。`pl-8` 与 `pr-8` 让文字朝相反方向移动，点击区域仍覆盖整颗按钮。输入框的文字换行、光标和选区共享内边距。
 

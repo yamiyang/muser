@@ -424,7 +424,7 @@ test('Native gallery entries mount, draw and unmount on a real canvas', async (t
     await page.close();
     assert.deepEqual(errors, []);
   });
-  await page.route('https://yamiyang.github.io/motmot/media/*', (route) =>
+  await page.route('https://yamiyang.github.io/kinyo/media/*', (route) =>
     route.fulfill({ path: 'media/' + path.basename(route.request().url()) })
   );
   await page.addScriptTag({ content: script.outputFiles[0].text });

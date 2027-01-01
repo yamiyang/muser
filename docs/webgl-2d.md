@@ -1,6 +1,6 @@
 # Kinyo 2D · WebGL 2
 
-[版本趋势](https://yamiyang.github.io/motmot/react/trends/) · [复测方法](../examples/react/bench/trends.md) · [GPU 路径](gpu-paths.md)
+[版本趋势](https://yamiyang.github.io/kinyo/react/trends/) · [复测方法](../examples/react/bench/trends.md) · [GPU 路径](gpu-paths.md)
 
 ## 2.0.0-dev.2
 

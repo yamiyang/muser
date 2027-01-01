@@ -1,6 +1,6 @@
 # Kinyo Starter
 
-[中文教程](https://yamiyang.github.io/motmot/?lang=zh#/docs/start) · [English guide](https://yamiyang.github.io/motmot/?lang=en#/docs/start)
+[中文教程](https://yamiyang.github.io/kinyo/?lang=zh#/docs/start) · [English guide](https://yamiyang.github.io/kinyo/?lang=en#/docs/start)
 
 ## 第一个组件 · First component
 

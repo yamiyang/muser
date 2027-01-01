@@ -2,7 +2,7 @@
 
 During setup, Kinyo installs a repository-local pre-commit hook if you have no conflicting hook manager. It benchmarks the staged SDK against production React DOM and stages a summary alongside your change. See the [measurement protocol and hook instructions](examples/react/bench/README.md).
 
-[简体中文](CONTRIBUTING_CN.md) · [Workspace setup](https://yamiyang.github.io/motmot/?lang=en#/docs/ecosystem) · [Latest checks](https://github.com/yamiyang/motmot/actions/workflows/canvas.yml)
+[简体中文](CONTRIBUTING_CN.md) · [Workspace setup](https://yamiyang.github.io/kinyo/?lang=en#/docs/ecosystem) · [Latest checks](https://github.com/yamiyang/kinyo/actions/workflows/canvas.yml)
 
 Use Node.js 22.12+ with npm 10. Run commands in the core repository. Setup initializes missing Git submodules under packages and downloads Chromium. The site build also uses the zip command.
 
@@ -29,6 +29,6 @@ Use Node.js 22.12+ with npm 10. Run commands in the core repository. Setup initi
 
 Layout, React and the Vite plugin have dedicated package checks. Core, Text, UI and Table call the [same read-only suite](.github/workflows/suite.yml) for pushes to master and pull requests targeting it. Core pushes and pull requests test pinned submodules. Package runs use the calling commit and master for the other repositories. On visual failure, look for the `canvas-diffs` artifact.
 
-The [Pages workflow](.github/workflows/canvas.yml) publishes the tested site after core master passes. It checks the latest package branches at minute 19 of each hour and skips unchanged builds. Use **Actions → Canvas CI → Run workflow** on core master for a manual refresh. Only the deployment job requests Pages write and OIDC permissions. Pull requests cannot publish. [revisions.txt](https://yamiyang.github.io/motmot/revisions.txt) records all seven deployed commits.
+The [Pages workflow](.github/workflows/canvas.yml) publishes the tested site after core master passes. It checks the latest package branches at minute 19 of each hour and skips unchanged builds. Use **Actions → Canvas CI → Run workflow** on core master for a manual refresh. Only the deployment job requests Pages write and OIDC permissions. Pull requests cannot publish. [revisions.txt](https://yamiyang.github.io/kinyo/revisions.txt) records all seven deployed commits.
 
 Website development lives in [site](site). The original canvas-site and gh-pages branches are historical snapshots. To recover a release, revert the offending change in its source repository and let the checks run again.

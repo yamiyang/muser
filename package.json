@@ -11,7 +11,7 @@
   "author": "ymssx",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yamiyang/motmot.git"
+    "url": "git+https://github.com/yamiyang/kinyo.git"
   },
   "scripts": {
     "build": "npm run build:core && npm run build:app",

@@ -422,7 +422,7 @@ export class Tutorial {
           'Use Git, Node.js 22 and npm 10. Start with the drawing example in the source repository, then install @kinyo/ui in a separate project. Run these four commands in a terminal.'
         );
         sample(
-          'git clone --recurse-submodules https://github.com/yamiyang/motmot.git\ncd motmot\nnpm run setup\nnpm run example',
+          'git clone --recurse-submodules https://github.com/yamiyang/kinyo.git\ncd motmot\nnpm run setup\nnpm run example',
           'Shell'
         );
         prose(

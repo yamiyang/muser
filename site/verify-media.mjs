@@ -339,8 +339,8 @@ async function gallery(t, url, pages = false) {
     };
   });
   if (pages) {
-    await page.route('https://pages.test/motmot/**', (route) => {
-      const path = new URL(route.request().url()).pathname.slice('/motmot/'.length) || 'index.html';
+    await page.route('https://pages.test/kinyo/**', (route) => {
+      const path = new URL(route.request().url()).pathname.slice('/kinyo/'.length) || 'index.html';
       return route.fulfill({ path: fileURLToPath(new URL('./dist/' + path, import.meta.url)) });
     });
   } else if (url.protocol === 'file:') await page.context().setOffline(true);
@@ -379,4 +379,4 @@ async function gallery(t, url, pages = false) {
 test('Media gallery changes fit and speed and pauses on navigation', (t) =>
   gallery(t, new URL(process.env.MOTMOT_SITE_URL || new URL('./index.html', import.meta.url))));
 test('Pages loads media on demand under the project subpath', (t) =>
-  gallery(t, new URL('https://pages.test/motmot/'), true));
+  gallery(t, new URL('https://pages.test/kinyo/'), true));

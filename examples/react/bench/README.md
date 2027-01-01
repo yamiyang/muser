@@ -1,12 +1,12 @@
 # React DOM · React + Kinyo · Pure Kinyo
 
-[Live comparison](https://yamiyang.github.io/motmot/react/?compare=1&lang=en) · [中文在线对比](https://yamiyang.github.io/motmot/react/?compare=1&lang=zh)
+[Live comparison](https://yamiyang.github.io/kinyo/react/?compare=1&lang=en) · [中文在线对比](https://yamiyang.github.io/kinyo/react/?compare=1&lang=zh)
 
-Choose [240 tiles](https://yamiyang.github.io/motmot/react/?compare=1&size=240&lang=en) or [2,400 tiles](https://yamiyang.github.io/motmot/react/?compare=1&size=2400&lang=en). The live page sends the same values to all three grids and rotates the first renderer every step. The timers stop after a DOM layout read, the Kinyo frame callback or the synchronous native render. The worker option includes the round trip. None measures when a pixel reaches the screen.
+Choose [240 tiles](https://yamiyang.github.io/kinyo/react/?compare=1&size=240&lang=en) or [2,400 tiles](https://yamiyang.github.io/kinyo/react/?compare=1&size=2400&lang=en). The live page sends the same values to all three grids and rotates the first renderer every step. The timers stop after a DOM layout read, the Kinyo frame callback or the synchronous native render. The worker option includes the round trip. None measures when a pixel reaches the screen.
 
 ## Commit history · 版本记录
 
-[Performance history](https://yamiyang.github.io/motmot/react/trends/) · [Measurement details](trends.md) · [WebGL 2 modes](../../../docs/webgl-2d.md)
+[Performance history](https://yamiyang.github.io/kinyo/react/trends/) · [Measurement details](trends.md) · [WebGL 2 modes](../../../docs/webgl-2d.md)
 
 The default score is the median time to submit 2,400 changed tiles with default Kinyo, divided by the same-run React DOM median and expressed as a percentage. Lower is better. The score and raw millisecond values come from the production grid with 28 × 24 tiles, two digits, DPR 1 and 2 px gaps. The separate stress benchmark below uses larger tiles.
 
@@ -69,7 +69,7 @@ node ../../test/visual/grid-first.mjs --rounds=10 --out=visible.json --screens=f
 
 ### Measure the actual arena tiles
 
-[Update 240 of 2,400](https://yamiyang.github.io/motmot/react/?compare=1&lang=en&size=2400&load=240) · [Update all 2,400](https://yamiyang.github.io/motmot/react/?compare=1&lang=en&size=2400&load=2400)
+[Update 240 of 2,400](https://yamiyang.github.io/kinyo/react/?compare=1&lang=en&size=2400&load=240) · [Update all 2,400](https://yamiyang.github.io/kinyo/react/?compare=1&lang=en&size=2400&load=2400)
 
 The [arena harness](arena.mjs) compiles [the live component](../NativeGrid.ts) with its 28 × 24 rounded tiles and two-digit labels. From `examples/react`, save the first build, rebuild the packages being compared, then use the second command. Only use trusted local bundles as baselines.
 
@@ -84,7 +84,7 @@ Add `--size=2400 --tiles=240` for a single case. Each pair opens fresh pages in 
 
 The [2D compositor](../../../src/render/webgl.ts) keeps the application's Canvas 2D root. `auto` can combine compatible drawing commands and bitmap copies in a single WebGL 2 submission. A solid rectangle can use position and color alone. Rounded corners and labels can sample a shared texture atlas. A command draw can still upload textures.
 
-**Save the previous default.** Run this from the repository root. The temporary worktree builds the [previous revision](https://github.com/yamiyang/motmot/commit/97c3ce87ad752f29d0f3a317a6bac416f0f04fa3) separately. Save its grid bundle before changing that checkout. The archive supplies the same revision's TypeScript sources for the rectangle test. If working directly in the earlier checkout, save the bundle there before rebuilding with the new core.
+**Save the previous default.** Run this from the repository root. The temporary worktree builds the [previous revision](https://github.com/yamiyang/kinyo/commit/97c3ce87ad752f29d0f3a317a6bac416f0f04fa3) separately. Save its grid bundle before changing that checkout. The archive supplies the same revision's TypeScript sources for the rectangle test. If working directly in the earlier checkout, save the bundle there before rebuilding with the new core.
 
 ```sh
 previous=97c3ce87ad752f29d0f3a317a6bac416f0f04fa3
@@ -140,7 +140,7 @@ Six rounds cover all orders of the three modes. Each update trial uses a fresh, 
 
 ## 中文
 
-同屏页可选 [240 格](https://yamiyang.github.io/motmot/react/?compare=1&size=240&lang=zh)或 [2,400 格](https://yamiyang.github.io/motmot/react/?compare=1&size=2400&lang=zh)。三组渲染器每一步更新相同的格子，轮换执行顺序。React DOM 计到布局读取完成，React + Kinyo 计到画布更新回调，纯 Kinyo 计到同步绘制返回。Worker 模式包含消息往返。三者都不测量屏幕显示延迟。
+同屏页可选 [240 格](https://yamiyang.github.io/kinyo/react/?compare=1&size=240&lang=zh)或 [2,400 格](https://yamiyang.github.io/kinyo/react/?compare=1&size=2400&lang=zh)。三组渲染器每一步更新相同的格子，轮换执行顺序。React DOM 计到布局读取完成，React + Kinyo 计到画布更新回调，纯 Kinyo 计到同步绘制返回。Worker 模式包含消息往返。三者都不测量屏幕显示延迟。
 
 在 Kinyo 根目录先运行 `npm run setup`，再运行上面的命令。独立基准使用生产构建和无头 Chromium，每种模式单独打开页面，像素比为 1，默认预热 12 次，测量 60 次。每格固定 40 × 32 像素，显示三位数字。20 列 × 12 行和 60 列 × 40 行分别使用 800 × 384 和 2,400 × 1,280 的视口，所有格子同时可见。
 
@@ -148,7 +148,7 @@ Six rounds cover all orders of the three modes. Each update trial uses a fresh, 
 
 ### 用官网原样的圆角格子复测
 
-[每步更新 240 格](https://yamiyang.github.io/motmot/react/?compare=1&size=2400&load=240&lang=zh) · [每步更新 2,400 格](https://yamiyang.github.io/motmot/react/?compare=1&size=2400&load=2400&lang=zh)
+[每步更新 240 格](https://yamiyang.github.io/kinyo/react/?compare=1&size=2400&load=240&lang=zh) · [每步更新 2,400 格](https://yamiyang.github.io/kinyo/react/?compare=1&size=2400&load=2400&lang=zh)
 
 **首屏与更新分开测。** 在 `examples/react` 运行 `npm run bench:first -- --rounds=24 --out=first.json`，每次用独立浏览器上下文只画一张网格。用 `fcpMs` 比较导航到网格首次内容绘制。`mountMs` 只计应用入口到首次提交。可按下方方法保存旧版，用 `--baseline=../before.js` 加入测试。
 

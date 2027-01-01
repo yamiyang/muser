@@ -2,7 +2,7 @@
 
 [简体中文](doc/INTERNAL.MD) · [Quick start](packages/native/README.md) · [Rendering tests](test/visual/README.md)
 
-For application UI, start with [component and painter](https://yamiyang.github.io/motmot/?lang=en#/docs/start). This guide covers low-level Element rendering and placement.
+For application UI, start with [component and painter](https://yamiyang.github.io/kinyo/?lang=en#/docs/start). This guide covers low-level Element rendering and placement.
 
 ## One component, two placements
 
@@ -99,4 +99,4 @@ Before getting a rendering context, pass a canvas to `new WorkerBridge(url, { ti
 
 ## Moving from the original runtime
 
-Use the public exports in [src/index.ts](src/index.ts). `Mot` and `Kinyo` name the same application class. Replace private `$` fields and deep imports. Move state reads into painters and replace incremental drawing with a complete image per layer. Use npm lockfiles and build the local packages before running examples. The [pre-rewrite tree](https://github.com/yamiyang/motmot/tree/367e48b) remains available for migration.
+Use the public exports in [src/index.ts](src/index.ts). `Mot` and `Kinyo` name the same application class. Replace private `$` fields and deep imports. Move state reads into painters and replace incremental drawing with a complete image per layer. Use npm lockfiles and build the local packages before running examples. The [pre-rewrite tree](https://github.com/yamiyang/kinyo/tree/367e48b) remains available for migration.

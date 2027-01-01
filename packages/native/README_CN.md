@@ -1,6 +1,6 @@
 # Kinyo
 
-[English](README.md) · **简体中文** · [在线互动教程](https://yamiyang.github.io/motmot/?lang=zh#/docs/start)
+[English](README.md) · **简体中文** · [在线互动教程](https://yamiyang.github.io/kinyo/?lang=zh#/docs/start)
 
 原生 Kinyo 只有一套规则。每个实例运行一次 setup，返回一个按需执行的 render 函数。用 `component(setup)` 组合节点，用 `component('canvas', setup)` 在布局完成后绘制 Canvas 2D 图形。两者共用状态、布局和生命周期，JSX 和纯 TS 可以自由混用。
 
@@ -10,14 +10,14 @@
 
 从 `@kinyo/ui` 直接导入 `component`、`signal` 和 `createApp`，也可以通过命名空间 `Kinyo.component` 和 `Kinyo.signal` 访问。内联绘图可用 `component({ height: 80, render({ ctx }) { /* 在这里画图 */ } })`。底层渲染器位于 `@kinyo/ui/core`。
 
-[下载起步项目](https://yamiyang.github.io/motmot/kinyo-starter.zip)，解压后进入 `kinyo-starter`。用 Node.js 22 和 npm 10 执行 `npm install`、`npm run dev`，然后打开[本地页面](http://127.0.0.1:8000/)。按 Ctrl+C 停止服务，执行 `npm run dev:ts` 切到纯 TS。两种写法共用 `curve.ts`。项目自带 `@kinyo/ui` 预览包，首次安装会下载构建工具。
+[下载起步项目](https://yamiyang.github.io/kinyo/kinyo-starter.zip)，解压后进入 `kinyo-starter`。用 Node.js 22 和 npm 10 执行 `npm install`、`npm run dev`，然后打开[本地页面](http://127.0.0.1:8000/)。按 Ctrl+C 停止服务，执行 `npm run dev:ts` 切到纯 TS。两种写法共用 `curve.ts`。项目自带 `@kinyo/ui` 预览包，首次安装会下载构建工具。
 
 ## 从源码运行示例
 
 当前为 Kinyo 2.x 源码预览版。准备 Git、Node.js 22.12 以上的 22.x 版本和 npm 10。递归克隆会同时下载各个生态包。
 
 ```sh
-git clone --recurse-submodules https://github.com/yamiyang/motmot.git motmot
+git clone --recurse-submodules https://github.com/yamiyang/kinyo.git motmot
 cd motmot
 npm run setup
 npm run example:app
@@ -27,8 +27,8 @@ npm run example:app
 
 | `packages/native/example/dist/` 下的文件与在线预览 | 可以尝试的操作 | 源码 |
 | --- | --- | --- |
-| `curves.html` · [曲线](https://yamiyang.github.io/motmot/native/curves.html?lang=zh) | 拖动控制点，再播放缓动曲线。 | [JSX 编辑器](example/curves/main.tsx) · [TS 画笔](example/curves/curve.ts) |
-| `index.html` · [会话](https://yamiyang.github.io/motmot/native/chat.html?lang=zh) | 输入和发送本地消息，阅读中途加载历史记录。 | [纯 TS 会话](example/main.ts) |
+| `curves.html` · [曲线](https://yamiyang.github.io/kinyo/native/curves.html?lang=zh) | 拖动控制点，再播放缓动曲线。 | [JSX 编辑器](example/curves/main.tsx) · [TS 画笔](example/curves/curve.ts) |
+| `index.html` · [会话](https://yamiyang.github.io/kinyo/native/chat.html?lang=zh) | 输入和发送本地消息，阅读中途加载历史记录。 | [纯 TS 会话](example/main.ts) |
 
 ## 从零写一个应用
 
@@ -168,10 +168,10 @@ npx esbuild main.ts --bundle --outfile=main.js
 
 ## 从示例到应用
 
-- **[组件](https://yamiyang.github.io/motmot/?lang=zh#/docs/component)**　在模块顶层定义组件。每个实例只执行一次 setup，返回的 render 函数接收最新的 props 和 children。在同一父节点下，用稳定的业务 key 让同类型列表项在重排时保留状态。没有 key 时按位置匹配。
+- **[组件](https://yamiyang.github.io/kinyo/?lang=zh#/docs/component)**　在模块顶层定义组件。每个实例只执行一次 setup，返回的 render 函数接收最新的 props 和 children。在同一父节点下，用稳定的业务 key 让同类型列表项在重排时保留状态。没有 key 时按位置匹配。
 - **状态**　在依赖数据的地方读取 `.value`，在事件回调等位置通过 `.value = next` 或 `.update(fn)` 写入。对象和数组发生变化时替换为新引用。保持计算、渲染和绘制过程只读。同步写入会合并处理。
-- **[画笔](https://yamiyang.github.io/motmot/?lang=zh#/docs/painter)**　用 `component('canvas', setup)` 定义可复用的绘制组件。只在一处使用时可写 `<Paint render={renderCurve} height={40} />`。指针回调提供本地坐标 `x`、`y`、宽高和原始 `event`。已有的 Kinyo `Element` 可通过 `Control` 接入。
-- **[生命周期](https://yamiyang.github.io/motmot/?lang=zh#/docs/lifecycle)**　在 setup 里注册资源。引用就绪后会执行 `onMount`，可以在这里启动定时器并返回停止函数。对 setup 期间创建的资源使用 `onCleanup`，即使挂载前回滚也会执行。清理函数按注册逆序执行，随后释放实例的状态和计算值。模块级共享状态由创建者释放。
+- **[画笔](https://yamiyang.github.io/kinyo/?lang=zh#/docs/painter)**　用 `component('canvas', setup)` 定义可复用的绘制组件。只在一处使用时可写 `<Paint render={renderCurve} height={40} />`。指针回调提供本地坐标 `x`、`y`、宽高和原始 `event`。已有的 Kinyo `Element` 可通过 `Control` 接入。
+- **[生命周期](https://yamiyang.github.io/kinyo/?lang=zh#/docs/lifecycle)**　在 setup 里注册资源。引用就绪后会执行 `onMount`，可以在这里启动定时器并返回停止函数。对 setup 期间创建的资源使用 `onCleanup`，即使挂载前回滚也会执行。清理函数按注册逆序执行，随后释放实例的状态和计算值。模块级共享状态由创建者释放。
 - **焦点和滚动**　把 setup 里的 `ref()` 传到 `Input`、`Textarea` 或 `ScrollView` 的 ref 上。挂载后调用 `editor.current?.focus()` 或 `list.current?.scrollToEnd()`，见[会话输入栏](example/main.ts)。滚出视口的行仍保留逻辑状态。初次布局时，可变高度的屏外行也可能需要测量。
 - **画布管理**　当前原生入口在浏览器主线程上使用 Canvas 2D，一个应用独占一张画布。可用空间变化时调用 `app.resize(width, height, devicePixelRatio)`，移除界面时调用 `app.unmount()`。可选的 React 适配器使用 `@kinyo/ui/react`，需安装 `react@^19.3` 和 `react-reconciler@0.34.0`。
 - **异常恢复**　渲染或布局草稿失败时，继续使用已提交的树。外部状态写入仍然生效。绘制失败可能已经改变像素，应用会释放画布，需要重新挂载。同步错误可用 try/catch 捕获，异步错误可以通过 `createApp(canvas, { onError })` 观察。
@@ -187,4 +187,4 @@ npm test --prefix packages/native
 npm run bench:app
 ```
 
-想了解底层 `Element` 怎样复用图层，可以继续做[积木缓存实验](https://yamiyang.github.io/motmot/?lang=zh#/docs/blocks)。
+想了解底层 `Element` 怎样复用图层，可以继续做[积木缓存实验](https://yamiyang.github.io/kinyo/?lang=zh#/docs/blocks)。

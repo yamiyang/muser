@@ -1,6 +1,6 @@
 # Inventory lab
 
-[简体中文](README_CN.md) · [Table demo](https://yamiyang.github.io/motmot/?lang=en#/examples/table) · [Test source](verify.mjs)
+[简体中文](README_CN.md) · [Table demo](https://yamiyang.github.io/kinyo/?lang=en#/examples/table) · [Test source](verify.mjs)
 
 After [workspace setup](../README.md), run `npm test --prefix lab` from the core directory. Open `lab/index.html` to search by SKU, change warehouses, filter low stock, sort, select rows and export CSV. Export uses selected rows when present and the filtered dataset otherwise. Changing dataset size clears the selection.
 

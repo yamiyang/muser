@@ -20,13 +20,13 @@ const t = (zh, english) => (en ? english : zh);
 document.documentElement.lang = t('zh', 'en');
 document.title = t('3D 组件库', '3D Kit') + ' · Kinyo';
 const home = new URL(
-  location.protocol === 'file:' ? 'https://yamiyang.github.io/motmot/' : '../../',
+  location.protocol === 'file:' ? 'https://yamiyang.github.io/kinyo/' : '../../',
   location.href
 );
 home.searchParams.set('lang', t('zh', 'en'));
 const alternate = new URL(location.href);
 alternate.searchParams.set('lang', t('en', 'zh'));
-const source = 'https://github.com/yamiyang/motmot/blob/master/packages/motmot-three/';
+const source = 'https://github.com/yamiyang/kinyo/blob/master/packages/motmot-three/';
 const entries = [
   ['gain', t('旋钮', 'Knob'), 'Knob3D', 'controls'],
   ['power', t('开关', 'Switch'), 'Switch3D', 'controls'],

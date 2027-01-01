@@ -85,7 +85,7 @@ export async function buildStarter() {
         join(target, 'references', file),
         source.replaceAll(
           '](../test/',
-          '](https://github.com/yamiyang/motmot/blob/master/packages/native/test/'
+          '](https://github.com/yamiyang/kinyo/blob/master/packages/native/test/'
         )
       );
       skillFiles.push('references/' + file);

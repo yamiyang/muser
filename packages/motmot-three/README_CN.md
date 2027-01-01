@@ -2,9 +2,9 @@
 
 [English](README.md) · **简体中文** · [示例源码](example/main.js) · [API](src/index.ts)
 
-用 Kinyo 组件搭建 Three.js 场景。在[千车试验场](https://yamiyang.github.io/motmot/three/fleet/)，`Fleet` 复用 1,000 个 `Car` 实例，每辆车又包含四个 `Wheel` 实例。每个组件都有独立的状态和生命周期，Kinyo 会自动合批绘制满足条件的网格。
+用 Kinyo 组件搭建 Three.js 场景。在[千车试验场](https://yamiyang.github.io/kinyo/three/fleet/)，`Fleet` 复用 1,000 个 `Car` 实例，每辆车又包含四个 `Wheel` 实例。每个组件都有独立的状态和生命周期，Kinyo 会自动合批绘制满足条件的网格。
 
-场景中也可以加入 Canvas 控件。在 [Signal Deck](https://yamiyang.github.io/motmot/three/) 里拖动视角，3D 帧数会增加，面板重绘和纹理上传次数保持不变。调节频率或关闭电源，再看这两个计数如何变化。
+场景中也可以加入 Canvas 控件。在 [Signal Deck](https://yamiyang.github.io/kinyo/three/) 里拖动视角，3D 帧数会增加，面板重绘和纹理上传次数保持不变。调节频率或关闭电源，再看这两个计数如何变化。
 
 ## 运行示例
 
@@ -19,9 +19,9 @@ npm run example --prefix packages/motmot-three
 
 ## 三维组件
 
-在 [Kinyo 3D](https://yamiyang.github.io/motmot/?lang=zh#/3d) 中，按下采样器的任意按键、拖动旋钮或拆开机身。查看[组件树](example/studio-model.js)和 [Canvas 波形屏](example/studio.js)如何协作。采样器只演示图形与交互，不输出声音。
+在 [Kinyo 3D](https://yamiyang.github.io/kinyo/?lang=zh#/3d) 中，按下采样器的任意按键、拖动旋钮或拆开机身。查看[组件树](example/studio-model.js)和 [Canvas 波形屏](example/studio.js)如何协作。采样器只演示图形与交互，不输出声音。
 
-打开 [3D 组件库](https://yamiyang.github.io/motmot/three/components/?lang=zh)，拖动蓝色旋钮，点选屏幕上的柱子，或按下黑色按键。旋转机身后也能直接操作。可以查看[仪表源码](example/console.js)，或直接打开离线版 `dist/components/index.html`。
+打开 [3D 组件库](https://yamiyang.github.io/kinyo/three/components/?lang=zh)，拖动蓝色旋钮，点选屏幕上的柱子，或按下黑色按键。旋转机身后也能直接操作。可以查看[仪表源码](example/console.js)，或直接打开离线版 `dist/components/index.html`。
 
 - `Knob3D` 和 `Switch3D` 分别接收 `value`（0 到 1）和 `checked`。在 `onChange` 中把新值写回状态。
 - `Button3D` 支持 `label` 和 `onPress`。按下并在同一按键内松开才会触发，移出松开或取消不会触发。
@@ -141,7 +141,7 @@ printf '<!doctype html><body><script src="cube.js"></script>' > dist/cube.html
 
 ## 嵌套三维组件
 
-在[千车试验场](https://yamiyang.github.io/motmot/three/fleet/)选择一辆车，转动左前轮，切换到另一辆车再回来。每辆车都保有自己的转向角和车漆。切换逐个绘制和自动合批，会沿用同一棵组件树。[完整场景](example/fleet.js)由 1,000 辆车和 4,000 个独立的轮子组成。
+在[千车试验场](https://yamiyang.github.io/kinyo/three/fleet/)选择一辆车，转动左前轮，切换到另一辆车再回来。每辆车都保有自己的转向角和车漆。切换逐个绘制和自动合批，会沿用同一棵组件树。[完整场景](example/fleet.js)由 1,000 辆车和 4,000 个独立的轮子组成。
 
 最小示例如下。用上面的挂载方式创建 `Garage`。每个 `ThreeComponent` 有自己的 `group`、`props` 和 `state`，在 `render` 中构建模型，在返回的同步函数中声明子组件并读取会变化的数据。
 

@@ -15,14 +15,14 @@ jobs:
       # Test the caller's exact commit, including GitHub's PR merge commit.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          repository: yamiyang/motmot
-          ref: ${{ github.repository == 'yamiyang/motmot' && github.sha || 'master' }}
+          repository: yamiyang/kinyo
+          ref: ${{ github.repository == 'yamiyang/kinyo' && github.sha || 'master' }}
           path: motmot
           submodules: true
           persist-credentials: false
       # Core pushes and PRs test the pinned gitlinks. Integration runs also exercise upstream changes.
       - name: Test the caller or refresh the scheduled Pages build
-        if: github.repository != 'yamiyang/motmot' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.repository != 'yamiyang/kinyo' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         working-directory: motmot
         env:
           CALLER: ${{ github.repository }}
@@ -30,7 +30,8 @@ jobs:
         run: |
           for name in motmot-ui motmot-table motmot-text motmot-layout motmot-react vite-plugin-motmot; do
             ref=master
-            if [[ "$CALLER" == "yamiyang/$name" ]]; then ref="$REVISION"; fi
+            remote="${name//motmot/kinyo}"
+            if [[ "$CALLER" == "yamiyang/$remote" ]]; then ref="$REVISION"; fi
             git -C "packages/$name" fetch --depth 1 origin "$ref"
             git -C "packages/$name" checkout --detach FETCH_HEAD
           done
@@ -80,7 +81,8 @@ jobs:
           cp -R motmot/site/dist/. public/
           cp -R motmot/examples/react/dist public/react
           for repo in motmot motmot/packages/motmot-ui motmot/packages/motmot-table motmot/packages/motmot-text motmot/packages/motmot-layout motmot/packages/motmot-react motmot/packages/vite-plugin-motmot; do
-            echo "${repo##*/} $(git -C "$repo" rev-parse HEAD)"
+            name="${repo##*/}"
+            echo "${name//motmot/kinyo} $(git -C "$repo" rev-parse HEAD)"
           done > public/revisions.txt
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         if: inputs.publish

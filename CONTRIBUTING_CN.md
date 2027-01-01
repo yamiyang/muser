@@ -2,7 +2,7 @@
 
 安装时若无其他钩子管理器，Kinyo 会启用仓库本地的提交前钩子。每次提交时自动对比暂存版本和生产构建的 React DOM，将结果摘要随代码一起提交。详见[测量口径和钩子说明](examples/react/bench/README.md)。
 
-[English](CONTRIBUTING.md) · [工作区准备](https://yamiyang.github.io/motmot/?lang=zh#/docs/ecosystem) · [最近的检查](https://github.com/yamiyang/motmot/actions/workflows/canvas.yml)
+[English](CONTRIBUTING.md) · [工作区准备](https://yamiyang.github.io/kinyo/?lang=zh#/docs/ecosystem) · [最近的检查](https://github.com/yamiyang/kinyo/actions/workflows/canvas.yml)
 
 使用 Node.js 22.12+ 和 npm 10。在核心仓库运行以下命令。首次安装会初始化 packages 下缺少的 Git 子模块，并下载 Chromium。官网构建还需要 zip 命令。
 
@@ -29,6 +29,6 @@
 
 布局、React 和 Vite 插件各自运行独立的包检查。核心、文字、组件和表格四个仓库在 master 推送和目标为 master 的拉取请求中调用[同一套只读检查](.github/workflows/suite.yml)。核心仓库的推送和拉取请求检出锁定的子模块提交。排版、组件库和表格的检查使用调用方提交和其余仓库的 master。像素检查失败后可查看 `canvas-diffs` 产物。
 
-核心 master 通过检查后，[Pages 流程](.github/workflows/canvas.yml)发布经过测试的静态页面。每小时第 19 分钟计划检查六个子模块的 master 版本，无变化时跳过构建。需要立即更新时，在核心仓库选择 **Actions → Canvas CI → Run workflow** 并指定 master。仅部署任务申请 Pages 写入和 OIDC 权限，拉取请求不能发布。线上七个提交见[版本清单](https://yamiyang.github.io/motmot/revisions.txt)。
+核心 master 通过检查后，[Pages 流程](.github/workflows/canvas.yml)发布经过测试的静态页面。每小时第 19 分钟计划检查六个子模块的 master 版本，无变化时跳过构建。需要立即更新时，在核心仓库选择 **Actions → Canvas CI → Run workflow** 并指定 master。仅部署任务申请 Pages 写入和 OIDC 权限，拉取请求不能发布。线上七个提交见[版本清单](https://yamiyang.github.io/kinyo/revisions.txt)。
 
 官网源码在 [site](site/README_CN.md)。原 canvas-site 与 gh-pages 分支保留为历史快照。需要回退时，在出问题的源码仓库撤销对应提交，让流程重新验证并发布。

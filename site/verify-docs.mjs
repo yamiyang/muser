@@ -28,7 +28,7 @@ const source = await build({
 function examples(lang) {
   const catalog = {};
   new Function('exports', 'module', 'require', 'window', 'location', source.outputFiles[0].text)(
-    catalog, catalog, require, {}, { href: 'https://yamiyang.github.io/motmot/?lang=' + lang }
+    catalog, catalog, require, {}, { href: 'https://yamiyang.github.io/kinyo/?lang=' + lang }
   );
   return catalog.exports;
 }

@@ -470,7 +470,7 @@ export default function Compare() {
   return (
     <div className="compare-shell">
       <header>
-        <a href={'https://yamiyang.github.io/motmot/?lang=' + (en ? 'en' : 'zh') + '#/docs/react'}>
+        <a href={'https://yamiyang.github.io/kinyo/?lang=' + (en ? 'en' : 'zh') + '#/docs/react'}>
           <i />
           Kinyo
         </a>
@@ -721,11 +721,11 @@ export default function Compare() {
             'The browser schedules DOM painting. Commit and update timings exclude time to display. These response times cannot predict frame rate or main-thread cost. For main-thread measurements, run the standalone benchmark.'
           )}
         </p>
-        <a href="https://github.com/yamiyang/motmot/tree/master/examples/react/bench">
+        <a href="https://github.com/yamiyang/kinyo/tree/master/examples/react/bench">
           {t('查看独立基准', 'View the benchmark')} ↗
         </a>
         {' · '}
-        <a href="https://github.com/yamiyang/motmot/blob/master/examples/react/NativeGrid.ts">
+        <a href="https://github.com/yamiyang/kinyo/blob/master/examples/react/NativeGrid.ts">
           {t('纯 Kinyo 源码', 'Pure Kinyo source')} ↗
         </a>
       </details>

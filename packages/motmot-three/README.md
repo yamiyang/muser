@@ -2,9 +2,9 @@
 
 **English** · [简体中文](README_CN.md) · [Example source](example/main.js) · [API](src/index.ts)
 
-Build Three.js scenes from Kinyo components. In the [1,000-car playground](https://yamiyang.github.io/motmot/three/fleet/), `Fleet` contains 1,000 instances of `Car`, each with four instances of `Wheel`. Every component has its own state and lifecycle. Kinyo automatically batches compatible meshes across components.
+Build Three.js scenes from Kinyo components. In the [1,000-car playground](https://yamiyang.github.io/kinyo/three/fleet/), `Fleet` contains 1,000 instances of `Car`, each with four instances of `Wheel`. Every component has its own state and lifecycle. Kinyo automatically batches compatible meshes across components.
 
-You can also add Canvas controls to a scene. In [Signal Deck](https://yamiyang.github.io/motmot/three/), drag to orbit the camera and watch the 3D frame count rise. The panel redraw and texture upload counts stay constant. Adjust the frequency or switch the device off to see both counts rise.
+You can also add Canvas controls to a scene. In [Signal Deck](https://yamiyang.github.io/kinyo/three/), drag to orbit the camera and watch the 3D frame count rise. The panel redraw and texture upload counts stay constant. Adjust the frequency or switch the device off to see both counts rise.
 
 ## Run the demo
 
@@ -19,9 +19,9 @@ Open `packages/motmot-three/dist/index.html` directly in a browser. It works off
 
 ## 3D components
 
-Try the [Kinyo 3D sampler](https://yamiyang.github.io/motmot/?lang=en#/3d). Press any of its 16 keys, turn a dial or take the case apart. See how the [component tree](example/studio-model.js) drives the [Canvas waveform display](example/studio.js). The demo is visual only and produces no audio.
+Try the [Kinyo 3D sampler](https://yamiyang.github.io/kinyo/?lang=en#/3d). Press any of its 16 keys, turn a dial or take the case apart. See how the [component tree](example/studio-model.js) drives the [Canvas waveform display](example/studio.js). The demo is visual only and produces no audio.
 
-Open the [3D Kit](https://yamiyang.github.io/motmot/three/components/?lang=en). Drag the blue knob, select a bar or press the black key. Rotate the case and try again. See the [instrument source](example/console.js) or open `dist/components/index.html` offline.
+Open the [3D Kit](https://yamiyang.github.io/kinyo/three/components/?lang=en). Drag the blue knob, select a bar or press the black key. Rotate the case and try again. See the [instrument source](example/console.js) or open `dist/components/index.html` offline.
 
 - `Knob3D` takes a normalized `value`. `Switch3D` takes a boolean `checked`. Write the new value back to state in `onChange`.
 - `Button3D` takes an optional `label`. Press and release on the same key to trigger `onPress`. Dragging off the key and releasing cancels the action.
@@ -141,7 +141,7 @@ printf '<!doctype html><body><script src="cube.js"></script>' > dist/cube.html
 
 ## Nesting 3D components
 
-In the [1,000-car playground](https://yamiyang.github.io/motmot/three/fleet/), select a car, steer its front left wheel, switch cars and come back. Each car retains its paint and steering angle. Switch between individual draws and automatic batching without replacing the scene. The [full example](example/fleet.js) uses 1,000 cars and 4,000 independent wheels.
+In the [1,000-car playground](https://yamiyang.github.io/kinyo/three/fleet/), select a car, steer its front left wheel, switch cars and come back. Each car retains its paint and steering angle. Switch between individual draws and automatic batching without replacing the scene. The [full example](example/fleet.js) uses 1,000 cars and 4,000 independent wheels.
 
 Mount `Garage` like the cube above. Every `ThreeComponent` has its own `group`, `props` and `state`. Build the model once in `render`. Read changing inputs and declare children in the synchronous function it returns.
 

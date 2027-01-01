@@ -1,24 +1,24 @@
 [submodule "packages/motmot-ui"]
 	path = packages/motmot-ui
-	url = https://github.com/yamiyang/motmot-ui.git
+	url = https://github.com/yamiyang/kinyo-ui.git
 	branch = master
 [submodule "packages/motmot-table"]
 	path = packages/motmot-table
-	url = https://github.com/yamiyang/motmot-table.git
+	url = https://github.com/yamiyang/kinyo-table.git
 	branch = master
 [submodule "packages/motmot-text"]
 	path = packages/motmot-text
-	url = https://github.com/yamiyang/motmot-text.git
+	url = https://github.com/yamiyang/kinyo-text.git
 	branch = master
 [submodule "packages/motmot-layout"]
 	path = packages/motmot-layout
-	url = https://github.com/yamiyang/motmot-layout.git
+	url = https://github.com/yamiyang/kinyo-layout.git
 	branch = master
 [submodule "packages/vite-plugin-motmot"]
 	path = packages/vite-plugin-motmot
-	url = https://github.com/yamiyang/vite-plugin-motmot.git
+	url = https://github.com/yamiyang/vite-plugin-kinyo.git
 	branch = master
 [submodule "packages/motmot-react"]
 	path = packages/motmot-react
-	url = https://github.com/yamiyang/motmot-react.git
+	url = https://github.com/yamiyang/kinyo-react.git
 	branch = master

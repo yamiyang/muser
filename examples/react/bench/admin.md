@@ -1,18 +1,18 @@
 # Forma · React DOM and pure Kinyo
 
-[Live comparison](https://yamiyang.github.io/motmot/react/admin/?lang=en) · [中文对比](https://yamiyang.github.io/motmot/react/admin/?lang=zh) · [Harness](admin.mjs) · [Source](../admin/)
+[Live comparison](https://yamiyang.github.io/kinyo/react/admin/?lang=en) · [中文对比](https://yamiyang.github.io/kinyo/react/admin/?lang=zh) · [Harness](admin.mjs) · [Source](../admin/)
 
 Measure the cost of opening a store dashboard and working through the same orders and inventory. Both builds use the same deterministic records, state transitions, panel geometry and visible row window. [React DOM](../admin/dom.tsx) renders HTML and SVG. [Pure Kinyo](../admin/motmot.ts) paints to a canvas. [Build checks](../admin/build.mjs) keep the renderers in separate bundles.
 
 ## Dashboard results after the grid optimization
 
-A fresh 20-round comparison against [e5b2710](https://github.com/yamiyang/motmot/commit/e5b2710) used the same application source. On Chromium 148, Apple M4 Pro and DPR 1, the equal-weight mean of page medians was 28.549 → 28.439 ms for load CPU, 1.097 → 1.106 ms per mixed action and 0.8565 → 0.8690 ms per row. The application’s compressed script grew from 26,682 to 28,618 bytes. This run shows no clear dashboard speedup. Rows draw distinct text and paths through a raw context. The [arena](README.md) benefits from a different pattern with repeated labels and fills.
+A fresh 20-round comparison against [e5b2710](https://github.com/yamiyang/kinyo/commit/e5b2710) used the same application source. On Chromium 148, Apple M4 Pro and DPR 1, the equal-weight mean of page medians was 28.549 → 28.439 ms for load CPU, 1.097 → 1.106 ms per mixed action and 0.8565 → 0.8690 ms per row. The application’s compressed script grew from 26,682 to 28,618 bytes. This run shows no clear dashboard speedup. Rows draw distinct text and paths through a raw context. The [arena](README.md) benefits from a different pattern with repeated labels and fills.
 
 相对 e5b2710，本次重新交替测了 20 轮。管理端首屏主线程耗时下降 0.4%，混合操作耗时增加 0.8%，逐行滚动耗时增加 1.5%，没有观察到明确的整体提速。管理端使用原生上下文绘制不同文本和路径，与网格重复绘制同一组外观的场景不同。下表保留上一轮结果，便于区分两个版本的收益。
 
 ## Earlier comparison of fb4cba1 and e5b2710
 
-This run compares [fb4cba1](https://github.com/yamiyang/motmot/tree/fb4cba1/examples/react/admin) with [e5b2710](https://github.com/yamiyang/motmot/commit/e5b2710). Both use the **same application source**. The only generated change under `admin/` is the viewer’s measurement data. [Dashboard and Section](../admin/motmot.ts) use ordinary `Element` children. Neither build calls `regions()`. The React DOM bundle is identical (`dom-970bdf4eab.js`). The live React DOM comparison uses a separate set of trials.
+This run compares [fb4cba1](https://github.com/yamiyang/kinyo/tree/fb4cba1/examples/react/admin) with [e5b2710](https://github.com/yamiyang/kinyo/commit/e5b2710). Both use the **same application source**. The only generated change under `admin/` is the viewer’s measurement data. [Dashboard and Section](../admin/motmot.ts) use ordinary `Element` children. Neither build calls `regions()`. The React DOM bundle is identical (`dom-970bdf4eab.js`). The live React DOM comparison uses a separate set of trials.
 
 | Page | Main thread per row, ms | Main thread per mixed action, ms | First screen main thread, ms | FCP, ms |
 | --- | ---: | ---: | ---: | ---: |
@@ -24,7 +24,7 @@ The table reports medians over 20 paired rounds in Chromium 148 on an Apple M4 P
 
 Mixed actions took 0.4% more main-thread time and initial load took 2.1% more. Neither shows a clear improvement. The gzipped Kinyo application grew from 23,430 to 26,682 bytes. At DPR 2, a separate 12-round scroll run measured 1.391 → 1.297 ms for orders and 1.408 → 1.359 ms for inventory. The reduction was 5.1% across pages, with 20 of 24 pairs faster.
 
-上表使用 [fb4cba1](https://github.com/yamiyang/motmot/commit/fb4cba1) 原有管理端业务代码，仅替换内核。React DOM 脚本逐字节一致，官网的 React DOM 对照数据另行测量。在 Apple M4 Pro、Chromium 148、1440 × 900、DPR 1 下交替测试 20 轮，每页取中位数后等权平均。逐行滚动每步的主线程耗时从 1.0090 降至 0.8595 ms，下降 **14.8%**，略低于 15% 的目标。40 对中有 27 对新版更快。以整轮为单位配对重采样 5,000 次，降幅的 95% 区间为 3.5% 到 22.7%。
+上表使用 [fb4cba1](https://github.com/yamiyang/kinyo/commit/fb4cba1) 原有管理端业务代码，仅替换内核。React DOM 脚本逐字节一致，官网的 React DOM 对照数据另行测量。在 Apple M4 Pro、Chromium 148、1440 × 900、DPR 1 下交替测试 20 轮，每页取中位数后等权平均。逐行滚动每步的主线程耗时从 1.0090 降至 0.8595 ms，下降 **14.8%**，略低于 15% 的目标。40 对中有 27 对新版更快。以整轮为单位配对重采样 5,000 次，降幅的 95% 区间为 3.5% 到 22.7%。
 
 常用操作和首屏的主线程耗时分别增加 0.4% 和 2.1%，未观察到明确提速。Kinyo 应用脚本经 gzip 压缩后增加 3,252 字节。DPR 2 单独测了 12 轮，逐行滚动平均耗时下降 5.1%，24 对中有 20 对新版更快。以上结果只反映本机的主线程开销。
 

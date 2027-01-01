@@ -2,7 +2,7 @@
 
 [English](../DOC_EN.md) · [快速开始](../packages/native/README_CN.md) · [像素测试](../test/visual/README_CN.md)
 
-开发应用请先看 [component 和 painter 互动教程](https://yamiyang.github.io/motmot/?lang=zh#/docs/start)。本篇讲解底层 Element 的渲染与放置方式。
+开发应用请先看 [component 和 painter 互动教程](https://yamiyang.github.io/kinyo/?lang=zh#/docs/start)。本篇讲解底层 Element 的渲染与放置方式。
 
 ## 同一组件，两个位置
 
@@ -91,4 +91,4 @@ await update;
 
 ## 从旧版迁移
 
-改用 [src/index.ts](../src/index.ts) 中的公开导出。`Mot` 和 `Motmot` 指向同一个应用类。替换私有 `$` 字段和深层路径导入，把状态读取移入绘制函数，每次绘制还原整层内容。使用 npm 锁文件，先构建依赖包再运行示例。需要核对旧行为时可以查阅[重写前的版本](https://github.com/yamiyang/motmot/tree/367e48b)。
+改用 [src/index.ts](../src/index.ts) 中的公开导出。`Mot` 和 `Motmot` 指向同一个应用类。替换私有 `$` 字段和深层路径导入，把状态读取移入绘制函数，每次绘制还原整层内容。使用 npm 锁文件，先构建依赖包再运行示例。需要核对旧行为时可以查阅[重写前的版本](https://github.com/yamiyang/kinyo/tree/367e48b)。

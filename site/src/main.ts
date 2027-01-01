@@ -52,7 +52,7 @@ const homeSummary = t(
 const siteDescription = en
   ? 'Kinyo is a component-based WebGL framework. Build high-performance Canvas UI and 3D scenes in TypeScript. A semantic DOM lets screen readers and AI agents read text and operate controls.'
   : description.content;
-const repo = 'https://github.com/yamiyang/motmot';
+const repo = 'https://github.com/yamiyang/kinyo';
 const samples = ['profile', 'table', 'studio'];
 const routes = ['home', '2d', '3d', 'docs', 'components', 'examples', 'experiments'];
 const labels = [t('首页', 'Home'), 'Kinyo 2D', 'Kinyo 3D', t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples'), t('实验', 'Labs')];
@@ -589,7 +589,7 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean, compare
 }
 
 function stageLink(path: string) {
-  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/motmot/' : location.href;
+  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/kinyo/' : location.href;
   const url = new URL(path, base);
   url.searchParams.set('lang', en ? 'en' : 'zh');
   external(url.href);
@@ -765,13 +765,13 @@ function item(g: Pen, d: Example, x: number, y: number, w: number, expanded = fa
     g.text(String(values.get('Slider')) + '%', x + w - 28, y + 149, 12, p.muted, 500, 'right', mono);
 }
 function compareAdmin() {
-  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/motmot/' : location.href;
+  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/kinyo/' : location.href;
   const href = new URL('react/admin/', base);
   href.searchParams.set('lang', en ? 'en' : 'zh');
   external(href.href);
 }
 function compareReact() {
-  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/motmot/' : location.href;
+  const base = location.protocol === 'file:' ? 'https://yamiyang.github.io/kinyo/' : location.href;
   const href = new URL('react/', base);
   href.searchParams.set('compare', '1');
   href.searchParams.set('lang', en ? 'en' : 'zh');
@@ -1716,7 +1716,7 @@ export default defineConfig({
     }
     if (section[1] === 'skill' || section[1] === 'migration') {
       const skill = section[1] === 'skill';
-      const href = skill ? 'kinyo-skill.zip' : 'https://github.com/yamiyang/motmot-ui/blob/master/docs/migration.zh.md';
+      const href = skill ? 'kinyo-skill.zip' : 'https://github.com/yamiyang/kinyo-ui/blob/master/docs/migration.zh.md';
       const label = skill ? t('下载 Kinyo Skill', 'Download Kinyo Skill') : t('查看迁移对照表', 'Read migration table');
       g.button(x, end + 20, 220, label, () => external(href));
       end += 74;
