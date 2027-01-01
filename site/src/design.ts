@@ -266,7 +266,7 @@ export class Pen {
     x: number,
     y: number,
     size = 14,
-    color = this.p.ink,
+    color: string | CanvasGradient = this.p.ink,
     weight = 400,
     align: CanvasTextAlign = 'left',
     family = sans,

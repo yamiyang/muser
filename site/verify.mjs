@@ -712,6 +712,39 @@ test('Kinyo onboarding chapters render in both locales', async (t) => {
   }
 });
 
+
+test('Canvas docs paint syntax colors together while keeping complete source lines', async (t) => {
+  for (const [width, height] of [[1360, 900], [375, 824]]) {
+    const p = await open(t, 'docs/setup', width, height, width < 600);
+    await p.addInitScript(() => {
+      const stops = new WeakMap();
+      window.codePaints = new Map();
+      const add = CanvasGradient.prototype.addColorStop;
+      CanvasGradient.prototype.addColorStop = function (offset, color) {
+        const colors = stops.get(this) ?? [];
+        colors.push(color);
+        stops.set(this, colors);
+        return add.call(this, offset, color);
+      };
+      for (const ctx of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
+        const paint = ctx.prototype.fillText;
+        ctx.prototype.fillText = function (text, ...args) {
+          const colors = stops.get(this.fillStyle);
+          if (colors) window.codePaints.set(text, [...new Set(colors)]);
+          return paint.call(this, text, ...args);
+        };
+      }
+    });
+    await p.reload();
+    await readGuide(p, 'greeting.tsx');
+    await p.waitForFunction(() => [...window.codePaints].some(([line, colors]) =>
+      line.includes('const Greeting') && colors.length >= 2
+    ));
+    const rows = await p.evaluate(() => [...window.codePaints.keys()]);
+    assert.ok(rows.some(line => line.includes('const Greeting = component')), rows.join('\n'));
+  }
+});
+
 test('The ecosystem guide connects submodule setup, controls and the sortable grid', async (t) => {
   const p = await open(t, 'docs/ecosystem');
   await painted(p, `npm install @kinyo/ui@${releaseVersion}`);

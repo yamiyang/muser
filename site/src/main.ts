@@ -1,3 +1,4 @@
+import { codeFill, codeSpans } from './code-syntax';
 import { gridComparison } from './comparison';
 import { benchmarkMatrix } from './benchmark-matrix';
 import { canvasIntro } from './canvas-intro';
@@ -1204,24 +1205,12 @@ function code(g: Pen, x: number, y: number, w: number, source: string, language 
     g.text(t('复制', 'Copy'), x + w - 52, y + 26, 13, hot ? '#9cb0ff' : '#f5f4ec');
     g.line(x, y + 52, x + w, y + 52, '#3e403b');
   }
-  g.visibleLines(block, y + 78).forEach(({ text: line, y: offset }) =>
-    g.text(
-      line,
-      x + 21,
-      y + 78 + offset,
-      size,
-      line.trim().startsWith('//')
-        ? '#99a49c'
-        : /^(import|function|const|class)/.test(line)
-        ? '#a1b7ff'
-        : '#f4f2eb',
-      420,
-      'left',
-      mono,
-      w - 40,
-      'code'
-    )
-  );
+  const spans = codeSpans(source, language);
+  const left = x + 21;
+  for (const line of g.visibleLines(block, y + 78)) {
+    const color = codeFill(g.c, line, left, spans);
+    g.text(line.text, left, y + 78 + line.y, size, color, 420, 'left', mono, w - 40, 'code');
+  }
   return y + h;
 }
 declare const REACT_SOURCE: string;
