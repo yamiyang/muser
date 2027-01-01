@@ -309,10 +309,6 @@ test('all published TypeScript snippets typecheck against the actual package dec
   }
   assert.equal(files.size, demos.length * 6);
   const root = path.resolve(dir, '..');
-  for (const name of ['blocks', 'table', 'text']) {
-    const source = readFileSync(path.join(root, 'examples', name, 'main.ts'), 'utf8');
-    files.set(path.join(dir, name + '.ts'), source);
-  }
   for (const repo of ['.', 'packages/native', 'packages/motmot-ui', 'packages/motmot-table', 'packages/motmot-text', 'packages/motmot-layout', 'packages/motmot-react', 'packages/vite-plugin-motmot']) {
     const base = path.join(root, repo);
     for (const file of ['README.md', 'README_CN.md']) {

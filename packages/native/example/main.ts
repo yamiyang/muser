@@ -1,4 +1,4 @@
-import { createApp, component, row, column, text, button, textarea, scrollView } from 'motmot';
+import { createApp, component, row, column, text, button, textarea, scrollView } from '@kinyo/ui';
 
 const en = new URLSearchParams(location.search).get('lang') === 'en';
 const t = (zh: string, english: string) => (en ? english : zh);

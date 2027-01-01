@@ -6903,6 +6903,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "2534a05a37545632b87f5a7564eb40ec8e0b40d2",
+      "date": "2027-01-01",
+      "subject": "Ship Kinyo component API and verify the onboarding docs against the npm package"
+    },
+    {
+      "id": "0987569ce7",
+      "tree": "0987569ce70397867742d562fb97f282d0d4297f",
+      "version": "2.0.0-dev.11",
+      "recordedAt": "2027-01-01T04:51:07.913Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 24.6013,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "e1ad67f81b9c883664e2e41d1aa51661b4a676d266885c91d2439b39ea4a89b7",
+          "gzipBytes": 37015
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.375,
+            "fcpMs": 100.6875,
+            "fcpP95Ms": 106.075
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 18.7325,
+            "fcpMs": 79.325,
+            "fcpP95Ms": 87.935,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.3675,
+            "p95Ms": 7.9075,
+            "cpuMs": 8.0344,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.255,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 1.8125,
+            "p95Ms": 2.0575,
+            "cpuMs": 2.1027,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.9575,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

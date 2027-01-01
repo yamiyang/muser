@@ -1,4 +1,4 @@
-import { component, type LocalPointer, type Computed } from 'motmot';
+import { component, type LocalPointer, type Computed } from '@kinyo/ui';
 
 export type Curve = readonly [number, number, number, number];
 

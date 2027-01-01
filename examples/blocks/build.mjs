@@ -7,7 +7,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const app = await build({
   absWorkingDir: here,
   entryPoints: ['main.ts'],
-  alias: { 'motmot/core': '../../dist/index.js' },
+  alias: { '@kinyo/ui/core': '../../dist/index.js' },
   bundle: true,
   target: 'es2020',
   write: false,

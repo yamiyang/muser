@@ -1,4 +1,4 @@
-import { TableElement, TableHeader, sortRows, type Columns } from 'motmot-table';
+import { TableElement, TableHeader, sortRows, type Columns } from '@kinyo/ui/table';
 
 const columns: Columns = {
   sku: { label: 'SKU', width: 160, fixed: 'left' },

@@ -1,5 +1,5 @@
-/** @jsxImportSource motmot */
-import { createApp, component, Column, Row, Text, Button, type LocalPointer } from 'motmot';
+/** @jsxImportSource @kinyo/ui */
+import { createApp, component, Column, Row, Text, Button, type LocalPointer } from '@kinyo/ui';
 import { Graph, handleAt, position, type Curve } from './curve';
 
 const en = new URLSearchParams(location.search).get('lang') === 'en';

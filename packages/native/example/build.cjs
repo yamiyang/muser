@@ -10,7 +10,8 @@ async function example(entry, out, title, style = '') {
     charset: 'utf8',
     metafile: true,
     jsx: 'automatic',
-    jsxImportSource: 'motmot',
+    jsxImportSource: '@kinyo/ui',
+    alias: { '@kinyo/ui': 'motmot' },
   });
   if (
     Object.keys(metafile.inputs).some((file) => /(?:^|\/)(react|react-reconciler|motmot-react)\//.test(file))

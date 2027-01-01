@@ -1,4 +1,4 @@
-import { Element, Mot, useElement, type Brush } from 'motmot/core';
+import { Element, Mot, useElement, type Brush } from '@kinyo/ui/core';
 
 function count(id: string) {
   const output = document.getElementById(id);

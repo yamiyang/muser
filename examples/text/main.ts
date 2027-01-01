@@ -1,4 +1,4 @@
-import { drawParagraph, layoutText, metrics } from 'motmot-text';
+import { drawParagraph, layoutText, metrics } from '@kinyo/ui/text';
 
 const canvas = document.querySelector('canvas')!;
 canvas.width = 320;

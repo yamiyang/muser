@@ -4,7 +4,13 @@
     "rootDir": ".",
     "moduleResolution": "bundler",
     "module": "esnext",
-    "noEmit": true
+    "noEmit": true,
+    "jsxImportSource": "@kinyo/ui",
+    "baseUrl": ".",
+    "paths": {
+      "@kinyo/ui": ["../../../dist/app/index.d.ts"],
+      "@kinyo/ui/jsx-runtime": ["../../../dist/app/jsx-runtime.d.ts"]
+    }
   },
   "include": ["main.ts", "curves/*.ts", "curves/*.tsx"]
 }

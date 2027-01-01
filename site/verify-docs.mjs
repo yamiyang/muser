@@ -119,6 +119,9 @@ test('published documentation and starter compile against the exact packed npm r
   for (const name of ['blocks', 'table', 'text']) {
     await add(name + '.ts', publicExample(await readFile(join(root, 'examples', name, 'main.ts'), 'utf8')));
   }
+  for (const name of ['main.ts', 'curves/main.tsx', 'curves/curve.ts']) {
+    await add('native/' + name, await readFile(join(root, 'packages/native/example', name), 'utf8'));
+  }
   const config = {
     target: ts.ScriptTarget.ES2020,
     module: ts.ModuleKind.ESNext,
