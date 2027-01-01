@@ -7010,6 +7010,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "8ed2aa86f4c87e2f4c785164ccf8dce223f31000",
+      "date": "2027-01-01",
+      "subject": "Use public Kinyo imports in the standalone examples"
+    },
+    {
+      "id": "b9bf6714d6",
+      "tree": "b9bf6714d676fc792af480d71592dbcb8397bf8a",
+      "version": "2.0.0-dev.11",
+      "recordedAt": "2027-01-01T04:52:19.102Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 24.4126,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "e1ad67f81b9c883664e2e41d1aa51661b4a676d266885c91d2439b39ea4a89b7",
+          "gzipBytes": 37015
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.4975,
+            "fcpMs": 93.0625,
+            "fcpP95Ms": 102.66
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 18.8425,
+            "fcpMs": 62.1475,
+            "fcpP95Ms": 70.42,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.44,
+            "p95Ms": 8.315,
+            "cpuMs": 8.12,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.8325,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 1.8163,
+            "p95Ms": 2.07,
+            "cpuMs": 2.0991,
+            "frameMs": 16.6663,
+            "frameP95Ms": 17.02,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

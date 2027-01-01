@@ -701,7 +701,7 @@ test('Kinyo onboarding chapters render in both locales', async (t) => {
     ['skill', '用 Kinyo Skill 写应用', 'Build with the Kinyo Skill'],
     ['migration', '切换到 @kinyo/ui', 'Switch to @kinyo/ui'],
   ];
-  const page = await open(t, 'docs/setup');
+  const page = await open(t, 'docs/start');
   for (const [key, zh] of chapters) {
     await route(page, 'docs/' + key);
     await painted(page, zh);
