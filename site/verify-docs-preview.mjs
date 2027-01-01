@@ -78,9 +78,21 @@ test('highlights rendered code, copies its exact source and supports native mobi
   await page.getByRole('button', { name: '互动教程', exact: true }).first().waitFor();
   await page.getByRole('button', { name: '第一个组件', exact: true }).waitFor();
   await tapSemantic(page, '收起目录', true);
+  await page.getByRole('button', { name: '章节目录', exact: true }).waitFor();
+
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.synthesizeScrollGesture', { x: 190, y: 595, yDistance: -620, speed: 700, gestureSourceType: 'touch' });
-  await page.waitForFunction(() => window.docsPreviewMetrics().scrollTop >= 300);
+  // Start in the canvas gutter so this exercises page scrolling even where
+  // the article's text and controls can capture a touch for selection.
+  const x = page.viewportSize().width - 10;
+  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: y === undefined ? [] : [{ x, y, id: 1 }],
+  });
+  await touch('touchStart', 740);
+  for (let y = 700; y >= 140; y -= 40) await touch('touchMove', y);
+  await page.waitForFunction(() => window.scrollY >= 300);
+  await touch('touchCancel');
+  await cdp.detach();
   await page.waitForFunction(() => {
     const canvas = document.querySelector('#docs-preview');
     return canvas.motmotSemantics.snapshot().items.some(item => item.role === 'code' && item.name.startsWith('import'));
