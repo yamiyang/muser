@@ -26,8 +26,8 @@ export function compareGrid(record, size, tiles, mode = 'auto') {
       return Number.isFinite(v) && v >= 0 ? v / (unit === 'KiB' ? 1024 : 1) : null;
     };
     const dom = read('dom'),
-      mot = read(mode);
-    const delta = dom === null || mot === null ? null : mot - dom;
+      kinyo = read(mode);
+    const delta = dom === null || kinyo === null ? null : kinyo - dom;
     const percent = delta !== null && dom > 0 ? (100 * delta) / dom : null;
     const signed = (v, digits) => {
       if (v === null) return '—';
@@ -44,9 +44,9 @@ export function compareGrid(record, size, tiles, mode = 'auto') {
       shortEn,
       unit,
       dom,
-      mot,
+      kinyo,
       baseline: display(dom),
-      measured: display(mot),
+      measured: display(kinyo),
       difference: signed(delta, 2),
       relative: percent === null ? '—' : change === '0' ? '≈0%' : change + '%',
       direction: delta === null || change === '0' ? 0 : Math.sign(delta),

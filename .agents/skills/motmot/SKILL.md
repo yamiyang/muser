@@ -1,40 +1,40 @@
 ---
 name: motmot
-description: Build, explain, or debug TypeScript Canvas 2D components with Motmot, motmot, motmot-text, motmot-ui, motmot-table, motmot-layout, motmot-react and vite-plugin-motmot. Use for Motmot setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 用于 Motmot 入门、原生 JSX、className 和 style()、鼠标与触屏交互、组件状态、性能排查和画布回归测试。
+description: Build, explain, or debug TypeScript Canvas 2D components with Kinyo, motmot, motmot-text, motmot-ui, motmot-table, motmot-layout, motmot-react and vite-plugin-motmot. Use for Kinyo setup, component composition, selective redraw, canvas input, and browser pixel regression tests. 用于 Kinyo 入门、原生 JSX、className 和 style()、鼠标与触屏交互、组件状态、性能排查和画布回归测试。
 ---
 
-# Motmot
+# Kinyo
 
-Use this skill for the Motmot framework. Keep an existing app’s tooling, language and runtime version unless migration is part of the task.
+Use this skill for the Kinyo framework. Keep an existing app’s tooling, language and runtime version unless migration is part of the task.
 
 ## Start with a working component
 
-- In an existing project, check its package scripts, JSX settings and installed Motmot exports. Follow local conventions. Use the public API first. Only use repository examples and core test commands in a framework checkout.
-- For a new project, extract the [starter](https://yamiyang.github.io/motmot/motmot-starter.zip). It includes four matching preview packages in `vendor/`. From `motmot-starter/` run `npm install` and `npm run dev:first`. Open http://127.0.0.1:8000/. If the archive predates `dev:first`, use the matching build from the tutorial or run `npm run dev` for the wave.
-- Read [the button](../../../site/src/lesson/bookmark.tsx) and [its entry point](../../../site/src/lesson/first.tsx). The HTML needs a `<canvas></canvas>` and a bundled script loaded after it. Set `"jsx": "react-jsx"` and `"jsxImportSource": "motmot"`. Import `mot`, `createApp`, `Pressable`, `Text` and `style` from `motmot`.
+- In an existing project, check its package scripts, JSX settings and installed Kinyo exports. Follow local conventions. Use the public API first. Only use repository examples and core test commands in a framework checkout.
+- For a new project, extract the [starter](https://yamiyang.github.io/motmot/kinyo-starter.zip). It includes the matching @kinyo/ui preview in `vendor/`. From `kinyo-starter/` run `npm install` and `npm run dev:first`. Open http://127.0.0.1:8000/. If the archive predates `dev:first`, use the matching build from the tutorial or run `npm run dev` for the wave.
+- Read [the button](../../../site/src/lesson/bookmark.tsx) and [its entry point](../../../site/src/lesson/first.tsx). The HTML needs a `<canvas></canvas>` and a bundled script loaded after it. Set `"jsx": "react-jsx"` and `"jsxImportSource": "@kinyo/ui"`. Import `component`, `createApp`, `Pressable`, `Text` and `style` from `@kinyo/ui`.
 - Verify Save → Saved → Save with a click and keyboard activation. In the starter, stop the server before switching examples. Run `npm run check` and `npm run build:first`. The deployable pair is `index.html` and `app.js`. The wave uses `npm run dev` for JSX or `npm run dev:ts` for plain TypeScript.
 - When adding a second button, give each instance its own signal inside setup. Use a Row with room for both. Change one and assert the other stays unchanged. For lists, key by record ID and keep state that must survive removal in the owner.
 
-| Web task | Motmot API | Reference |
+| Web task | Kinyo API | Reference |
 | --- | --- | --- |
 | Arrange a page, handle hover or tap, open a dialog | `Row`, `Column`, `View`, `Pressable`, `Dialog` | [Interactive UI recipes](../../../packages/native/docs/native-ui.md) |
 | Style a component | `className` for responsive and pointer states, `style()` for a snapshot | [Utility vocabulary](../../../packages/native/docs/utilities.md) |
 | Select text and edit | `Text selectable`, `Input`, `Textarea` | [Selection](../../../packages/native/docs/selection.md) |
 | Test a canvas action | Accessible role and name, `app.snapshot()`, `await app.flush()` | [Semantics](../../../packages/native/docs/semantics.md) |
-| Draw a custom graphic | `Paint` or `mot('canvas', setup)` | [Painter batching](../../../packages/native/docs/batching.md) |
+| Draw a custom graphic | `Paint` or `component('canvas', setup)` | [Painter batching](../../../packages/native/docs/batching.md) |
 
 ## Find the right package
 
 - Check the installed package version and its public exports before using examples. The workflow below targets the 2.x source preview. The older 1.x examples use different drawing and mounting conventions.
-- For the full source preview, run `git clone --recurse-submodules https://github.com/yamiyang/motmot.git motmot`, then `npm run setup` from the repository root using Node 22.12+ in the 22.x series and npm 10. From a sibling project link the builds with `npm install ../motmot ../motmot/packages/motmot-layout ../motmot/packages/motmot-text ../motmot/packages/motmot-ui`. Add `../motmot/packages/motmot-table` if needed. Multiple copies of core can break the render context used by `useRenderNode`.
+- For the full source preview, run `git clone --recurse-submodules https://github.com/yamiyang/motmot.git motmot`, then `npm run setup` from the repository root using Node 22.12+ in the 22.x series and npm 10. Run `npm run pack:release -- /tmp/kinyo-release` to create a preview tarball for use outside the checkout. Multiple copies of core can break the render context used by `useRenderNode`.
 - Start with `src/app/index.ts` for native apps and `src/index.ts` for low-level painting. The website lives in `site/`, the inventory demo in `lab/`. To study low-level layer caching, run `npm run example` and open `examples/blocks/index.html`.
 
 ## Native applications
 
 - See `packages/native/README.md` or `packages/native/README_CN.md` and run `npm run example:app` after setup. Use the plain TypeScript chat in `example/main.ts` or the mixed TS and JSX curve editor in `example/curves/` inside that package.
-- Define `mot(setup)` and `mot('canvas', setup)` at module scope. Keep `const app = createApp(canvas)` and call `app.render(App())`. Use `"jsx": "react-jsx"` and `"jsxImportSource": "motmot"` for JSX. React is optional and lives in a separate adapter. Both forms construct the same nodes. Keep state, computed values, refs and cleanup local to setup. Use stable keys for lists.
+- Define `component(setup)` and `component('canvas', setup)` at module scope. Keep `const app = createApp(canvas)` and call `app.render(App())`. Use `"jsx": "react-jsx"` and `"jsxImportSource": "@kinyo/ui"` for JSX. React is optional and lives in a separate adapter. Both forms construct the same nodes. Keep state, computed values, refs and cleanup local to setup. Use stable keys for lists.
 - When using the UI kit, import layout and typography helpers and types alongside controls, e.g. `import { layout, layoutText, type LayoutNode } from 'motmot-ui'`. The standalone packages `motmot-layout` and `motmot-text` remain available for consumers that only need the algorithms.
-- Use one import for JSX and plain TS, e.g. `import { createApp, mot, Row, Button, Slider, Select, Switch } from 'motmot'`. All UI components are named exports. The `motmot-ui` package exports the same functions. Replace `motmot-ui/native` imports with `motmot`. Use `motmot/runtime` for UI-free apps or library code. Its `createApp` needs `{controls: uiHost}` from `motmot-ui` when mounting standard controls.
+- Use one import for JSX and plain TS, e.g. `import { createApp, component, Row, Button, Slider, Select, Switch } from '@kinyo/ui'`. All UI components are named exports. The `motmot-ui` package exports the same functions. Replace `motmot-ui/native` imports with `motmot`. Use `motmot/runtime` for UI-free apps or library code. Its `createApp` needs `{controls: uiHost}` from `motmot-ui` when mounting standard controls.
 - Explicit padding replaces defaults on the specified sides of Button, Input and Textarea. Test the full clickable area, asymmetric insets and IME selection. Use Pressable for rich content.
 - Use Row, Column, ScrollView, Text, Input, Textarea and Button for application UI. Reuse layout, selection, scrolling and IME support. Each instance runs setup once and returns one render function. A component renders nodes. A painter renders pixels in local logical coordinates. Use `<Paint render={...} />` for an inline graphic. Read signals in the narrowest render that needs them. Keep render free of writes. The runtime batches eligible painters automatically.
 - For native code use `signal(initial).value` for reactive data, `computed(read).value` for derived data and `ref().current` for an imperative handle after mount. Register `onMount` and `onCleanup` in setup. Avoid framework hooks, additional reactive libraries, hidden inputs and custom reconcilers. JSX alone does not imply a React runtime.
@@ -44,14 +44,14 @@ Use this skill for the Motmot framework. Keep an existing app’s tooling, langu
 
 ## Build common web interactions with native JSX
 
-Start with the public exports of `motmot`. See [working TSX examples](../../../packages/native/docs/native-ui.md) for Message and Settings. If an installed preview lacks an API, check the consumer's dependency policy and report the missing capability. Keep framework fixes in the framework repository. Use the consumer's request file when it has one.
+Start with the public exports of `@kinyo/ui`. See [working TSX examples](../../../packages/native/docs/native-ui.md) for Message and Settings. If an installed preview lacks an API, check the consumer's dependency policy and report the missing capability. Keep framework fixes in the framework repository. Use the consumer's request file when it has one.
 
 - For a hover toolbar put `onHoverChange={v => hover.value = v}` on the **outer Row**. Put `onClick={e => { if (e.pointerType === 'touch') tapped.value = !tapped.value }}` on the bubble View. Declare both booleans with `signal(false)` once in setup. Render actions inside that same Row when either is true. Keep stable message keys. Reserve space for actions and keep an accessible keyboard path to reveal them.
 - For a button with an icon, title or custom body, use `<Pressable label="Copy" onClick={copy}>…</Pressable>`. It owns focus, disabled state, pointer feedback and Enter/Space. Keep its contents decorative. Place independent controls alongside it. Containers support pointer enter/leave, down/move/up/cancel and click with local x/y, pointerType, stopPropagation and preventDefault. A control or inline link owns its own activation.
-- Import `style` from **motmot**. Use `className` for automatic state styling or `style('w-1/2 px-3')` for a snapshot. See the [supported utilities](../../../packages/native/docs/utilities.md). Spacing steps are 4 logical pixels. Unknown tokens throw. Layout examples include `size-8`, `gap-x-2`, `-mt-1`, `max-w-md`, `rounded-br-none`, `overflow-hidden`. Use `Grid columns={2}` for variable height cards. Key persistent values by record ID across grid rows.
+- Import `style` from **@kinyo/ui**. Use `className` for automatic state styling or `style('w-1/2 px-3')` for a snapshot. See the [supported utilities](../../../packages/native/docs/utilities.md). Spacing steps are 4 logical pixels. Unknown tokens throw. Layout examples include `size-8`, `gap-x-2`, `-mt-1`, `max-w-md`, `rounded-br-none`, `overflow-hidden`. Use `Grid columns={2}` for variable height cards. Key persistent values by record ID across grid rows.
 - For color changes use `group hover:bg-blue-600` on a container and `group-hover:text-white` on its label. Hover, active and Pressable disabled variants support colors and text decoration only. Keep signal handlers for structural changes. Styled containers supply inherited typography. Media examples include `md:px-5` (app width) and `dark:bg-zinc-900` (system scheme). Theme lower-level controls with their `motmot-ui` props.
 - Use `RichText runs={[{text: 'Read ', bold: true}, {text: 'docs', onClick: showDocs}]}` for selectable inline content. Single-line Typography can measure itself with maxLines set to 1. For custom placement use `app.measureText(text, font)` with the same pr font and no extra DPR conversion.
-- Use controlled Checkbox, RadioGroup and Collapse from `motmot`. Use `title` and a lazy child function for Collapse. Place one controlled Dialog last in `app.render` with open, label and onClose. It manages scrolling, Tab, Escape, menus and focus return on the same canvas.
+- Use controlled Checkbox, RadioGroup and Collapse from `@kinyo/ui`. Use `title` and a lazy child function for Collapse. Place one controlled Dialog last in `app.render` with open, label and onClose. It manages scrolling, Tab, Escape, menus and focus return on the same canvas.
 - Prefer ScrollView with stable keys, followEnd and maintainVisibleContentPosition. Keep input and streaming signal reads local. Offscreen scopes stay mounted. Structural, width and complex layout changes can relayout the list. Check `app.stats().layouts` and `node packages/native/test/long-list.cjs` when investigating long histories.
 - Exercise hover across descendants, a touch tap, keyboard activation and disabled states. Assert rendered pixels after `app.flush()`, focus return and exactly one cleanup on removal. The framework browser suite includes `node --test packages/native/test/friday.test.cjs`.
 
@@ -65,19 +65,19 @@ Start with the public exports of `motmot`. See [working TSX examples](../../../p
 
 Start with the component that owns each changing value. A parent usually owns placement and passes appearance or data to the child. Pass values to controlled UI components and render the new value on `onChange`.
 
-- Use `mot('layer', ({ node, props, signal, onMount, beforePaint, onCleanup }) => brush => { ... }, { width, height })`. Read props and signals in the painter. Acquire resources on first placement with onMount, sync external state in beforePaint and release it in onCleanup. Clipping alone keeps the instance alive.
+- Use `component('layer', ({ node, props, signal, onMount, beforePaint, onCleanup }) => brush => { ... }, { width, height })`. Read props and signals in the painter. Acquire resources on first placement with onMount, sync external state in beforePaint and release it in onCleanup. Clipping alone keeps the instance alive.
 - Import surfaces from `motmot-ui/layers` and `useRenderNode` from `motmot/core`. Call `useRenderNode(Child, { key, width, height })` in the parent render context. Use a stable key per independent instance. `child(props).paste({ x, y })` records the placement for drawing and hit testing. Pasting the same child twice shares state. Set `alpha: true` for transparent corners.
 - Use logical coordinates with `Brush`. For raw `brush.ctx` work, account for the pixel ratio once and restore the context afterward. Redraw all contents of a dirty layer. A cached child can still be composited again when its parent moves it.
 - Use `createApp` and `app.render` for declarative layers. For manual placement use the layer’s `.surface` constructor, `init(props)` and `destroy()`. [Migration guide](https://github.com/yamiyang/motmot-ui/blob/master/docs/migration.zh.md).
 - Register node listeners in setup or `onMount`. Event coordinates are local to the receiving component. A parent can distinguish a child hit by `type === 'bubble'`. Remove external listeners and timers in `onCleanup`. Call `app.unmount()` when unmounting.
 - When animating controls, keep value changes and hit targets immediate. Test rapid reversal and reduced motion. For UI overlays, check keyboard focus, dismissal and touch. Use the library’s existing input bridge for IME and selection.
-- Start with ordinary keyed children. The core can skip unchanged placements and move consecutive rows automatically in an opaque, disjoint layout. Keep the drawing surface under Motmot’s control between frames. Compare against `cache: false` when checking pixels. No special painter or manual dirty flags are required.
+- Start with ordinary keyed children. The core can skip unchanged placements and move consecutive rows automatically in an opaque, disjoint layout. Keep the drawing surface under Kinyo’s control between frames. Compare against `cache: false` when checking pixels. No special painter or manual dirty flags are required.
 - For a flat leaf with immutable panels, check whether the installed core exports `regions`. It handles local clipping and DPR. Read reactive values in the list or content selector, and include every drawing change in the content token. Keep paint callbacks pure and use a normal component for children, slots and input. See `examples/react/bench/admin.md` for a runnable pattern and paired `--baseline` measurements.
 - For a large table, pass viewport dimensions and scroll offsets, keep durable row state by record ID outside recycled cells, and synchronize horizontal scrolling with the header. See the table package’s `src/model.ts` and `src/table.ts`.
 
 ## Verify the behavior
 
-For consumer apps, use their own type checks, builds and browser tests. The following commands are for contributors in the Motmot repository.
+For consumer apps, use their own type checks, builds and browser tests. The following commands are for contributors in the Kinyo repository.
 
 - Use `layoutText` from `motmot-text` for lines, caret positions and pointer hits. Keep offsets in UTF-16. Use `brushLabel` with the component pixel ratio for bounded labels. Rebuild text before its consumers.
 - Rebuild touched packages in dependency order. For example, run `npm run build`, then `npm run build --prefix packages/motmot-ui` after changing UI code. The website imports package builds.

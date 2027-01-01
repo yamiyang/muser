@@ -81,11 +81,11 @@ export function canvasIntro(
     g.text(
       t(
         mobile
-          ? 'Motmot 用 TypeScript 构建 Canvas 界面。'
-          : 'Motmot 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
+          ? 'Kinyo 用 TypeScript 构建 Canvas 界面。'
+          : 'Kinyo 是一个基于 TypeScript 的 Canvas 2D 组件框架。',
         mobile
-          ? 'Motmot brings reusable controls to Canvas.'
-          : 'Motmot brings components and events to Canvas 2D.'
+          ? 'Kinyo brings reusable controls to Canvas.'
+          : 'Kinyo brings components and events to Canvas 2D.'
       ),
       x,
       cy,

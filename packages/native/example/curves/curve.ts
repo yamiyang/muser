@@ -1,4 +1,4 @@
-import { mot, type LocalPointer, type Computed } from 'motmot';
+import { component, type LocalPointer, type Computed } from 'motmot';
 
 export type Curve = readonly [number, number, number, number];
 
@@ -45,7 +45,7 @@ interface GraphProps {
   css: Computed<string>;
 }
 
-export const Graph = mot<GraphProps>('canvas', () => ({ ctx, width, height, props }) => {
+export const Graph = component<GraphProps>('canvas', () => ({ ctx, width, height, props }) => {
   const curve = props.curve.value;
   const time = props.time.value;
   const position = progress(curve, time);

@@ -85,7 +85,7 @@ test('a keyed public component survives reorder, failed draft, offscreen changes
     `
     const count=M.signal(0);
     const mount=h=>{events.push('mount');return ()=>events.push('cleanup')};
-    const Settings=M.mot(()=>({id})=><UI.Button testId={id} height={40}
+    const Settings=M.component(()=>({id})=><UI.Button testId={id} height={40}
       onMount={id==='a'?mount:undefined} onClick={()=>events.push(id+count.value)}>{id}{count.value}</UI.Button>);
     const render=ids=>app.render(<M.ScrollView testId="list" height={80}>{ids.map(id=><Settings key={id} id={id}/>)}</M.ScrollView>);
     Object.assign(window,{count,render});render(['a','b','c','d']);
@@ -175,7 +175,7 @@ test('layer signals repaint on flush and keyed moves preserve setup, cleanup and
     t,
     `
     const cells = new Map();
-    const Chip = M.mot('layer', ({node,signal,computed,props,onMount,onCleanup})=>{
+    const Chip = M.component('layer', ({node,signal,computed,props,onMount,onCleanup})=>{
       const n = signal(1);
       const twice = computed(()=>n.value*2);
       if(node instanceof Element) throw Error('legacy layer');
@@ -235,7 +235,7 @@ test('layer setup failures, interrupted mount and cleanup errors release all res
     `
     window.run = phase=>{
       const log=[];
-      const Item=M.mot('layer',({onMount,onCleanup,signal})=>{
+      const Item=M.component('layer',({onMount,onCleanup,signal})=>{
         const n=signal(0);
         onCleanup(()=>log.push('last'));
         onCleanup(()=>{log.push('cleanup');if(phase==='cleanup')throw Error('cleanup')});
@@ -292,7 +292,7 @@ test('flush waits for explicit layer invalidation and ignores stale callbacks af
   const page = await open(
     t,
     `
-    const Swatch = M.mot('layer', ({invalidate, props, onMount}) => {
+    const Swatch = M.component('layer', ({invalidate, props, onMount}) => {
       let active = false;
       onMount(() => { window.toggle = () => { active = !active; void invalidate() } });
       return b => {

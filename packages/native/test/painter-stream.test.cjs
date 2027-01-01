@@ -19,7 +19,7 @@ test('reused painter commands expose only the current frame, even during a nativ
         const frame = M.signal(0);
         const calls = [0, 0, 0, 0];
         const seen = [];
-        const Tile = M.mot('canvas', () => ({ ctx, width, height, props: { id } }) => {
+        const Tile = M.component('canvas', () => ({ ctx, width, height, props: { id } }) => {
           calls[id]++;
           const n = frame.value;
           ctx.fillStyle = '#abc';

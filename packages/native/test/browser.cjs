@@ -14,7 +14,7 @@ async function bundle(contents, react = false) {
     jsxImportSource: react ? 'react' : 'motmot',
     define: { 'process.env.NODE_ENV': '"production"' },
     // Symlinked source packages must use a single copy of React.
-    alias: { 'motmot-react/host': require.resolve('motmot-react/host'), react: path.dirname(require.resolve('react/package.json')) },
+    alias: { '@kinyo/ui': 'motmot', 'motmot-react/host': require.resolve('motmot-react/host'), react: path.dirname(require.resolve('react/package.json')) },
   });
   const inputs = Object.keys(result.metafile.inputs);
   if (!react)

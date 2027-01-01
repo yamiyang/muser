@@ -48,7 +48,7 @@ test('mixed browser modules share components, JSX and the physical renderer with
   assert.deepEqual(Object.keys(app).sort(), Object.keys(require('motmot')).sort());
   for (const key of Object.keys(app)) {
     assert.equal(app[key], legacy[key], key);
-    if (key !== 'Mot') assert.equal(app[key], app.Mot[key], key);
+    if (key !== 'Kinyo') assert.equal(app[key], app.Kinyo[key], key);
   }
   assert.equal(Element, Base);
   assert.equal(Button, Control);
@@ -58,7 +58,7 @@ test('mixed browser modules share components, JSX and the physical renderer with
 });
 
 test('a native canvas app omits unused UI modules and their eager formatters', async () => {
-  const { metafile } = await bundle("export { createApp, mot, column, row } from 'motmot'");
+  const { metafile } = await bundle("export { createApp, component, column, row } from 'motmot'");
   const files = Object.keys(Object.values(metafile.outputs)[0].inputs).map((file) =>
     file.replaceAll('\\', '/')
   );
@@ -87,10 +87,10 @@ test('the runtime and JSX build without any UI library code; app exports reuse t
   const runtime = require('motmot/runtime'),
     app = require('motmot'),
     ui = require('motmot-ui');
-  assert.equal(runtime.mot, app.mot);
+  assert.equal(runtime.component, app.component);
   for (const [name, component] of Object.entries(ui)) {
     assert.equal(app[name], component, name);
-    assert.equal(app.Mot[name], component, name);
+    assert.equal(app.Kinyo[name], component, name);
     if (name !== 'Grid') assert.equal(runtime[name], undefined, name);
   }
   assert.equal(app.Grid, runtime.Grid);

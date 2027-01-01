@@ -1,4 +1,4 @@
-# Motmot 画布回归测试
+# Kinyo 画布回归测试
 
 [English](README.md) · [绘制场景](scenes) · [基准图](baselines)
 

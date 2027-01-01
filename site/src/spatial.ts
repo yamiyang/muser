@@ -31,7 +31,7 @@ function signature(g: Pen, x: number, top: number, width: number) {
     c.fillText(value, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
     c.restore();
   }
-  print('Motmot', 'italic 160px ' + wordmark, x, width * 0.675, p.ink);
+  print('Kinyo', 'italic 160px ' + wordmark, x, width * 0.675, p.ink);
   print('3D', '730 160px ' + sans, x + width * 0.713, width * 0.287, p.accent);
   c.restore();
   return height;

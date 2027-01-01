@@ -88,20 +88,20 @@ export const Paint = declare(
 
 /** Define a native component. Canvas renderers run after layout, using the same
  * scope and subscriptions. The explicit target avoids calling render to probe it. */
-export function mot<P extends object = {}>(
+export function component<P extends object = {}>(
   setup: (scope: Setup) => Render<Readonly<ComponentProps<P>>, Child>
 ): Factory<ComponentProps<P>>;
-export function mot<P extends object = {}>(
+export function component<P extends object = {}>(
   target: 'canvas',
   setup: (scope: Setup) => Render<Drawing<P>, void>
 ): Factory<P & PaintOptions>;
-export function mot<P extends object>(
+export function component<P extends object>(
   target: 'layer',
   setup: LayerSetup<P>,
   options?: LayerOptions<P>
 ): LayerComponent<P>;
-export function mot(props: PaintOptions & { render: InlineRender }): Node;
-export function mot(
+export function component(props: PaintOptions & { render: InlineRender }): Node;
+export function component(
   first: Definition | 'canvas' | 'layer' | (PaintOptions & { render: InlineRender }),
   setup?: Definition | LayerSetup<any>,
   options?: LayerOptions<any>

@@ -29,7 +29,7 @@ async function open(t, setup) {
         values = new Map(),
         draws = [];
       const app = M.createApp(c, { width, height, painterBatching, onError: (e) => errors.push(e.message) });
-      const Cell = M.mot('canvas', ({ signal, onMount, onCleanup }) => {
+      const Cell = M.component('canvas', ({ signal, onMount, onCleanup }) => {
         const state = signal(0);
         onMount(() => mounted.push(state));
         onCleanup(() => cleaned.push(state));
@@ -93,7 +93,7 @@ test('a signal edit in a 60-cell row paints once and does not replay 59 labels',
   const result = await p.evaluate(async () => {
     const { runs, check } = pair(1800, 1040);
     for (const { app, row } of runs) {
-      const Grid = M.mot(
+      const Grid = M.component(
         () => () =>
           M.column(
             { style: { height: 1040 } },
@@ -369,7 +369,7 @@ test('unmount inside a sparse painter cancels the rest of the frame without a st
   const p = await open(t);
   const result = await p.evaluate(async () => {
     const r = make(360, 26);
-    const Cell = M.mot('canvas', ({ signal, onMount, onCleanup }) => {
+    const Cell = M.component('canvas', ({ signal, onMount, onCleanup }) => {
       const state = signal(0);
       onMount(() => r.mounted.push(state));
       onCleanup(() => r.cleaned.push(state));
@@ -406,7 +406,7 @@ test('retained contexts restore paths and styles before external reads and write
     const { runs, check } = pair(120, 26);
     const contexts = runs.map((r) => {
       const refs = [];
-      const Cell = M.mot('canvas', ({ signal }) => {
+      const Cell = M.component('canvas', ({ signal }) => {
         const state = signal(0);
         return ({ ctx, props }) => {
           const { id } = props;
@@ -588,7 +588,7 @@ test('dense frames settle mount and cleanup writes and cannot outlive the canvas
       mounted = [],
       draws = [];
     const colors = ['#000000', '#111111', '#222222', '#333333', '#444444', '#555555'];
-    const Cell = M.mot('canvas', ({ signal, onMount, onCleanup }) => {
+    const Cell = M.component('canvas', ({ signal, onMount, onCleanup }) => {
       const state = signal(0);
       let id;
       onMount(() => {

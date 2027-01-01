@@ -1,14 +1,14 @@
-# Motmot Three
+# Kinyo Three
 
 **English** · [简体中文](README_CN.md) · [Example source](example/main.js) · [API](src/index.ts)
 
-Build Three.js scenes from Motmot components. In the [1,000-car playground](https://yamiyang.github.io/motmot/three/fleet/), `Fleet` contains 1,000 instances of `Car`, each with four instances of `Wheel`. Every component has its own state and lifecycle. Motmot automatically batches compatible meshes across components.
+Build Three.js scenes from Kinyo components. In the [1,000-car playground](https://yamiyang.github.io/motmot/three/fleet/), `Fleet` contains 1,000 instances of `Car`, each with four instances of `Wheel`. Every component has its own state and lifecycle. Kinyo automatically batches compatible meshes across components.
 
 You can also add Canvas controls to a scene. In [Signal Deck](https://yamiyang.github.io/motmot/three/), drag to orbit the camera and watch the 3D frame count rise. The panel redraw and texture upload counts stay constant. Adjust the frequency or switch the device off to see both counts rise.
 
 ## Run the demo
 
-The demo requires **WebGL 2**. `motmot-three` is developed in this repository and has no standalone npm release. Start at the Motmot repository root.
+The demo requires **WebGL 2**. `motmot-three` is developed in this repository and has no standalone npm release. Start at the Kinyo repository root.
 
 ```sh
 npm run setup
@@ -19,7 +19,7 @@ Open `packages/motmot-three/dist/index.html` directly in a browser. It works off
 
 ## 3D components
 
-Try the [Motmot 3D sampler](https://yamiyang.github.io/motmot/?lang=en#/3d). Press any of its 16 keys, turn a dial or take the case apart. See how the [component tree](example/studio-model.js) drives the [Canvas waveform display](example/studio.js). The demo is visual only and produces no audio.
+Try the [Kinyo 3D sampler](https://yamiyang.github.io/motmot/?lang=en#/3d). Press any of its 16 keys, turn a dial or take the case apart. See how the [component tree](example/studio-model.js) drives the [Canvas waveform display](example/studio.js). The demo is visual only and produces no audio.
 
 Open the [3D Kit](https://yamiyang.github.io/motmot/three/components/?lang=en). Drag the blue knob, select a bar or press the black key. Rotate the case and try again. See the [instrument source](example/console.js) or open `dist/components/index.html` offline.
 
@@ -61,7 +61,7 @@ this.child(Indicator3D, 'limit', { active: value >= 0.9, color: 0xff4422 })
 Save this as `example/panel.js` and bundle it like the cube example below. The front faces point along local +Z. The controls and bars need a light. Bind pointers once per stage and call `app.destroy()` on teardown to release listeners and resources.
 
 ```js
-import { Mot } from 'motmot/core'
+import { Mot } from '@kinyo/ui/core'
 import { HemisphereLight } from 'three'
 import { ThreeStage, Knob3D, Label3D, bindControls } from '../src/index.ts'
 
@@ -99,16 +99,16 @@ For custom interaction, call `stage.pickObject(x, y)` in logical stage coordinat
 | `ThreeElement` | A 3D view alongside ordinary Canvas 2D elements | Components under one 2D root share a WebGL renderer. Each new 3D frame is copied into a 2D layer. |
 | `ThreeComponent` | A reusable object nested in any of these components | Children contribute objects to their parent scene and share its draw. |
 
-All three use Motmot's `render(context)` setup method. In TypeScript use `SceneContext` for a stage or view and `ObjectContext` for a nested object. The former exposes `scene` and `camera`, the latter a local `group`. Both provide `own` and `shared` to manage resources.
+All three use Kinyo's `render(context)` setup method. In TypeScript use `SceneContext` for a stage or view and `ObjectContext` for a nested object. The former exposes `scene` and `camera`, the latter a local `group`. Both provide `own` and `shared` to manage resources.
 
 Existing `createScene` and `createObject` implementations still work. To migrate, rename the method to public `render` and keep its arguments and return value. If both methods are present, `render` takes precedence.
 
 ## Click to turn a cube
 
-Save this as `packages/motmot-three/example/cube.js`. Build the scene once in `render`. Read reactive props and state in the synchronous function it returns. Motmot schedules a frame when a value it reads changes.
+Save this as `packages/motmot-three/example/cube.js`. Build the scene once in `render`. Read reactive props and state in the synchronous function it returns. Kinyo schedules a frame when a value it reads changes.
 
 ```js
-import { Mot } from 'motmot/core'
+import { Mot } from '@kinyo/ui/core'
 import { BoxGeometry, Mesh, MeshNormalMaterial } from 'three'
 import { ThreeStage } from '../src/index.ts'
 
@@ -197,7 +197,7 @@ After mounting, call `await garage.childMap.left.childMap.FL.setState({ steer: 0
 
 ### Incremental updates
 
-On a native `ThreeStage`, Motmot indexes the last successful draw list. When independent children change, it checks their group transforms, visibility and batch membership before writing the affected matrix ranges. The index holds no component state. Keyed children keep their identity across slot changes. In the fleet, turning one wheel visits its group and mesh and uploads a single 64-byte matrix.
+On a native `ThreeStage`, Kinyo indexes the last successful draw list. When independent children change, it checks their group transforms, visibility and batch membership before writing the affected matrix ranges. The index holds no component state. Keyed children keep their identity across slot changes. In the fleet, turning one wheel visits its group and mesh and uploads a single 64-byte matrix.
 
 Declare updates inside the returned function and mutate the component’s own subtree. After changing raw Three.js objects elsewhere, call `await stage.invalidate()` to rescan the scene. A camera or root update, membership change, failed update, or unsupported scene may require a full traversal. Custom draw hooks and ordered or transparent objects retain ordinary Three.js drawing. Embedded `ThreeElement` views keep their normal Canvas composition path.
 
@@ -235,12 +235,12 @@ When a camera moves, the runtime can retain the draw list if the previous frame 
 
 ## Resources and textures
 
-- Wrap resources owned by the component in `own(...)`. Motmot disposes them when the component is destroyed. Keep shared resources under their owner's control. Call `app.destroy()` when unmounting.
+- Wrap resources owned by the component in `own(...)`. Kinyo disposes them when the component is destroyed. Keep shared resources under their owner's control. Call `app.destroy()` when unmounting.
 - In a `ThreeStage`, `this.panel(Component, options, props)` registers a child and returns a fixed-resolution `CanvasTexture`. The demo uses 960 × 560 logical pixels at 2×. Updating the panel uploads the entire 1920 × 1120 texture.
 
 ## Clicking a control in 3D
 
-Pass logical stage coordinates to `pickPanel`. It finds the nearest visible mesh, maps its texture coordinates to the panel and locates the child in the Motmot tree. Controls keep their ordinary `addEventListener` handlers.
+Pass logical stage coordinates to `pickPanel`. It finds the nearest visible mesh, maps its texture coordinates to the panel and locates the child in the Kinyo tree. Controls keep their ordinary `addEventListener` handlers.
 
 ```js
 stage.addEventListener('click', ({ x, y, event }) => {

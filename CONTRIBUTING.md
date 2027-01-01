@@ -1,6 +1,6 @@
-# Contributing to Motmot
+# Contributing to Kinyo
 
-During setup, Motmot installs a repository-local pre-commit hook if you have no conflicting hook manager. It benchmarks the staged SDK against production React DOM and stages a summary alongside your change. See the [measurement protocol and hook instructions](examples/react/bench/README.md).
+During setup, Kinyo installs a repository-local pre-commit hook if you have no conflicting hook manager. It benchmarks the staged SDK against production React DOM and stages a summary alongside your change. See the [measurement protocol and hook instructions](examples/react/bench/README.md).
 
 [简体中文](CONTRIBUTING_CN.md) · [Workspace setup](https://yamiyang.github.io/motmot/?lang=en#/docs/ecosystem) · [Latest checks](https://github.com/yamiyang/motmot/actions/workflows/canvas.yml)
 

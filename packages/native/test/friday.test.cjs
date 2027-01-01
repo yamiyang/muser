@@ -9,7 +9,7 @@ async function open(t, code, ratio = 2) {
     browser,
     `
  import {Typography,Select} from 'motmot-ui/layers';
- const {View,Column,ScrollView,Row,Button,Text,Control,Pressable,Input,mot}=M;
+ const {View,Column,ScrollView,Row,Button,Text,Control,Pressable,Input,component}=M;
  const app=M.createApp(canvas,{width:400,height:320,pixelRatio:${ratio}});
  Object.assign(window,{app,events:[]});
  ${code}
@@ -23,11 +23,11 @@ test('MR-001 isolated intrinsic text beside 4000 rows skips full layout; wrappin
   const page = await open(
     t,
     `
- const Counter=mot(({signal})=>{
+ const Counter=component(({signal})=>{
    const n=window.count=signal('0');
    return ()=><Text testId="value">{n.value}</Text>
  });
- const History=mot(({onMount})=>{onMount(()=>{events.push('mount');return()=>events.push('cleanup')});
+ const History=component(({onMount})=>{onMount(()=>{events.push('mount');return()=>events.push('cleanup')});
    return ()=> <ScrollView height={225} followEnd testId="list">{Array.from({length:4000},(_,i)=><Row key={i}><Text selectable>{'row '+i}</Text></Row>)}</ScrollView>
  });
  app.render(<Column flex={1}><History/><Counter/></Column>);
@@ -118,7 +118,7 @@ test('MR-006 child transitions keep actions visible, clicks, Tab, Space, disable
   const p = await open(
     t,
     `
- const Message=mot(({signal})=>{
+ const Message=component(({signal})=>{
   const hover=signal(false),open=signal(false);
   return ()=><Row height={60} onHoverChange={v=>{events.push(v);hover.value=v}}>
    <View width={120} onClick={e=>{if(e.pointerType==='touch')open.value=!open.value}}><Text>Hello</Text></View>
@@ -205,7 +205,7 @@ test('MR-007 dialog confines Tab and semantics, dismisses menu before dialog, re
     t,
     `
  const open=window.openDialog=M.signal(false);
- const Panel=mot(()=>()=> <M.Dialog open={open.value} label="Form" height={140} width={280} onClose={()=>{events.push('close');open.value=false}}>
+ const Panel=component(()=>()=> <M.Dialog open={open.value} label="Form" height={140} width={280} onClose={()=>{events.push('close');open.value=false}}>
  <Control component={Select} height={40} props={{placeholder:'Options',value:'a',options:['a','b'],motion:false,onChange:()=>{}}}/>
  <Button onClick={()=>events.push('save')}>Save</Button>
  <View height={300}/><Button testId="end" onClick={()=>events.push('end')}>End</Button>
@@ -236,8 +236,8 @@ test('MR-007 controlled disclosure uses lazy children and cleans each instance o
   const p = await open(
     t,
     `
- const Child=mot(({onMount,onCleanup})=>{onMount(()=>events.push('mounted'));onCleanup(()=>events.push('cleanup'));return ()=><Text>Details</Text>});
- const Demo=mot(({signal})=>{const open=signal(false);
+ const Child=component(({onMount,onCleanup})=>{onMount(()=>events.push('mounted'));onCleanup(()=>events.push('cleanup'));return ()=><Text>Details</Text>});
+ const Demo=component(({signal})=>{const open=signal(false);
  return ()=><M.Collapse open={open.value} label="More" title={<Text>Title</Text>} onChange={v=>open.value=v}>
  {()=>{events.push('factory');return <Child/>}}
  </M.Collapse>});
@@ -273,7 +273,7 @@ test('MR-009 labeled options activate as a row and expose checked and disabled s
   const p = await open(
     t,
     `
- const Demo=mot(({signal})=>{const check=signal(false),choice=signal('a');
+ const Demo=component(({signal})=>{const check=signal(false),choice=signal('a');
  return ()=><Column width={200}><M.Checkbox label="Notify" description="A long explanation that should wrap onto a second line" checked={check.value} onChange={v=>check.value=v}/>
  <M.RadioGroup options={[{value:'a',label:'First'},{value:'b',label:'Next',description:'Accept'},{value:'c',label:'Never',disabled:true}]} value={choice.value} onChange={v=>choice.value=v}/></Column>});
  app.render(<Demo/>);`
@@ -300,7 +300,7 @@ test('MR-001 growing text above the viewport preserves keyed anchors and end pin
     t,
     `
  const data=window.data=M.signal('start');
- const Line=mot(()=>()=> <Text lineHeight={20} selectable>{data.value}</Text>);
+ const Line=component(()=>()=> <Text lineHeight={20} selectable>{data.value}</Text>);
  const render=window.redraw=extra=>app.render(<ScrollView height={160} testId="log" maintainVisibleContentPosition followEnd>
  {extra&&<Text key="before" height={50}>new</Text>}
  <Column key="first"><Line/></Column>
@@ -333,7 +333,7 @@ test('MR-003 reports a lost 2D context once and cleans mounted state', async (t)
     `
  const notices=window.notices=[];
  const app=M.createApp(canvas,{width:400,height:320,onError:e=>notices.push(e.message)});
- const item=M.mot(({onCleanup})=>{
+ const item=M.component(({onCleanup})=>{
    onCleanup(()=>notices.push('cleanup'));
    return ({value})=><M.View backgroundColor={value} height={40}/>
  });
@@ -365,7 +365,7 @@ test('a streamed mixed-font bubble in a flex row matches full layout and pixels'
     t,
     `
  const data=window.data=M.signal('a');
- const Bubble=mot(({onCleanup})=>{onCleanup(()=>events.push('done'));
+ const Bubble=component(({onCleanup})=>{onCleanup(()=>events.push('done'));
  return ()=><M.RichText testId="body" runs={[{text:'AI ',bold:true},{text:data.value,code:true}]}/>});
  app.render(<Column flex={1}>
    <ScrollView testId="list" flex={1} padding={5} gap={7} followEnd maintainVisibleContentPosition>
@@ -442,7 +442,7 @@ test('incremental child painting preserves clipped corners and the border', asyn
     t,
     `
  const color=window.color=M.signal('blue');
- const Graphic=mot('canvas',()=>({ctx,width,height})=>{ctx.fillStyle=color.value;ctx.fillRect(0,0,width,height)});
+ const Graphic=component('canvas',()=>({ctx,width,height})=>{ctx.fillStyle=color.value;ctx.fillRect(0,0,width,height)});
  app.render(<View width={80} height={80} borderRadius={25} overflow="hidden" borderColor="red" borderWidth={3}><Graphic width={80} height={80}/></View>);`
   );
   const result = await p.evaluate(async () => {
@@ -484,7 +484,7 @@ test('paging through decorated rows releases old bitmaps while preserving keyed 
     `
  const stores=window.stores=[];
  window.OffscreenCanvas=new Proxy(OffscreenCanvas,{construct(C,args){const c=new C(...args);stores.push(c);return c}});
- const Item=mot(({signal,onCleanup})=>{
+ const Item=component(({signal,onCleanup})=>{
    const n=signal('ready');
    onCleanup(()=>events.push('cleanup'));
    return ({i})=><Column height={120} borderRadius={6} overflow="hidden" backgroundColor="#003399"><View height={100} backgroundColor="#ff3300"><Text>{n.value+i}</Text></View></Column>;

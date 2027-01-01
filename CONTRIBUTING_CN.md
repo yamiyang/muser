@@ -1,6 +1,6 @@
-# 参与 Motmot 开发
+# 参与 Kinyo 开发
 
-安装时若无其他钩子管理器，Motmot 会启用仓库本地的提交前钩子。每次提交时自动对比暂存版本和生产构建的 React DOM，将结果摘要随代码一起提交。详见[测量口径和钩子说明](examples/react/bench/README.md)。
+安装时若无其他钩子管理器，Kinyo 会启用仓库本地的提交前钩子。每次提交时自动对比暂存版本和生产构建的 React DOM，将结果摘要随代码一起提交。详见[测量口径和钩子说明](examples/react/bench/README.md)。
 
 [English](CONTRIBUTING.md) · [工作区准备](https://yamiyang.github.io/motmot/?lang=zh#/docs/ecosystem) · [最近的检查](https://github.com/yamiyang/motmot/actions/workflows/canvas.yml)
 

@@ -1,8 +1,8 @@
-import { mot, type Computed } from 'motmot'
+import { component, type Computed } from 'motmot'
 
 type WaveProps = { phase: Computed<number> }
 
-export const Wave = mot<WaveProps>('canvas', () => {
+export const Wave = component<WaveProps>('canvas', () => {
   return function render({ ctx, width, height, props }) {
     const phase = props.phase.value
     ctx.fillStyle = '#163fff'

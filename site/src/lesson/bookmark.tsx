@@ -1,8 +1,8 @@
-import { mot, Pressable, Text, style } from 'motmot'
+import { component, Pressable, Text, style } from 'motmot'
 
 type Labels = { save: string, saved: string }
 
-export const Bookmark = mot<Labels>(({ signal }) => {
+export const Bookmark = component<Labels>(({ signal }) => {
   const marked = signal(false)
   const toggle = () => marked.update(value => !value)
 

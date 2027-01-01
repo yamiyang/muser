@@ -22,7 +22,7 @@ async function example(entry, out, title, style = '') {
     file,
     `<!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Motmot · ${title}</title>
+<title>Kinyo · ${title}</title>
 <style>body{margin:0;background:#edf1f8;overflow:hidden}canvas{display:block;margin:auto;box-shadow:0 4px 48px #2034540c;outline:none;${style}}</style>
 <canvas aria-label="${title} · 本地演示"></canvas>
 <script>${outputFiles[0].text.replaceAll('</script', '<\\/script')}</script></html>`

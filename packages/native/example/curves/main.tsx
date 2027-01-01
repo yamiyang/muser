@@ -1,12 +1,12 @@
 /** @jsxImportSource motmot */
-import { createApp, mot, Column, Row, Text, Button, type LocalPointer } from 'motmot';
+import { createApp, component, Column, Row, Text, Button, type LocalPointer } from 'motmot';
 import { Graph, handleAt, position, type Curve } from './curve';
 
 const en = new URLSearchParams(location.search).get('lang') === 'en';
 const t = (zh: string, english: string) => (en ? english : zh);
 const canvas = document.querySelector('canvas')!;
 document.documentElement.lang = en ? 'en' : 'zh-CN';
-document.title = 'Motmot · ' + t('缓动曲线', 'Easing curve');
+document.title = 'Kinyo · ' + t('缓动曲线', 'Easing curve');
 canvas.setAttribute('aria-label', t('缓动曲线 · 本地演示', 'Easing curve · Local demo'));
 
 const initial: Curve = [0.64, 0.08, 0.36, 0.92];
@@ -25,7 +25,7 @@ const theme = {
   appearance: 'web' as const,
 };
 
-const Editor = mot(({ signal, computed, onMount }) => {
+const Editor = component(({ signal, computed, onMount }) => {
   const curve = signal<Curve>(initial);
   const time = signal(0.4);
   const css = computed(() => 'cubic-bezier(' + curve.value.map((n) => n.toFixed(2)).join(', ') + ')');

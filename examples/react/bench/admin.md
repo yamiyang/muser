@@ -1,8 +1,8 @@
-# Forma · React DOM and pure Motmot
+# Forma · React DOM and pure Kinyo
 
 [Live comparison](https://yamiyang.github.io/motmot/react/admin/?lang=en) · [中文对比](https://yamiyang.github.io/motmot/react/admin/?lang=zh) · [Harness](admin.mjs) · [Source](../admin/)
 
-Measure the cost of opening a store dashboard and working through the same orders and inventory. Both builds use the same deterministic records, state transitions, panel geometry and visible row window. [React DOM](../admin/dom.tsx) renders HTML and SVG. [Pure Motmot](../admin/motmot.ts) paints to a canvas. [Build checks](../admin/build.mjs) keep the renderers in separate bundles.
+Measure the cost of opening a store dashboard and working through the same orders and inventory. Both builds use the same deterministic records, state transitions, panel geometry and visible row window. [React DOM](../admin/dom.tsx) renders HTML and SVG. [Pure Kinyo](../admin/motmot.ts) paints to a canvas. [Build checks](../admin/build.mjs) keep the renderers in separate bundles.
 
 ## Dashboard results after the grid optimization
 
@@ -22,11 +22,11 @@ This run compares [fb4cba1](https://github.com/yamiyang/motmot/tree/fb4cba1/exam
 
 The table reports medians over 20 paired rounds in Chromium 148 on an Apple M4 Pro at 1440 × 900 and DPR 1. With equal weight for each page median, scrolling took **14.8% less main-thread time per row** (1.0090 → 0.8595 ms). The new build was faster in 27 of 40 pairs. The 95% paired bootstrap interval for the reduction was 3.5% to 22.7% (5,000 resamples of whole rounds). This is a measurement on one machine. It falls just short of the 15% target.
 
-Mixed actions took 0.4% more main-thread time and initial load took 2.1% more. Neither shows a clear improvement. The gzipped Motmot application grew from 23,430 to 26,682 bytes. At DPR 2, a separate 12-round scroll run measured 1.391 → 1.297 ms for orders and 1.408 → 1.359 ms for inventory. The reduction was 5.1% across pages, with 20 of 24 pairs faster.
+Mixed actions took 0.4% more main-thread time and initial load took 2.1% more. Neither shows a clear improvement. The gzipped Kinyo application grew from 23,430 to 26,682 bytes. At DPR 2, a separate 12-round scroll run measured 1.391 → 1.297 ms for orders and 1.408 → 1.359 ms for inventory. The reduction was 5.1% across pages, with 20 of 24 pairs faster.
 
 上表使用 [fb4cba1](https://github.com/yamiyang/motmot/commit/fb4cba1) 原有管理端业务代码，仅替换内核。React DOM 脚本逐字节一致，官网的 React DOM 对照数据另行测量。在 Apple M4 Pro、Chromium 148、1440 × 900、DPR 1 下交替测试 20 轮，每页取中位数后等权平均。逐行滚动每步的主线程耗时从 1.0090 降至 0.8595 ms，下降 **14.8%**，略低于 15% 的目标。40 对中有 27 对新版更快。以整轮为单位配对重采样 5,000 次，降幅的 95% 区间为 3.5% 到 22.7%。
 
-常用操作和首屏的主线程耗时分别增加 0.4% 和 2.1%，未观察到明确提速。Motmot 应用脚本经 gzip 压缩后增加 3,252 字节。DPR 2 单独测了 12 轮，逐行滚动平均耗时下降 5.1%，24 对中有 20 对新版更快。以上结果只反映本机的主线程开销。
+常用操作和首屏的主线程耗时分别增加 0.4% 和 2.1%，未观察到明确提速。Kinyo 应用脚本经 gzip 压缩后增加 3,252 字节。DPR 2 单独测了 12 轮，逐行滚动平均耗时下降 5.1%，24 对中有 20 对新版更快。以上结果只反映本机的主线程开销。
 
 ### Verify that the change is in the core
 
@@ -36,11 +36,11 @@ The production scripts for the earlier e5b2710 run are `motmot-a5c42bb384.js` an
 git diff --exit-code fb4cba1 HEAD -- examples/react/admin ':!examples/react/admin/results.json'
 ```
 
-Across 102 dashboard states in Chinese and English at DPR 1 and 2, the new and old Motmot screenshots matched pixel for pixel. The separate React DOM comparison showed minor rendering differences. The fraction of pixels with an RGB channel difference above 16 never exceeded 0.021% per screenshot.
+Across 102 dashboard states in Chinese and English at DPR 1 and 2, the new and old Kinyo screenshots matched pixel for pixel. The separate React DOM comparison showed minor rendering differences. The fraction of pixels with an RGB channel difference above 16 never exceeded 0.021% per screenshot.
 
-从 `fb4cba1` 取出管理端和编译配置，仅替换内核 `src/` 后构建，即可得到本次受测脚本。上面的命令排除了官网展示的自动生成数据。新旧 Motmot 的 102 组画面逐像素一致。与 React DOM 的对照存在少量差异，单帧中任一 RGB 通道差值大于 16 的像素占比最高约为 0.021%。
+从 `fb4cba1` 取出管理端和编译配置，仅替换内核 `src/` 后构建，即可得到本次受测脚本。上面的命令排除了官网展示的自动生成数据。新旧 Kinyo 的 102 组画面逐像素一致。与 React DOM 的对照存在少量差异，单帧中任一 RGB 通道差值大于 16 的像素占比最高约为 0.021%。
 
-## Run from the Motmot root
+## Run from the Kinyo root
 
 Use Node 22.12+ and npm 10. Run `npm run setup` once after cloning. Close other benchmarks before measuring.
 
@@ -52,7 +52,7 @@ npm run bench:admin --prefix examples/react -- --scroll --rounds=20 --warmup=12 
 
 Paths are relative to `examples/react`. Save the JSON outside `dist` before rebuilding. Use `--page=orders` for one page or `--dist=../previous-build` for a saved build containing the `admin` directory. A smoke test uses `--rounds=1 --steps=1`. Avoid drawing performance conclusions from a smoke test.
 
-To measure a Motmot change, save the previous `dist` directory as `examples/previous-build` before rebuilding. Add `--baseline=../previous-build` to either benchmark command. To reproduce the larger backing store, also use `--dpr=2` and change the scroll run to 12 rounds. The harness alternates the saved Motmot build (`baseline`) and the current Motmot build (`motmot`) in the same browser, with fresh contexts and the same business checks. Pair trials by `page` and `round`. Keep these results separate from the React DOM comparison used by `admin-report.mjs`.
+To measure a Kinyo change, save the previous `dist` directory as `examples/previous-build` before rebuilding. Add `--baseline=../previous-build` to either benchmark command. To reproduce the larger backing store, also use `--dpr=2` and change the scroll run to 12 rounds. The harness alternates the saved Kinyo build (`baseline`) and the current Kinyo build (`motmot`) in the same browser, with fresh contexts and the same business checks. Pair trials by `page` and `round`. Keep these results separate from the React DOM comparison used by `admin-report.mjs`.
 
 | Page | One cycle |
 | --- | --- |
@@ -68,14 +68,14 @@ Each page runs one unmeasured cycle by default (`--warmup`), then `--steps` meas
 
 - Both apps share an in-memory store, text and box positions, vector paths and a viewport-sized pool of rows. Both generate identical fixtures locally. Inventory loads the order ledger only on demand. Filters and sort orders cache references, and a shipment or receipt invalidates affected data.
 - React DOM uses a production root, ordinary HTML text and boxes, and SVG for charts and icons. Unchanged React elements and style objects survive each update. A row moving through the window keeps its existing labels.
-- Motmot uses the same keyed panel tree as the baseline. The [core](../../../src/render/view.ts) compares child identity, bitmap revision and geometry. It skips unchanged placements. If consecutive rows move by a common vertical offset, a [single copy](../../../src/render/moves.ts) can move them together. On surfaces above 2,097,152 physical pixels, it uses the existing child bitmaps directly to avoid a large canvas snapshot. Browsers supply the same invisible keyboard and IME bridge to both front ends.
+- Kinyo uses the same keyed panel tree as the baseline. The [core](../../../src/render/view.ts) compares child identity, bitmap revision and geometry. It skips unchanged placements. If consecutive rows move by a common vertical offset, a [single copy](../../../src/render/moves.ts) can move them together. On surfaces above 2,097,152 physical pixels, it uses the existing child bitmaps directly to avoid a large canvas snapshot. Browsers supply the same invisible keyboard and IME bridge to both front ends.
 - `--scroll` advances through records without wraparound. The commands above give each renderer 12 untimed rows and 80 distinct measured rows per run. Run `npm test --prefix examples/react` to check real input, row reuse, screenshots, the paired viewer and the measurement harness.
 
 Both layouts target desktop use at 1,180 × 768 or larger. The paired viewer scales two live instances and links their actions. Its optional four-round reload uses normal browser caches and a frame-task proxy. It cannot reproduce standalone FCP or CPU timing. The built-in charts record a specific local Chromium run. To update that snapshot after measuring a new production build, run `node bench/admin-report.mjs dist/main.json dist/scroll.json` from `examples/react` and then rebuild. Preserve the raw measurements first.
 
 ### What the core does automatically
 
-A parent can retain a single layer of up to 256 disjoint, in-bounds child placements on device-pixel boundaries. Motmot checks for opaque child surfaces, matching pixel ratios and enabled caching and direct drawing. The defaults already enable both. A raw context read or incompatible placement flushes queued draws in order. Rotation, overlap, effects, slots and layout changes can require normal composition. Keep Motmot in control of the canvas between frames. If another renderer writes through a saved canvas reference, use `direct: false` to disable automatic reuse on that parent.
+A parent can retain a single layer of up to 256 disjoint, in-bounds child placements on device-pixel boundaries. Kinyo checks for opaque child surfaces, matching pixel ratios and enabled caching and direct drawing. The defaults already enable both. A raw context read or incompatible placement flushes queued draws in order. Rotation, overlap, effects, slots and layout changes can require normal composition. Keep Kinyo in control of the canvas between frames. If another renderer writes through a saved canvas reference, use `direct: false` to disable automatic reuse on that parent.
 
 For this dashboard, one row of scrolling at DPR 1 changes root `drawImage` calls from 17 to 4. One copy moves the retained rows and three draws update the remaining content. At DPR 2 the count goes from 17 to 13. Both avoid the full clear. The [browser test](../tests/admin-input.mjs) checks the DPR 1 copy geometry and verifies that only the incoming record’s label gets painted. Call counts describe the work submitted to the canvas. The benchmark above measures the time it takes on the main thread.
 
@@ -84,7 +84,7 @@ For this dashboard, one row of scrolling at DPR 1 changes root `drawImage` calls
 A leaf without child placements can return [regions()](../../../src/render/regions.ts) as its only painter. Use this when the data already consists of immutable rectangles. The benchmark above uses ordinary components.
 
 ```ts
-import { Element, regions, type Region } from 'motmot/core';
+import { Element, regions, type Region } from '@kinyo/ui/core';
 
 type Row = Region & { label: string };
 
@@ -102,7 +102,7 @@ class List extends Element<{ rows: Row[] }> {
 }
 ```
 
-Each row has `x`, `y`, `w`, `h` and an optional background `fill`. Motmot clips the callback to local CSS pixels and applies DPR. Pass immutable arrays and keep the canvas exclusive to this painter. The callback can be skipped, so use it only for drawing. Read reactive values in the first or third function. The third function supplies a content token, defaulting to object identity. Equal tokens, dimensions and fill must mean equal local pictures. Include all changes such as selection and text style in the token. Keep child placements and slots in ordinary painters.
+Each row has `x`, `y`, `w`, `h` and an optional background `fill`. Kinyo clips the callback to local CSS pixels and applies DPR. Pass immutable arrays and keep the canvas exclusive to this painter. The callback can be skipped, so use it only for drawing. Read reactive values in the first or third function. The third function supplies a content token, defaulting to object identity. Equal tokens, dimensions and fill must mean equal local pictures. Include all changes such as selection and text style in the token. Keep child placements and slots in ordinary painters.
 
 A layout is eligible for incremental drawing when its regions are disjoint, within the surface and aligned to device pixels. The overlap check is capped at 256 visible regions. Other layouts, resize, failed paints and `cache: false` use full drawing. An opaque, equal-height band moving over 1,048,576 device pixels can use a circular canvas with up to 4,194,304 pixels (16 MiB in RGBA8). The painter draws incoming rows into retired slots. One or two copies put the visible range back in order. One appended overlay may save up to 2,097,152 pixels on a matching canvas, about 8 MiB in RGBA8. If the backup is unavailable, the next update repaints the surface. Existing painters keep their normal behavior.
 
@@ -126,7 +126,7 @@ After each commit, a `requestAnimationFrame` callback posts a `MessageChannel` t
 
 在仓库根目录执行上面的命令。两套生产构建使用相同的数据、业务操作、布局和可见行范围。每轮分别打开运营概览、订单和库存，轮换页面顺序，同一页面的两种渲染方式交替先跑。建议用偶数轮。每次都在新的浏览器上下文中打开独立页面，浏览器进程共用。测试环境为无头 Chromium，视口 1440 × 900，DPR 默认为 1。页面从本机服务读取预先 gzip 压缩的 HTML 和 JS，每次使用空 HTTP 缓存，不含浏览器启动、外网及后端延迟。
 
-对比新旧 Motmot 时，先把旧版 `dist` 目录另存为 `examples/previous-build`，再构建新版。在任一基准命令后加上 `--baseline=../previous-build`，旧版（`baseline`）和新版（`motmot`）会在同一浏览器中轮流先跑，仍使用独立上下文并核对业务状态。按 `page` 和 `round` 配对分析，单独保存结果。高分屏补测在滚动命令中另加 `--dpr=2` 并改为 12 轮。`admin-report.mjs` 只用于 React DOM 与 Motmot 的对比。
+对比新旧 Kinyo 时，先把旧版 `dist` 目录另存为 `examples/previous-build`，再构建新版。在任一基准命令后加上 `--baseline=../previous-build`，旧版（`baseline`）和新版（`motmot`）会在同一浏览器中轮流先跑，仍使用独立上下文并核对业务状态。按 `page` 和 `round` 配对分析，单独保存结果。高分屏补测在滚动命令中另加 `--dpr=2` 并改为 12 轮。`admin-report.mjs` 只用于 React DOM 与 Kinyo 的对比。
 
 默认预热一个完整操作循环，再测量 `--steps` 个循环。概览在 7 天和 30 天之间切换，打开并关闭首笔订单。订单页筛出待发货订单，按金额排序，滚动八行，打开并关闭明细，滚回原位，反转排序，再清除筛选。库存页改用低库存和库存量排序。基准逐步调用业务动作，等待提交和一次浏览器渲染机会。预热前、首个预热循环每一步和测量结束后都比对业务状态。截图、点击和触控另行验证。
 
@@ -139,14 +139,14 @@ After each commit, a `requestAnimationFrame` callback posts a `MessageChannel` t
 ### 两端的优化与复测
 
 - 两端共用模拟数据和布局坐标。独立页面面向桌面，最小工作区 1,180 × 768。站内对比页把两套真实应用缩放到同一视口并联动操作。两边都使用隐藏的键盘与输入法桥接，模拟发货和入库只影响当前会话。
-- 两端都按需加载订单数据，按枚举条件缓存筛选、排序结果，写入后失效。React DOM 复用未变化的 JSX、样式和现有行元素，文字使用 HTML，图标和图表使用 SVG。纯 Motmot 使用普通的 `Element` 组件树。内核比较子组件实例、位图版本、位置和尺寸，跳过不变的组件。连续行整体移动时，内核可以一次复制整段。画布超过 2,097,152 个物理像素时直接用子组件已有的位图，避免大画布快照。
+- 两端都按需加载订单数据，按枚举条件缓存筛选、排序结果，写入后失效。React DOM 复用未变化的 JSX、样式和现有行元素，文字使用 HTML，图标和图表使用 SVG。纯 Kinyo 使用普通的 `Element` 组件树。内核比较子组件实例、位图版本、位置和尺寸，跳过不变的组件。连续行整体移动时，内核可以一次复制整段。画布超过 2,097,152 个物理像素时直接用子组件已有的位图，避免大画布快照。
 - 逐行滚动时，根画布每步贴图次数在 DPR 1 下从 17 减为 4，在 DPR 2 下从 17 减为 13。两种情况下都省去一次整屏清空。调用次数与主线程耗时分别测量。
 - 第二条基准命令逐行滚动，预热 12 行，再测 80 条不同的新记录。两种模式都只保留可视行。运行 `npm test --prefix examples/react` 可核验实际点击、输入、行复用、截图、联动和测量流程。
 - 页面内的本机复测交替重载四轮，使用浏览器现有缓存，显示提交后帧任务的时间。独立图表使用上面两条命令测得的特定环境数据。要更新图表，先保留两份原始 JSON，再在 `examples/react` 下运行 `node bench/admin-report.mjs dist/main.json dist/scroll.json` 并重新构建。
 
 ### 普通组件如何受益
 
-沿用 `useElement` 和 `paste` 即可。保留稳定的组件标识，按业务需要更新数据。默认打开的缓存和直接绘制允许内核复用已绘制的内容。适用范围为单层父组件中最多 256 个不透明、无重叠、未越界、像素比相同且对齐物理像素的子组件。布局变化、透明、旋转、插槽和额外绘制等情况会按需回退。绘制中读取原生上下文前，内核会先提交之前的贴图。请让 Motmot 独占画布。若其他绘制器持有画布引用并在帧间写入，可以在父组件上设置 `direct: false` 关闭自动复用。
+沿用 `useElement` 和 `paste` 即可。保留稳定的组件标识，按业务需要更新数据。默认打开的缓存和直接绘制允许内核复用已绘制的内容。适用范围为单层父组件中最多 256 个不透明、无重叠、未越界、像素比相同且对齐物理像素的子组件。布局变化、透明、旋转、插槽和额外绘制等情况会按需回退。绘制中读取原生上下文前，内核会先提交之前的贴图。请让 Kinyo 独占画布。若其他绘制器持有画布引用并在帧间写入，可以在父组件上设置 `direct: false` 关闭自动复用。
 
 ### 可选的区域绘制
 

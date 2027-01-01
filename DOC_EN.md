@@ -9,7 +9,7 @@ For application UI, start with [component and painter](https://yamiyang.github.i
 The child below draws one dot. Its parent places that canvas twice. Both placements share an instance and its state. Give the dots separate keys if they should change independently.
 
 ```ts
-import { Element, useElement, type Brush } from 'motmot/core';
+import { Element, useElement, type Brush } from '@kinyo/ui/core';
 
 class Dot extends Element<{ color: string }> {
   render() {
@@ -36,8 +36,8 @@ new Pair({ canvas: document.querySelector('canvas')!, width: 64, height: 32 }).i
 ## From a change to a frame
 
 1. `init(props)` merges top-level properties. Pass `undefined` explicitly to clear an old value. `setState(patch)` applies changes and returns a promise. Compare nested data by replacing the containing reference.
-2. Motmot records the top-level keys each painter reads. Read `this.props` and `this.state` inside the function returned by `render`. Capturing a primitive outside it loses that dependency. A field with no readers can change without scheduling a frame.
-3. A root batches pending frame requests. When `render` returns several painters, each draws its complete layer into a separate buffer. Motmot redraws dirty layers and composites all layers in declaration order. Draw through the supplied `Brush` to target the active buffer.
+2. Kinyo records the top-level keys each painter reads. Read `this.props` and `this.state` inside the function returned by `render`. Capturing a primitive outside it loses that dependency. A field with no readers can change without scheduling a frame.
+3. A root batches pending frame requests. When `render` returns several painters, each draws its complete layer into a separate buffer. Kinyo redraws dirty layers and composites all layers in declaration order. Draw through the supplied `Brush` to target the active buffer.
 4. The event system uses the recorded placements to convert a hit into local coordinates. `addEventListener` returns an unsubscribe function. `in` and `out` track hover. Use `event.stopPropagation()` to stop bubbling.
 
 ### When an update completes
@@ -66,14 +66,14 @@ The checks also cover worker errors in Chromium. After the visual test setup, in
 | --- | --- |
 | `width`, `height` | Logical units. Use `resize(width, height)` when the host changes size. |
 | `pixelRatio` | Defaults to the device pixel ratio at creation. Call `root.resize(width, height, devicePixelRatio)` on screen changes. Descendants inheriting their scale via `useElement` update together. Explicit child ratios stay fixed. A `14pr` font scales with this ratio. Native context coordinates use physical pixels. |
-| `passiveWheel: true` | Allow the browser to scroll without waiting for wheel handlers. Keep the default if a Motmot wheel handler calls `preventDefault()`. |
+| `passiveWheel: true` | Allow the browser to scroll without waiting for wheel handlers. Keep the default if a Kinyo wheel handler calls `preventDefault()`. |
 | `alpha` | Allow a child surface to retain transparency. |
 | `cache: false` | Repaint every time the child is placed. |
-| `direct: true` | Enabled by default. Motmot checks occlusion, transparency, coordinates and paint order along the ancestor chain, falling back to parent composition when needed. Set to `false` to disable direct rendering. |
+| `direct: true` | Enabled by default. Kinyo checks occlusion, transparency, coordinates and paint order along the ancestor chain, falling back to parent composition when needed. Set to `false` to disable direct rendering. |
 
 Private canvases are allocated on demand. Simple repeated labels on transparent leaves can share a bounded bitmap cache from the first frame. Reading a child's `canvas` materializes private pixels and can rule out later fast paths. Avoid reading it just to measure a child.
 
-When only part of a batch is covered, Motmot can replay the overlapping children in paint order and copy the independent updates directly. This requires a stable single-layer root with plain, pixel-aligned placements. A transform, a custom drawing command or a dependency on another canvas can force normal composition. Keep painters free of side effects as a new dependency can cause a replay.
+When only part of a batch is covered, Kinyo can replay the overlapping children in paint order and copy the independent updates directly. This requires a stable single-layer root with plain, pixel-aligned placements. A transform, a custom drawing command or a dependency on another canvas can force normal composition. Keep painters free of side effects as a new dependency can cause a replay.
 
 A full-size transparent layer costs about `width × height × pixelRatio² × 4` bytes for an RGBA buffer, before browser overhead. Split layers when the redraw work saved justifies this memory.
 
@@ -99,4 +99,4 @@ Before getting a rendering context, pass a canvas to `new WorkerBridge(url, { ti
 
 ## Moving from the original runtime
 
-Use the public exports in [src/index.ts](src/index.ts). `Mot` and `Motmot` name the same application class. Replace private `$` fields and deep imports. Move state reads into painters and replace incremental drawing with a complete image per layer. Use npm lockfiles and build the local packages before running examples. The [pre-rewrite tree](https://github.com/yamiyang/motmot/tree/367e48b) remains available for migration.
+Use the public exports in [src/index.ts](src/index.ts). `Mot` and `Kinyo` name the same application class. Replace private `$` fields and deep imports. Move state reads into painters and replace incremental drawing with a complete image per layer. Use npm lockfiles and build the local packages before running examples. The [pre-rewrite tree](https://github.com/yamiyang/motmot/tree/367e48b) remains available for migration.

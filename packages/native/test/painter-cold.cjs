@@ -1,4 +1,4 @@
-// Run after npm run setup. Freeze the mot() entry on the baseline checkout:
+// Run after npm run setup. Freeze the component() entry on the baseline checkout:
 // node packages/native/test/painter-cold.cjs --save=/tmp/master.js --save-element=/tmp/element.js
 // Then compare in the candidate checkout (use only a trusted local baseline):
 // node packages/native/test/painter-cold.cjs --baseline=/tmp/master.js --element=/tmp/element.js --rounds=36 --angle=metal --out=/tmp/cold.json
@@ -193,7 +193,7 @@ async function audit(tiles) {
       for (let j = 0; j < n; j++) {
         advance();
         // One outstanding update. Wait for both the real commit and the next
-        // rAF. Scheduling rAF after mot() flush would add a second frame.
+        // rAF. Scheduling rAF after component() flush would add a second frame.
         const frame = raf();
         const begin = performance.now();
         const work = submit(state);
@@ -355,7 +355,7 @@ async function run() {
   const { gridSize } = await import('../../../examples/react/bench/trial.mjs');
   const scripts = { dom: await domBundle(), element: await bundle('element', values.element) };
   if (values.baseline) scripts.prior = await bundle('prior', values.baseline);
-  scripts.mot = await bundle('auto');
+  scripts.component = await bundle('auto');
   const modes = Object.keys(scripts);
   const updateRounds =
     values['update-rounds'] === undefined ? modes.length : integer('update-rounds', 1, 100);

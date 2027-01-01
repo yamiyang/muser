@@ -273,7 +273,7 @@ test('The retired Labs URL releases the home device and Back restores its contro
   assert.ok(changed.speed > 1);
 
   await page.evaluate(() => (location.hash = '/experiments/desktop'));
-  await page.waitForFunction(() => document.title === '实验 · Motmot' && window.classic.frame.width === 0);
+  await page.waitForFunction(() => document.title === '实验 · Kinyo' && window.classic.frame.width === 0);
   assert.equal(await page.evaluate(() => window.classic.attempts), initial.attempts);
 
   await page.goBack();

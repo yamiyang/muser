@@ -12,8 +12,8 @@ async function main() {
      const {Column,Row,ScrollView,Text}=M;
      const app=M.createApp(canvas,{width:400,height:320,pixelRatio:2});
      const counter=M.signal(0),line=M.signal("stream");
-     const Counter=M.mot(()=>()=> <Text>{counter.value}</Text>);
-     const Line=M.mot(()=>()=> <Text selectable>{line.value}</Text>);
+     const Counter=M.component(()=>()=> <Text>{counter.value}</Text>);
+     const Line=M.component(()=>()=> <Text selectable>{line.value}</Text>);
      app.render(<Column flex={1}>
        <ScrollView height={240} testId="history" maintainVisibleContentPosition followEnd>
          {Array.from({length:${count}},(_,i)=><Row key={i}><Text selectable>{i}</Text>

@@ -1,6 +1,6 @@
 const { before, after, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { style, Mot } = require('motmot');
+const { style, Kinyo } = require('motmot');
 const { chromium, fixture } = require('./browser.cjs');
 let browser;
 before(async () => {
@@ -11,7 +11,7 @@ async function open(t, script) {
   const f = await fixture(
     browser,
     `
- const {Column,Row,View,Text,RichText,Pressable,Grid,mot}=M;
+ const {Column,Row,View,Text,RichText,Pressable,Grid,component}=M;
  const app=window.app=M.createApp(canvas,{width:400,height:320,pixelRatio:1});
  window.pixel=(x,y)=>[...canvas.getContext('2d').getImageData(x,y,1,1).data];
  window.events=[];
@@ -22,8 +22,8 @@ async function open(t, script) {
   f.page.setDefaultTimeout(3000);
   return f.page;
 }
-test('the main package and Mot namespace expose the same style helper', () => {
-  assert.equal(Mot.style, style);
+test('the main package and Kinyo namespace expose the same style helper', () => {
+  assert.equal(Kinyo.style, style);
   assert.deepEqual(style('px-2'), { paddingLeft: 8, paddingRight: 8 });
 });
 
@@ -135,7 +135,7 @@ test('hover and active repaint group descendants with no layout, stale capture o
   const p = await open(
     t,
     `
- const Item=mot(({onMount,onCleanup})=>{
+ const Item=component(({onMount,onCleanup})=>{
   onMount(()=>events.push('mount'));onCleanup(()=>events.push('cleanup'));
   return ()=><Row className="group bg-white hover:bg-blue-600 active:bg-rose-600 h-12">
     <View className="size-10 bg-slate-100 group-hover:bg-emerald-500 group-active:bg-black"/>
@@ -183,7 +183,7 @@ test('responsive padding, grid gaps, color scheme and Pressable disabled state f
     t,
     `
  const off=window.off=M.signal(false);
- const Demo=mot(()=>()=> <Column>
+ const Demo=component(()=>()=> <Column>
    <Pressable disabled={off.value} testId="button" label="Send" onClick={()=>events.push('send')}
      className="group h-12 p-1 md:p-3 bg-white dark:bg-zinc-900 hover:bg-blue-500 disabled:bg-gray-300">
      <View testId="content" className="size-4 bg-black group-disabled:bg-red-500"/>
@@ -309,7 +309,7 @@ test('unknown variants abort drafts, retained keyed nodes use current classes an
   const p = await open(
     t,
     `
- const Item=mot(({onCleanup})=>{
+ const Item=component(({onCleanup})=>{
    onCleanup(()=>events.push('cleanup'));
    return ({c})=><View testId="box" className={c}/>;
  });

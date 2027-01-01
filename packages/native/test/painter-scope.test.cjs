@@ -93,7 +93,7 @@ test('a failed painter tree rolls back replacements and disposes new scopes befo
       const app = M.createApp(canvas);
       const events = [];
       const states = [];
-      const Cell = M.mot('canvas', function () {
+      const Cell = M.component('canvas', function () {
         // Zero declared parameters must not disable setup or its lifetime checks.
         const { signal, onMount, onCleanup } = arguments[0];
         const id = states.length;

@@ -1,5 +1,5 @@
 {
-  "name": "motmot-starter",
+  "name": "kinyo-starter",
   "private": true,
   "scripts": {
     "dev:first": "esbuild first.tsx --bundle --outfile=app.js --servedir=. --serve=127.0.0.1:8000",

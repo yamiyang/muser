@@ -1,18 +1,18 @@
-# From web UI to native Motmot
+# From web UI to native Kinyo
 
-Use the public exports from `motmot` with `jsxImportSource: "motmot"`. These examples use the native JSX runtime. See [中文速查](#中文速查) for a migration checklist. A single canvas owns painting, scrolling, focus and hit testing.
+Use the public exports from `@kinyo/ui` with `jsxImportSource: "@kinyo/ui"`. These examples use the native JSX runtime. See [中文速查](#中文速查) for a migration checklist. A single canvas owns painting, scrolling, focus and hit testing.
 
 ## Choose an entry point
 
-- Import `createApp`, `mot`, layout primitives and all UI components directly from `motmot` in JSX and TypeScript. The app installs focus, selection, popup and accessibility services on its canvas. The `motmot-ui` entry exports the same functions.
-- Use `motmot/runtime` to build a library or a canvas without the standard controls. When mounting the UI library through this entry, pass `{controls: uiHost}` to `createApp` and import `uiHost` from `motmot-ui`. Each app has its own adapter.
-- Use `mot('layer', setup, options)` for a custom canvas leaf. Read props and signals inside its painter. Use `onMount` for resources, `beforePaint` to sync them and `onCleanup` for disposal. Keep `measureContent` and `resolveStyle` pure. For manual placement inside another painter use `useRenderNode` from `motmot/core` and surfaces from `motmot-ui/layers`.
+- Import `createApp`, `component`, layout primitives and all UI components directly from `@kinyo/ui` in JSX and TypeScript. The app installs focus, selection, popup and accessibility services on its canvas. The `@kinyo/ui/controls` entry exports the same functions.
+- Use `@kinyo/ui/runtime` to build a library or a canvas without the standard controls. When mounting the UI library through this entry, pass `{controls: uiHost}` to `createApp` and import `uiHost` from `@kinyo/ui/controls`. Each app has its own adapter.
+- Use `component('layer', setup, options)` for a custom canvas leaf. Read props and signals inside its painter. Use `onMount` for resources, `beforePaint` to sync them and `onCleanup` for disposal. Keep `measureContent` and `resolveStyle` pure. For manual placement inside another painter use `useRenderNode` from `@kinyo/ui/core` and surfaces from `@kinyo/ui/layers`.
 
 ```tsx
-/** @jsxImportSource motmot */
-import { createApp, mot, Row, Button, Slider } from 'motmot'
+/** @jsxImportSource @kinyo/ui */
+import { createApp, component, Row, Button, Slider } from '@kinyo/ui'
 
-const Volume = mot(({ signal }) => {
+const Volume = component(({ signal }) => {
   const level = signal(40)
   return () => (
     <Row height={44} gap={12} alignItems="center">
@@ -36,11 +36,11 @@ app.render(<Volume />)
 The outer row owns hover. Walking from text to a button keeps the pointer inside the row. Touch toggles a separate flag. The fixed action slot keeps line breaks stable. Give each message a stable key when mapping a history.
 
 ```tsx
-/** @jsxImportSource motmot */
-import { mot, Row, View, Text, Pressable } from 'motmot'
+/** @jsxImportSource @kinyo/ui */
+import { component, Row, View, Text, Pressable } from '@kinyo/ui'
 
 type MessageProps = { body: string, reply: () => void, copy: () => void }
-export const Message = mot<MessageProps>(({ signal }) => {
+export const Message = component<MessageProps>(({ signal }) => {
   const hover = signal(false)
   const tapped = signal(false)
   return ({ body, reply, copy }) => (
@@ -85,14 +85,14 @@ Pointer events bubble through containers. Enter and leave follow ancestry. A con
 Place one Dialog last at the root so its backdrop covers the canvas. Pass a child function to defer even constructing the nodes until the panel opens. Store values that must survive closing outside the conditional content.
 
 ```tsx
-/** @jsxImportSource motmot */
-import { createApp, mot, signal, Button, Dialog, Collapse, Text,
-  Checkbox, RadioGroup, Grid } from 'motmot'
+/** @jsxImportSource @kinyo/ui */
+import { createApp, component, signal, Button, Dialog, Collapse, Text,
+  Checkbox, RadioGroup, Grid } from '@kinyo/ui'
 
 export function mountSettings(canvas: HTMLCanvasElement) {
   const app = createApp(canvas)
   const open = signal(false)
-  const Settings = mot(({ signal }) => {
+  const Settings = component(({ signal }) => {
     const more = signal(false)
     const alerts = signal(true)
     const mode = signal('all')
@@ -120,7 +120,7 @@ The panel scrolls internally. Tab stays inside. Escape closes an open menu befor
 
 ## Utilities
 
-Import `style` from `motmot`. Use `className="rounded-xl px-3 py-2 bg-white dark:bg-slate-900 hover:bg-blue-500"` on native nodes, or `style('w-1/2 gap-2')` for a style snapshot. See the [utility reference](utilities.md) for supported classes, inherited text styles, breakpoints and group interactions.
+Import `style` from `@kinyo/ui`. Use `className="rounded-xl px-3 py-2 bg-white dark:bg-slate-900 hover:bg-blue-500"` on native nodes, or `style('w-1/2 gap-2')` for a style snapshot. See the [utility reference](utilities.md) for supported classes, inherited text styles, breakpoints and group interactions.
 
 ## Long histories
 
@@ -132,8 +132,8 @@ After a build, run `node --test packages/native/test/friday.test.cjs` for browse
 
 ## 中文速查
 
-- JSX 和纯 TS 都从 `motmot` 导入 `createApp`、`mot`、布局和所有控件。自绘组件用 `mot('layer', setup, options)`，在绘制函数内读取信号和属性。手动摆放图层时才需要用 `motmot-ui/layers` 和 `useRenderNode`。[组件迁移指南](https://github.com/yamiyang/motmot-ui/blob/master/docs/migration.zh.md)
-- 只需要布局、状态和绘图时可导入 `motmot/runtime`。从该入口挂载标准控件时，给 `createApp` 传入 `{controls: uiHost}`，从 `motmot-ui` 导入 `uiHost`。
+- JSX 和纯 TS 都从 `@kinyo/ui` 导入 `createApp`、`component`、布局和所有控件。自绘组件用 `component('layer', setup, options)`，在绘制函数内读取信号和属性。手动摆放图层时才需要用 `@kinyo/ui/layers` 和 `useRenderNode`。[组件迁移指南](https://github.com/yamiyang/motmot-ui/blob/master/docs/migration.zh.md)
+- 只需要布局、状态和绘图时可导入 `@kinyo/ui/runtime`。从该入口挂载标准控件时，给 `createApp` 传入 `{controls: uiHost}`，从 `@kinyo/ui/controls` 导入 `uiHost`。
 - Button 的 `p-4` 将四边内边距设置为 16 个逻辑像素。`pl-8` 与 `pr-8` 让文字朝相反方向移动，点击区域仍覆盖整颗按钮。输入框的文字换行、光标和选区共享内边距。
 
 - 消息操作栏用上面的 Message 示例。整行监听悬停，触屏只在点气泡时切换。按钮放在同一行，预留宽度避免消息重新换行。键盘用户需要一个始终可聚焦的展开入口。

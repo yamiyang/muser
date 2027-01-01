@@ -8,20 +8,20 @@ const assert = require('node:assert/strict');
       const { page, close } = await fixture(
         browser,
         `
-    const {Column,ScrollView,Text,mot,signal}=M;
+    const {Column,ScrollView,Text,component,signal}=M;
     const app=M.createApp(canvas);
     const edit=signal(0),phase=signal(0);
-    const Plot=mot('canvas', ()=>({ctx,width,height})=>{
+    const Plot=component('canvas', ()=>({ctx,width,height})=>{
       ctx.beginPath();
       ctx.moveTo(0,0);
       ctx.bezierCurveTo(100,phase.value%height,200,0,width,height);
       ctx.stroke();
     });
-    const Item=mot(()=>({id})=>{
+    const Item=component(()=>({id})=>{
       const label='消息 '+id+' · '+(id===1?edit.value:0);
       return ${syntax === 'ts' ? 'M.text(label,{style:{height:24}})' : '<Text height={24}>{label}</Text>'};
     });
-    const App=mot(()=>()=>{
+    const App=component(()=>()=>{
       const items=Array.from({length:2400},(_,id)=>Item({id,key:id}));
       return ${
         syntax === 'ts'

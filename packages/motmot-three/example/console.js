@@ -184,7 +184,7 @@ class Instrument extends ThreeComponent {
         1.385
       );
       label('model', 'MX–05', 2.405, 1.25, 0.21);
-      label('brand', 'MOTMOT', 2.405, 0.951, 0.135, '#5e6776');
+      label('brand', 'KINYO', 2.405, 0.951, 0.135, '#5e6776');
       label('gainLabel', chinese ? '增益' : 'GAIN', -2.015, -1.938, 0.149);
       label('powerLabel', chinese ? '电源' : 'POWER', 0.11, -1.938, 0.149);
       label('keyLabel', chinese ? '切换' : 'NEXT', 1.985, -1.938, 0.149);

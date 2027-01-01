@@ -1,13 +1,13 @@
-import { createApp, mot, row, column, text, button, textarea, scrollView } from 'motmot';
+import { createApp, component, row, column, text, button, textarea, scrollView } from 'motmot';
 
 const en = new URLSearchParams(location.search).get('lang') === 'en';
 const t = (zh: string, english: string) => (en ? english : zh);
 const canvas = document.querySelector('canvas')!;
 document.documentElement.lang = en ? 'en' : 'zh-CN';
-document.title = 'Motmot · ' + t('会话示例', 'Team chat');
+document.title = 'Kinyo · ' + t('会话示例', 'Team chat');
 canvas.setAttribute('aria-label', t('会话示例 · 本地演示', 'Team chat · Local demo'));
 
-const Mark = mot('canvas', () => ({ ctx }) => {
+const Mark = component('canvas', () => ({ ctx }) => {
   ctx.fillStyle = '#2145eb';
   ctx.beginPath();
   ctx.roundRect(0, 0, 42, 42, 12);
@@ -82,7 +82,7 @@ function bubble({ id, mine, value }: Message) {
 }
 
 // A keystroke only subscribes the composer. History can grow independently.
-const Composer = mot<{ onSend: (value: string) => void }>(({ signal, ref }) => {
+const Composer = component<{ onSend: (value: string) => void }>(({ signal, ref }) => {
   const draft = signal('');
   const editor = ref();
   return ({ onSend }) => {
@@ -129,7 +129,7 @@ const Composer = mot<{ onSend: (value: string) => void }>(({ signal, ref }) => {
   };
 });
 
-const Chat = mot(({ signal, ref }) => {
+const Chat = component(({ signal, ref }) => {
   const messages = signal(initial);
   const list = ref();
   function history() {

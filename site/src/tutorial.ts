@@ -19,7 +19,7 @@ class Tile extends Element<{ color: string; radius?: number }> {
   }
 }
 
-// Keep a separate Motmot root so hovering and scrolling the page never affect the experiment.
+// Keep a separate Kinyo root so hovering and scrolling the page never affect the experiment.
 class Board extends Element<{ radius?: number }> {
   state = { x: 0, y: 0, blue: false };
   paints = 0;
@@ -234,7 +234,7 @@ export class Tutorial {
         ? this.cached
           ? t(
               '开关本身不触发绘制。下一次移动时，颜色相同的积木可以直接复用。',
-              'The switch does not repaint the board. On the next move, Motmot can reuse the block if its color stays the same.'
+              'The switch does not repaint the board. On the next move, Kinyo can reuse the block if its color stays the same.'
             )
           : t(
               '开关只改变下一次绘制的规则。现在移到另一个格子，看看即使颜色不变，积木会不会重画。',
@@ -336,7 +336,7 @@ export class Tutorial {
           this.startX = i * 80;
           this.restorePosition();
         } else {
-          // Project the chosen cell onto a detached canvas. Motmot performs hit testing and bubbling.
+          // Project the chosen cell onto a detached canvas. Kinyo performs hit testing and bubbling.
           this.preview.canvas.dispatchEvent(new MouseEvent('click', { clientX: i * 80 + 40, clientY: 40 }));
           return;
         }
@@ -417,11 +417,11 @@ export class Tutorial {
     switch (this.chapter) {
       case 0:
         prose(
-          '准备 Git、Node.js 22 和 npm 10。教程使用 Motmot 2.0 源码预览版，npm 默认安装的仍是 1.x。先在终端运行这四行命令。',
-          'Use Git, Node.js 22 and npm 10. This tutorial uses the Motmot 2.0 source preview. The default npm release is still 1.x. Run these four commands in a terminal.'
+          '准备 Git、Node.js 22 和 npm 10。先从源码启动绘图示例，随后在独立项目中从 npm 安装 @kinyo/ui。先在终端运行这四行命令。',
+          'Use Git, Node.js 22 and npm 10. Start with the drawing example in the source repository, then install @kinyo/ui in a separate project. Run these four commands in a terminal.'
         );
         sample(
-          'git clone --depth 1 https://github.com/yamiyang/motmot.git\ncd motmot\nnpm ci\nnpm run example',
+          'git clone --recurse-submodules https://github.com/yamiyang/motmot.git\ncd motmot\nnpm run setup\nnpm run example',
           'Shell'
         );
         prose(
@@ -437,8 +437,8 @@ export class Tutorial {
         cy = this.exercise(g, x, cy, w);
         sample(source.slice(0, start));
         prose(
-          '半径为 14 时，直径正好等于边长，四个方块都变成了圆。注意在绘制函数里读取 this.props.color，Motmot 才能跟踪颜色变化。',
-          'At radius 14, the diameter equals the side length. All four squares become circles. Keep this.props.color inside the painter so Motmot can track color changes.'
+          '半径为 14 时，直径正好等于边长，四个方块都变成了圆。注意在绘制函数里读取 this.props.color，Kinyo 才能跟踪颜色变化。',
+          'At radius 14, the diameter equals the side length. All four squares become circles. Keep this.props.color inside the painter so Kinyo can track color changes.'
         );
         break;
       case 2:
@@ -467,11 +467,11 @@ export class Tutorial {
         break;
       case 4:
         prose(
-          '完成第一步后，从 motmot 目录执行以下命令，创建同级应用。已有项目可以直接安装本地包，按实际位置调整路径。',
-          'After setup, run these commands from motmot to create a sibling app. In an existing app, install the local package using its relative path.'
+          '完成第一步后，从 motmot 目录执行以下命令，创建同级应用。已有项目可以直接在应用目录里安装 npm 包。',
+          'After setup, run these commands from motmot to create a sibling app. In an existing app, run the npm install command in your application directory.'
         );
         sample(
-          'cd ..\nmkdir my-app\ncd my-app\nnpm init -y\nnpm install ../motmot\nnpm install --save-dev esbuild@0.28.2',
+          'cd ..\nmkdir my-app\ncd my-app\nnpm init -y\nnpm install @kinyo/ui@next\nnpm install --save-dev esbuild@0.28.2',
           'Shell'
         );
         prose('新建 index.html，放入画布和两个计数器。', 'Create index.html with a canvas and two counters.');

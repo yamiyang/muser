@@ -15,7 +15,7 @@ export type {
   ControlMetrics,
   ScrollProps,
 } from './nodes';
-export { mot, Paint } from './native';
+export { component, Paint } from './native';
 export type { Setup, Drawing, PaintOptions, LocalPointer, Ref } from './native';
 export { signal, computed, type Signal, type Computed } from './reactivity';
 export { Column, Row, View, ScrollView, Text, Control, Fragment, type Children } from './primitives';

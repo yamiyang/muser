@@ -112,7 +112,7 @@ const examples: Record<Group, Omit<Example, 'group'>[]> = {
       w: 142,
       h: 34,
       initial: null,
-      props: { text: t('访问 Motmot 仓库 ↗', 'Motmot on GitHub ↗'), href: 'https://github.com/yamiyang/motmot' },
+      props: { text: t('访问 Kinyo 仓库 ↗', 'Kinyo on GitHub ↗'), href: 'https://github.com/yamiyang/motmot' },
       description: t('打开指定地址，支持 HTTP、HTTPS 和邮件。', 'Open an HTTP, HTTPS or email link.'),
     },
     {
@@ -594,7 +594,7 @@ const examples: Record<Group, Omit<Example, 'group'>[]> = {
       h: 70,
       initial: false,
       props: {
-        title: t('什么是 Motmot？', 'What is Motmot?'),
+        title: t('什么是 Kinyo？', 'What is Kinyo?'),
         text: t('用于构建交互界面的 Canvas 组件框架。', 'A UI framework for Canvas 2D.'),
       },
       description: t('点击标题收起或展开内容。', 'Click the heading to reveal or hide the content.'),
@@ -971,7 +971,16 @@ export const inputDemo = demo('Input');
 
 export const ctor = (d: Example) => ui[d.key] as new (config: ElementConfig) => RenderNode<any>;
 export type SnippetMode = 'tsx' | 'ts' | 'element';
-export function snippet(d: Example, mode: SnippetMode = 'tsx') {
+export function snippet(d: Example, mode: SnippetMode = 'tsx', distribution: 'source' | 'npm' = 'source') {
+  const source = sourceSnippet(d, mode);
+  if (distribution === 'source') return source;
+  return source
+    .replace(/from 'motmot\/core'/g, "from '@kinyo/ui/core'")
+    .replace(/from 'motmot-ui'/g, "from '@kinyo/ui/controls'")
+    .replace(/from 'motmot'/g, "from '@kinyo/ui'");
+}
+
+function sourceSnippet(d: Example, mode: SnippetMode) {
   const { key, w, h, initial, props, event } = d;
   if (key === 'Message' && mode === 'element') {
     return [
@@ -1115,9 +1124,9 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
     }
     const extra = key === 'Message' ? ', Message' : key === 'Container' ? ', Button' : '';
     return [
-      'import { mot, createApp, ' + name + extra + " } from 'motmot';",
+      'import { component, createApp, ' + name + extra + " } from 'motmot';",
       '',
-      'const App = mot(' + (controlled ? '({ signal })' : '()') + ' => {',
+      'const App = component(' + (controlled ? '({ signal })' : '()') + ' => {',
       ...(controlled
         ? [
             '  const model = signal<' + valueType + '>(' + JSON.stringify(initial) + ');',

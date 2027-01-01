@@ -26,7 +26,7 @@ export function exampleLink(name: 'curves' | 'chat') {
   href.searchParams.set('lang', en ? 'en' : 'zh');
   window.open(href.href, '_blank', 'noopener,noreferrer');
 }
-function download(name: 'motmot-starter.zip' | 'motmot-skill.zip') {
+function download(name: 'kinyo-starter.zip' | 'motmot-skill.zip') {
   const link = document.createElement('a');
   link.href = new URL(name, location.href).href;
   link.download = name;
@@ -191,7 +191,7 @@ export class NativeGuide {
     const width = stacked ? w : Math.floor((w - 64) / 2);
     g.line(x, y, x + w, y);
     const intro = y + (stacked ? 38 : 66);
-    g.text('motmot', x, intro, 14, g.p.accent, 600, 'left', mono);
+    g.text('@kinyo/ui', x, intro, 14, g.p.accent, 600, 'left', mono);
     g.heading(
       t('用组件组织界面，用画笔画曲线', 'Components and custom drawing'),
       x,
@@ -243,8 +243,8 @@ export class NativeGuide {
       cy += 48;
       paragraph(
         t(
-          '用 mot(setup) 组合界面，用 mot("canvas", setup) 画波形。点一下波形或按钮，看看哪个数字变了。',
-          'Use mot(setup) for the UI and mot("canvas", setup) for the wave. Click the wave or button and watch which count changes.'
+          '用 component(setup) 组合界面，用 component("canvas", setup) 画波形。点一下波形或按钮，看看哪个数字变了。',
+          'Use component(setup) for the UI and component("canvas", setup) for the wave. Click the wave or button and watch which count changes.'
         )
       );
       const stacked = w < 800;
@@ -268,22 +268,22 @@ export class NativeGuide {
       const end = this.source(g, bx, by + 12 + 40, bw, this.plain ? 'plain.ts' : 'demo.tsx');
       const buttonY = hint + 30;
       g.button(x, buttonY, stacked ? left : Math.min(left, 234), t('下载入门项目', 'Download starter'), () =>
-        download('motmot-starter.zip')
+        download('kinyo-starter.zip')
       );
       cy = Math.max(end, buttonY + 50) + 8;
       heading(t('01   在本地运行', '01   Run it locally'));
       paragraph(
         t(
-          '下载并解压 motmot-starter.zip，在 motmot-starter 目录打开终端。使用 Node.js 22 和 npm 10。压缩包已带上 4 个 Motmot 预览包，首次安装还会下载 TypeScript 和 esbuild。',
-          'Unzip motmot-starter.zip and open a terminal in the motmot-starter folder. Use Node.js 22 and npm 10. The archive includes four Motmot preview packages. The first install also downloads TypeScript and esbuild.'
+          '下载并解压 kinyo-starter.zip，在 kinyo-starter 目录打开终端。使用 Node.js 22 和 npm 10。压缩包已带上 @kinyo/ui 预览包，首次安装还会下载 TypeScript 和 esbuild。',
+          'Unzip kinyo-starter.zip and open a terminal in the kinyo-starter folder. Use Node.js 22 and npm 10. The archive includes the @kinyo/ui preview. The first install also downloads TypeScript and esbuild.'
         )
       );
       cy = this.code(g, x, cy + 25, w, 'npm install\nnpm run ' + (this.plain ? 'dev:ts' : 'dev'), 'Terminal');
       cy += 32;
       paragraph(
         t(
-          '打开 http://127.0.0.1:8000/，点击按钮就能看到上方的效果。停止服务后，用 npm run dev:ts 启动纯 TS 版，npm run dev 启动 JSX 版。两者都使用 Motmot 自己的运行时，无需安装 React。',
-          'Visit http://127.0.0.1:8000/ and click the button. Stop the server before switching. Use npm run dev:ts for plain TS or npm run dev for JSX. Both use the native Motmot runtime without React.'
+          '打开 http://127.0.0.1:8000/，点击按钮就能看到上方的效果。停止服务后，用 npm run dev:ts 启动纯 TS 版，npm run dev 启动 JSX 版。两者都使用 Kinyo 自己的运行时，无需安装 React。',
+          'Visit http://127.0.0.1:8000/ and click the button. Stop the server before switching. Use npm run dev:ts for plain TS or npm run dev for JSX. Both use the native Kinyo runtime without React.'
         )
       );
       g.button(
@@ -333,7 +333,7 @@ export class NativeGuide {
       cy += 150;
       const stacked = w < 440;
       const bw = stacked ? w : 210;
-      g.button(x, cy, bw, t('下载入门项目', 'Download starter'), () => download('motmot-starter.zip'));
+      g.button(x, cy, bw, t('下载入门项目', 'Download starter'), () => download('kinyo-starter.zip'));
       g.button(
         stacked ? x : x + bw + 12,
         cy + (stacked ? 60 : 0),
@@ -346,8 +346,8 @@ export class NativeGuide {
       heading(t('01   在本地运行', '01   Run locally'));
       paragraph(
         t(
-          '解压入门项目，在 motmot-starter 目录中运行下面两行。推荐 Node.js 22 和 npm 10。项目内含 Motmot 预览包和 AI Skill。',
-          'Unzip the starter and run these commands in motmot-starter with Node.js 22 and npm 10. The preview packages and AI Skill are included.'
+          '解压入门项目，在 kinyo-starter 目录中运行下面两行。推荐 Node.js 22 和 npm 10。项目内含 Kinyo 预览包和 AI Skill。',
+          'Unzip the starter and run these commands in kinyo-starter with Node.js 22 and npm 10. The preview packages and AI Skill are included.'
         )
       );
       cy = this.code(g, x, cy + 24, w, 'npm install\nnpm run dev:first', 'Terminal');
@@ -361,7 +361,7 @@ export class NativeGuide {
       heading(t('02   让状态决定外观', '02   State and style'));
       paragraph(
         t(
-          'mot 的外层函数在每个实例创建时运行一次。signal 保存收藏状态。点击触发 toggle，内层函数重新读取 marked.value，选出新的文字和颜色。',
+          'component 的外层函数在每个实例创建时运行一次。signal 保存收藏状态。点击触发 toggle，内层函数重新读取 marked.value，选出新的文字和颜色。',
           'Each instance runs setup once. A signal holds its saved state. Clicking calls toggle. The inner function reads marked.value again to choose the label and colors.'
         )
       );
@@ -439,8 +439,8 @@ export class NativeGuide {
       heading(t('创建一次，按需更新', 'Set up once, update on demand'));
       paragraph(
         t(
-          '只记一条规则。每个实例执行一次 setup，返回一个按需运行的 render 函数。mot(setup) 的 render 返回节点，mot("canvas", setup) 的 render 用 ctx 绘制。两者共享状态和生命周期规则。JSX 和纯 TypeScript 生成同一棵树。',
-          'Each instance runs setup once and returns a render function that runs on demand. Use mot(setup) to return nodes or mot("canvas", setup) to draw with ctx. They share the same state and lifecycle rules. JSX and plain TypeScript build the same tree.'
+          '只记一条规则。每个实例执行一次 setup，返回一个按需运行的 render 函数。component(setup) 的 render 返回节点，component("canvas", setup) 的 render 用 ctx 绘制。两者共享状态和生命周期规则。JSX 和纯 TypeScript 生成同一棵树。',
+          'Each instance runs setup once and returns a render function that runs on demand. Use component(setup) to return nodes or component("canvas", setup) to draw with ctx. They share the same state and lifecycle rules. JSX and plain TypeScript build the same tree.'
         )
       );
       paragraph(
@@ -480,7 +480,7 @@ export class NativeGuide {
       cy += 50;
       paragraph(
         t(
-          '打开入门项目的 curve.ts。mot("canvas", setup) 为每个实例执行一次 setup。返回的 render 函数接收 ctx、width、height、pixelRatio 和 props。这里沿横轴计算正弦曲线，叠画 32 次。',
+          '打开入门项目的 curve.ts。component("canvas", setup) 为每个实例执行一次 setup。返回的 render 函数接收 ctx、width、height、pixelRatio 和 props。这里沿横轴计算正弦曲线，叠画 32 次。',
           'Open curve.ts in the starter. Each painter runs setup once. Its render function receives ctx, width, height, pixelRatio and props. This example traces 32 sine curves across the canvas.'
         )
       );
@@ -488,8 +488,8 @@ export class NativeGuide {
       heading(t('让鼠标位置控制相位', 'Use the pointer to set the phase'));
       paragraph(
         t(
-          '在 demo.tsx 中用下面的代码替换 Wave 标签。点击画布的不同位置。x 和 width 都是画笔自己的逻辑坐标，嵌套和缩放由 Motmot 处理。试试把 onPointerDown 换成 onPointerMove。',
-          'Replace the Wave tag in demo.tsx. Click at different positions. Both x and width use the painter’s local coordinates. Motmot accounts for nesting and scaling. Try changing onPointerDown to onPointerMove.'
+          '在 demo.tsx 中用下面的代码替换 Wave 标签。点击画布的不同位置。x 和 width 都是画笔自己的逻辑坐标，嵌套和缩放由 Kinyo 处理。试试把 onPointerDown 换成 onPointerMove。',
+          'Replace the Wave tag in demo.tsx. Click at different positions. Both x and width use the painter’s local coordinates. Kinyo accounts for nesting and scaling. Try changing onPointerDown to onPointerMove.'
         )
       );
       cy = this.code(
@@ -510,8 +510,8 @@ export class NativeGuide {
       heading(t('直接写绘制函数', 'Inline a drawing'));
       paragraph(
         t(
-          '在组件中用 Paint 的 render 属性画一个点。需要独立状态或复用时可以提取为 painter。多个互不重叠的画笔可以自动共享画布，遇到需要独立像素的操作，Motmot 自动切回独立画布。',
-          'Use the render prop on Paint for a single dot. Extract a painter for local state or reuse. Motmot can batch disjoint painters automatically and switches to a private surface when an operation needs isolated pixels.'
+          '在组件中用 Paint 的 render 属性画一个点。需要独立状态或复用时可以提取为 painter。多个互不重叠的画笔可以自动共享画布，遇到需要独立像素的操作，Kinyo 自动切回独立画布。',
+          'Use the render prop on Paint for a single dot. Extract a painter for local state or reuse. Kinyo can batch disjoint painters automatically and switches to a private surface when an operation needs isolated pixels.'
         )
       );
       cy = this.code(
@@ -537,7 +537,7 @@ export class NativeGuide {
       paragraph(
         t(
           '用 value 赋新值，或用 update 根据上一个值计算下一个值。对象和数组请创建新引用。只订阅本次实际读取的依赖。条件分支切换后，旧依赖会被移除。计算、渲染、绘制期间禁止写入状态。',
-          'Assign to value or use update to derive the next value. Replace object and array references. Motmot tracks actual reads and drops obsolete dependencies after a branch changes. Keep computations and render functions free of state writes.'
+          'Assign to value or use update to derive the next value. Replace object and array references. Kinyo tracks actual reads and drops obsolete dependencies after a branch changes. Keep computations and render functions free of state writes.'
         )
       );
       heading(t('引用与清理', 'References and cleanup'));
@@ -550,8 +550,8 @@ export class NativeGuide {
       heading(t('验证更新', 'Verify an update'));
       paragraph(
         t(
-          '连续写入的数据会合并。用 await app.flush() 等待排队的更新和绘制，再用 app.stats() 查看 renders、draws、layouts 的增量。flush 不等待显示器呈现。下方命令在 Motmot 源码仓库中执行。',
-          'Writes can coalesce. Await app.flush() before checking the change in renders, draws and layouts with app.stats(). This waits for queued work, not display presentation. Run these checks in the Motmot source checkout.'
+          '连续写入的数据会合并。用 await app.flush() 等待排队的更新和绘制，再用 app.stats() 查看 renders、draws、layouts 的增量。flush 不等待显示器呈现。下方命令在 Kinyo 源码仓库中执行。',
+          'Writes can coalesce. Await app.flush() before checking the change in renders, draws and layouts with app.stats(). This waits for queued work, not display presentation. Run these checks in the Kinyo source checkout.'
         )
       );
       cy = this.code(g, x, cy + 26, w, 'npm test --prefix packages/native\nnpm run bench:app', 'Terminal');

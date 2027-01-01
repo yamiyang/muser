@@ -434,7 +434,7 @@ export default function Compare() {
     pureHost = useRef<HTMLDivElement>(null);
   const trial = useRef<ReturnType<typeof session> | null>(null);
   useEffect(() => {
-    document.title = t('三种渲染方式同屏对比', 'Three renderers, one grid') + ' · Motmot';
+    document.title = t('三种渲染方式同屏对比', 'Three renderers, one grid') + ' · Kinyo';
   }, []);
   useLayoutEffect(() => {
     const current = session(domHost.current!, canvasHost.current!, pureHost.current!, options, setStats);
@@ -472,7 +472,7 @@ export default function Compare() {
       <header>
         <a href={'https://yamiyang.github.io/motmot/?lang=' + (en ? 'en' : 'zh') + '#/docs/react'}>
           <i />
-          Motmot
+          Kinyo
         </a>
         <a href={'./?compare=1&lang=' + (en ? 'zh' : 'en') + '&size=' + size + '&load=' + options.load}>
           {en ? '中文' : 'EN'}
@@ -580,8 +580,8 @@ export default function Compare() {
         <a href={'./admin/?lang=' + (en ? 'en' : 'zh')}>{t('对比真实管理端', 'Compare store apps')} ↗</a>
         {' · '}
         {t(
-          '两种 Motmot 都可使用图层缓存。Worker 仅用于 React + Motmot。直绘仅用于纯 Motmot，需开启缓存。',
-          'Layer cache applies to both Motmot grids. Worker runs only in React + Motmot. Direct rendering is exclusive to Pure Motmot and requires caching.'
+          '两种 Kinyo 都可使用图层缓存。Worker 仅用于 React + Kinyo。直绘仅用于纯 Kinyo，需开启缓存。',
+          'Layer cache applies to both Kinyo grids. Worker runs only in React + Kinyo. Direct rendering is exclusive to Pure Kinyo and requires caching.'
         )}
       </p>
       {stats.error && <p role="alert">{t('渲染出错，请重置。', 'Render failed. Try Reset.')}</p>}
@@ -605,10 +605,10 @@ export default function Compare() {
         </article>
         <article className="pure">
           <h2>
-            {t('纯 Motmot', 'Pure Motmot')}
+            {t('纯 Kinyo', 'Pure Kinyo')}
             <small>{t('主线程', 'Main thread')}</small>
           </h2>
-          <div className="board" role="img" aria-label={t('纯 Motmot 数字矩阵', 'Pure Motmot tile grid')}>
+          <div className="board" role="img" aria-label={t('纯 Kinyo 数字矩阵', 'Pure Kinyo tile grid')}>
             <div ref={pureHost} style={boardStyle} />
           </div>
           <FirstCommit id="pure" mount={stats.mount.pure} />
@@ -624,7 +624,7 @@ export default function Compare() {
         </article>
         <article className="challenger">
           <h2>
-            React + Motmot{' '}
+            React + Kinyo{' '}
             <small data-thread={frame?.thread}>
               {!frame
                 ? '…'
@@ -635,7 +635,7 @@ export default function Compare() {
                 : t('主线程', 'Main thread')}
             </small>
           </h2>
-          <div className="board" role="img" aria-label={t('Motmot 数字矩阵', 'Motmot tile grid')}>
+          <div className="board" role="img" aria-label={t('Kinyo 数字矩阵', 'Kinyo tile grid')}>
             <div ref={canvasHost} style={boardStyle} />
           </div>
           <FirstCommit id="motmot" mount={stats.mount.canvas} />
@@ -665,14 +665,14 @@ export default function Compare() {
       </div>
       <p className="help">
         {t(
-          '首屏依次绘制 React DOM、纯 Motmot 和 React + Motmot。排队从第一张图开始计时，包含等待依赖加载的时间。首次提交只计本图的渲染调用到提交。三图首帧估计包含浏览器的一次绘制机会，实际显示可能更晚。',
-          'React DOM commits first, followed by Pure Motmot and then React + Motmot. Queue wait starts with the first grid and includes waiting for dependencies. Each first commit measures its own render call through commit. The estimate includes a rendering opportunity after all three commits. Actual display can be later.'
+          '首屏依次绘制 React DOM、纯 Kinyo 和 React + Kinyo。排队从第一张图开始计时，包含等待依赖加载的时间。首次提交只计本图的渲染调用到提交。三图首帧估计包含浏览器的一次绘制机会，实际显示可能更晚。',
+          'React DOM commits first, followed by Pure Kinyo and then React + Kinyo. Queue wait starts with the first grid and includes waiting for dependencies. Each first commit measures its own render call through commit. The estimate includes a rendering opportunity after all three commits. Actual display can be later.'
         )}
       </p>
       <p className="help">
         {t(
-          '更新时三方轮流先渲染，分别计时。React DOM 计到布局读取完成，React + Motmot 计到画布更新完成，启用 Worker 时包含消息往返。纯 Motmot 记录同步渲染耗时。',
-          'The starting renderer rotates each step. React DOM timing ends after layout is read. React + Motmot includes canvas updates and the worker round trip when enabled. Pure Motmot measures the synchronous render call.'
+          '更新时三方轮流先渲染，分别计时。React DOM 计到布局读取完成，React + Kinyo 计到画布更新完成，启用 Worker 时包含消息往返。纯 Kinyo 记录同步渲染耗时。',
+          'The starting renderer rotates each step. React DOM timing ends after layout is read. React + Kinyo includes canvas updates and the worker round trip when enabled. Pure Kinyo measures the synchronous render call.'
         )}
       </p>
       <p className="help">
@@ -685,28 +685,28 @@ export default function Compare() {
         <summary>{t('如何解读结果？', 'How to read the results')}</summary>
         <p>
           {t(
-            `两种 Motmot 首帧都绘制 ${
+            `两种 Kinyo 首帧都绘制 ${
               size + rows
-            } 层，包括 ${rows} 行和 ${size} 个格子。纯 Motmot 开启直绘后，只把有变化的格子贴到画布上，跳过其余图层。直绘数是上一步实际直绘的格子数，已计入重绘数。`,
-            `Both Motmot grids start by painting ${
+            } 层，包括 ${rows} 行和 ${size} 个格子。纯 Kinyo 开启直绘后，只把有变化的格子贴到画布上，跳过其余图层。直绘数是上一步实际直绘的格子数，已计入重绘数。`,
+            `Both Kinyo grids start by painting ${
               size + rows
-            } layers across ${rows} rows and ${size} tiles. With Direct enabled, Pure Motmot copies changed tiles straight to the canvas and skips the remaining layers. The Direct count shows how many tiles took this path in the last update. They also count toward Painted.`
+            } layers across ${rows} rows and ${size} tiles. With Direct enabled, Pure Kinyo copies changed tiles straight to the canvas and skips the remaining layers. The Direct count shows how many tiles took this path in the last update. They also count toward Painted.`
           )}
         </p>
         <p>
           {t(
-            `开启缓存，只改一个格子。纯 Motmot 直绘时重绘 1 层、贴图 1 次。关闭直绘后，格子和所在行都要重绘，再贴回 ${cols} 个格子和 ${rows} 行，共贴图 ${
+            `开启缓存，只改一个格子。纯 Kinyo 直绘时重绘 1 层、贴图 1 次。关闭直绘后，格子和所在行都要重绘，再贴回 ${cols} 个格子和 ${rows} 行，共贴图 ${
               cols + rows
-            } 次。React + Motmot 在主线程可以只复制两次变化的矩形。`,
-            `With caching on, changing a single tile in Pure Motmot takes one repaint and one copy with Direct enabled. Turning it off repaints the tile and its row, then copies ${cols} tiles and ${rows} rows for ${
+            } 次。React + Kinyo 在主线程可以只复制两次变化的矩形。`,
+            `With caching on, changing a single tile in Pure Kinyo takes one repaint and one copy with Direct enabled. Turning it off repaints the tile and its row, then copies ${cols} tiles and ${rows} rows for ${
               cols + rows
-            } copies in all. On the main thread, React + Motmot can copy just the changed rectangle twice.`
+            } copies in all. On the main thread, React + Kinyo can copy just the changed rectangle twice.`
           )}
         </p>
         <p>
           {t(
-            '三方完成后才请求下一帧。更改配置会重新开始，首次挂载不计入更新样本。两种 React 实现都复用未更新的格子组件，纯 Motmot 跳过 React，直接接收同一组数据。曲线显示最近 120 步，超过纵轴上限的峰值截顶。',
-            'Each frame waits for all three grids. Settings changes reset the run. Update samples exclude the initial mount. Both React grids use memoized tiles. Pure Motmot takes the same data directly. Charts show up to 120 steps and clip peaks above the shared scale.'
+            '三方完成后才请求下一帧。更改配置会重新开始，首次挂载不计入更新样本。两种 React 实现都复用未更新的格子组件，纯 Kinyo 跳过 React，直接接收同一组数据。曲线显示最近 120 步，超过纵轴上限的峰值截顶。',
+            'Each frame waits for all three grids. Settings changes reset the run. Update samples exclude the initial mount. Both React grids use memoized tiles. Pure Kinyo takes the same data directly. Charts show up to 120 steps and clip peaks above the shared scale.'
           )}
         </p>
         <p>
@@ -726,7 +726,7 @@ export default function Compare() {
         </a>
         {' · '}
         <a href="https://github.com/yamiyang/motmot/blob/master/examples/react/NativeGrid.ts">
-          {t('纯 Motmot 源码', 'Pure Motmot source')} ↗
+          {t('纯 Kinyo 源码', 'Pure Kinyo source')} ↗
         </a>
       </details>
     </div>

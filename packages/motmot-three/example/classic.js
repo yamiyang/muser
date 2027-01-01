@@ -56,7 +56,7 @@ export const classic = {
       }
       c.fillStyle = '#47443e';
       c.font = '600 17px sans-serif';
-      c.fillText('Motmot Classic', 197, 555);
+      c.fillText('Kinyo Classic', 197, 555);
       box(548, 567, 11, 6, 3, '#32a362');
     }
     const x = 134 - 94 * split,

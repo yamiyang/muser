@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const { chromium, fixture } = require('./browser.cjs');
 
-test('mot painters submit to the WebGL root and keep Canvas pixels through readback', async (t) => {
+test('component painters submit to the WebGL root and keep Canvas pixels through readback', async (t) => {
   const args = process.env.MOTMOT_ANGLE
     ? ['--enable-gpu', '--use-angle=' + process.env.MOTMOT_ANGLE]
     : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas'];
@@ -39,7 +39,7 @@ test('mot painters submit to the WebGL root and keep Canvas pixels through readb
         const app = M.createApp(root, { width: 360, height: 26, pixelRatio, painterBatching: direct });
         const states = [],
           frames = [];
-        const Cell = M.mot('canvas', ({ signal }) => {
+        const Cell = M.component('canvas', ({ signal }) => {
           const state = signal(0);
           states.push(state);
           return ({ ctx }) => {

@@ -5,8 +5,8 @@ Import `style`, `View`, `Row`, `Column`, `Text`, `RichText`, `Grid` and `Pressab
 Use `className` on a node when its appearance should follow the canvas width, color scheme or pointer. Use `style(classes, state?)` for a plain style snapshot. It works without a stylesheet, DOM or build plugin. Each call returns a separate object.
 
 ```tsx
-/** @jsxImportSource motmot */
-import { Pressable, Text, style } from 'motmot'
+/** @jsxImportSource @kinyo/ui */
+import { Pressable, Text, style } from '@kinyo/ui'
 
 export function Reply({ send, busy }: { send: () => void, busy: boolean }) {
   return (
