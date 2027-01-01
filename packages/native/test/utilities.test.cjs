@@ -1,6 +1,6 @@
 const { before, after, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { tw } = require('motmot');
+const { motStyle, Mot } = require('motmot');
 const { chromium, fixture } = require('./browser.cjs');
 let browser;
 before(async () => {
@@ -22,8 +22,13 @@ async function open(t, script) {
   f.page.setDefaultTimeout(3000);
   return f.page;
 }
+test('the main package and Mot namespace expose the same motStyle helper', () => {
+  assert.equal(Mot.motStyle, motStyle);
+  assert.deepEqual(motStyle('px-2'), { paddingLeft: 8, paddingRight: 8 });
+});
+
 test('supports fractions, negative offsets, flex, edge and type shorthands with deterministic overrides', () => {
-  assert.deepEqual(tw('size-8 w-1/2 basis-1/4 -mx-1.5 py-px absolute inset-0 -right-[2px] top-1/2'), {
+  assert.deepEqual(motStyle('size-8 w-1/2 basis-1/4 -mx-1.5 py-px absolute inset-0 -right-[2px] top-1/2'), {
     width: '50%',
     height: 32,
     flexBasis: '25%',
@@ -38,7 +43,7 @@ test('supports fractions, negative offsets, flex, edge and type shorthands with 
     bottom: 0,
   });
   assert.deepEqual(
-    tw(
+    motStyle(
       'rounded-t-lg rounded-br-[14px] border-y-2 border-b-0 text-xl/7 font-black italic line-through text-right'
     ),
     {
@@ -55,7 +60,7 @@ test('supports fractions, negative offsets, flex, edge and type shorthands with 
       textAlign: 'right',
     }
   );
-  assert.deepEqual(tw('px-8 p-0 rounded-l-xl rounded-none border-y-4 border flex-1 flex-none'), {
+  assert.deepEqual(motStyle('px-8 p-0 rounded-l-xl rounded-none border-y-4 border flex-1 flex-none'), {
     padding: 0,
     borderRadius: 0,
     borderWidth: 1,
@@ -63,15 +68,18 @@ test('supports fractions, negative offsets, flex, edge and type shorthands with 
     flexShrink: 0,
     flexBasis: 'auto',
   });
-  assert.deepEqual(tw('self-center justify-evenly shrink grow-0 gap-[1.25rem] min-w-full max-h-[50%]'), {
-    alignSelf: 'center',
-    justifyContent: 'space-evenly',
-    flexShrink: 1,
-    flexGrow: 0,
-    gap: 20,
-    minWidth: '100%',
-    maxHeight: '50%',
-  });
+  assert.deepEqual(
+    motStyle('self-center justify-evenly shrink grow-0 gap-[1.25rem] min-w-full max-h-[50%]'),
+    {
+      alignSelf: 'center',
+      justifyContent: 'space-evenly',
+      flexShrink: 1,
+      flexGrow: 0,
+      gap: 20,
+      minWidth: '100%',
+      maxHeight: '50%',
+    }
+  );
 });
 test('resolves all 242 swatches, alpha and theme combinations without leaking cache mutations', () => {
   const names =
@@ -80,15 +88,18 @@ test('resolves all 242 swatches, alpha and theme combinations without leaking ca
     );
   for (const name of names)
     for (const stop of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950])
-      assert.match(tw('text-' + name + '-' + stop).color, /^#[0-9a-f]{6}$/);
+      assert.match(motStyle('text-' + name + '-' + stop).color, /^#[0-9a-f]{6}$/);
   const value =
     'bg-black/50 border-indigo-500/25 text-[#3c8]/75 dark:text-white md:dark:hover:bg-emerald-500 active:bg-rose-600';
-  const base = tw(value);
+  const base = motStyle(value);
   assert.deepEqual(base, { backgroundColor: '#00000080', borderColor: '#6366f140', color: '#33cc88bf' });
   base.color = 'red';
-  assert.equal(tw(value).color, '#33cc88bf');
-  assert.equal(tw(value, { width: 768, dark: true, hover: true }).backgroundColor, '#10b981');
-  assert.equal(tw(value, { width: 768, dark: true, hover: true, active: true }).backgroundColor, '#e11d48');
+  assert.equal(motStyle(value).color, '#33cc88bf');
+  assert.equal(motStyle(value, { width: 768, dark: true, hover: true }).backgroundColor, '#10b981');
+  assert.equal(
+    motStyle(value, { width: 768, dark: true, hover: true, active: true }).backgroundColor,
+    '#e11d48'
+  );
   for (const token of [
     'bg-constructor',
     'constructor',
@@ -103,7 +114,7 @@ test('resolves all 242 swatches, alpha and theme combinations without leaking ca
     '-p-1',
   ])
     assert.throws(
-      () => tw(token),
+      () => motStyle(token),
       (err) => err instanceof TypeError && err.message.includes(token)
     );
 });

@@ -332,6 +332,6 @@ export function resolveClasses(classes: Classes, state: UtilityState, inline?: S
   return mergeStyle(out, inline);
 }
 /** Resolve the native utility subset without touching the DOM or sharing mutable snapshots. */
-export function tw(value: string, state: UtilityState = {}): Style {
+export function motStyle(value: string, state: UtilityState = {}): Style {
   return resolveClasses(compile(value), state);
 }

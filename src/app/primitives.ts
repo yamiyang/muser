@@ -19,7 +19,7 @@ import {
   type TextProps,
 } from './nodes';
 
-import { mergeStyle, tw } from './utilities';
+import { mergeStyle, motStyle } from './utilities';
 export type Props = Base & Style;
 export type Children = Child | true | string | number | readonly Children[];
 type Container = Props & import('./nodes').ContainerProps & { children?: Children };
@@ -98,7 +98,7 @@ export function normalize<P extends Props>(props: P): Omit<P, keyof Style> & Bas
   // Keep conditional declarations separate from inline overrides until
   // the root viewport and the committed interaction state are known.
   if (props.className && !props.className.includes(':'))
-    result.style = mergeStyle(tw(props.className), style);
+    result.style = mergeStyle(motStyle(props.className), style);
   else if (style) result.style = style;
   return result as Omit<P, keyof Style> & Base;
 }

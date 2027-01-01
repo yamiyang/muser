@@ -6047,6 +6047,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "0db9dc582d1ece1b7f15662b0bd1bb958a56f802",
+      "date": "2027-01-01",
+      "subject": "Extend native tw utilities with responsive layout, inherited typography and interactive colors"
+    },
+    {
+      "id": "f1001ab8b9",
+      "tree": "f1001ab8b91618db27cd2d047ea933c90c2864b0",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2027-01-01T03:24:13.639Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 25.2921,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b99cc5eb12d61786dca32110a46c682bff4aaedc873632bee6526cede6d8a958",
+          "gzipBytes": 36959
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 17.5775,
+            "fcpMs": 100.7825,
+            "fcpP95Ms": 107.25
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 19.5175,
+            "fcpMs": 85.305,
+            "fcpP95Ms": 85.925,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.6162,
+            "p95Ms": 8.27,
+            "cpuMs": 8.1921,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.065,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 1.9263,
+            "p95Ms": 2.2325,
+            "cpuMs": 2.2626,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.0125,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]
