@@ -264,7 +264,7 @@ test('Moving Canvas artwork produces zero semantic DOM mutations and Canvas Lab 
 test('the three-renderer comparison appears after the homepage hero on desktop and mobile', async (t) => {
   for (const mobile of [false, true]) {
     const page = await open(t, '', { mobile });
-    const comparison = page.getByRole('heading', { name: /^(2D \/ 3D benchmarks|2D \/ 3D 性能对比)$/ });
+    const comparison = page.getByRole('heading', { name: /^(Benchmarks|性能对比)$/ });
     const height = page.viewportSize().height;
     assert.equal(await comparison.count(), 0);
     await page.evaluate((scroll) => window.scrollTo(0, scroll), height * 0.7);
@@ -280,7 +280,7 @@ test('the three-renderer comparison appears after the homepage hero on desktop a
 
 test('the homepage shortcut and old bookmark reveal the same inline benchmark section', async (t) => {
   const page = await open(t);
-  const heading = page.getByRole('heading', { name: '2D / 3D 性能对比' });
+  const heading = page.getByRole('heading', { name: '性能对比' });
   await button(page, '性能对比').click();
   await heading.waitFor();
   for (const path of ['/home/performance', '/experiments/benchmarks']) {
@@ -291,11 +291,6 @@ test('the homepage shortcut and old bookmark reveal the same inline benchmark se
     await heading.waitFor();
     await page.waitForFunction(() => window.scrollY > 0);
   }
-  for (let i = 0; i < 4 && !await page.getByRole('heading', { name: '提交耗时中位数' }).count(); i++) {
-    await page.evaluate(() => window.scrollBy(0, innerHeight * 0.55));
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  }
-  await page.getByRole('heading', { name: 'Kinyo vs React DOM' }).waitFor();
-  await page.getByRole('heading', { name: '提交耗时中位数' }).waitFor();
-  await page.getByRole('listitem', { name: /更新提交中位数 · React DOM .* ms · Kinyo .* ms · 变化/ }).waitFor();
+  await page.getByRole('listitem', { name: /^提交耗时中位数 · Kinyo 2D .* ms · React DOM .* ms$/ }).waitFor();
+  assert.equal(await page.getByRole('listitem', { name: /Kinyo [23]D .*·/ }).count(), 3);
 });

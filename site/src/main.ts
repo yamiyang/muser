@@ -1,6 +1,6 @@
 import { codeFill, codeSpans } from './code-syntax';
 import { gridComparison } from './comparison';
-import { benchmarkMatrix } from './benchmark-matrix';
+import { benchmarkCharts } from './benchmark-charts';
 import { canvasIntro } from './canvas-intro';
 import { poster } from './gallery';
 import { Panorama, StudioFloor } from './panorama';
@@ -829,16 +829,15 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       if (route === 'home' && detail === 'performance') scrollTo(0, tableTop);
     });
   }
-  const matrixEnd = canvasOnly
-    ? tableY
-    : benchmarkMatrix(g, x, tableY, w, () => external(repo + '/blob/master/benchmarks/README.md'), external);
-  const gridEnd = gridComparison(g, x, matrixEnd, w, () => stageLink('react/trends/'));
+  const benchmarkEnd = canvasOnly
+    ? gridComparison(g, x, tableY, w, () => stageLink('react/trends/'))
+    : benchmarkCharts(g, x, tableY, w);
   if (canvasOnly) {
-    g.button(x, gridEnd, 215, t('2D / 3D 性能对比', '2D / 3D benchmarks'), openBenchmarks, false);
+    g.button(x, benchmarkEnd, 215, t('2D / 3D 性能对比', '2D / 3D benchmarks'), openBenchmarks, false);
   }
 
   const { p } = g;
-  const ty = gridEnd + (canvasOnly ? 104 : 56);
+  const ty = benchmarkEnd + (canvasOnly ? 104 : 56);
   const motionLabel = t('组件交互', mobile && w < 305 ? 'Controls' : 'Try the controls');
   const motionHot = g.action(x, ty - 20, mobile ? 145 : 260, 42, motionLabel, () => go('components'));
   const labelWidth = g.text(
