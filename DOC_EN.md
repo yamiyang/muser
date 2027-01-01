@@ -35,6 +35,13 @@ new Pair({ canvas: document.querySelector('canvas')!, width: 64, height: 32 }).i
 
 ## From a change to a frame
 
+Kinyo classifies properties at the point of use. A user prop named `rotation` has no special behavior.
+The [Canvas tables](src/render/properties.ts) distinguish pixel changes from movement, clipping and hit
+updates. A plain rotated child can block direct updates inside its conservative footprint while distant
+siblings remain eligible. The [Three.js adapter](packages/motmot-three/src/properties.ts) validates
+the final world matrices, shared resources and visibility before reusing instance slots. Components
+keep their existing render functions and lifecycle.
+
 1. `init(props)` merges top-level properties. Pass `undefined` explicitly to clear an old value. `setState(patch)` applies changes and returns a promise. Compare nested data by replacing the containing reference.
 2. Kinyo records the top-level keys each painter reads. Read `this.props` and `this.state` inside the function returned by `render`. Capturing a primitive outside it loses that dependency. A field with no readers can change without scheduling a frame.
 3. A root batches pending frame requests. When `render` returns several painters, each draws its complete layer into a separate buffer. Kinyo redraws dirty layers and composites all layers in declaration order. Draw through the supplied `Brush` to target the active buffer.
@@ -72,7 +79,7 @@ The checks also cover worker errors in Chromium. After the visual test setup, in
 | `cache: false` | Repaint every time the child is placed. |
 | `direct: true` | Enabled by default. Kinyo checks occlusion, transparency, coordinates and paint order along the ancestor chain, falling back to parent composition when needed. Set to `false` to disable direct rendering. |
 
-With `autoResize`, use `config.width` and `config.height` for layout: they can be fractional. The root uses the browser's device-pixel content box where available and rounds fractional CSS dimensions otherwise. Keep borders, padding and transforms on a wrapper. Use `clientPoint(root, event)` for custom DOM handlers on the same grid as Motmot picking.
+With `autoResize`, use `config.width` and `config.height` for layout: they can be fractional. The root uses the browser's device-pixel content box where available and rounds fractional CSS dimensions otherwise. Keep borders, padding and transforms on a wrapper. Use `clientPoint(root, event)` for custom DOM handlers on the same grid as Kinyo picking.
 
 For stationary text controls, `paste({ x, y, snapToPixel: true })` aligns the copy and hit bounds to the parent's pixel grid when both scales match. Use it on an untransformed context. Rotations, post-paste effects and explicit scale differences preserve normal placement. Leave snapping off for smooth subpixel motion.
 
@@ -104,4 +111,4 @@ Before getting a rendering context, pass a canvas to `new WorkerBridge(url, { ti
 
 ## Moving from the original runtime
 
-Use the public exports in [src/index.ts](src/index.ts). `Mot` and `Kinyo` name the same application class. Replace private `$` fields and deep imports. Move state reads into painters and replace incremental drawing with a complete image per layer. Use npm lockfiles and build the local packages before running examples. The [pre-rewrite tree](https://github.com/yamiyang/kinyo/tree/367e48b) remains available for migration.
+Use the public exports in [src/index.ts](src/index.ts). The low-level application class is `Mot`. Replace private `$` fields and deep imports. Move state reads into painters and replace incremental drawing with a complete image per layer. Use npm lockfiles and build the local packages before running examples. The [pre-rewrite tree](https://github.com/yamiyang/kinyo/tree/367e48b) remains available for migration.

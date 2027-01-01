@@ -1,4 +1,4 @@
-import { Element, Mot, useElement, type Brush } from '../../../src';
+import { Element, Mot, pickAt, useElement, type Brush } from '../../../src';
 
 const colors = ['#376ca5', '#d45323', '#259260'];
 class Badge extends Element {
@@ -149,8 +149,12 @@ export async function clipping() {
       await update({}, 8, 1);
       await update({ x: 4 });
       await update({ x: -40 }, 12, 2);
+      await update({ mode: 'turn', x: 180, y: 36 });
+      await update({}, 16, 1);
+      if (pickAt(root, 88, 28)?.target !== root) throw Error('Stale hit outside rotated card');
       // The nominal placement is outside, but transformed pixels are visible.
-      await update({ mode: 'turn', x: 108, y: 36 });
+      await update({ x: 108 });
+      if (pickAt(root, 88, 28)?.target !== badge) throw Error('Missing hit inside rotated card');
       await update({ mode: 'translate', x: 104, y: 4 });
       await update({}, 16, 0);
     }

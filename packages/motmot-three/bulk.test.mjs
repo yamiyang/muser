@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 test('4,000 wheel transforms reach WebGL with independent state and synchronous hooks', async (t) => {
   const bundle = await build({
     stdin: {
-      contents: `export { Fleet, Wheel } from './example/fleet.js';
+      contents: `export { Fleet, Wheel } from './bench/compare/legacy-fleet.js';
         export { Mot } from 'motmot/core';
         export { Object3D, Matrix4 } from 'three';`,
       resolveDir: fileURLToPath(new URL('.', import.meta.url)),

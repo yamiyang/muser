@@ -111,7 +111,7 @@ async function exercise({ width, height, frames, warmup, mode }) {
       commits = 0;
     const trace = {};
     const mount = () => {
-      stage = new Fleet({ canvas, width, height, pixelRatio: 1 });
+      stage = Fleet({ canvas, width, height, pixelRatio: 1 });
       stage.batching = batching;
       app = new Mot([stage]);
       app.render();
@@ -159,24 +159,27 @@ async function exercise({ width, height, frames, warmup, mode }) {
         cars.length === COUNT && new Set(wheels).size === COUNT * 4,
         'Unexpected vehicle or wheel count'
       );
-      const selected = stage.wheel(520);
+      const selected = stage.api.wheel(520);
       const all = (i) => {
-        for (const wheel of wheels) wheel.setState({ angle: 1.4 + i * 0.16 });
+        for (const wheel of wheels) wheel.api.angle.value = 1.4 + i * 0.16;
       };
-      const close = () => stage.setState({ zoom: 45, pitch: 0.56, yaw: 0 });
-      const steer = (i) => selected.setState({ steer: 0.5 * Math.sin(i * 0.6), angle: i * 0.31 });
+      const close = () => stage.api.move({ zoom: 45, pitch: 0.56, yaw: 0 });
+      const steer = (i) => {
+        selected.steer.value = 0.5 * Math.sin(i * 0.6);
+        selected.angle.value = i * 0.31;
+      };
       if (audit) {
-        await step('camera', () => stage.setState({ yaw: 0.09 }));
+        await step('camera', () => stage.api.move({ yaw: 0.09 }));
         await step('oneWheel', () => steer(1));
         ensure(
-          stage.wheel(521).state.angle === 0 && stage.wheel(520, 'FR').state.angle === 0,
+          stage.api.wheel(521).angle.value === 0 && stage.api.wheel(520, 'FR').angle.value === 0,
           'State leaked to sibling'
         );
         await step('allWheels', () => all(1));
         await step('focus', close);
         await step('focusedWheel', () => steer(2));
-        await step('paint', () => stage.car(520).setState({ paint: 1 }));
-        await step('restore', () => stage.setState({ zoom: 1, pitch: 0.9, yaw: 0 }));
+        await step('paint', () => { stage.api.car(520).api.paint.value = 1; });
+        await step('restore', () => stage.api.move({ zoom: 1, pitch: 0.9, yaw: 0 }));
         ensure(
           trace.focusedWheel.changedFromPrevious > 100 && trace.paint.changedFromPrevious > 1000,
           'No visible wheel or paint update'
@@ -187,7 +190,7 @@ async function exercise({ width, height, frames, warmup, mode }) {
       async function measure(name, action) {
         for (let i = 1; i <= warmup + frames; i++) await step(name, () => action(i), i > warmup);
       }
-      await measure('camera', (i) => stage.setState({ yaw: 0.12 * Math.sin(i * 0.32) }));
+      await measure('camera', (i) => stage.api.move({ yaw: 0.12 * Math.sin(i * 0.32) }));
       await measure('oneWheel', steer);
       await measure('allWheels', all);
       await step('focus', close, false);

@@ -31,6 +31,7 @@ async function runtime(label, dir) {
     globalName: label,
     stdin: {
       contents:
+        (dir ? '' : "export {mot} from './src/index.ts';") +
         "export * as THREE from 'three';export {Mot} from 'motmot/core';export {ThreeComponent,ThreeStage} from './src/index.ts';",
       resolveDir: dir ? resolve(dir, 'packages/motmot-three') : root,
     },

@@ -1,3 +1,4 @@
+import type { RenderNode } from './node';
 import type { Canvas } from '../types';
 
 // An exclusive renderer owns its root context (e.g. WebGL2). The View still
@@ -11,8 +12,27 @@ export class RootRenderer {
   ) {}
 }
 
+// An adapter supplies this narrow command stream only for retained
+// components whose scene transaction is already open. Dynamic children
+// can request a postorder commit during the callback.
+export interface ComponentBatch {
+  changes?: object[] & {
+    programInstances?: number;
+    transformInstances?: number;
+    packedInstances?: number;
+    loopInstances?: number;
+    cpuInstances?: number;
+  };
+  active?: RenderNode;
+  finishActive?: () => void;
+}
+
 // Non-raster children contribute to a retained scene owned by an ancestor.
 // They participate in an ordinary commit, without a per-node canvas or frame.
 export class ComponentRenderer {
+  /** @internal */
+  declare readonly stream?: ComponentBatch;
+  /** @internal */
+  declare readonly target?: object;
   constructor(readonly draw: () => void) {}
 }

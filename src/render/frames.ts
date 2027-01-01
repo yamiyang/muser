@@ -21,6 +21,9 @@ export class Frames {
   private handle?: number;
   constructor(private paint: () => void) {}
 
+  get scheduled() {
+    return !!this.result;
+  }
   get completion() {
     return this.result ?? this.committing;
   }

@@ -26,6 +26,7 @@ import {
 import { componentOf, SceneOwner, type Resources, type ThreeComponent } from './components';
 import { Batches } from './batches';
 
+export type { InstanceOptions } from './instance';
 export type { DrawStats } from './batches';
 export { ThreeComponent, type ObjectContext, type Resources } from './components';
 export { BarSeries3D, type BarSeries3DProps } from './bar-series';
@@ -88,7 +89,7 @@ function acquire(root: Element, client: Element, target?: Canvas) {
       target ??
       (typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas'));
     const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
-    // A pre-bound WebGL2 context keeps its original viewport when Motmot
+    // A pre-bound WebGL2 context keeps its original viewport when Kinyo
     // resizes the canvas, even if Three already sees the new buffer size.
     renderer.setViewport(0, 0, canvas.width, canvas.height);
     const clients = new Set<Element>();
@@ -168,7 +169,7 @@ export abstract class ThreeElement<P extends object = object> extends SceneOwner
     }
     const { renderer } = this.device;
     if (renderer.getContext().isContextLost()) throw Error('WebGL context lost');
-    // Motmot has already applied DPR and may have resized the target itself.
+    // Kinyo has already applied DPR and may have resized the target itself.
     const size = renderer.getDrawingBufferSize(drawingSize);
     if (size.x !== width || size.y !== height) {
       renderer.setSize(width, height, false);
@@ -247,7 +248,7 @@ export abstract class ThreeElement<P extends object = object> extends SceneOwner
   }
 }
 
-/** A WebGL-first Motmot root. Render straight to the target, with no 2D copy. */
+/** A WebGL-first Kinyo root. Render straight to the target, with no 2D copy. */
 export abstract class ThreeStage<P extends object = object> extends ThreeElement<P> {
   protected readonly nativeRoot = true;
 
@@ -353,3 +354,5 @@ export abstract class ThreeStage<P extends object = object> extends ThreeElement
     return texture;
   }
 }
+
+export { component, mot, type SceneSetup, type ObjectSetup, type SignalStage } from './setup';

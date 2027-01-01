@@ -10,7 +10,9 @@ import { chromium } from 'playwright';
 const fixture = `
   import { Mot } from 'motmot/core';
   import { ThreeComponent, ThreeStage } from './src/index.ts';
-  import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+  import { DataTexture, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+
+  export const texture = () => new DataTexture(new Uint8Array([0, 0, 255, 255]), 1, 1);
 
   const quad = () => new PlaneGeometry(.6, .6);
   const colors = [0xff0000, 0x00ff00, 0x0000ff];
@@ -421,4 +423,39 @@ test('a retained camera pass still sees external transforms, clipping and materi
   );
   assert.equal(frames[1].updatedInstances, 0);
   assert.equal(frames[2].updatedInstances, 1);
+});
+
+test('root color and texture invalidations reuse a validated list without uploading transforms', async (t) => {
+  const { frames, hooks } = await run(t, async () => {
+    const { app, grid, left, right, frames } = gridTest.mount();
+    const { material } = left.childMap.a.mesh;
+    material.color.setHex(0x00ff00);
+    await grid.invalidate();
+    material.color.setHex(0xffffff);
+    const texture = gridTest.texture();
+    texture.needsUpdate = true;
+    material.map = texture;
+    material.needsUpdate = true;
+    await grid.invalidate();
+    texture.image.data.set([255, 0, 0, 255]);
+    texture.needsUpdate = true;
+    await grid.invalidate();
+    right.childMap.b.mesh.position.y = -1;
+    await grid.invalidate();
+    texture.dispose();
+    const hooks = left.childMap.a.hooks;
+    app.destroy();
+    return { frames, hooks };
+  });
+  assert.deepEqual(
+    frames.map((f) => [f.pixels, f.incremental, f.updatedInstances]),
+    [
+      [initial, false, 6],
+      ['GGGGGG/------', true, 0],
+      ['BBBBBB/------', true, 0],
+      [initial, true, 0],
+      ['RRRR-R/----R-', true, 1],
+    ]
+  );
+  assert.deepEqual(hooks, [...mounted, 'destroy']);
 });

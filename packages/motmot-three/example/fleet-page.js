@@ -18,16 +18,16 @@ function size() {
   return { width, height, pixelRatio };
 }
 
-const stage = new Fleet({ canvas, ...size() });
+const stage = Fleet({ canvas, ...size() });
 const app = new Mot([stage]);
 let busy = false;
 let available = true;
 let shown = 0;
 const interactive = () => available && !busy && !stage.disposed;
-const car = () => stage.car(stage.state.focus);
-const wheel = () => stage.wheel(stage.state.focus, 'FL');
-const paint = () => car().state.paint ?? car().props.paint;
-const overview = () => stage.state.zoom <= 1;
+const car = () => stage.api.car(stage.api.view.value.focus);
+const wheel = () => stage.api.wheel(stage.api.view.value.focus, 'FL');
+const paint = () => stage.api.color(stage.api.view.value.focus);
+const overview = () => stage.api.view.value.zoom <= 1;
 const pointers = new Map();
 
 function report() {
@@ -42,10 +42,10 @@ function report() {
   $('instances').textContent = format(instances);
   $('batches').textContent = format(batches);
   $('changed').textContent = format(updatedInstances);
-  $('car').textContent = '#' + String(stage.state.focus).padStart(4, '0');
+  $('car').textContent = '#' + String(stage.api.view.value.focus).padStart(4, '0');
   $('focus').textContent = overview() ? '单车特写' : '返回全景';
   $('color').style.backgroundColor = '#' + COLORS[paint()].toString(16).padStart(6, '0');
-  $('wheel').setAttribute('aria-pressed', String(wheel().state.steer !== 0));
+  $('wheel').setAttribute('aria-pressed', String(wheel().steer.value !== 0));
 }
 
 function controls() {
@@ -163,35 +163,49 @@ async function compare() {
 $('compare').onclick = () => compare().catch(failed);
 
 function move(patch) {
-  if (interactive()) commit(stage.setState(patch));
+  if (interactive()) { stage.api.move(patch); commit(stage.whenRendered()); }
 }
 function focus(index) {
   move({ ...close, focus: (index + COUNT) % COUNT });
 }
 $('home').onclick = () => move(initial);
 $('focus').onclick = () => move(overview() ? close : initial);
-$('next').onclick = () => focus(stage.state.focus + 1);
-$('prev').onclick = () => focus(stage.state.focus - 1);
+$('next').onclick = () => focus(stage.api.view.value.focus + 1);
+$('prev').onclick = () => focus(stage.api.view.value.focus - 1);
 // The close-up changes visibility and compacts instance buffers. Commit that
 // camera change first so the subsequent counter reflects just the one edit.
-async function edit(component, patch) {
-  if (overview()) await stage.setState(close);
-  if (interactive()) await component.setState(patch);
+async function edit(apply) {
+  if (overview()) {
+    stage.api.move(close);
+    await stage.whenRendered();
+  }
+  if (interactive()) {
+    apply();
+    await stage.whenRendered();
+  }
 }
 $('wheel').onclick = () => {
-  const turn = wheel().state.steer === 0;
-  commit(edit(wheel(), turn ? { steer: 0.55, angle: 1 } : { steer: 0, angle: 0 }));
+  const turn = wheel().steer.value === 0;
+  const part = wheel();
+  commit(edit(() => {
+    part.steer.value = turn ? 0.55 : 0;
+    part.angle.value = turn ? 1 : 0;
+  }));
 };
-$('paint').onclick = () => commit(edit(car(), { paint: (paint() + 1) % COLORS.length }));
+$('paint').onclick = () => {
+  const target = car().api.paint;
+  const next = (paint() + 1) % COLORS.length;
+  commit(edit(() => { target.value = next; }));
+};
 
 // Pick against the logical hierarchy, independent of GPU batch slot order.
-const owners = new Map(Array.from({ length: COUNT }, (_, i) => [stage.car(i).group, i]));
+const owners = new Map(Array.from({ length: COUNT }, (_, i) => [stage.api.car(i).group, i]));
 const groups = [...owners.keys()];
 const ray = new Raycaster();
 function select(x, y) {
   const rect = canvas.getBoundingClientRect();
   const point = new Vector2(((x - rect.left) * 2) / rect.width - 1, 1 - ((y - rect.top) * 2) / rect.height);
-  ray.setFromCamera(point, stage.camera);
+  ray.setFromCamera(point, stage.api.camera);
   const hit = ray.intersectObjects(groups, true)[0];
   for (let node = hit?.object; node; node = node.parent) {
     if (owners.has(node)) {
@@ -216,8 +230,8 @@ function begin(point, dragged = false) {
     ...point,
     startX: point.x,
     startY: point.y,
-    yaw: stage.state.yaw,
-    pitch: stage.state.pitch,
+    yaw: stage.api.view.value.yaw,
+    pitch: stage.api.view.value.pitch,
     dragged,
   };
 }
@@ -226,7 +240,7 @@ viewport.addEventListener('pointerdown', (event) => {
   if (!interactive() || event.button !== 0 || pointers.size >= 2) return;
   viewport.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, begin({ x: event.clientX, y: event.clientY }));
-  if (pointers.size === 2) pinch = { distance: distance(), zoom: stage.state.zoom };
+  if (pointers.size === 2) pinch = { distance: distance(), zoom: stage.api.view.value.zoom };
 });
 viewport.addEventListener('pointermove', (event) => {
   const pointer = pointers.get(event.pointerId);
@@ -256,15 +270,15 @@ viewport.addEventListener(
   (event) => {
     if (!interactive() || !event.deltaY) return;
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : 1);
-    const next = clamp(stage.state.zoom * Math.exp(-delta * 0.003), 1, close.zoom);
-    if (next === stage.state.zoom) return;
+    const next = clamp(stage.api.view.value.zoom * Math.exp(-delta * 0.003), 1, close.zoom);
+    if (next === stage.api.view.value.zoom) return;
     event.preventDefault();
     zoom(next);
   },
   { passive: false }
 );
 viewport.addEventListener('keydown', (event) => {
-  const { yaw, pitch, zoom: scale } = stage.state;
+  const { yaw, pitch, zoom: scale } = stage.api.view.value;
   const actions = {
     ArrowLeft: () => orbit(yaw + 0.1, pitch),
     ArrowRight: () => orbit(yaw - 0.1, pitch),
@@ -283,18 +297,18 @@ viewport.addEventListener('keydown', (event) => {
 
 if (location.search === '?test') {
   window.fleetStatus = (index = 520) => {
-    const point = stage.positionOf(index).setY(0.76).project(stage.camera);
+    const point = stage.api.positionOf(index).setY(0.76).project(stage.api.camera);
     const rect = canvas.getBoundingClientRect();
     return {
       x: rect.left + ((point.x + 1) * rect.width) / 2,
       y: rect.top + ((1 - point.y) * rect.height) / 2,
       ...stage.stats,
-      ...stage.state,
+      ...stage.api.view.value,
       busy,
       batching: stage.batching,
       frames: stage.framesRendered,
       paint: paint(),
-      steer: wheel().state.steer,
+      steer: wheel().steer.value,
       cars: Object.keys(stage.childMap).length,
       wheels: Object.values(stage.childMap).reduce((sum, node) => sum + Object.keys(node.childMap).length, 0),
     };

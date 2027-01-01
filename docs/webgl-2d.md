@@ -2,6 +2,23 @@
 
 [版本趋势](https://yamiyang.github.io/kinyo/react/trends/) · [复测方法](../examples/react/bench/trends.md) · [GPU 路径](gpu-paths.md)
 
+## 多图层合成
+
+当根组件的 `render()` 已返回多个独立 painter 时，内核可以复用上次绘制的图层。各层仍按原顺序更新，合成阶段只处理已完成的绘制结果。单个 painter 中的子组件继续使用原有的缓存和局部重绘策略。
+
+- 默认的 `auto` 保留 2D 根上下文。对于至少四层的可缓存根，连续六次相似更新且底部至少三层保持不变时，内核尝试用离屏 WebGL 2 把底层和背景合成一张快照。顶部至少两层仅含整像素不透明矩形时可另作一张快照。中间层仍能独立更新。快照创建后释放源图集，避免每帧把 WebGL 整图传回 Canvas。
+- 已使用 WebGL 2 直出的根画布可在一次实例化绘制中混合矩形和图层纹理。矩形直接提交坐标和颜色，其他内容保留浏览器绘制结果。首帧先合成完整画面，首次符合条件的局部更新才创建图集。该帧会承担分配和初次上传成本。后续图集布局稳定时仅上传变化的位图。全量位图失效、超出预算、读取原生上下文、上传失败等情况会走兼容合成路径。
+- 每个根为新图集和保留的快照合计预算 32 MiB。按实际像素的 RGBA8 大小计算，计入生成快照时与源图集重叠的部分。已有的画布存储、驱动内部开销和顶点缓冲不计入该值。多个根分别预算。合成时最多提交 16,384 个四边形。
+
+`get2DBatchStats(canvas)` 的 `layerDraws`、`layerReuses` 和 `layerFallbacks` 分别记录 GPU 合成、快照复用与回退。用 `layerUploads` 和 `layerUploadBytes` 检查位图上传，用 `layerBytes` 和 `layerPeakBytes` 查看当前和峰值预算占用。GPU 合成可能增加首次绘制的开销。测量时应分别查看冷挂载、稳定更新和包含一次像素读回的耗时。
+
+在仓库根目录复测。基线目录需要包含旧版 `src/`，硬件测试要求浏览器能识别 GPU。
+
+```sh
+node test/visual/layer-arena.mjs --baseline /path/to/before --out layers.json
+node --test test/visual/layer-compositor.mjs
+```
+
 ## 2.0.0-dev.2
 
 本版在 dev.1 的基础上改进了字形校验。遇到分数像素起点时，用真实字形像素判断是否超出单个字格，避免不同系统对字体边界的取整影响合批。
@@ -38,6 +55,10 @@ console.log(VERSION, get2DBatchStats(canvas))
 - `directDraws` 仅计入直接在展示画布提交的批次，`presentUploads` 记录兼容帧的整图上传。另有 `glyphs`、`glyphEntries`、`paths`、`uploads` 与 `fallbacks`。读取两次累计值并相减可以测量指定区间。组件树的局部直绘计数与 GPU 的批次计数是两种不同的指标。
 
 ## English
+
+For a cacheable root returning multiple painters, the default 2D policy can flatten stable layers into reusable GPU snapshots after six similar updates. It requires at least three unchanged bottom layers and at least one other layer. A WebGL root can instead issue an ordered instanced draw combining solid rectangles and cached bitmaps. The first frame uses a full composite. The first eligible partial update pays the atlas allocation and upload cost. Pure opaque rectangle layers can postpone rasterization until a bitmap is needed. Painter order, state and lifecycle stay independent of composition. Unsupported operations or a failed upload fall back to the retained Canvas surfaces.
+
+The 32 MiB budget per root covers the new RGBA8 atlas and retained snapshots, including their overlap during construction. It excludes canvas backing stores, vertex buffers and driver allocations. Check `layerBytes`, `layerPeakBytes`, `layerReuses` and `layerUploadBytes` in `get2DBatchStats(canvas)`. The hardware benchmark above measures startup and steady updates separately.
 
 Existing components use the same Brush, state and lifecycle APIs. The default policy keeps a supplied 2D canvas usable. For sustained dense workloads it can batch into an offscreen WebGL 2 framebuffer. Use the HTML attribute above on a fresh, exclusive root to present through WebGL 2 while retaining adaptive thresholds. The `direct` setting forces eligible batches in the current JS realm, including small ones. Set it before mounting, separately in a worker if needed.
 

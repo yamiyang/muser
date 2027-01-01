@@ -1,3 +1,4 @@
+import { transformPlugin } from './compiler/index.mjs';
 import { build } from 'esbuild';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
@@ -6,6 +7,7 @@ const license = await readFile('node_modules/three/LICENSE', 'utf8');
 async function page(entry, template, destination) {
   const { outputFiles } = await build({
     entryPoints: [entry],
+    plugins: [transformPlugin()],
     minify: true,
     legalComments: 'inline',
     write: false,

@@ -3,6 +3,7 @@ import { preparePath, type PreparedPath } from './render/paths';
 import { rgb, roundPath, drawLabel, type Fill, type Label } from './render/sprites';
 import { saved } from './surface';
 import { captureStyle, type Command } from './render/hidden';
+import { RenderDirty } from './render/dirty';
 import type { Canvas } from './types';
 
 type Unit = number | string;
@@ -187,7 +188,7 @@ function box(target: Target, [a, b, w, h]: Coords): [number, number, number, num
 function recordBox(target: Target, coords: Coords, radius: number | undefined, style: Style) {
   // Read style getters before testing the fill/stroke flags, exactly as
   // styled() does. No state or caller-owned arguments are read on replay.
-  const { immutable, wrap } = captureStyle(style, target.PR);
+  const { immutable, impact, wrap } = captureStyle(style, target.PR);
   const [a, b, w, h] = radius === undefined ? box(target, coords) : (coords as number[]);
   const trace =
     radius === undefined
@@ -209,8 +210,30 @@ function recordBox(target: Target, coords: Coords, radius: number | undefined, s
       if (stroke) ctx.strokeRect(a, b, w, h);
     }
   });
-  if (immutable) target.view.record(command, trace);
-  else command(target.view.brushContext());
+  if (!immutable) return command(target.view.brushContext());
+  // A shadow or destination-wide blend can affect pixels outside the box.
+  // Keep paths too, since the current Canvas path survives save/restore.
+  if (
+    !trace &&
+    !stroke &&
+    !(impact & RenderDirty.Bounds) &&
+    w > 0 &&
+    h > 0 &&
+    Number.isInteger(a) &&
+    Number.isInteger(b) &&
+    Number.isInteger(w) &&
+    Number.isInteger(h) &&
+    Math.abs(a) + Math.abs(b) + w + h <= 65536
+  ) {
+    target.view.record((ctx, visible) => {
+      if (
+        visible &&
+        (a >= visible.right || b >= visible.bottom || a + w <= visible.left || b + h <= visible.top)
+      )
+        return;
+      command(ctx);
+    });
+  } else target.view.record(command, trace);
 }
 function drawLines(target: Target, segments: readonly Coords[], style: Style = {}) {
   if (target.view.canRecordPath) {

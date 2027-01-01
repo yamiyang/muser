@@ -1,6 +1,7 @@
 import type { RenderNode } from './render/node';
 import { getCurrentRenderElement } from './store/global';
 import { saved } from './surface';
+import { rotatedBounds, type Placement } from './render/renderTree';
 import type { Slot } from './render/view';
 import type { ElementConfig, Offset } from './types';
 
@@ -37,14 +38,20 @@ export class Child<P extends object> {
     const effects = this.effects;
     if (effects) this.effects = undefined;
     const plain = !effects && !this.slots?.size;
-    const mayClip = plain && !radians;
-    const hidden =
-      mayClip &&
-      (parent.view.recording ||
-        x < 0 ||
-        y < 0 ||
-        x + element.config.width > parent.config.width ||
-        y + element.config.height > parent.config.height);
+    let rotated;
+    const initialWidth = element.config.width,
+      initialHeight = element.config.height,
+      initialRatio = parent.PR;
+    if (plain && radians) rotated = rotatedBounds(x, y, initialWidth, initialHeight, radians, initialRatio);
+    const hidden = rotated
+      ? parent.view.clippedBounds(rotated.x, rotated.y, rotated.w, rotated.h)
+      : plain &&
+        !radians &&
+        (parent.view.recording ||
+          x < 0 ||
+          y < 0 ||
+          x + initialWidth > parent.config.width ||
+          y + initialHeight > parent.config.height);
     element.view.render(this.props, this.slots, hidden, replaceProps);
     const scale = parent.PR;
     let { width, height } = element.config;
@@ -55,7 +62,7 @@ export class Child<P extends object> {
       width = Math.round(width * scale) / scale;
       height = Math.round(height * scale) / scale;
     }
-    const placement = {
+    const placement: Placement = {
       child: element,
       revision: element.view.revision,
       w: width,
@@ -68,7 +75,15 @@ export class Child<P extends object> {
     };
     // Hooks can resize or transform the destination. Never rely solely on
     // the pre-paint hint when deciding whether to omit the actual copy.
-    if (hidden && parent.view.outside(x, y, width, height)) {
+    if (rotated && (width !== initialWidth || height !== initialHeight || scale !== initialRatio))
+      rotated = rotatedBounds(x, y, width, height, radians, scale);
+    if (
+      hidden &&
+      (radians
+        ? rotated && parent.view.outside(rotated.x, rotated.y, rotated.w, rotated.h)
+        : parent.view.outside(x, y, width, height))
+    ) {
+      if (rotated) placement.footprint = rotated;
       parent.view.skipCopy(placement);
       return this;
     }
@@ -77,6 +92,7 @@ export class Child<P extends object> {
       return this;
     }
     const ctx = parent.view.ctx;
+    if (rotated && parent.view.plainSurface(ctx)) placement.footprint = rotated;
     if (!radians && !effects) {
       if (width && height) {
         element.view.blit(ctx, x * scale, y * scale, width * scale, height * scale);

@@ -1,32 +1,50 @@
 {
   "name": "motmot-three",
-  "version": "0.1.0-dev.1",
-  "description": "State-driven Three.js scenes for Motmot component trees",
+  "version": "0.1.0-dev.6",
+  "description": "State-driven Three.js scenes for Kinyo component trees",
   "license": "ISC",
   "main": "dist/index.js",
+  "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
   "files": [
     "dist/*.js",
-    "dist/*.d.ts"
+    "dist/index.mjs",
+    "dist/*.d.ts",
+    "compiler/index.mjs",
+    "compiler/index.d.mts",
+    "compiler/README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && esbuild src/index.ts --bundle --format=esm --target=es2022 --packages=external --outfile=dist/index.mjs",
     "example": "npm run build && node build.mjs",
     "bench:fleet": "node fleet.bench.mjs",
     "test:types": "tsc --noEmit --strict --target ES2022 --module commonjs --types three render.types.ts",
-    "test": "npm run example && npm run test:types && node --test --test-concurrency=1 test.mjs demo.test.mjs nesting.test.mjs batches.test.mjs incremental.test.mjs bulk.test.mjs fleet-page.test.mjs pick-object.test.mjs controls.test.mjs instruments.test.mjs bar-series.test.mjs label.test.mjs components-page.test.mjs && node bench/scenes.mjs --auditOnly",
-    "bench:scenes": "node bench/scenes.mjs"
+    "test": "npm run example && npm run test:types && node --test --test-concurrency=1 test.mjs demo.test.mjs nesting.test.mjs batches.test.mjs incremental.test.mjs bulk.test.mjs camera.test.mjs properties.test.mjs compiler-runtime.test.mjs cpu-instances.test.mjs explicit-instances.test.mjs compiler/*.test.mjs bench/compare/program/*.test.mjs churn.test.mjs stable.test.mjs matrix-kernel.test.mjs signal-scene.test.mjs fleet-page.test.mjs pick-object.test.mjs controls.test.mjs instruments.test.mjs bar-series.test.mjs label.test.mjs components-page.test.mjs && node bench/scenes.mjs --auditOnly",
+    "bench:scenes": "node bench/scenes.mjs",
+    "bench:compare": "node bench/compare/run.mjs"
   },
   "peerDependencies": {
-    "motmot": "^2.0.0-dev.0",
-    "three": "^0.188.0"
+    "motmot": "^2.0.0-dev.13",
+    "three": "^0.188.0",
+    "typescript": ">=5.9.3"
   },
   "devDependencies": {
-    "motmot": "file:../..",
-    "three": "0.188.0",
+    "@preact/signals-core": "1.15.0",
+    "@react-three/fiber": "9.8.2",
+    "@react-three/uikit": "1.0.78",
+    "@types/three": "0.188.0",
     "esbuild": "0.28.2",
+    "motmot": "file:../..",
     "playwright": "1.60.0",
-    "typescript": "5.9.3",
-    "@types/three": "0.188.0"
+    "pngjs": "7.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0",
+    "typescript": "5.9.3"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
   }
 }

@@ -34,11 +34,46 @@ export interface Placement extends Position {
   radians: number;
   plain: boolean;
   nested: readonly Placement[];
+  /** Derived, in the parent's logical coordinates. Only for plain rotations. */
+  footprint?: Position;
+}
+
+// A paste rotates around its top left. Allow two backing pixels for
+// antialiasing and native float conversions. Outside these numeric limits
+// use the existing unbounded path (including for non-finite input).
+export function rotatedBounds(x: number, y: number, w: number, h: number, radians: number, ratio: number) {
+  if (
+    !(
+      Number.isFinite(x) &&
+      Number.isFinite(y) &&
+      Number.isFinite(radians) &&
+      ratio > 0 &&
+      w > 0 &&
+      h > 0 &&
+      Math.abs(radians) <= 32 &&
+      (Math.abs(x) + Math.abs(y) + w + h) * ratio <= 65536
+    )
+  )
+    return;
+  const c = Math.cos(radians),
+    s = Math.sin(radians);
+  const dx = c * w,
+    dy = s * w,
+    ex = -s * h,
+    ey = c * h;
+  const pad = 2 / ratio;
+  return {
+    x: x + Math.min(0, dx) + Math.min(0, ex) - pad,
+    y: y + Math.min(0, dy) + Math.min(0, ey) - pad,
+    w: Math.abs(dx) + Math.abs(ex) + 2 * pad,
+    h: Math.abs(dy) + Math.abs(ey) + 2 * pad,
+  };
 }
 
 export function localPoint(p: Placement, x: number, y: number) {
   const dx = x - p.x,
     dy = y - p.y;
+  if (p.radians === 0) return dx >= 0 && dx < p.w && dy >= 0 && dy < p.h ? { x: dx, y: dy } : null;
   const c = Math.cos(p.radians),
     s = Math.sin(p.radians);
   const u = dx * c + dy * s,

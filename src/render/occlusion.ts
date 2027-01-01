@@ -1,5 +1,7 @@
 import type { RenderNode } from './node';
 import { haveOverlay, orderedDisjoint, type Placement, type Position } from './renderTree';
+import { RenderDirty as D } from './dirty';
+import { placementChanges } from './properties';
 
 // Small lists are cheaper to scan. On a large canvas, a query only visits
 // touched buckets and oversized placements. Never allocate a grid the size of
@@ -24,8 +26,7 @@ function buckets(box: Position, visit: (key: string) => boolean): boolean | unde
   return false;
 }
 
-/** Index one committed painter, not the component definitions or the order of
- * childMap keys. Every new paint replaces this index, including moves/reorders. */
+/** Index the committed placement order. A move or reorder invalidates the index. */
 export class OcclusionIndex {
   private rank = new Map<RenderNode, number>();
   private grid?: Map<string, number[]>;
@@ -34,15 +35,18 @@ export class OcclusionIndex {
   private memo = new WeakMap<RenderNode, Position & { rank: number; transparent: boolean; exposed: boolean }>();
   constructor(private items: Placement[], private barrier: number) {
     this.disjoint = orderedDisjoint(items);
-    if (!this.disjoint && items.length > 32) this.grid = new Map();
     items.forEach((p, i) => {
       this.rank.set(p.child, this.rank.has(p.child) ? -1 : i);
-      // Arbitrary effects, slots and rotations can extend beyond nominal bounds.
-      if (!p.plain || p.radians) this.barrier = Math.max(this.barrier, i + 1);
-      const grid = this.grid;
+      // A bounded rotation still blocks overlapping siblings and is never
+      // an eligible direct target. Unknown effects remain global barriers.
+      if (p.radians !== 0) this.disjoint = false;
+      if (!p.plain || (p.radians !== 0 && !p.footprint)) this.barrier = Math.max(this.barrier, i + 1);
+    });
+    if (this.disjoint || items.length <= 32) return;
+    const grid: Map<string, number[]> = (this.grid = new Map());
+    items.forEach((p, i) => {
       if (
-        grid &&
-        buckets(p, (key) => {
+        buckets(p.footprint ?? p, (key) => {
           const indices = grid.get(key);
           if (indices) indices.push(i);
           else grid.set(key, [i]);
@@ -52,7 +56,21 @@ export class OcclusionIndex {
         this.large.push(i);
     });
   }
-  readonly generation = {};
+  generation = {};
+
+  // No entry is published until all bounds and ranks have been checked.
+  // Even when reusing the grid, cached Direct patches need fresh hit maps.
+  rebind(items: Placement[], barrier: number) {
+    if (barrier !== -1 || this.barrier !== -1 || items.length !== this.items.length) return false;
+    for (let i = 0; i < items.length; i++) {
+      const a = this.items[i],
+        b = items[i];
+      if (placementChanges(a, b) & (D.Bounds | D.Order | D.Structure)) return false;
+    }
+    this.items = items;
+    this.generation = {};
+    return true;
+  }
 
   get independent() {
     return this.disjoint && this.barrier < 0;
@@ -73,12 +91,12 @@ export class OcclusionIndex {
       const visit = (i: number) => {
         if (--budget < 0) return true;
         const other = this.items[i];
-        if (!seeds.has(other) && haveOverlay(p, other)) seeds.add(other);
+        if (!seeds.has(other) && haveOverlay(p.footprint ?? p, other.footprint ?? other)) seeds.add(other);
         return false;
       };
       const grid = this.grid;
       if (grid && this.large.some(visit)) return;
-      const result = grid && buckets(p, (key) => grid.get(key)?.some(visit) ?? false);
+      const result = grid && buckets(p.footprint ?? p, (key) => grid.get(key)?.some(visit) ?? false);
       if (result) return;
       if (result === undefined) for (let i = 0; i < this.items.length; i++) if (visit(i)) return;
     }
@@ -110,7 +128,8 @@ export class OcclusionIndex {
       previous.h === box.h
     )
       return previous.exposed;
-    const blocked = (j: number) => j !== i && (transparent || j > i) && haveOverlay(box, this.items[j]);
+    const blocked = (j: number) =>
+      j !== i && (transparent || j > i) && haveOverlay(box, this.items[j].footprint ?? this.items[j]);
     let hit: boolean | undefined;
     const grid = this.grid;
     if (grid) hit = this.large.some(blocked) || buckets(box, (key) => grid.get(key)?.some(blocked) ?? false);

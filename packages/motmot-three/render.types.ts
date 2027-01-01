@@ -108,3 +108,35 @@ class Console extends ThreeStage {
     };
   }
 }
+
+// Declare typed, stateful components with the functional renderer.
+import { component } from './dist';
+import type { Signal } from 'motmot/core';
+const Moving = component<{ x: number }, { angle: Signal<number> }>(
+  'three',
+  ({ signal, expose, group }) => {
+    const angle = signal(0);
+    expose({ angle });
+    return ({ x }) => {
+      group.position.x = x;
+      group.rotation.z = angle.value;
+    };
+  },
+  { instance: true }
+);
+const World = component('scene', ({ camera, child, find }) => {
+  camera.position.z = 10;
+  return () => {
+    const part = child(Moving, 'wheel', { x: 1 }, { instance: true });
+    // @ts-expect-error The instance policy is a boolean and is separate from user props.
+    child(Moving, 'invalid-policy', { x: 1 }, { instance: 'true' });
+    const active: Signal<number> = find(Moving, 'wheel')?.api.angle ?? part.api.angle;
+    // @ts-expect-error The signal must retain its number type.
+    active.value = 'zero';
+    // @ts-expect-error A signal component receives its declared props.
+    child(Moving, 'bad', { x: false });
+  };
+});
+const world = World({ width: 200, height: 200 });
+new Mot([world]);
+void world.whenRendered();

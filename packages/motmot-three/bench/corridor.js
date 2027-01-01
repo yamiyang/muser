@@ -1,6 +1,9 @@
+import { legacyWarehouse } from './legacy-scenes.js';
+
 // A camera flies between two five-tier racks. Each of the 320 bays contains
 // ten storage bins and a section of marked floor. Only the camera moves.
-export function corridor({ THREE, Mot, ThreeComponent, ThreeStage }) {
+export function corridor(api) {
+  const { THREE, Mot, mot } = api;
   const width = 960,
     height = 640;
   const bays = 320,
@@ -99,40 +102,50 @@ export function corridor({ THREE, Mot, ThreeComponent, ThreeStage }) {
 
   // A stable child owns the inventory so a camera change never asks the
   // application to declare every item again. Visibility belongs to Motmot.
-  function mountMotmot(canvas) {
-    const items = shapes.map(
-      (make, kind) =>
-        class extends ThreeComponent {
-          render({ group, shared }) {
-            group.add(new THREE.Mesh(shared(make), shared(materials[kind])));
-            return () => place(group, this.props);
-          }
-        }
+  function warehouse(config, bins) {
+    const items = bins.map((make) =>
+      mot('three', ({ group, shared }) => {
+        group.add(make(shared));
+        return (props) => place(group, props);
+      })
     );
-    class Inventory extends ThreeComponent {
-      render() {
-        const all = layout();
-        return () => {
-          for (let i = 0; i < all.length; i++) this.child(items[all[i].kind], 'item-' + i, all[i]);
-        };
-      }
-    }
-    class Warehouse extends ThreeStage {
-      state = { time: initial };
-      render({ scene, camera }) {
-        configure(scene, camera);
-        return () => {
-          this.child(Inventory, 'inventory', {});
-          fly(camera, this.state.time);
-        };
-      }
-    }
-    const stage = new Warehouse({ canvas, width, height, pixelRatio: 1 });
+    const Inventory = mot('three', ({ child }) => {
+      const all = layout();
+      return () => {
+        for (let i = 0; i < all.length; i++) child(items[all[i].kind], 'item-' + i, all[i]);
+      };
+    });
+    const Warehouse = mot('scene', ({ scene, camera, signal, expose, child }) => {
+      const time = signal(initial);
+      expose({ time });
+      configure(scene, camera);
+      return () => {
+        child(Inventory, 'inventory', {});
+        fly(camera, time.value);
+      };
+    });
+    const stage = Warehouse(config);
+    return {
+      stage,
+      update(t) {
+        stage.api.time.value = t;
+      },
+    };
+  }
+
+  function mountMotmot(canvas) {
+    const config = { canvas, width, height, pixelRatio: 1 };
+    const bins = shapes.map(
+      (make, kind) => (shared) => new THREE.Mesh(shared(make), shared(materials[kind]))
+    );
+    const { stage, update } = mot
+      ? warehouse(config, bins)
+      : legacyWarehouse(api, config, bins, layout, place, configure, fly, initial);
     const app = new Mot([stage]);
     app.render();
     return {
       step(t) {
-        stage.setState({ time: t });
+        update(t);
         app.flush();
       },
       get stats() {
@@ -146,14 +159,13 @@ export function corridor({ THREE, Mot, ThreeComponent, ThreeStage }) {
 
   // Manual baseline. Preserve creation order within each batch. Coarse
   // bounds only reject whole runs. Survivors use Three's exact sphere test.
-  function buildBatch(scene, specs, kind) {
+  function buildBatch(specs, kind) {
     const geometry = shapes[kind](),
       material = materials[kind]();
     const mesh = new THREE.InstancedMesh(geometry, material, specs.length);
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    scene.add(mesh);
     const pose = new THREE.Object3D();
     const matrices = new Float32Array(specs.length * 16);
     const spheres = [],
@@ -178,6 +190,7 @@ export function corridor({ THREE, Mot, ThreeComponent, ThreeStage }) {
     const attr = mesh.instanceMatrix;
     let initialized = false;
     return {
+      mesh,
       update(frustum) {
         let count = 0,
           first = -1,
@@ -213,36 +226,54 @@ export function corridor({ THREE, Mot, ThreeComponent, ThreeStage }) {
     };
   }
 
-  function mountHand(canvas) {
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setSize(width, height, false);
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera();
+  function create(scene, camera) {
     configure(scene, camera);
     const groups = shapes.map(() => []);
     for (const spec of layout()) groups[spec.kind].push(spec);
-    const batches = groups.map((specs, kind) => buildBatch(scene, specs, kind));
+    const batches = groups.map(buildBatch);
     const frustum = new THREE.Frustum(),
       projection = new THREE.Matrix4();
     let instances;
-    function draw(t) {
+    function step(t) {
       fly(camera, t);
       camera.updateMatrixWorld();
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth);
       instances = 0;
       for (const batch of batches) instances += batch.update(frustum);
-      renderer.render(scene, camera);
     }
-    draw(initial);
+    step(initial);
     return {
-      step: draw,
-      get stats() {
-        const { calls, triangles } = renderer.info.render;
-        return { calls, triangles, instances };
+      objects: batches.map((batch) => batch.mesh),
+      step,
+      get instances() {
+        return instances;
       },
       destroy() {
         for (const batch of batches) batch.destroy();
+      },
+    };
+  }
+
+  function mountHand(canvas) {
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setSize(width, height, false);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+    const model = create(scene, camera);
+    scene.add(...model.objects);
+    renderer.render(scene, camera);
+    return {
+      step(t) {
+        model.step(t);
+        renderer.render(scene, camera);
+      },
+      get stats() {
+        const { calls, triangles } = renderer.info.render;
+        return { calls, triangles, instances: model.instances };
+      },
+      destroy() {
+        model.destroy();
         renderer.dispose();
       },
     };
@@ -253,6 +284,7 @@ export function corridor({ THREE, Mot, ThreeComponent, ThreeStage }) {
     name: 'corridor',
     width,
     height,
+    create,
     mount(canvas, mode) {
       if (active) throw Error('Destroy the previous corridor before mounting');
       if (mode === 'hand') active = mountHand(canvas);

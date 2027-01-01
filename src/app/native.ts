@@ -1,3 +1,4 @@
+import { renderTarget, type MotTargets } from 'motmot/core';
 import { layer, type LayerComponent, type LayerSetup, type LayerOptions } from './layer';
 import type { Child, Node, Base, Handle, ContainerProps } from './nodes';
 import { withStyle, type Props, type Children } from './primitives';
@@ -88,20 +89,20 @@ export const Paint = declare(
 
 /** Define a native component. Canvas renderers run after layout, using the same
  * scope and subscriptions. The explicit target avoids calling render to probe it. */
-export function component<P extends object = {}>(
+function nativeComponent<P extends object = {}>(
   setup: (scope: Setup) => Render<Readonly<ComponentProps<P>>, Child>
 ): Factory<ComponentProps<P>>;
-export function component<P extends object = {}>(
+function nativeComponent<P extends object = {}>(
   target: 'canvas',
   setup: (scope: Setup) => Render<Drawing<P>, void>
 ): Factory<P & PaintOptions>;
-export function component<P extends object>(
+function nativeComponent<P extends object>(
   target: 'layer',
   setup: LayerSetup<P>,
   options?: LayerOptions<P>
 ): LayerComponent<P>;
-export function component(props: PaintOptions & { render: InlineRender }): Node;
-export function component(
+function nativeComponent(props: PaintOptions & { render: InlineRender }): Node;
+function nativeComponent(
   first: Definition | 'canvas' | 'layer' | (PaintOptions & { render: InlineRender }),
   setup?: Definition | LayerSetup<any>,
   options?: LayerOptions<any>
@@ -115,10 +116,15 @@ export function component(
     if (typeof setup !== 'function') throw TypeError('Canvas components require setup');
     return declare('painter', setup as Definition);
   }
+  if (typeof first === 'string') return renderTarget(first, setup, options);
   if (typeof first?.render !== 'function')
     throw TypeError('Expected a setup function or canvas render options');
   return Paint(first);
 }
+
+// Renderers extend the target overloads when imported. The native runtime
+// itself has no dependency on optional backends.
+export const component = nativeComponent as typeof nativeComponent & MotTargets;
 
 function equalProps(a: Base | undefined, b: Base) {
   if (a === b) return true;

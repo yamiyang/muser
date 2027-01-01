@@ -1,6 +1,6 @@
-# Motmot 运行时指南
+# Kinyo 运行时指南
 
-[English](../DOC_EN.md) · [快速开始](../packages/native/README_CN.md) · [像素测试](../test/visual/README_CN.md)
+[English](../DOC_EN.md) · [快速开始](../packages/native/README_CN.md) · [基础渲染属性](../docs/render-properties.md) · [像素测试](../test/visual/README_CN.md)
 
 开发应用请先看 [component 和 painter 互动教程](https://yamiyang.github.io/kinyo/?lang=zh#/docs/start)。本篇讲解底层 Element 的渲染与放置方式。
 
@@ -67,7 +67,7 @@ await update;
 | `width`、`height` | 逻辑尺寸。宿主大小变化后调用 `resize(width, height)`。 |
 | `autoResize` | 默认关闭。DOM 画布的宽高都由 CSS 指定时（例如在尺寸已确定的容器中设置 `width: 100%; height: 100%`），开启后会跟随内容区大小和设备像素比调整画布分辨率，保留原有 CSS。换绑画布或销毁时停止监听原画布。 |
 | `pixelRatio` | 创建时默认使用设备像素比。宿主可以调用 `root.resize(width, height, devicePixelRatio)` 同步屏幕变化。由 `useElement` 继承分辨率的子树会一起更新，显式指定比例的子层保持原值。`14pr` 字号随像素比缩放，原生上下文使用物理像素。 |
-| `passiveWheel: true` | 允许浏览器直接滚动页面。需要在 Motmot 滚轮事件中调用 `preventDefault()` 时保留默认值。 |
+| `passiveWheel: true` | 允许浏览器直接滚动页面。需要在 Kinyo 滚轮事件中调用 `preventDefault()` 时保留默认值。 |
 | `alpha` | 保留画布透明度。 |
 | `cache: false` | 每次贴图都重绘。 |
 | `direct: true` | 默认开启。内核检查整条父链上的遮挡、透明度、坐标与绘制顺序。判定不安全时沿父链重新合成。设为 `false` 可以禁用直绘。 |
@@ -96,4 +96,4 @@ await update;
 
 ## 从旧版迁移
 
-改用 [src/index.ts](../src/index.ts) 中的公开导出。`Mot` 和 `Motmot` 指向同一个应用类。替换私有 `$` 字段和深层路径导入，把状态读取移入绘制函数，每次绘制还原整层内容。使用 npm 锁文件，先构建依赖包再运行示例。需要核对旧行为时可以查阅[重写前的版本](https://github.com/yamiyang/kinyo/tree/367e48b)。
+改用 [src/index.ts](../src/index.ts) 中的公开导出。底层应用类为 `Mot`。替换私有 `$` 字段和深层路径导入，把状态读取移入绘制函数，每次绘制还原整层内容。使用 npm 锁文件，先构建依赖包再运行示例。需要核对旧行为时可以查阅[重写前的版本](https://github.com/yamiyang/kinyo/tree/367e48b)。

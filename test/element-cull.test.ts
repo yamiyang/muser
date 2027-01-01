@@ -1,4 +1,4 @@
-import { Element, Mot, RootRenderer, useElement, type Brush } from '../src';
+import { Element, Mot, pickAt, RootRenderer, useElement, type Brush } from '../src';
 import { getCurrentRenderElement } from '../src/store/global';
 
 // Snapshot a label at the moment of the native copy. A shared child can
@@ -23,6 +23,7 @@ function context(canvas: HTMLCanvasElement) {
     save: jest.fn(),
     restore: jest.fn(),
     translate: jest.fn(),
+    rotate: jest.fn(),
     clearRect: jest.fn(() => labels.delete(canvas)),
     fillRect(x: number, y: number, w: number, h: number) {
       nativeRect(x, y, w, h, this.fillStyle);
@@ -109,6 +110,70 @@ class Board extends Element<{ items: Item[] }> {
     };
   }
 }
+
+test('rotated tiles keep state and cleanup while offscreen, then publish current pixels and hits', async () => {
+  class Turn extends Element<{ x: number; angle: number }> {
+    render() {
+      const tile = useElement(Tile, { key: 'tile', width: 10, height: 10 });
+      return () => tile({ label: 'A' }).rotate({ angle: this.props.angle }).paste({ x: this.props.x, y: 12 });
+    }
+  }
+  const canvas = document.createElement('canvas');
+  const root = new Turn({ canvas, width: 40, height: 20 });
+  const app = new Mot([root]);
+  const ctx = surface(canvas);
+  app.render({ x: 80, angle: Math.PI / 3 });
+  const tile = root.childMap.tile as Tile;
+  const pending = tile.setState({ n: 7 });
+  app.flush();
+  await pending;
+  expect(tile.log).toEqual(['create', 'before', 'A0', 'ready', 'before', 'A7', 'update']);
+  expect(nativeText).not.toHaveBeenCalled();
+  expect(ctx.copies).toHaveLength(0);
+  app.render({ x: 44, angle: Math.PI });
+  expect(pickAt(root, 37, 7)?.target).toBe(tile);
+  expect(ctx.copies).toEqual([[0, 0, 'A7']]);
+  app.render({ x: 44, angle: 0 });
+  expect(pickAt(root, 37, 7)?.target).toBe(root);
+  expect(tile.log).toHaveLength(7);
+  app.destroy();
+  expect(tile.log.slice(7)).toEqual(['destroy']);
+});
+
+test('rotated bounds prevent direct updates only where the transformed sibling can cover pixels', async () => {
+  class Pair extends Element<{ x: number; angle: number }> {
+    frames = 0;
+    render() {
+      const tile = useElement(Tile, { key: 'tile', width: 10, height: 10, alpha: true });
+      const top = useElement(Tile, { key: 'top', width: 10, height: 10 });
+      return () => {
+        this.frames++;
+        tile({ label: 'under' }).paste({ x: 2, y: 2 });
+        top({ label: 'over' }).rotate({ angle: this.props.angle }).paste({ x: this.props.x, y: 12 });
+      };
+    }
+  }
+  const canvas = document.createElement('canvas');
+  const root = new Pair({ canvas, width: 64, height: 24, alpha: true });
+  const app = new Mot([root]);
+  app.render({ x: 50, angle: Math.PI });
+  const { tile, top } = root.childMap;
+  expect(top.canRenderDirect()).toBe(false);
+  expect(tile.canRenderDirect()).toBe(true);
+  const pending = tile.setState({ n: 2 });
+  expect(app.flush()).toBe(1);
+  await pending;
+  expect(root.frames).toBe(1);
+  app.render({ x: 17, angle: Math.PI });
+  expect(tile.canRenderDirect()).toBe(false);
+  app.render({ x: 50, angle: 1e10 });
+  expect(tile.canRenderDirect()).toBe(false);
+  // A retained, externally configured destination invalidates the bounds proof.
+  surface(canvas).shadowColor = 'red';
+  app.render({ x: 50, angle: 0.4 });
+  expect(tile.canRenderDirect()).toBe(false);
+  app.destroy();
+});
 
 function mount(...items: Item[]) {
   const canvas = document.createElement('canvas');
@@ -631,4 +696,35 @@ test('fractional grids keep the per-child bounds decision and ancestor updates',
   await done;
   expect(hooks.sort()).toEqual(['root', 'row']);
   app.destroy();
+});
+
+test('a cropped subview omits only bounded fills and fully realizes an exposed canvas', () => {
+  class Sheet extends Element {
+    render() {
+      const tile = useElement(Tile, { key: 'tile', width: 10, height: 10 });
+      return (b: Brush) => {
+        b.rect([0, 0, 4, 4], { fillStyle: 'red' });
+        b.rect([0, 0, 4, 4], { fillStyle: 'blue', shadowColor: 'green', shadowOffsetX: 9 });
+        b.rect([0, 0, 4, 4], { fillStyle: 'gray', globalCompositeOperation: 'copy' });
+        b.rect([-100000004, 0, 100000012, 4], { fillStyle: 'orange' });
+        tile({ label: 'near' }).paste({ x: 15 });
+      };
+    }
+  }
+  class Root extends Element {
+    render() {
+      const sheet = useElement(Sheet, { key: 'sheet', width: 48, height: 12 });
+      return () => sheet({}).paste({ x: -8 });
+    }
+  }
+  const root = new Root({ canvas: document.createElement('canvas'), width: 20, height: 12 });
+  try {
+    root.init({});
+    expect(nativeRect.mock.calls.map((c) => c[4])).toEqual(['blue', 'gray', 'orange', '#e8e8e8']);
+    nativeRect.mockClear();
+    void root.childMap.sheet.canvas;
+    expect(nativeRect.mock.calls.map((c) => c[4])).toEqual(['red', 'blue', 'gray', 'orange']);
+  } finally {
+    root.destroy();
+  }
 });

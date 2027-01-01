@@ -1,6 +1,6 @@
 {
   "name": "@kinyo/ui",
-  "version": "2.0.0-dev.12",
+  "version": "2.0.0-dev.13",
   "description": "Kinyo UI – a TypeScript component framework for Canvas UI and AI interaction",
   "main": "dist/app/index.js",
   "types": "dist/app/index.d.ts",
@@ -22,7 +22,7 @@
     "lint": "eslint src --ext .ts",
     "test:visual:setup": "npm ci --prefix test/visual && npm run browser --prefix test/visual",
     "test:visual": "node test/visual/run.mjs",
-    "test:batch": "node --test --test-concurrency=1 test/visual/bitmap-pixels.mjs test/visual/webgl-batch.mjs test/visual/native-commands.mjs test/visual/strip-restores.mjs test/visual/glyphs.mjs test/visual/gpu-paths.mjs test/visual/direct-root.mjs test/visual/pixel-grid.mjs test/visual/inspector.mjs",
+    "test:batch": "node --test --test-concurrency=1 test/visual/bitmap-pixels.mjs test/visual/webgl-batch.mjs test/visual/native-commands.mjs test/visual/strip-restores.mjs test/visual/glyphs.mjs test/visual/gpu-paths.mjs test/visual/direct-root.mjs test/visual/pixel-grid.mjs test/visual/inspector.mjs test/visual/layer-compositor.mjs",
     "test:cross": "node test/visual/cross.mjs",
     "test:worker": "node --test test/visual/worker-recovery.mjs",
     "test:visual:update": "node test/visual/run.mjs --update",

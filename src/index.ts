@@ -1,4 +1,4 @@
-export const VERSION = '2.0.0-dev.12';
+export const VERSION = '2.0.0-dev.13';
 export { Element, type RenderContexts } from './element';
 export { RenderNode } from './render/node';
 export { useRenderNode, useElement, Child } from './children';
@@ -13,3 +13,7 @@ export { ComponentRenderer, RootRenderer } from './render/root';
 export { clientBounds, clientPoint, pickAt } from './events';
 export { configure2DBatching, get2DBatchStats, type BatchMode, type BatchStats } from './render/webgl';
 export { lowerPicture, type Picture, type PictureGroup } from './render/picture';
+export { RenderDirty } from './render/dirty';
+export { signal, computed, Observer, untracked, runLifecycle, type Signal, type Computed } from './store/reactivity';
+export { registerTarget, renderTarget, type MotTargets } from './targets';
+export { compiledTransform } from './store/program';

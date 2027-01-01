@@ -1,6 +1,10 @@
 import { ComponentRenderer, Element, type ElementConfig } from 'motmot/core';
-import { Group, type Object3D } from 'three';
+import { Group, Object3D } from 'three';
 import { componentGroup } from './groups';
+import { attach, discard, materialize, type Attach, type InstanceOptions } from './instance';
+
+export const instanceDefault = Symbol('instance default');
+const anchor = Symbol('group');
 
 export type Resource = { dispose(): void };
 type Factory<T extends Resource = Resource> = () => T;
@@ -37,11 +41,23 @@ function finish<T>(items: Iterable<T>, dispose: (item: T) => void) {
 
 // Sharing is scoped to one scene. Two factories may deliberately return
 // the same resource. Count the actual owners of that resource only once.
+type Publication = (() => void) | { publish(): void };
 class Pool {
+  mounts?: (() => void)[];
+  subscriptions?: Publication[];
+  readonly defer = (publish: Publication) => {
+    (this.subscriptions ??= []).push(publish);
+  };
   frame?: SceneOwner<object>[];
+  policies?: ((commit: boolean) => void)[];
   changes?: Group[];
   visiting = false;
+  active?: Element;
+  finishActive?: () => void;
   structureChanged = false;
+  readonly materialized = () => {
+    this.structureChanged = true;
+  };
   readonly entries = new Map<Factory, Resource>();
   private readonly refs = new Map<Resource, { count: number; factories?: Set<Factory> }>();
   private readonly released = new WeakSet<Resource>();
@@ -74,6 +90,36 @@ class Pool {
 type Node = ThreeComponent<object>;
 type Constructor<C extends Node> = new (config: ElementConfig) => C;
 
+const removeObject = Object3D.prototype.remove;
+const removeFromParent = Object3D.prototype.removeFromParent;
+const dispatch = Object3D.prototype.dispatchEvent;
+
+// Ordered lists commonly expire a prefix. Shift one object at a time
+// *after* its disposal hooks, so each retiring sibling observes exactly
+// the same hierarchy. Leave every observable removal to Three itself.
+function detach(group: Group) {
+  const parent = group.parent;
+  if (
+    parent &&
+    parent.children.length > 32 &&
+    parent.children[0] === group &&
+    group.removeFromParent === removeFromParent &&
+    parent.remove === removeObject &&
+    group.dispatchEvent === dispatch &&
+    parent.dispatchEvent === dispatch &&
+    // EventDispatcher in the supported Three version creates this property
+    // on first registration. A listener on either end needs native removal.
+    !('_listeners' in group) &&
+    !('_listeners' in parent) &&
+    parent.children.shift === Array.prototype.shift &&
+    parent.children.splice === Array.prototype.splice &&
+    parent.children.indexOf === Array.prototype.indexOf
+  ) {
+    group.parent = null;
+    parent.children.shift();
+  } else group.removeFromParent();
+}
+
 // Associate only component boundaries. A mesh may move between groups, and
 // its draw slot may change without changing its logical owner.
 const owners = new WeakMap<Object3D, Node>();
@@ -90,6 +136,44 @@ export function componentOf(object: Object3D) {
 // Nothing here knows about draw order, materials or instance buffer slots.
 export abstract class SceneOwner<P extends object> extends Element<P> {
   private pool?: Pool;
+  private instanceOverride?: boolean;
+  private instanced = false;
+
+  // A policy change never replaces a key or re-runs its setup. Once a
+  // native alias exists it remains authoritative for that owner's lifetime.
+  private mode(inherited: boolean, override?: boolean) {
+    const value = override ?? inherited;
+    const prior = this.instanceOverride;
+    const was = this.instanced;
+    if (was === value && prior === override) return;
+    // Wait for the outer declaration to succeed before publishing a policy
+    // change. A later sibling can abort the frame after an entire subtree.
+    if (this.pool?.frame && (this.renderScope || this.nodes)) {
+      (this.pool.policies ??= []).push((commit) => {
+        if (!commit) {
+          this.instanceOverride = prior;
+          this.instanced = was;
+        } else if (!this.disposed && !this.instanced && this instanceof ThreeComponent) {
+          materialize(this[anchor]);
+        }
+      });
+    }
+    this.instanceOverride = override;
+    if (was === value) return;
+    this.instanced = value;
+    if (this.nodes) for (const node of this.nodes.values()) node.mode(value, node.instanceOverride);
+  }
+  protected attachment(group: Group): Attach | undefined {
+    if (this.instanced && this.pool) return attach(group, this.pool.materialized);
+  }
+
+  // The scope belongs to exactly one key. It cannot be shared like a GPU
+  // resource and does not need a reference-count or factory entry.
+  protected declare renderScope?: Resource & { execute?: () => void };
+  // The usual mesh holds a geometry and a material. Keep those two
+  // references inline, preserving acquisition order during disposal.
+  private firstResource?: Resource;
+  private secondResource?: Resource;
   private held?: Set<Resource>;
   private nodes?: Map<string, Node>;
   private next?: Map<string, Node>;
@@ -118,10 +202,12 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
         pool.discard(value);
         throw Error('Cannot acquire resources after destroy');
       }
-      const acquire = !this.held?.has(value);
-      pool.hold(value, acquire, factory);
+      const acquire = value !== this.firstResource && value !== this.secondResource && !this.held?.has(value);
+      if (acquire || factory) pool.hold(value, acquire, factory);
       if (acquire) {
-        (this.held ??= new Set()).add(value);
+        if (!this.firstResource) this.firstResource = value;
+        else if (!this.secondResource) this.secondResource = value;
+        else (this.held ??= new Set()).add(value);
       }
       return value;
     };
@@ -141,8 +227,25 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
   }
 
   /** Declare one child during the synchronous update. Key identity is local to this parent. */
-  protected child<C extends Node>(Component: Constructor<C>, key: string, props: C['props']): C {
-    if (!this.container || this.disposed) throw Error('child() requires an active scene update');
+  protected child<C extends Node>(
+    Component: Constructor<C>,
+    key: string,
+    props: C['props'],
+    options?: InstanceOptions
+  ): C {
+    const override =
+      options?.instance ?? (Component as typeof Component & { [instanceDefault]?: boolean })[instanceDefault];
+    const pool = this.pool;
+    let container = this.container;
+    if (!container && pool?.active === this && this instanceof ThreeComponent) {
+      // A formerly stable leaf declared a child this frame. Stage the
+      // parent only after all tentative children, including on failure.
+      container = this.group;
+      pool.finishActive ??= () => {
+        if (this.next || this.nodes) pool.frame!.push(this);
+      };
+    }
+    if (!container || this.disposed) throw Error('child() requires an active scene update');
     if (typeof key !== 'string') throw TypeError('A 3D child needs a string key');
     // Most repeated declarations have an identical key prefix. Only
     // materialize a second map when a key changes, moves or disappears.
@@ -150,6 +253,7 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
       const node = this.childMap[key];
       if (node && node.constructor === Component && !node.disposed && this.nodes.get(key) === node) {
         this.matched++;
+        (node as Node).mode(this.instanced, override);
         this.view.compose(node, props);
         return node as C;
       }
@@ -160,15 +264,20 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
     if (this.childMap[key] && this.childMap[key] !== previous) throw Error('Conflicting child key: ' + key);
     let node = previous;
     if (!node || node.disposed || node.constructor !== Component) {
-      node = new Component({ key, pixelRatio: this.PR, direct: false });
+      const config = { key, pixelRatio: this.PR, direct: false };
+      node =
+        instanceDefault in Component && (override ?? this.instanced)
+          ? new (Component as new (config: ElementConfig, instanced: boolean) => C)(config, true)
+          : new Component(config);
       node.pool = this.pool;
       node.view.bindParent(this);
       this.childMap[key] = node;
     }
+    node.mode(this.instanced, override);
     next.set(key, node);
     if (node !== previous) {
       if (this.pool!.changes) this.pool!.structureChanged = true;
-      this.container.add(node.group);
+      container.add(node[anchor]);
     }
     this.view.compose(node, props);
     return node as C;
@@ -178,12 +287,10 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
   // only a host and its setup result, without an extra per-instance closure.
   /** @internal */
   protected static drawObject(this: ObjectRenderer) {
-    const { host, task } = this;
-    const pool = host.pool!;
+    const { host, task, pool, group } = this;
     if (!pool.frame) return host.reconcile(host.group, task);
-    const group = host.group;
     const changes = pool.changes;
-    const branch = changes && !pool.visiting;
+    const branch = changes && !pool.visiting && !pool.active;
     if (branch) {
       changes.push(group);
       pool.visiting = true;
@@ -200,8 +307,46 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
     }
   }
 
+  protected objectRenderer(this: ThreeComponent, task: () => void) {
+    // A subclass may wrap super.render() or replace the update function.
+    // Only the exact setup task is equivalent to the compiled operation.
+    return new ObjectRenderer(
+      this,
+      task,
+      this.pool!,
+      this[anchor],
+      SceneOwner.drawObject,
+      this.renderScope?.execute === task
+    );
+  }
+
+  protected get deferSubscription() {
+    return this.pool!.defer;
+  }
+
+  // A later sibling can invalidate even a successfully visited leaf. Its
+  // props or signals may have come from an object that is now rolled back.
+  private retrySignals(): boolean {
+    if (this.disposed) return false;
+    // Only signal subscriptions are transactional. A completed legacy
+    // sibling has already delivered its update hook and must not repeat it.
+    let retry = !!this.renderScope;
+    if (this.nodes) for (const node of this.nodes.values()) if (node.retrySignals()) retry = true;
+    if (retry) this.view.retryComposition();
+    return retry;
+  }
+
+  protected afterSubmit(callback: () => void) {
+    (this.pool!.mounts ??= []).push(callback);
+  }
+
   protected didSubmit() {
-    if (this.pool) this.pool.structureChanged = false;
+    if (!this.pool) return;
+    this.pool.structureChanged = false;
+    const mounts = this.pool.mounts;
+    if (!mounts) return;
+    this.pool.mounts = undefined;
+    finish(mounts.reverse(), (start) => start());
   }
 
   // The root only calls this for a set of independently scheduled children.
@@ -224,6 +369,7 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
     const pool = this.pool!;
     const root = !pool.frame;
     const frame = (pool.frame ??= []);
+    const mounts = pool.mounts?.length ?? 0;
     this.container = container;
     let ok = false;
     try {
@@ -236,8 +382,22 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
       if (container && (this.nodes || this.next)) frame.push(this);
       if (root) {
         pool.frame = undefined;
-        // Postorder also releases tentative descendants before their parent.
-        finish(frame, (parent) => parent.settle(ok));
+        const policies = pool.policies;
+        if (policies) {
+          pool.policies = undefined;
+          finish(policies.reverse(), (apply) => apply(ok));
+        }
+        const subscriptions = pool.subscriptions;
+        pool.subscriptions = undefined;
+        if (ok && subscriptions)
+          finish(subscriptions, (item) => (typeof item === 'function' ? item() : item.publish()));
+        if (!ok && pool.mounts) pool.mounts.length = mounts;
+        try {
+          // Postorder also releases tentative descendants before their parent.
+          finish(frame, (parent) => parent.settle(ok));
+        } finally {
+          if (!ok && subscriptions) this.retrySignals();
+        }
       }
     }
   }
@@ -281,10 +441,12 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
   }
 
   protected releaseResources() {
-    const held = this.held;
-    this.held = undefined;
+    const { firstResource: first, secondResource: second, held } = this;
+    this.firstResource = this.secondResource = this.held = undefined;
+    if (!first) return;
     const pool = this.pool!;
-    if (held) finish(held, (item) => pool.release(item));
+    if (!second) return pool.release(first);
+    finish(held ? [first, second, ...held] : [first, second], (item) => pool.release(item));
   }
 
   protected childrenForDisposal() {
@@ -308,22 +470,33 @@ export abstract class SceneOwner<P extends object> extends Element<P> {
       this.cursor = undefined;
       this.nodes = this.next = undefined;
       try {
-        this.releaseResources();
+        this.renderScope?.dispose();
       } finally {
-        this.pool = undefined;
+        this.renderScope = undefined;
+        try {
+          this.releaseResources();
+        } finally {
+          this.pool = undefined;
+        }
       }
     }
   }
 }
 
-/** A retained 3D subtree with its own Motmot lifecycle, props and state.
+/** A retained 3D subtree with its own Kinyo lifecycle, props and state.
  * Its meshes are rendered by the closest ThreeElement or ThreeStage. */
 export abstract class ThreeComponent<P extends object = object> extends SceneOwner<P> {
-  readonly group: Group = componentGroup();
+  readonly [anchor]: Group;
+  get group(): Group {
+    const group = this[anchor];
+    materialize(group);
+    return group;
+  }
 
-  constructor(config: ElementConfig = {}) {
+  constructor(config: ElementConfig = {}, instanced = false) {
     super(config, false);
-    owners.set(this.group, this);
+    this[anchor] = componentGroup(instanced);
+    owners.set(this[anchor], this);
   }
 
   /** @deprecated Implement render(context) in new components. */
@@ -336,25 +509,41 @@ export abstract class ThreeComponent<P extends object = object> extends SceneOwn
 
   /** @internal */
   buildRenderer() {
-    const update = this.render(Object.assign(this.resources(), { group: this.group }));
+    const context = this.resources() as ObjectContext;
+    context.group = this[anchor];
+    (context as ObjectContext & { __motAttach?: Attach }).__motAttach = this.attachment(this[anchor]);
+    const update = this.render(context);
     if (typeof update !== 'function') throw TypeError('render must return a synchronous update function');
-    return new ObjectRenderer(this, update, ThreeComponent.drawObject);
+    return this.objectRenderer(update);
   }
 
   destroy() {
     if (this.disposed) return;
-    owners.delete(this.group);
+    owners.delete(this[anchor]);
     try {
       super.destroy();
     } finally {
-      this.group.removeFromParent();
-      this.group.clear();
+      const group = this[anchor];
+      detach(group);
+      discard(group);
+      group.clear();
     }
   }
 }
 
 class ObjectRenderer extends ComponentRenderer {
-  constructor(readonly host: ThreeComponent, readonly task: () => void, draw: () => void) {
+  declare readonly stream?: Pool;
+  readonly target: Group;
+  constructor(
+    readonly host: ThreeComponent,
+    readonly task: () => void,
+    readonly pool: Pool,
+    readonly group: Group,
+    draw: () => void,
+    compiled: boolean
+  ) {
     super(draw);
+    if (compiled) this.stream = pool;
+    this.target = group;
   }
 }

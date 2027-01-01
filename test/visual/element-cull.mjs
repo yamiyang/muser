@@ -1,5 +1,5 @@
 // After npm run build, from the repository root:
-// node test/visual/element-cull.mjs [--baseline=/path/to/old/dist] [--rounds=7]
+// node test/visual/element-cull.mjs [--baseline=/path/to/old/dist] [--rounds=7] [--rotation=0.01]
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -10,11 +10,17 @@ import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 
 const { values } = parseArgs({
-  options: { baseline: { type: 'string' }, rounds: { type: 'string', default: '7' } },
+  options: {
+    baseline: { type: 'string' },
+    rounds: { type: 'string', default: '7' },
+    rotation: { type: 'string', default: '0' },
+  },
 });
 const rounds = Number(values.rounds);
 assert(Number.isSafeInteger(rounds) && rounds > 0, 'Expected a positive integer for --rounds');
-const scene = { rows: 300, columns: 5, cell: 112, row: 32, visible: 11, steps: 24 };
+const rotation = Number(values.rotation);
+assert(Number.isFinite(rotation), 'Expected an angle in radians');
+const scene = { rows: 300, columns: 5, cell: 112, row: 32, visible: 11, steps: 24, rotation };
 const sources = { current: fileURLToPath(new URL('../../dist/', import.meta.url)) };
 if (values.baseline) sources.baseline = resolve(values.baseline);
 const bundles = {};
@@ -56,7 +62,7 @@ function instrument() {
   }
 }
 
-async function run({ rows, columns, cell, row, visible, steps, audit }) {
+async function run({ rows, columns, cell, row, visible, steps, rotation, audit }) {
   const { Element, Mot, useElement } = window.core;
   const width = columns * cell;
   class Cell extends Element {
@@ -85,7 +91,9 @@ async function run({ rows, columns, cell, row, visible, steps, audit }) {
         // Every update places every row. The app does no visibility checks.
         for (let index = 0; index < rows; index++) {
           const item = useElement(Row, { key: String(index), width, height: row });
-          item({ index }).paste({ y: index * row - top });
+          const child = item({ index });
+          if (rotation) child.rotate({ angle: rotation });
+          child.paste({ y: index * row - top });
         }
       };
     }

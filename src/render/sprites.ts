@@ -1,4 +1,5 @@
 import { acceptsGlyphs, GlyphAtlas, glyphsReady, type Glyph } from './glyphs';
+import { runStyleChanges } from './properties';
 export type { Glyph } from './glyphs';
 
 // Only share complete, position-independent drawings. Never memoize the
@@ -276,22 +277,7 @@ abstract class Pictures<T extends { label: Label }> {
     let style = this.hot.get(box.color);
     let cached: T | undefined;
     if (style) {
-      const b = style.box,
-        l = style.label;
-      if (
-        opaque === style.opaque &&
-        w === b.width &&
-        h === b.height &&
-        box.radius === b.radius &&
-        box.scale === b.scale &&
-        label.x === l.x &&
-        label.y === l.y &&
-        label.color === l.color &&
-        label.align === l.align &&
-        label.baseline === l.baseline &&
-        (label.epoch ?? 0) === (l.epoch ?? 0) &&
-        label.font === l.font
-      ) {
+      if (opaque === style.opaque && !runStyleChanges(style.box, box, style.label, label)) {
         cached = style.runs.get(label.value);
         if (cached && this.valid(cached)) {
           if (!lookupOnly) this.hits++;

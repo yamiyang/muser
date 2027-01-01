@@ -1,4 +1,6 @@
 import { saved } from '../surface';
+import { RenderDirty as D } from './dirty';
+import { brushProperty } from './properties';
 
 // Store only engine-owned operations with captured backing-pixel arguments.
 // Never store a user painter: it may subscribe to state or mount children.
@@ -71,10 +73,12 @@ export class HiddenFrame {
 // can be edited by the caller, so those take the immediate path.
 export function captureStyle(style: object, ratio: number) {
   let immutable = true;
+  let impact = D.None;
   const entries = Object.entries(style);
   for (const entry of entries) {
     const value = entry[1];
     if (value === undefined) continue;
+    impact |= brushProperty(entry[0]);
     if (!['string', 'number', 'boolean'].includes(typeof value)) immutable = false;
     if (typeof value === 'string' && value.includes('pr'))
       entry[1] = value.replace(/([\d.]+)pr\b/g, (_, n) => Number(n) * ratio + 'px');
@@ -86,5 +90,5 @@ export function captureStyle(style: object, ratio: number) {
         for (const [key, value] of entries) if (value !== undefined) Reflect.set(ctx, key, value);
         draw(ctx);
       });
-  return { immutable, wrap };
+  return { immutable: immutable && impact !== D.Full, impact, wrap };
 }

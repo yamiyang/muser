@@ -8181,6 +8181,129 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "af3315c07749943a79208a3d1a9407ba197cc714",
+      "date": "2027-01-01",
+      "subject": "Add API-only website mode and MCP browser controls"
+    },
+    {
+      "id": "ad68ebbb10",
+      "tree": "ad68ebbb10e5526c8d1c9d5f50326dfee841cbb2",
+      "version": "2.0.0-dev.13",
+      "recordedAt": "2027-01-01T08:13:59.139Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 35.0852,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "1fed8b894a95f94351b27b1dede2e783a855ee502d4ac8df40367112eaecddcc",
+          "gzipBytes": 49582
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.685,
+            "fcpMs": 98.4425,
+            "fcpP95Ms": 108.13
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 19.695,
+            "fcpMs": 86.105,
+            "fcpP95Ms": 87.235,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 8.0162,
+            "p95Ms": 8.4975,
+            "cpuMs": 8.5947,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.2375,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.8125,
+            "p95Ms": 3.7925,
+            "cpuMs": 3.3181,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.145,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

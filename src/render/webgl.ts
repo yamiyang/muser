@@ -22,6 +22,16 @@ export interface BatchStats {
   /** Successful submissions into a root framebuffer, excluding compatibility copies. */
   directDraws: number;
   presentUploads: number;
+  /** Retained painter layers. Upload bytes count RGBA payloads, not physical bus traffic. */
+  layerDraws: number;
+  layerCommands: number;
+  layerReuses: number;
+  layerUploads: number;
+  layerUploadBytes: number;
+  /** Current RGBA8 atlas and frozen image storage, excluding driver and canvas surfaces. */
+  layerBytes: number;
+  layerPeakBytes: number;
+  layerFallbacks: number;
   /** Logical paint operations executed by successful GPU submissions. */
   commands: number;
   /** GPU submissions containing at least one native paint operation. */
@@ -40,6 +50,14 @@ const initial = (): BatchStats => ({
   paths: 0,
   directDraws: 0,
   presentUploads: 0,
+  layerDraws: 0,
+  layerCommands: 0,
+  layerReuses: 0,
+  layerUploads: 0,
+  layerUploadBytes: 0,
+  layerBytes: 0,
+  layerPeakBytes: 0,
+  layerFallbacks: 0,
   commands: 0,
   commandDraws: 0,
   batches: 0,
@@ -49,6 +67,14 @@ const initial = (): BatchStats => ({
   fallbacks: 0,
   backoffs: 0,
 });
+export function layerMode() {
+  return policy;
+}
+export function batchStats(canvas: Canvas) {
+  let stats = counters.get(canvas);
+  if (!stats) counters.set(canvas, (stats = initial()));
+  return stats;
+}
 export function get2DBatchStats(canvas: Canvas): Readonly<BatchStats> {
   return { ...(counters.get(canvas) ?? initial()) };
 }
@@ -114,7 +140,7 @@ interface Slot {
   revision: number;
 }
 
-function shader(gl: GL, program: WebGLProgram, type: number, code: string) {
+export function shader(gl: GL, program: WebGLProgram, type: number, code: string) {
   const s = gl.createShader(type);
   if (!s) throw Error('Cannot allocate batch shader');
   gl.shaderSource(s, code);
@@ -555,6 +581,19 @@ export class Rectangles {
     }
   }
 
+  // Opaque fills only. A layer with erases or vector paths uses a texture.
+  layerQuads(to: Uint16Array, offset: number) {
+    for (let i = 0; i < this.count * stride; i += stride) {
+      to[offset++] = this.data[i];
+      to[offset++] = this.data[i + 1];
+      to[offset++] = this.data[i + 2];
+      to[offset++] = this.data[i + 3];
+      to[offset++] = this.data[i + 10];
+      to[offset++] = this.data[i + 11];
+      to[offset++] = 1;
+      to[offset++] = 0;
+    }
+  }
   submit(batch: Batch2D, ctx: CanvasRenderingContext2D) {
     return batch.run(ctx, this.count, (atlas) => atlas.rectangles(this.data, this.count, this.paths));
   }
@@ -596,8 +635,7 @@ export class Batch2D {
   private policy = policy;
   private stats: BatchStats;
   constructor(canvas: Canvas, private presentation?: Presentation) {
-    this.stats = counters.get(canvas) ?? initial();
-    counters.set(canvas, this.stats);
+    this.stats = batchStats(canvas);
   }
   get acceptsCommands() {
     return (

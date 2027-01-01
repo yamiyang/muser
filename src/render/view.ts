@@ -1,5 +1,24 @@
+import { InstanceTable, InstanceSchedule } from './instances';
+import {
+  SignalColumns,
+  EffectPass,
+  type Instruction,
+  Observer,
+  RenderEffect,
+  untracked,
+} from '../store/reactivity';
 import { Presentation } from './presentation';
-import { Batch2D, Rectangles, directMode, canRecord, commandMode, mayBatch, uploadBudget } from './webgl';
+import { layerBitmap, LayerStack, type CachedLayer } from './layers';
+import {
+  Batch2D,
+  Rectangles,
+  layerMode,
+  directMode,
+  canRecord,
+  commandMode,
+  mayBatch,
+  uploadBudget,
+} from './webgl';
 import { ComponentRenderer, RootRenderer } from './root';
 import {
   Sprites,
@@ -21,7 +40,7 @@ import { RegionPainter, type RegionFrame } from './regions';
 import type { Picture, PictureGroup } from './picture';
 import type { RenderNode } from './node';
 import { checkSize, createSurface, context, resize, saved } from '../surface';
-import { getCurrentRenderElement, withOwner } from '../store/global';
+import { exchangeOwner, forOwners, getCurrentRenderElement, withOwner } from '../store/global';
 import { Canvas, isDOM, Painter, Values } from '../types';
 import { type Changes, Inputs, Reads } from './inputs';
 import { Frames, reportFailure } from './frames';
@@ -66,7 +85,7 @@ interface RecoveryPatch {
   packet?: Rectangles;
   opaque: boolean;
 }
-interface Layer {
+interface Layer extends CachedLayer {
   order?: OcclusionIndex;
   barrier: number;
   draw: Painter | RegionPainter | RootRenderer | ComponentRenderer;
@@ -77,18 +96,441 @@ interface Layer {
   surfaces?: Set<RenderNode>;
   composition?: object;
   placements: Placement[];
-  buffer?: Canvas;
   dirty: boolean;
+}
+
+// One live subscription route per keyed renderer. No array of descendants
+// or old frame is retained by a source. The parent's composition token is
+// checked once per consecutive group of siblings, before any callbacks run.
+class LeafRoute extends RenderEffect implements Layer {
+  index = -1;
+  lane = -1;
+  // The record is also the renderer's one layer. Do not allocate a second
+  // copy of its dirty bit or placement list just to schedule it directly.
+  draw!: ComponentRenderer;
+  stream?: ComponentRenderer['stream'];
+  target?: object;
+  inputs!: Readonly<Values>;
+  dirty = true;
+  barrier = -1;
+  placements: Placement[] = [];
+  stateReads!: Reads;
+  propReads!: Reads;
+  parent?: View;
+  token?: object;
+  view!: View;
+  host!: RenderNode;
+  constructor(readonly queue: LeafQueue) {
+    super();
+  }
+  private notifying = false;
+  notify() {
+    if (this.join()) return;
+    // A custom frame scheduler can synchronously write the same signal
+    // during registration. Preserve the dependency graph's cycle guard.
+    if (this.notifying) throw Error('Cyclic reactive invalidation');
+    this.notifying = true;
+    try {
+      untracked(() => this.queue.notify(this));
+    } finally {
+      this.notifying = false;
+    }
+  }
+  join() {
+    const queue = this.queue;
+    let entries = queue.entries;
+    if (!entries || !this.token) return false;
+    this.dirty = true;
+    const prefix = queue.prefix;
+    if (prefix >= 0) {
+      // The common case consumes no queue slots. Duplicate writes may
+      // arrive before or after another row, but never change first order.
+      if (entries[prefix] === this) {
+        this.index = prefix;
+        queue.prefix = prefix + 1;
+        return true;
+      }
+      if (this.index < prefix && entries[this.index] === this) return true;
+      entries = queue.entries = entries.slice(0, prefix);
+      queue.prefix = -1;
+    }
+    if (entries[this.index] !== this) {
+      this.index = entries.length;
+      entries.push(this);
+    }
+    return true;
+  }
+}
+// One bounded program per root, in publication order. Compiling a row
+// binds its live operation, not the result of executing application code.
+// A partial or permuted queue cannot borrow the wrong instance address.
+class LeafProgram {
+  valid = true;
+  readonly code: (Instruction | undefined)[];
+  readonly columns?: SignalColumns;
+  readonly instances?: InstanceTable;
+  readonly mixed?: InstanceSchedule;
+  readonly targets?: object[];
+  readonly inputs?: object[];
+  private permutation?: Uint32Array;
+  readonly branches: { parent: View | undefined; token: object }[] = [];
+  constructor(readonly rows: LeafRoute[]) {
+    let previous: object | undefined;
+    for (const row of rows) {
+      if (row.token === previous) continue;
+      previous = row.token!;
+      this.branches.push({ parent: row.parent, token: previous });
+    }
+    this.code = rows.map((row) => {
+      if (!row.stream || !row.target) return;
+      const op = row.compile();
+      if (!op?.transform || op.transform.target === row.target) return op;
+    });
+    this.columns = SignalColumns.bind(this.code);
+    if (this.columns?.loop) {
+      const definition = this.code[0]?.transform?.template;
+      if (definition && this.code.every((op) => op?.transform?.template === definition))
+        this.instances = new InstanceTable(definition(), this.columns, rows);
+      if (!this.instances) {
+        this.targets = rows.map((row) => row.target!);
+        this.inputs = rows.map((row) => row.inputs);
+      }
+    } else if (!this.columns) this.mixed = InstanceSchedule.bind(this.code, rows);
+    if (this.columns?.loop || this.mixed) for (let i = 0; i < rows.length; i++) rows[i].lane = i;
+  }
+
+  // Preserve the live storage and native addresses when a subset or
+  // permutation of this program is notified. Membership is by identity,
+  // never by key or a potentially stale lane number.
+  remap(leaves: LeafRoute[]) {
+    if ((!this.columns?.loop && !this.mixed) || leaves.length > this.rows.length) return;
+    const order = (this.permutation ??= new Uint32Array(this.rows.length));
+    for (let i = 0; i < leaves.length; i++) {
+      const row = leaves[i];
+      if (this.rows[row.lane] !== row) return;
+      order[i] = row.lane;
+    }
+    return order;
+  }
+}
+class LeafQueue {
+  program?: LeafProgram;
+  releaseProgram() {
+    const plan = this.program;
+    if (!plan) return;
+    this.program = undefined;
+    plan.valid = false;
+    plan.columns?.release();
+    plan.mixed?.release();
+  }
+  entries?: LeafRoute[];
+  prefix = -1;
+  start() {
+    if (this.entries) return;
+    this.entries = this.program?.rows ?? [];
+    this.prefix = this.program ? 0 : -1;
+  }
+  consume() {
+    const entries = this.entries!;
+    const count = this.prefix;
+    this.entries = undefined;
+    this.prefix = -1;
+    return count < 0 || count === entries.length ? entries : entries.slice(0, count);
+  }
+  private count = 0;
+  private spare: LeafRoute[] = [];
+  constructor(readonly notify: (route: LeafRoute) => void) {}
+
+  create(view: View, host: RenderNode) {
+    // Allocate scheduling metadata together for locality. Slots are
+    // consumed once. No recycled slot can alias a retired component.
+    if (this.count++ >= 32 && !this.spare.length)
+      for (let i = 0; i < 128; i++) this.spare.push(new LeafRoute(this));
+    const route = this.spare.pop() ?? new LeafRoute(this);
+    route.view = view;
+    route.host = host;
+    return route;
+  }
 }
 
 const emptyLayers: Layer[] = [];
 export class View {
+  // Keep the hot synchronous render scope together.
+  private drawing = false;
+  private staging?: Placement[];
+  private layerIndex = -1;
+  private sequence = 0;
+  revision = 0;
+  private failed = false;
+  private queuedBy?: View;
+  private component?: Layer;
+  private composedIn?: object;
   readonly props = new Inputs();
   readonly state = new Inputs(this);
   /** @internal Notifications from the stable state proxy. */
   inputChanged(keys: Changes) {
     if ((this.initialized || this.readers?.size) && !this.host.disposed) reportFailure(this.schedule(keys));
   }
+  // Renderers that track signals consume immutable props per declaration.
+  // The snapshot changes only when a parent supplies different inputs.
+  /** @internal */
+  declare signalProps?: Readonly<Values>;
+  private declare routeSignal?: LeafRoute;
+  private declare queue?: LeafQueue;
+
+  /** @internal Resolve the actual layer after setup, when it has a parent.
+   * A frame owns exactly one queue. Mixed sources promote it, preserving
+   * write order and the ordinary ancestor/descendant deduplication rules. */
+  signalEffect(): RenderEffect {
+    const root = this.root();
+    const queue = (root.queue ??= new LeafQueue((route) => root.notifySignal(route)));
+    const route = (this.routeSignal = queue.create(this, this.host));
+    return route;
+  }
+
+  /** @internal Compatibility for adapters that still call track(). */
+  signalObserver(): Observer {
+    const route = this.signalEffect();
+    return new Observer(() => route.notify(), { readOnly: true });
+  }
+
+  private notifySignal(route: LeafRoute) {
+    if (this.host.disposed) return;
+    if (route.token && !this.pending) {
+      route.queue.start();
+      route.join();
+    } else {
+      const view = route.view;
+      const layer = view.component ?? view.layers[0];
+      if (!layer || view.host.disposed) return;
+      layer.dirty = true;
+      if (this !== view) this.enqueue(view);
+    }
+    if (!this.frameQueue?.scheduled) {
+      reportFailure(this.requestFrame());
+      if (!this.frameQueue?.scheduled && route.queue.entries) this.expandLeaves(route.queue.consume());
+    }
+  }
+
+  private expandLeaves(leaves: LeafRoute[]) {
+    const pending: View[] = [];
+    for (let i = 0; i < leaves.length; i++) {
+      const item = leaves[i].view;
+      item.pendingIndex = i;
+      pending.push(item);
+    }
+    return (this.pending = pending);
+  }
+
+  private takeLeaves() {
+    const leaves = this.queue!.consume();
+    const root = this.layers[0];
+    const program = this.queue!.program;
+    if (
+      !root.dirty &&
+      !this.host.beforeRender &&
+      !this.stale &&
+      root.draw instanceof RootRenderer &&
+      root.draw.refresh
+    ) {
+      // A full prefix is the previous identity-checked queue. Any change
+      // of composition token, owner, props or lifetime retires its plan.
+      if (program?.rows === leaves && program.valid) {
+        for (const branch of program.branches) {
+          if (!this.activeBranch(branch.parent, branch.token) || !program.valid) {
+            this.expandLeaves(leaves);
+            return;
+          }
+        }
+        return leaves;
+      }
+      let verified: object | undefined;
+      let i = 0;
+      for (; i < leaves.length; i++) {
+        const route = leaves[i];
+        if (verified && route.token === verified) continue;
+        if (!route.token || !this.activeBranch(route.parent, route.token)) break;
+        verified = route.token;
+      }
+      if (i === leaves.length) return leaves;
+    }
+    this.expandLeaves(leaves);
+  }
+
+  private static dispatchLeaves(leaves: LeafRoute[]) {
+    const queue = leaves[0]?.queue;
+    const stream = leaves[0]?.stream;
+    if (!queue || leaves.length < 32 || !stream?.changes || stream.active)
+      return forOwners(leaves, (route) => route.host, View.refreshLeaf);
+    let plan = queue.program;
+    let order: Uint32Array | undefined;
+    if (plan && leaves !== plan.rows) {
+      order = plan.remap(leaves);
+      if (!order) {
+        queue.releaseProgram();
+        plan = undefined;
+      }
+    }
+    if (!plan) plan = queue.program = new LeafProgram(leaves);
+    const pass = new EffectPass(plan);
+    const changes = stream.changes;
+    try {
+      if (plan.columns?.loop || plan.mixed) View.runLoop(plan, pass, stream, leaves.length, order);
+      else forOwners(leaves, (route) => route.host, View.refreshLeaf, pass);
+      changes.programInstances = pass.executed + pass.loopRows;
+      changes.transformInstances = pass.transforms + pass.loopRows;
+      changes.packedInstances = pass.packed + pass.loopRows;
+      changes.loopInstances = pass.loopRows;
+      changes.cpuInstances = plan.instances || plan.mixed ? pass.loopRows : 0;
+    } catch (error) {
+      queue.releaseProgram();
+      throw error;
+    }
+  }
+
+  // One outer exception boundary for the entire generated loop. A row
+  // that gains a dependency or declares children still commits in order.
+  private static runLoop(
+    plan: LeafProgram,
+    pass: EffectPass,
+    stream: NonNullable<LeafRoute['stream']>,
+    length: number,
+    order?: Uint32Array
+  ) {
+    const { rows, columns } = plan;
+    const changes = stream.changes!;
+    const previous = getCurrentRenderElement();
+    let active: LeafRoute | undefined;
+    let collecting = false;
+    try {
+      const enter = (index: number) => {
+        const row = rows[index],
+          host = row.host,
+          view = row.view;
+        exchangeOwner(host);
+        if (
+          !plan.valid ||
+          !row.token ||
+          !row.dirty ||
+          row.stream !== stream ||
+          stream.active ||
+          stream.changes !== changes ||
+          'beforeRender' in host ||
+          'updated' in host ||
+          view.drawing ||
+          view.failed ||
+          view.stale ||
+          view.mounted ||
+          view.pending ||
+          view.queuedBy ||
+          view.replayRequired ||
+          host.disposed ||
+          !row.beginRow(pass)
+        ) {
+          View.refreshLeaf(host, row, pass, index);
+          return false;
+        }
+        active = row;
+        collecting = true;
+        view.drawing = true;
+        view.revision++;
+        stream.active = host;
+        changes.push(row.target!);
+        view.staging = row.placements;
+        view.sequence = view.layerIndex = 0;
+        row.dirty = false;
+        return true;
+      };
+      const leave = (result: unknown) => {
+        const row = active!,
+          view = row.view;
+        if (result && typeof (result as Promise<unknown>).then === 'function')
+          throw TypeError('3D updates must be synchronous');
+        collecting = false;
+        row.closeRow(pass, true);
+        stream.active = undefined;
+        if (stream.finishActive) View.finishDeclaration(stream);
+        view.staging = undefined;
+        view.layerIndex = -1;
+        if (!row.host.disposed) {
+          const layer: Layer = row;
+          if (layer.surfaces || layer.sources || layer.placements.length) view.unlinkLeaf();
+          if (view.replayRequired) row.dirty = true;
+          else {
+            row.host.updated?.();
+            if (view.mountedContext) view.checkContext();
+          }
+        }
+        if (view.replayRequired) view.replayRequired = false;
+        view.drawing = false;
+        active = undefined;
+      };
+      const { instances, mixed } = plan;
+      if (instances) {
+        const { targets, fields, render, columns } = instances;
+        for (let offset = 0; offset < length; offset++) {
+          const lane = order ? order[offset] : offset;
+          if (!instances.accepts(lane)) {
+            const row = rows[lane];
+            exchangeOwner(row.host);
+            View.refreshLeaf(row.host, row, pass, lane);
+          } else if (enter(lane)) leave(render(targets[lane], fields, columns.values, lane));
+        }
+      } else if (mixed) {
+        for (let offset = 0; offset < length; offset++) {
+          const index = order ? order[offset] : offset;
+          const table = mixed.tables[index];
+          if (!table) {
+            const row = rows[index];
+            exchangeOwner(row.host);
+            View.refreshLeaf(row.host, row, pass, index);
+          } else if (enter(index)) {
+            const lane = mixed.lanes[index];
+            leave(table.render(table.targets[lane], table.fields, table.columns.values, lane));
+          }
+        }
+      } else
+        columns!.loop!({
+          targets: plan.targets!,
+          inputs: plan.inputs!,
+          signals: columns!.values,
+          order,
+          length,
+          enter,
+          leave,
+        });
+    } finally {
+      exchangeOwner(previous);
+      if (active) {
+        const view = active.view;
+        if (collecting) active.closeRow(pass, false);
+        stream.active = undefined;
+        view.staging = undefined;
+        view.layerIndex = -1;
+        view.failed = active.dirty = true;
+        if (view.replayRequired) view.replayRequired = false;
+        view.drawing = false;
+        if (stream.finishActive) View.finishDeclaration(stream);
+      }
+    }
+  }
+
+  private static finishDeclaration(stream: NonNullable<LeafRoute['stream']>) {
+    const finish = stream.finishActive!;
+    stream.finishActive = undefined;
+    finish();
+  }
+
+  private activeBranch(parent: View | undefined, token: object | undefined) {
+    while (parent && token && parent.layers[0]?.composition === token) {
+      if (parent === this) return true;
+      if (parent.host.beforeRender || parent.host.disposed || parent.layers[0].dirty) return false;
+      token = parent.composedIn;
+      parent = parent.parent?.view;
+    }
+    return false;
+  }
+
   private declare readers?: Map<Layer, View>;
   // Only a root with scheduled work needs a frame queue. Optional internal
   // fields are initialized on use to keep mounting large trees cheap.
@@ -105,20 +547,13 @@ export class View {
   private declare stale?: boolean;
   private declare pending?: View[];
   private pendingIndex = -1;
-  private declare composedIn?: object;
-  private declare component?: Layer;
   directCount = 0;
   private initialized = false;
   private created = false;
   private painted = false;
-  private failed = false;
   private placedAt = -1;
   private repeating = false;
-  private drawing = false;
   private slots = emptySlots;
-  private staging?: Placement[];
-  private layerIndex = -1;
-  private sequence = 0;
   private declare active?: Canvas;
   private declare retained?: { ratio: number; background?: string };
   // Only the final placement can overlap a retained, otherwise disjoint layout.
@@ -127,13 +562,17 @@ export class View {
   private deferredReset = false;
   private owned = false;
   private opaque = false;
-  // These are populated for most freshly mounted leaves. Give them
-  // stable slots instead of growing each instance during a traversal.
-  private queuedBy?: View;
-  revision = 0;
   private declare compositor?: Batch2D;
   private declare gpu?: Presentation;
   private declare device?: Batch2D;
+  private declare layerStack?: LayerStack;
+  private declare layerContext?: CanvasRenderingContext2D;
+  private declare layerCompatible?: boolean;
+  private declare denseLayers?: boolean;
+  private declare layerBoxes?: Rectangles;
+  private declare spareBoxes?: Rectangles;
+  private declare syncLayers?: boolean;
+  private declare layerBackground?: string;
   private declare complete?: Rectangles;
   private declare journal?: Map<View | Picture, RecoveryPatch>;
   private declare group?: PictureGroup;
@@ -143,9 +582,19 @@ export class View {
   // The shadow already contains all earlier Canvas operations. Retain only
   // the most recent absolute replacement per exposed, stationary child.
   // Never ask a user painter to repeat itself, even after GL context loss.
-  private syncRoot() {
+  private syncRoot(restored = false) {
     const ctx = this.gpu?.ctx;
     if (!ctx) return;
+    if (this.syncLayers) {
+      // A painter can throw after changing its private buffer. When possible
+      // expose the last published frame, never a half-completed layer stack.
+      if (restored || this.gpu!.gl.isContextLost()) this.copyLayers(ctx, this.layerBackground);
+      else {
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.drawImage(this.gpu!.canvas, 0, 0);
+        this.syncLayers = undefined;
+      }
+    }
     if (this.complete) {
       this.complete.replay(ctx);
       this.complete = undefined;
@@ -255,10 +704,10 @@ export class View {
     return true;
   }
   get boxStream() {
-    return this.recordingRects ?? (this.staging ? this.packet : undefined);
+    return this.layerBoxes ?? this.recordingRects ?? (this.staging ? this.packet : undefined);
   }
   get canRecordPath() {
-    return !!this.boxStream || (this.canBeginPacket() && !this.recording);
+    return !this.layerBoxes && (!!this.boxStream || (this.canBeginPacket() && !this.recording));
   }
   recordPath(path: PreparedPath) {
     const stream = this.boxStream;
@@ -499,6 +948,13 @@ export class View {
     this.strip = undefined;
   }
   private realize() {
+    if (this.layerBoxes) {
+      const boxes = this.layerBoxes;
+      this.layerBoxes = undefined;
+      const ctx = this.beginLayer(this.layers[this.layerIndex]);
+      if (boxes.count) boxes.replay(ctx);
+      this.spareBoxes = boxes;
+    }
     if (this.strip) this.realizeStrip(this.strip);
     if (this.recordingRects) this.finishRects();
     if (this.packet) {
@@ -639,7 +1095,7 @@ export class View {
   }
   get ctx() {
     this.realize();
-    if (this.active) return context(this.active, true);
+    if (this.active) return this.layerContext ?? context(this.active, true);
     return this.ensureContext();
   }
   private ensureContext() {
@@ -655,7 +1111,8 @@ export class View {
             (directMode() || ('dataset' in canvas && canvas.dataset?.motmotRenderer === 'webgl2'))))
       ) {
         this.gpu = Presentation.create(canvas, alpha, () => {
-          this.syncRoot();
+          this.syncRoot(true);
+          this.discardStack(true);
           this.device?.restored();
         });
         if (this.gpu) {
@@ -666,7 +1123,15 @@ export class View {
       const ctx = this.gpu?.ctx ?? context(canvas, alpha);
       if (this.fresh) ctx.save();
       // An earlier getContext() may have chosen a different alpha mode.
-      this.opaque = !(ctx.getContextAttributes?.().alpha ?? this.host.config.alpha);
+      const attrs = ctx.getContextAttributes?.() as
+        | { alpha?: boolean; colorSpace?: string; colorType?: string }
+        | undefined;
+      this.opaque = !(attrs?.alpha ?? this.host.config.alpha);
+      // A canvas cannot switch formats once its 2D context is bound.
+      if (this.layers[0]?.buffer)
+        this.layerCompatible =
+          (!attrs?.colorSpace || attrs.colorSpace === 'srgb') &&
+          (!attrs?.colorType || attrs.colorType === 'unorm8');
       this.mountedContext = ctx;
       (this.gpu?.ctx.canvas ?? this.mounted!).addEventListener?.('contextrestored', this);
     }
@@ -675,8 +1140,13 @@ export class View {
   // A restored 2D context has an empty backing store, even if none of
   // the painter's state or props changed during the outage.
   handleEvent(event: Event) {
-    if (event.target !== (this.gpu?.ctx.canvas ?? this.mounted) || this.host.disposed || !this.initialized)
+    if (this.host.disposed || !this.initialized) return;
+    if (
+      event.target !== (this.gpu?.ctx.canvas ?? this.mounted) &&
+      !this.layers.some((layer) => layer.buffer === event.target)
+    )
       return;
+    this.discardStack();
     this.retained = undefined;
     for (const layer of this.layers) {
       layer.frame = undefined;
@@ -692,8 +1162,15 @@ export class View {
     return (!this.owned || this.escaped) && this.mounted && (bindings.get(this.mounted) ?? 0) > 1;
   }
 
+  private discardStack(restored = false) {
+    this.layerStack?.dispose(restored);
+    this.layerStack = undefined;
+  }
+
   private detach() {
     this.orderedPictures = this.group = this.edits = undefined;
+    this.discardStack();
+    this.syncLayers = this.spareBoxes = undefined;
     this.strip = undefined;
     this.packet = this.rectangles = this.recordingRects = undefined;
     this.paints = this.commands = this.previousPatch = this.mask = undefined;
@@ -715,6 +1192,7 @@ export class View {
       this.detach();
       this.batch = this.fill = this.picture = this.sprite = this.untraced = undefined;
       this.mountedContext = undefined;
+      this.layerCompatible = undefined;
       this.opaque = false;
     }
     this.owned = !canvas;
@@ -743,6 +1221,8 @@ export class View {
     this.queuedBy?.release();
   }
   resize() {
+    this.discardStack();
+    this.syncLayers = this.spareBoxes = undefined;
     this.strip = undefined;
     this.packet = this.rectangles = this.recordingRects = undefined;
     this.queuedBy?.release();
@@ -760,7 +1240,10 @@ export class View {
     for (const layer of this.layers) {
       layer.dirty = true;
       layer.frame = undefined;
-      if (layer.buffer) resize(layer.buffer, width, height, this.host.PR);
+      if (layer.buffer) {
+        layer.boxes = undefined;
+        resize(layer.buffer, width, height, this.host.PR);
+      }
     }
   }
 
@@ -827,6 +1310,7 @@ export class View {
     let keys = layer.sources?.get(this);
     if (!keys) {
       if (reader.root() !== this.root()) return false;
+      if (reader.routeSignal?.token) reader.unlinkLeaf();
       keys = new Reads();
       (layer.sources ??= new Map()).set(this, keys);
       (this.readers ??= new Map()).set(layer, reader);
@@ -850,7 +1334,7 @@ export class View {
   // Each commit detaches its queue before running user code. A reentrant
   // write therefore schedules a new frame even for the same component.
   private enqueue(view: View) {
-    const queue = (this.pending ??= []);
+    const queue = this.queue?.entries ? this.expandLeaves(this.queue.consume()) : (this.pending ??= []);
     const index = view.pendingIndex;
     if (index >= 0 && index < queue.length && queue[index] === view) return;
     view.pendingIndex = queue.length;
@@ -891,7 +1375,9 @@ export class View {
   // brush command instead forms a barrier for previously placed children.
   private samplePixels(root: View) {
     root.readsPixels = true;
-    if (root.drawing && !root.staging) {
+    // A scene refresh commits logical components directly. Only the 2D
+    // patch pass can abort and replay through ordered parent placements.
+    if (root.drawing && !root.staging && !(root.layers[0]?.draw instanceof RootRenderer)) {
       // New children can still be absent from committed placements.
       for (let node: View | undefined = this; node && node !== root; node = node.parent?.view)
         if (node.drawing) node.replayRequired = true;
@@ -909,6 +1395,7 @@ export class View {
       this.syncRoot();
       this.gpu.expose();
     }
+    if (this.layerStack) this.discardStack();
     const reader = getCurrentRenderElement()?.view;
     if (reader && reader !== this && reader.drawing) {
       const root = this.root();
@@ -1215,28 +1702,71 @@ export class View {
     );
   }
 
-  // Unrelated logical descendants can update their retained objects directly.
-  // If a parent is also dirty it may remove, move or replace these children,
-  // so defer to the ordinary top-down declarations in that case.
-  private independent(pending: View[]) {
-    if (this.layers[0].dirty || this.host.beforeRender || this.stale) return false;
+  // Only the outermost queued branch needs to run. Its declaration will
+  // paint a retained dirty child, or retire it without painting it. Never
+  // infer this from dirtiness alone: the parent must be in this exact queue.
+  private branches(pending: View[]) {
+    if (this.layers[0].dirty || this.host.beforeRender || this.stale) return;
     // A composition token identifies one particular parent declaration.
     // Bind and disposal clear it. Validate an identical route just once
     // for consecutive siblings, without caching across commits.
     let verified: object | undefined;
-    for (const item of pending) {
-      if (verified && verified === item.composedIn) continue;
+    let branches: View[] | undefined;
+    scan: for (let i = 0; i < pending.length; i++) {
+      const item = pending[i];
+      if (verified && verified === item.composedIn) {
+        branches?.push(item);
+        continue;
+      }
       let node = item;
       while (node !== this) {
         const parent = node.parent?.view;
-        if (!parent || !node.composedIn || node.composedIn !== parent.layers[0]?.composition) return false;
+        if (!parent || !node.composedIn || node.composedIn !== parent.layers[0]?.composition) return;
         if (node.composedIn === verified) break;
-        if (parent.layers[0].dirty || parent.host.beforeRender || parent.host.disposed) return false;
+        if (parent.host.beforeRender || parent.host.disposed) return;
+        if (parent.layers[0].dirty) {
+          // A clean intermediate component could cache its declaration,
+          // leaving a grandchild unvisited. Keep the full traversal in that
+          // case and for a stale, failed or detached parent.
+          if (node !== item || pending[parent.pendingIndex] !== parent || parent.failed || parent.stale)
+            return;
+          branches ??= pending.slice(0, i);
+          continue scan;
+        }
         node = parent;
       }
+      branches?.push(item);
       verified = item.composedIn;
     }
-    return true;
+    return branches ? this.orderBranches(branches, pending) : pending;
+  }
+
+  // Mixed generations previously followed declaration order, even when
+  // writes arrived in reverse. Follow only the affected composition paths,
+  // and keep the full pass if skipping an ancestor would omit a hook.
+  private orderBranches(branches: View[], pending: View[]) {
+    const parents = new Set<View>();
+    for (const item of branches) {
+      for (let parent = item.parent?.view; parent && parent !== this; parent = parent.parent?.view) {
+        if (parents.has(parent)) break;
+        if (parent.host.updated) return;
+        parents.add(parent);
+      }
+    }
+    if (branches.length === 1) return branches;
+    const ordered: View[] = [];
+    const visit = (view: View) => {
+      const children = view.layers[0].surfaces;
+      if (!children) return;
+      for (const child of children) {
+        const node = child.view;
+        if (node.parent !== view.host) continue;
+        if (parents.has(node)) visit(node);
+        else if (pending[node.pendingIndex] === node) ordered.push(node);
+      }
+    };
+    visit(this);
+    if (ordered.length === branches.length) return ordered;
   }
 
   // A transparent, disjoint tree can publish its logical leaves directly.
@@ -1471,7 +2001,14 @@ export class View {
     const pending = this.pending!;
     this.pending = undefined;
     if (this.layers[0]?.draw instanceof RootRenderer) {
-      if (this.layers[0].draw.refresh && this.independent(pending)) return pending;
+      if (this.layers[0].draw.refresh) {
+        const branches = this.branches(pending);
+        if (branches) return branches;
+        // A manual destroy can detach the last queued object before flush.
+        // Submit the changed scene without running a retired callback or
+        // replaying a parent that would immediately recreate the same key.
+        if (!this.layers[0].dirty && !this.stale && pending.every((item) => item.host.disposed)) return [];
+      }
       for (const view of pending) if (!view.host.disposed) view.bubble();
       return;
     }
@@ -1626,7 +2163,14 @@ export class View {
         layer.dirty = true;
       });
     this.slots = slots;
-    if (!this.drawing && !this.pending && !this.stale && !this.layers.some((layer) => layer.dirty)) return;
+    if (
+      !this.drawing &&
+      !this.pending &&
+      !this.queue?.entries &&
+      !this.stale &&
+      !this.layers.some((layer) => layer.dirty)
+    )
+      return;
     this.paint(hidden);
   }
 
@@ -1823,7 +2367,7 @@ export class View {
 
   // Exact, opaque copies only. External contexts may be transformed or
   // resized independently, and raw painters can resize a child backing store.
-  private plainSurface(ctx: CanvasRenderingContext2D) {
+  plainSurface(ctx: CanvasRenderingContext2D) {
     const { width, height } = this.host.config;
     return (
       ctx.canvas &&
@@ -2006,9 +2550,20 @@ export class View {
       child.disposed
     )
       throw Error('compose() requires a live child of the active component');
+    if (this.routeSignal?.token) this.unlinkLeaf();
     (layer.surfaces ??= new Set()).add(child);
     const view = child.view;
-    view.invalidate(view.props.patch(props, true), true);
+    if (view.signalProps && !view.initialized) {
+      view.signalProps = view.props.initializeProps(props);
+      // An input getter may have synchronously initialized the child.
+      if (view.layers.length) view.layers[0].dirty = true;
+    } else {
+      const changes = view.props.patch(props, true);
+      if (view.signalProps && changes !== undefined) {
+        view.signalProps = view.props.snapshot();
+        if (view.layers.length) view.layers[0].dirty = true;
+      } else view.invalidate(changes, true);
+    }
     if (!view.initialized || view.failed || view.layers.length !== 1 || view.layers[0].dirty) view.paint();
     if (this.host.disposed || child.disposed) return;
     if (!(view.layers[0]?.draw instanceof ComponentRenderer))
@@ -2017,6 +2572,23 @@ export class View {
     // exact layer declaration. No child keeps its siblings alive.
     view.component = view.layers[0];
     view.composedIn = layer.composition ??= {};
+    const route = view.routeSignal;
+    if (route && !view.component.surfaces && !view.component.sources && !view.component.placements.length) {
+      if (
+        route.token &&
+        (route.inputs !== view.signalProps ||
+          route.parent !== this ||
+          route.token !== view.composedIn ||
+          route.stream !== route.draw.stream ||
+          route.target !== route.draw.target)
+      )
+        route.queue.releaseProgram();
+      route.parent = this;
+      route.inputs = view.signalProps!;
+      route.stream = route.draw.stream;
+      route.target = route.draw.target;
+      route.token = view.composedIn;
+    } else if (route) view.unlinkLeaf();
   }
 
   // A projected surface belongs to the same tree and frame. Its renderer
@@ -2045,6 +2617,7 @@ export class View {
 
   place(placement: Placement) {
     if (!this.staging) throw new Error('paste() must run in a parent painter');
+    if (this.routeSignal?.token) this.unlinkLeaf();
     placement.child.view.placedAt = this.revision;
     this.staging.push(placement);
   }
@@ -2054,6 +2627,7 @@ export class View {
     if (this.layers[0]?.draw instanceof RootRenderer)
       throw new Error('RootRenderer requires an exclusive root canvas');
     this.bindState();
+    if (this.routeSignal) this.unlinkLeaf();
     if (this.composedIn || this.component) this.composedIn = this.component = undefined;
     this.parent = parent;
   }
@@ -2080,6 +2654,16 @@ export class View {
     if (typeof result === 'function' || result instanceof ComponentRenderer) {
       if (typeof result !== 'function' && !this.parent)
         throw new Error('ComponentRenderer requires a single child renderer');
+      if (this.routeSignal && result instanceof ComponentRenderer) {
+        const layer = this.routeSignal;
+        layer.draw = result;
+        layer.stateReads = this.state;
+        layer.propReads = this.props;
+        this.placements = layer.placements;
+        this.layers = [layer];
+        this.initialized = true;
+        return;
+      }
       const layer: Layer = {
         draw: result,
         buffer: undefined,
@@ -2117,6 +2701,7 @@ export class View {
         (typeof OffscreenCanvas !== 'undefined' || typeof CanvasRenderingContext2D !== 'undefined')
       ) {
         buffer = createSurface(host.config.width, host.config.height, host.PR);
+        buffer.addEventListener?.('contextrestored', this);
       }
       return {
         draw,
@@ -2325,16 +2910,20 @@ export class View {
     const component = painter instanceof ComponentRenderer;
     // Setup constructs an empty layer. No previous reads, subscriptions,
     // or GPU resources need clearing until we repaint or retry a failure.
-    const first = initial && !component;
     if (!component) {
-      if (!first) {
+      if (!initial) {
         this.dropHidden();
         this.packet = this.fill = this.picture = this.sprite = undefined;
         // A deferred repaint may fail before its first write. Transfer the
         // committed pixels before starting it, exactly like a backed layer.
         if (this.strip) this.realizeStrip(this.strip);
       }
-      if (layer.buffer) this.active = layer.buffer;
+      if (layer.buffer) {
+        this.active = layer.buffer;
+        // Track actual paints separately from dirty. A signal written during
+        // this paint may already have invalidated the next frame.
+        layer.changed = true;
+      }
       this.barrier = -1;
     }
     // A child can have different dependencies at each placement. Keep
@@ -2352,7 +2941,7 @@ export class View {
     this.staging = positions;
     this.layerIndex = index;
     this.sequence = 0;
-    if (!first && !this.repeating) {
+    if (!initial && !this.repeating) {
       layer.propReads.clear();
       layer.stateReads.clear();
       this.unsubscribe(layer);
@@ -2363,7 +2952,7 @@ export class View {
     this.state.collect(layer.stateReads);
     layer.dirty = false;
     try {
-      if (!first) {
+      if (!initial) {
         layer.surfaces?.clear();
         layer.composition = undefined;
       }
@@ -2374,7 +2963,7 @@ export class View {
       if (layer.placements.length) this.previousPatch = undefined;
       layer.placements = positions;
       if (!component) {
-        if (!first) layer.order = undefined;
+        if (layer.order && !layer.order.rebind(positions, this.barrier)) layer.order = undefined;
         layer.barrier = this.barrier;
       }
     } catch (error) {
@@ -2391,7 +2980,11 @@ export class View {
       if (!component) {
         if (this.reusing || this.deferredReset) for (const p of positions) p.child.view.queuedBy = undefined;
         this.reusing = this.deferredReset = false;
-        if (layer.buffer) this.active = undefined;
+        if (layer.buffer) {
+          this.active = undefined;
+          this.layerContext = undefined;
+          this.layerBoxes = undefined;
+        }
       }
     }
   }
@@ -2420,6 +3013,8 @@ export class View {
   ) {
     if (painter instanceof RootRenderer) {
       painter.draw(this.surface());
+    } else if (layer.buffer && typeof painter === 'function') {
+      this.drawBuffered(layer, painter);
     } else if (!(hidden && this.drawHidden(layer)) && (this.mounted || !this.drawFresh(layer))) {
       const ctx = this.ctx;
       saved(ctx, () => {
@@ -2491,6 +3086,191 @@ export class View {
     }
   }
 
+  private beginLayer(layer: Layer) {
+    // A layer owns one context. Reacquiring it for every brush command can
+    // dominate a dense redraw. Keep it scoped to this painter, including
+    // calls from a nested child that sample its parent.
+    const buffer = layer.buffer!;
+    const ctx = (this.layerContext = layer.ctx ??= context(buffer, true));
+    ctx.save();
+    ctx.clearRect(0, 0, buffer.width, buffer.height);
+    return ctx;
+  }
+
+  private drawBuffered(layer: Layer, painter: Painter) {
+    const buffer = layer.buffer!;
+    try {
+      // Don't probe known bitmap painters on a fully invalidated frame.
+      // The first partial update can promote a newly solid layer again.
+      if (
+        (!this.painted || ((this.gpu || layerMode() !== 'auto') && (layer.boxes || !this.denseLayers))) &&
+        this.canComposeLayers() &&
+        buffer.width <= 8192 &&
+        buffer.height <= 8192
+      ) {
+        const list = (this.layerBoxes =
+          layer.boxes ?? this.spareBoxes ?? new Rectangles(buffer.width, buffer.height));
+        this.spareBoxes = undefined;
+        list.reset();
+        list.canErase = false;
+      } else this.beginLayer(layer);
+      layer.boxes = undefined;
+      layer.pendingRaster = false;
+      painter(this.host.brush);
+      if (this.layerBoxes) {
+        // A brush barrier replays the prefix synchronously in realize().
+        layer.boxes = this.layerBoxes;
+        this.layerBoxes = undefined;
+        layer.pendingRaster = true;
+      }
+    } finally {
+      this.layerContext?.restore();
+    }
+  }
+
+  private canComposeLayers() {
+    return (
+      !this.parent &&
+      !this.escaped &&
+      !this.alias() &&
+      !this.rawOutsidePainter &&
+      this.host.config.cache &&
+      typeof OffscreenCanvas === 'function' &&
+      layerMode() !== 'canvas' &&
+      (layerMode() !== 'auto' || this.layers.length >= 4 || !!this.gpu)
+    );
+  }
+
+  private copyLayers(ctx: CanvasRenderingContext2D, background?: string) {
+    saved(ctx, () => {
+      this.reset(ctx, background);
+      for (const layer of this.layers) {
+        if (layer.boxes && this.gpu && !this.escaped) layer.boxes.replay(ctx);
+        else if (layer.buffer) ctx.drawImage(layerBitmap(layer), 0, 0);
+      }
+    });
+    this.syncLayers = undefined;
+  }
+
+  private compositeLayers() {
+    const ctx = this.ctx;
+    const background = this.host.config.backgroundColor;
+    let composed = false;
+    const canFreeze =
+      this.gpu ||
+      layerMode() !== 'auto' ||
+      (!this.layers[0].changed && !this.layers[1]?.changed && !this.layers[2]?.changed);
+    // No previous pixels can be reused on mount. A full bitmap redraw
+    // likewise needs one presentation, not a shader and N texture uploads.
+    if (
+      this.painted &&
+      canFreeze &&
+      (!this.denseLayers || this.layers.some((layer) => layer.boxes)) &&
+      this.layerCompatible &&
+      this.canComposeLayers() &&
+      this.plainSurface(ctx)
+    ) {
+      if (this.layerStack?.changedMode) this.discardStack();
+      const stack = (this.layerStack ??= new LayerStack(this.surface(), this.gpu));
+      composed = stack.composite(ctx, this.layers, background, this.opaque);
+      if (composed && this.gpu) {
+        this.syncLayers = true;
+        this.layerBackground = background;
+      }
+    } else this.discardStack();
+    if (!composed) this.copyLayers(ctx, background);
+    for (const layer of this.layers) layer.changed = false;
+  }
+
+  // An independent retained leaf has no placements, surfaces or subscriptions
+  // to rebuild. Still stage it with live input tracking: its callback can start
+  // composing children, subscribe to a sibling, or write after reading state.
+  private drawLeaf(layer: Layer) {
+    this.staging = layer.placements;
+    this.layerIndex = this.sequence = 0;
+    const trackInputs = !this.signalProps;
+    if (trackInputs) {
+      this.props.restart();
+      this.state.restart();
+    }
+    layer.dirty = false;
+    try {
+      (layer.draw as ComponentRenderer).draw();
+    } finally {
+      if (trackInputs) {
+        this.props.collect();
+        this.state.collect();
+      }
+      this.staging = undefined;
+      this.layerIndex = -1;
+    }
+  }
+
+  private unlinkLeaf() {
+    const route = this.routeSignal;
+    if (route) {
+      route.queue.releaseProgram();
+      route.parent = route.token = undefined;
+    }
+  }
+
+  // Keep the live owner and active declaration scope even on the direct path.
+  // A callback may create a child, acquire a foreign dependency or throw.
+  private static refreshLeaf(host: RenderNode, route: LeafRoute, pass: EffectPass | undefined, index: number) {
+    const layer: Layer = route;
+    const view = route.view;
+    if (
+      !route.token ||
+      host.beforeRender ||
+      view.drawing ||
+      view.failed ||
+      view.stale ||
+      view.mounted ||
+      view.pending ||
+      view.queuedBy ||
+      view.replayRequired
+    )
+      return View.refreshComponent(host);
+    if (!layer.dirty) return;
+    view.drawing = true;
+    view.revision++;
+    try {
+      const stream = route.stream;
+      if (stream?.changes && !stream.active) {
+        // Execute the compiled inputs and transform directly into this
+        // transaction. A declaration can still add a child before it exits.
+        stream.changes.push(route.target!);
+        stream.active = host;
+        view.staging = layer.placements;
+        view.sequence = view.layerIndex = 0;
+        layer.dirty = false;
+        try {
+          if (pass && !('updated' in host)) route.run(route.inputs, pass, index, route.target);
+          else route.run(route.inputs);
+        } finally {
+          stream.active = undefined;
+          if (stream.finishActive) View.finishDeclaration(stream);
+          view.staging = undefined;
+          view.layerIndex = -1;
+        }
+      } else view.drawLeaf(layer);
+      if (host.disposed) return;
+      if (layer.surfaces || layer.sources || layer.placements.length) view.unlinkLeaf();
+      if (view.replayRequired) {
+        layer.dirty = true;
+      } else {
+        host.updated?.();
+        if (view.mountedContext) view.checkContext();
+      }
+    } catch (error) {
+      view.failed = layer.dirty = true;
+      throw error;
+    } finally {
+      if (view.replayRequired) view.replayRequired = false;
+      view.drawing = false;
+    }
+  }
+
   // Reuse the single-layer commit for both retained components and a
   // previously painted private leaf. Keep dependency tracking in drawLayer.
   // A painter can begin composing children or escape to Canvas at any time.
@@ -2517,7 +3297,15 @@ export class View {
       view.revision++;
       host.beforeRender?.();
       if (host.disposed) return;
-      view.drawLayer(layer, 0, false);
+      if (
+        view.component &&
+        !layer.placements.length &&
+        !layer.surfaces &&
+        !layer.sources &&
+        !view.parent?.view.staging
+      )
+        view.drawLeaf(layer);
+      else view.drawLayer(layer, 0, false);
       if (view.replayRequired) {
         layer.dirty = true;
         view.retained = undefined;
@@ -2552,6 +3340,7 @@ export class View {
         this.directCount = 0;
         const before = this.revision;
         if (this.gpu) this.gpu.drawn = false;
+        const leaves = this.queue?.entries && this.takeLeaves();
         const logical = this.pending && this.commitDirect();
         if (this.gpu && before !== this.revision && !this.gpu.drawn) this.device!.present();
         if (this.stale) {
@@ -2563,7 +3352,7 @@ export class View {
         const edits = this.edits;
         if (edits) {
           this.edits = undefined;
-          if (this.group && single && !single.dirty && !logical && !initial) {
+          if (this.group && single && !single.dirty && !logical && !leaves && !initial) {
             // Signal writes can arrive in any order. Preserve the callback
             // order of a full frame, even for disjoint drawings.
             const all = this.orderedPictures!;
@@ -2588,7 +3377,12 @@ export class View {
             single.dirty = true;
           }
         }
-        if (!initial && !logical && !(single ? single.dirty : this.layers.some((layer) => layer.dirty)))
+        if (
+          !initial &&
+          !leaves &&
+          !logical &&
+          !(single ? single.dirty : this.layers.some((layer) => layer.dirty))
+        )
           return;
         this.orderedPictures = this.group = undefined;
         this.revision++;
@@ -2601,18 +3395,21 @@ export class View {
         // beforeRender may have read the last published pixels.
         if (this.complete) this.complete = undefined;
         if (this.host.disposed) return;
-        if (logical) {
+        if (leaves || logical) {
           try {
             (this.layers[0].draw as RootRenderer).refresh!(this.surface(), () => {
-              for (const view of logical) withOwner(view.host, View.refreshComponent);
+              if (leaves) View.dispatchLeaves(leaves);
+              else forOwners(logical!, (item) => item.host, View.refreshComponent);
             });
           } catch (error) {
-            for (const view of logical) view.bubble();
+            if (leaves) for (const route of leaves) route.view.bubble();
+            else for (const view of logical!) view.bubble();
             throw error;
           }
         } else if (single) {
           this.drawLayer(single, 0, hidden, initial);
         } else {
+          if (this.layers[0]?.buffer) this.denseLayers = initial || this.layers.every((layer) => layer.dirty);
           for (let i = 0; i < this.layers.length; i++) {
             const layer = this.layers[i];
             if (layer.dirty) this.drawLayer(layer, i, hidden);
@@ -2626,14 +3423,7 @@ export class View {
           this.retained = undefined;
           return;
         }
-        // Composite all cached layers in declaration order, even after a partial update.
-        if (this.layers[0]?.buffer) {
-          const ctx = this.ctx;
-          saved(ctx, () => {
-            this.reset(ctx, this.host.config.backgroundColor);
-            for (const { buffer } of this.layers) if (buffer) ctx.drawImage(buffer, 0, 0);
-          });
-        }
+        if (this.layers[0]?.buffer) this.compositeLayers();
         if (this.gpu && !this.gpu.drawn) this.device!.present();
         this.placements = single ? single.placements : this.layers.flatMap((layer) => layer.placements);
         const first = !this.painted;
@@ -2649,6 +3439,7 @@ export class View {
     } catch (error) {
       // Also covers hooks and compositing. A failed frame may have changed
       // its input dependencies or only partially updated cached pixels.
+      if (this.syncLayers && !this.gpu!.gl.isContextLost()) this.syncRoot();
       this.failed = true;
       this.retained = undefined;
       for (const layer of this.layers) {
@@ -2673,10 +3464,19 @@ export class View {
     this.detach();
     this.fill = this.picture = this.sprite = this.pool = this.batch = this.untraced = undefined;
     this.frameQueue?.stop();
-    this.pending = undefined;
+    if (this.routeSignal) this.unlinkLeaf();
+    if (this.queue) {
+      this.queue.releaseProgram();
+      this.queue.entries = undefined;
+    }
+    this.routeSignal = this.queue = undefined;
+    this.pending = this.signalProps = undefined;
     this.composedIn = this.component = undefined;
     this.parent = undefined;
-    for (const layer of this.layers) this.unsubscribe(layer);
+    for (const layer of this.layers) {
+      layer.buffer?.removeEventListener?.('contextrestored', this);
+      this.unsubscribe(layer);
+    }
     if (this.readers) for (const layer of this.readers.keys()) layer.sources?.delete(this);
     this.readers = undefined;
     this.layers = emptyLayers;

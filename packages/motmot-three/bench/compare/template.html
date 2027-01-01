@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Kinyo · 3D 渲染性能对照</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      :root {
+        font-family: Inter, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+        color: #15191e;
+        background: #f6f6f3;
+        font-variant-numeric: tabular-nums;
+        --blue: #1640e6;
+        --line: #dcdfdf;
+        --dim: #59636d;
+      }
+      body {
+        margin: 0;
+      }
+      main,
+      header {
+        max-width: 1190px;
+        margin: auto;
+        padding: 0 32px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        height: 74px;
+        border-bottom: 1px solid var(--line);
+      }
+      .mark {
+        display: inline-block;
+        width: 26px;
+        height: 19px;
+        background: repeating-linear-gradient(to right, var(--blue) 0 6px, transparent 6px 10px);
+        transform: skew(-18deg);
+      }
+      header strong {
+        font-size: 19px;
+        letter-spacing: -0.5px;
+      }
+      header span,
+      small,
+      .caption,
+      footer {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      button,
+      select {
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: white;
+        color: inherit;
+        padding: 9px 14px;
+      }
+      button:hover {
+        border-color: var(--blue);
+      }
+      header button {
+        margin-left: auto;
+      }
+      button[aria-pressed='true'] {
+        background: #10171f;
+        color: white;
+        border-color: #10171f;
+      }
+      h1 {
+        font-size: clamp(32px, 4.5vw, 56px);
+        font-weight: 650;
+        letter-spacing: -2px;
+        margin: 32px 0 8px;
+      }
+
+      p {
+        line-height: 1.65;
+        margin: 5px 0 15px;
+        color: var(--dim);
+        font-size: 14px;
+      }
+      nav,
+      .toolbar,
+      .switch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      nav {
+        margin: 26px 0 14px;
+      }
+      nav button {
+        font-weight: 570;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 305px minmax(0, 1fr);
+        background: #fff;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+      aside {
+        background: #eef0f2;
+      }
+      aside img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1.43;
+        object-fit: cover;
+      }
+      aside > div {
+        padding: 22px;
+      }
+      h2 {
+        font-size: 21px;
+        margin: 0 0 6px;
+        letter-spacing: -0.5px;
+      }
+      .panel {
+        padding: 24px 28px;
+      }
+      .toolbar {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .switch button {
+        font-size: 12px;
+        padding: 7px 10px;
+      }
+      .scope {
+        font-size: 14px;
+        display: flex;
+        margin: 22px 0 18px;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      .scope select {
+        font-weight: 600;
+        color: var(--blue);
+        background: #f4f6ff;
+        border-color: #e2e7ff;
+      }
+      #chart {
+        margin: 15px 0;
+      }
+      .bar {
+        display: grid;
+        grid-template-columns: 158px minmax(20px, 1fr) 94px;
+        align-items: center;
+        gap: 14px;
+        height: 41px;
+        font-size: 14px;
+      }
+      .bar b {
+        text-align: right;
+        font-size: 15px;
+        font-weight: 550;
+      }
+      .track {
+        background: #f0f2f4;
+        border-radius: 3px;
+      }
+      .fill {
+        height: 16px;
+        border-radius: 3px;
+      }
+      .ours {
+        color: var(--blue);
+        font-weight: 650;
+      }
+      #caption {
+        margin: 12px 0 0;
+        min-height: 23px;
+      }
+      #target {
+        display: inline-block;
+        margin-top: 14px;
+        padding: 7px 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        background: #fff2e1;
+        color: #934312;
+      }
+      #target.met {
+        background: #e1f6ef;
+        color: #006851;
+      }
+      #overview,
+      #probe,
+      #detail {
+        background: #fff;
+        border: 1px solid var(--line);
+        padding: 24px 28px 12px;
+        border-radius: 14px;
+        margin: 16px 0;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      table {
+        font-size: 14px;
+        border-collapse: collapse;
+        width: 100%;
+        white-space: nowrap;
+      }
+      td,
+      th {
+        border-top: 1px solid #e6e8e9;
+        padding: 12px 10px;
+        text-align: right;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+        padding-left: 2px;
+      }
+      th {
+        font-size: 12px;
+        color: var(--dim);
+        font-weight: 500;
+      }
+      #detail .toolbar {
+        margin-bottom: 15px;
+      }
+      #trend {
+        width: 100%;
+        display: block;
+        margin-top: 12px;
+      }
+      .fact {
+        font-size: 13px;
+        line-height: 1.7;
+        margin-top: 15px;
+        color: #454e57;
+      }
+      details {
+        padding: 13px 2px 20px;
+      }
+      summary {
+        cursor: pointer;
+        font-size: 15px;
+        font-weight: 600;
+        margin-bottom: 15px;
+      }
+      footer {
+        padding: 16px 0 42px;
+        border-top: 1px solid var(--line);
+        line-height: 1.9;
+      }
+      @media (max-width: 850px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          display: flex;
+          align-items: center;
+        }
+        aside img {
+          width: 37%;
+          align-self: stretch;
+        }
+        aside > div {
+          padding: 16px;
+        }
+        aside p {
+          margin: 0;
+        }
+        .fact {
+          margin-top: 6px;
+        }
+        .bar {
+          height: 37px;
+        }
+      }
+      @media (max-width: 610px) {
+        header,
+        main {
+          padding: 0 14px;
+        }
+        header {
+          height: 58px;
+          gap: 10px;
+        }
+        header span {
+          display: none;
+        }
+        h1 {
+          margin-top: 24px;
+        }
+        nav {
+          margin: 18px 0 10px;
+        }
+        .panel,
+        #detail {
+          padding: 16px;
+        }
+        button,
+        select {
+          padding: 8px 10px;
+          font-size: 13px;
+        }
+        .bar {
+          grid-template-columns: 120px auto 65px;
+          gap: 8px;
+          font-size: 12px;
+        }
+        .bar b {
+          font-size: 13px;
+        }
+        aside img {
+          width: 30%;
+          max-height: 200px;
+        }
+        aside p,
+        .fact {
+          font-size: 12px;
+        }
+        .scope {
+          margin: 12px 0;
+        }
+        .scope select {
+          max-width: 100%;
+        }
+        h2 {
+          font-size: 18px;
+        }
+        #trend {
+          min-width: 610px;
+        }
+      }
+      #comparisons button {
+        font: inherit;
+        border: none;
+        padding: 5px 8px;
+      }
+      #comparisons button:hover {
+        background: #e5ebff;
+        color: #1840c0;
+      }
+      #stages {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      #stages div {
+        padding: 12px;
+        background: #f5f6f8;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      #stages strong {
+        font-size: 18px;
+        display: block;
+        margin-top: 7px;
+        color: var(--blue);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <i class="mark"></i><strong>Kinyo</strong><span>3D PERFORMANCE LAB</span
+      ><button id="save">导出原始数据 ↓</button>
+    </header>
+    <main>
+      <h1>同一场景，三种写法</h1>
+      <p id="intro"></p>
+      <nav aria-label="场景" id="scenes"></nav>
+      <div class="grid">
+        <aside>
+          <img id="preview" alt="Kinyo 实测画面" />
+          <div>
+            <h2 id="title"></h2>
+            <p id="story"></p>
+            <div class="fact" id="audit"></div>
+          </div>
+        </aside>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="switch" id="variants"></div>
+            <div class="switch" id="quant"></div>
+          </div>
+          <div class="scope">
+            <select id="phase" aria-label="操作"></select
+            ><select id="metric" aria-label="指标"></select
+            ><small id="count"></small>
+          </div>
+          <div id="chart"></div>
+          <p id="caption"></p>
+          <div class="fact" id="trace"></div>
+          <div id="target" hidden></div>
+        </div>
+      </div>
+      <section id="detail">
+        <div class="toolbar">
+          <h2>各轮对照</h2>
+          <small>每个点代表该轮的统计值，单位 ms</small>
+        </div>
+        <p id="paired" hidden></p>
+        <div class="scroll">
+          <svg id="trend" viewBox="0 0 990 188" role="img" aria-label="各轮耗时折线图"></svg>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>实现</th>
+                <th>中位数 ms</th>
+                <th>P95 ms</th>
+                <th>绘制次数</th>
+                <th>三角形数</th>
+                <th>矩阵等更新上传 / 帧</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="caption">
+          绘制次数和三角形数为计时帧中位数。上传量取独立校验帧的 ARRAY_BUFFER 增量写入中位数，不含首次分配。
+        </p>
+      </section>
+      <section id="overview" hidden>
+        <h2>跨场景对照</h2>
+        <p id="overviewNote"></p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>场景</th>
+                <th>操作</th>
+                <th>优化前</th>
+                <th>优化后</th>
+                <th>耗时变化</th>
+                <th id="singleHost" hidden>Kinyo 单组件</th>
+                <th>手写 Fiber</th>
+                <th>新内核 P50 胜率</th>
+                <th>逐轮 P50 差值中位数</th>
+              </tr>
+            </thead>
+            <tbody id="comparisons"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="probe" hidden>
+        <h2>Kinyo 提交耗时拆解</h2>
+        <p id="probeNote"></p>
+        <div id="stages"></div>
+        <p class="caption">
+          各阶段单独计算分位数，不能直接相加。首次挂载的组件阶段含 WebGL 初始化。Three.js
+          绘制计到函数返回，不含同步读回。
+        </p>
+      </section>
+      <details open>
+        <summary>怎样读这组数据</summary>
+        <div id="methods"></div>
+      </details>
+      <footer id="environment"></footer>
+    </main>
+    <script type="text/plain" id="results">
+      __ARENA_DATA__
+    </script>
+    <script>
+      const { data: d, pictures, profile } = JSON.parse(document.getElementById('results').textContent);
+      const $ = (s) => document.getElementById(s);
+      const titles = {
+        fleet: '千车场景',
+        mixed: '风电小镇',
+        motion: '粒子运动',
+        corridor: '仓库漫游',
+        churn: '列表替换',
+        transparent: '透明叠加',
+      };
+      const stories = {
+        fleet: '1,000 辆车，4,000 个车轮。每帧绘制 414,000 个三角形。',
+        mixed:
+          '48 台风机、96 栋房屋、192 棵树与 24 艘船，使用 7 份几何体和 14 份材质。机舱、转子和船只各自更新。',
+        motion: '4,096 个独立旋转、移动的多面体。所有实现每帧都更新全部变换。',
+        corridor: '3,520 个静态对象。相机穿过货架，仅将视锥内的实例提交给 GPU。',
+        churn: '1,040 个格子，每帧替换 52 个键。手写实现复用物理槽位，Kinyo 处理独立实例的卸载与重建。',
+        transparent: '1,040 个相互遮挡的半透明物体，每帧旋转其中 52 个。保留透明排序。',
+      };
+      const phases = {
+        mount: '首次挂载',
+        camera: '相机移动',
+        oneWheel: '单个车轮',
+        allWheels: '4,000 轮同速',
+        variedWheels: '4,000 轮独立转速',
+        mixed: '风机与船只联动',
+        motion: '4,096 粒子运动',
+        corridor: '相机穿行',
+        churn: '替换 52 个实例',
+        transparent: '旋转 52 个透明物体',
+      };
+      const snapshot = d.base?.startsWith('686265c');
+      const sameApi = d.instances || d.base === 'component() snapshot';
+      const fourWay = sameApi && d.sameModel;
+      const priorDirect = d.program && d.audit.fleet?.before?.some(
+        (s) => s.directInstances > 0 && s.fusedInstances === undefined
+      );
+      const baseline = d.instances
+        ? '普通组件'
+        : sameApi
+        ? priorDirect ? '上版 Direct' : '优化前 component()'
+        : d.base && (snapshot ? '上一轮内核快照 ' : '基线 ') + d.base.slice(0, 7);
+      const names = {
+        before: sameApi ? baseline : snapshot ? '上一轮内核快照' : 'Kinyo 类组件',
+        motmot: d.instances ? '显式实例化' : fourWay ? 'Kinyo 实例化' : d.program ? 'Kinyo 编译更新' : sameApi ? '3D Direct' : d.base ? 'component() + signal' : 'Kinyo 自动',
+        'fiber-tree': 'R3F 组件树',
+        'react-tree': 'React 组件树',
+        fiber: 'R3F 手写优化',
+        'motmot-hand': 'Kinyo 单组件',
+        react: 'React 单次提交',
+        'react-ref': 'React 直接更新',
+        'motmot-tree': 'Kinyo 关闭合批',
+        three: '原生 Three.js',
+      };
+      const colors = {
+        before: '#69768f',
+        motmot: '#1640e6',
+        fiber: '#008474',
+        'motmot-hand': '#b14e17',
+        'fiber-tree': '#008474',
+        react: '#ac511b',
+        'react-tree': '#ac511b',
+        'react-ref': '#985399',
+        three: '#67768c',
+        'motmot-tree': '#8493b0',
+      };
+      const metrics = {
+        submit: '提交耗时',
+        readback: '提交至同步读回',
+        submitPaced: '连续帧提交',
+        interval: '连续帧间隔',
+      };
+      const notes = {
+        submit: '从状态写入或指令开始，到本帧渲染调用返回。每帧随后执行同步读回。',
+        readback: '包含提交与一次同步单像素读回。会等待 GPU，不能直接当成上屏延迟。',
+        submitPaced: '连续驱动动画的同步耗时，此阶段不进行像素读回。',
+        interval: '相邻 requestAnimationFrame 时间戳之差，受浏览器刷新频率限制。',
+      };
+      const info = {
+        fleet: ['variedWheels', d.sameModel || d.base ? 'fast' : 'tree'],
+        mixed: ['mixed', 'fast'],
+        motion: ['motion', 'fast'],
+        corridor: ['corridor', 'fast'],
+        churn: ['churn', 'fast'],
+        transparent: ['transparent', 'fast'],
+      };
+      let scene = Object.keys(d.summary)[0],
+        [phase, variant] = info[scene],
+        stat = 'median',
+        metric = 'submit';
+      const fmt = (n) => n.toFixed(3),
+        num = (n) => n.toLocaleString('en-US');
+      function quant(values, k) {
+        const a = values.slice().sort((a, b) => a - b),
+          n = a.length;
+        return k === 'median' ? (a[(n - 1) >> 1] + a[n >> 1]) / 2 : a[Math.ceil(0.95 * n) - 1];
+      }
+      function options(id, entries, current, fn) {
+        const element = $(id);
+        element.replaceChildren();
+        for (const [v, label] of Object.entries(entries)) {
+          const btn = document.createElement(element.tagName === 'SELECT' ? 'option' : 'button');
+          btn.textContent = label;
+          btn.value = v;
+          if (btn.tagName === 'OPTION') {
+            btn.selected = v === current;
+            element.onchange = (e) => fn(e.target.value);
+          } else {
+            btn.setAttribute('aria-pressed', String(v === current));
+            btn.onclick = () => fn(v);
+          }
+          element.append(btn);
+        }
+      }
+      function plot(series, limit) {
+        const n = d.rounds,
+          X = (i) => (n === 1 ? 510 : 65 + (i * 894) / (n - 1)),
+          Y = (v) => 153 - (v / limit) * 136;
+        let out = '';
+        for (const f of [0, 0.5, 1])
+          out +=
+            '<path d="M65 ' +
+            Y(limit * f) +
+            'H959" stroke="#e3e7ea"/><text x="54" y="' +
+            (Y(limit * f) + 4) +
+            '" text-anchor="end">' +
+            fmt(limit * f) +
+            '</text>';
+        for (let i = 0; i < n; i++)
+          if (i % Math.ceil(n / 14) === 0)
+            out += '<text x="' + X(i) + '" y="177" text-anchor="middle">' + (i + 1) + '</text>';
+        for (const { key, times } of series) {
+          const points = times.map((v, i) => X(i) + ',' + Y(v)).join(' ');
+          out +=
+            '<polyline points="' + points + '" fill="none" stroke="' + colors[key] + '" stroke-width="2"/>';
+          times.forEach(
+            (v, i) =>
+              (out +=
+                '<circle cx="' +
+                X(i) +
+                '" cy="' +
+                Y(v) +
+                '" r="3.5" fill="' +
+                colors[key] +
+                '"><title>' +
+                names[key] +
+                ' · 第 ' +
+                (i + 1) +
+                ' 轮 · ' +
+                fmt(v) +
+                ' ms</title></circle>')
+          );
+        }
+        $('trend').innerHTML = '<g font-size="12" fill="#58616a">' + out + '</g>';
+      }
+      // Pair by trial round, even though the order of implementations rotates.
+      function perRound(name, op, key, percentile) {
+        const kind = metric === 'interval' || metric === 'submitPaced' ? 'pacing' : 'latency';
+        const field = metric === 'submitPaced' ? 'submit' : metric;
+        const times = [];
+        for (const r of d.raw) {
+          if (r.name !== name || r.mode !== key) continue;
+          const values = r.samples.filter((s) => s.phase === op && s.kind === kind).map((s) => s[field]);
+          if (values.length) times[r.round] = quant(values, percentile);
+        }
+        return times;
+      }
+      function paired(name, op) {
+        const before = perRound(name, op, 'before', 'median');
+        const after = perRound(name, op, 'motmot', 'median');
+        const deltas = [];
+        after.forEach((v, i) => {
+          if (Number.isFinite(v) && Number.isFinite(before[i])) deltas.push(v - before[i]);
+        });
+        const n = deltas.length;
+        if (!n) return { rate: '—', change: '—', n };
+        const wins = deltas.filter((v) => v < 0).length;
+        const median = quant(deltas, 'median');
+        return {
+          rate: wins + '/' + n + ' (' + ((100 * wins) / n).toFixed(0) + '%)',
+          change: (median > 0 ? '+' : '') + fmt(median) + ' ms',
+          n,
+        };
+      }
+      function overview() {
+        if (!d.base) return;
+        const current = paired(scene, phase);
+        $('paired').hidden = false;
+        const subject = d.instances ? '显式实例化' : '新内核';
+        $('paired').textContent =
+          '同轮 P50 对照 · ' + subject + '胜率 ' +
+          current.rate +
+          '，差值中位数 ' +
+          current.change +
+          '。' +
+          (phase === 'mount' ? '每轮仅挂载一次，单轮 P50 即该次耗时。' : '') +
+          (current.n < 5 ? '配对轮次较少，暂不足以判断趋势。' : '') +
+          (stat === 'p95' && (phase === 'mount' || d.frames < 20)
+            ? '每轮样本不足 20 个，折线上的 P95 等于该轮最大值。'
+            : '');
+        $('overview').hidden = false;
+        $('singleHost').hidden = !fourWay;
+        $('overviewNote').textContent =
+          metrics[metric] +
+          ' · ' +
+          (stat === 'median' ? 'P50' : 'P95') +
+          '，单位 ms。负值表示耗时减少。末两列始终对比同轮 P50，' +
+          subject + '耗时更短记一次胜出，差值取' + subject + '减基线。点击操作查看各轮明细。';
+        const table = $('comparisons');
+        table.replaceChildren();
+        for (const [name, workloads] of Object.entries(d.summary)) {
+          for (const [op, versions] of Object.entries(workloads)) {
+            if (!versions.before[metric]) continue;
+            const row = table.insertRow();
+            row.insertCell().textContent = titles[name];
+            const button = document.createElement('button');
+            button.textContent = phases[op];
+            button.setAttribute('aria-pressed', String(name === scene && phase === op));
+            button.onclick = () => {
+              scene = name;
+              phase = op;
+              variant = 'fast';
+              display();
+              $('scenes').scrollIntoView({ block: 'start' });
+            };
+            row.insertCell().appendChild(button);
+            const initial = versions.before[metric][stat],
+              next = versions.motmot[metric][stat];
+            row.insertCell().textContent = fmt(initial);
+            row.insertCell().textContent = fmt(next);
+            const delta = (100 * (next - initial)) / initial;
+            const cell = row.insertCell();
+            cell.textContent = initial ? (delta > 0 ? '+' : '') + delta.toFixed(1) + '%' : '—';
+            if (Math.abs(delta) >= 5) cell.style.color = delta > 0 ? '#a73d16' : '#007259';
+            if (fourWay) row.insertCell().textContent = fmt(versions['motmot-hand'][metric][stat]);
+            row.insertCell().textContent = fmt(versions.fiber[metric][stat]);
+            const pair = paired(name, op);
+            row.insertCell().textContent = pair.rate;
+            row.insertCell().textContent = pair.change;
+          }
+        }
+      }
+      function display() {
+        const tree = !d.sameModel && variant === 'tree',
+          fleet = scene === 'fleet',
+          mount = phase === 'mount';
+        const keys = fourWay
+          ? ['before', 'motmot', 'motmot-hand', 'fiber']
+          : d.sameModel
+          ? ['motmot', 'motmot-hand', 'fiber', 'three']
+          : d.base
+          ? ['before', 'motmot', 'fiber']
+          : tree
+          ? ['motmot', 'fiber-tree', 'react-tree', 'motmot-tree']
+          : ['motmot', 'fiber', 'react', 'react-ref', 'three'];
+        const summary = d.summary[scene][phase],
+          visible = Object.fromEntries(Object.entries(metrics).filter(([k]) => summary.motmot[k]));
+        if (!visible[metric]) metric = 'submit';
+        options(
+          'scenes',
+          Object.fromEntries(Object.keys(d.summary).map((s) => [s, titles[s]])),
+          scene,
+          (v) => {
+            scene = v;
+            [phase, variant] = info[scene];
+            display();
+          }
+        );
+        options(
+          'variants',
+          d.instances
+            ? { fast: '普通组件 · 显式实例化 · 单组件 · 手写 Fiber' }
+            : fourWay
+            ? { fast: '优化前后 · Kinyo 单组件 · 手写 Fiber' }
+            : d.sameModel
+            ? { fast: '三种宿主复用同一份手写模型' }
+            : d.base
+            ? { fast: baseline + ' · 新内核 · Fiber' }
+            : fleet
+            ? { tree: '独立组件树', fast: '手写优化对照' }
+            : { fast: '手写优化对照' },
+          variant,
+          (v) => {
+            variant = v;
+            display();
+          }
+        );
+        options('quant', { median: 'P50', p95: 'P95' }, stat, (v) => {
+          stat = v;
+          display();
+        });
+        options(
+          'phase',
+          Object.fromEntries(Object.keys(d.summary[scene]).map((k) => [k, phases[k]])),
+          phase,
+          (v) => {
+            phase = v;
+            display();
+          }
+        );
+        options('metric', visible, metric, (v) => {
+          metric = v;
+          display();
+        });
+        $('preview').hidden = !pictures[scene];
+        if (pictures[scene]) $('preview').src = pictures[scene];
+        $('title').textContent = titles[scene];
+        $('story').textContent = stories[scene] +
+          (d.instances
+            ? '两组组件树使用同一版内核。显式组只在声明每辆车时增加 { instance: true }。'
+            : fourWay
+            ? '新旧内核运行同一份组件树。单组件与手写 Fiber 复用同一个 Three.js 模型。'
+            : d.sameModel
+            ? '三种手写方案共用同一个 Three.js 模型。Kinyo 手写版只更新一个根组件，Fiber 用一个 useFrame。Kinyo 自动版保留独立组件与状态。'
+            : fleet && d.base
+            ? '三个版本均以 7 次绘制提交。Kinyo 自动合批，Fiber 手写实例缓冲。'
+            : fleet ? '选择组件树或手写优化，查看不同开发方式的成本。' : '');
+        const checks = d.audit[scene].motmot;
+        const maxDiff = Math.max(...checks.map((a) => a.diff?.changed ?? 0));
+        $('audit').textContent =
+          '按绘制方式分组，' +
+          checks.length +
+          ' 帧像素校验通过。' +
+          (fleet && checks.some((a) => a.diff) ? '开启与关闭合批相比，单帧最多 ' + maxDiff + ' 个边缘像素不同。' : '');
+        $('count').textContent = '每组 ' + summary.motmot[metric].n + ' 个样本';
+        $('target').hidden = !(d.base && fleet && phase === 'variedWheels');
+        if (!$('target').hidden) {
+          const actual = summary.motmot.submit.median;
+          const met = fourWay ? actual < 1 : sameApi ? actual <= 1.5 : actual < 2;
+          $('target').classList.toggle('met', met);
+          $('target').textContent =
+            (met ? '已达标' : '未达标') +
+            ' · 独立转速提交 P50 ' +
+            (!sameApi && actual < 2 && fmt(actual) === '2.000' ? '略低于 2' : '为 ' + fmt(actual)) +
+            (fourWay ? ' ms，目标低于 1 ms' : sameApi ? ' ms，目标 ≤ 1.5 ms' : ' ms，目标低于 2 ms');
+        }
+        const probe = checks.filter((s) => s.phase === phase);
+        const visits = quant(
+          probe.map((s) => s.visitedNodes),
+          'median'
+        );
+        const writes = quant(
+          probe.map((s) => s.updatedInstances),
+          'median'
+        );
+        $('trace').textContent =
+          'Kinyo 自动合批 · 校验帧中位数　访问 ' +
+          num(visits) +
+          ' 个节点，写入 ' +
+          num(writes) +
+          ' 个实例矩阵。';
+        if (d.base) {
+          const old = summary.before[metric][stat],
+            now = summary.motmot[metric][stat];
+          const ratio = (100 * (now - old)) / old;
+          const label = metric === 'interval' ? '帧间隔' : '耗时';
+          $('trace').textContent =
+            (old
+              ? label + '较基线' + (ratio < 0 ? '减少 ' : '增加 ') + Math.abs(ratio).toFixed(1) + '%。'
+              : '') +
+            '校验帧访问节点中位数 ' +
+            num(
+              quant(
+                d.audit[scene].before.filter((s) => s.phase === phase).map((s) => s.visitedNodes),
+                'median'
+              )
+            ) +
+            ' → ' +
+            num(visits) +
+            '。';
+        }
+        if (sameApi && probe.some((s) => s.directInstances > 0)) {
+          $('trace').textContent +=
+            'Direct 校验实例中位数 ' + num(quant(probe.map((s) => s.directInstances), 'median')) + '。';
+        }
+        if (fourWay || d.program || probe.some((sample) => sample.compiledInstances > 0)) {
+          const timed = d.raw
+            .filter((r) => r.mode === 'motmot' && r.name === scene)
+            .flatMap((r) => r.samples.filter((s) => s.phase === phase && s.kind === 'latency'));
+          if (d.instances) {
+            const counts = timed.map((s) => s.virtualInstances);
+            const lo = Math.min(...counts), hi = Math.max(...counts);
+            $('trace').textContent += '计时帧中未物化的叶网格数为 ' +
+              (lo === hi ? num(lo) : num(lo) + '–' + num(hi)) + '。';
+          }
+          if (timed.some((s) => s.cpuInstances > 0)) {
+            const count = quant(timed.map((s) => s.cpuInstances ?? 0), 'median');
+            $('trace').textContent += '每帧 CPU 实例化数量中位数为 ' + num(count) + '。';
+          }
+          const active = timed.filter((s) => s.compiledInstances > 0);
+          if (active.length) {
+            const count = quant(active.map((s) => s.compiledInstances), 'median');
+            $('trace').textContent +=
+              '计时帧中 ' + active.length + '/' + timed.length + ' 帧走批量路径，每帧校验 ' +
+              num(count) + ' 个实例（中位数）。';
+            if (active.every((s) => Number.isFinite(s.fusedInstances))) {
+              const fused = quant(active.map((s) => s.fusedInstances), 'median');
+              $('trace').textContent += '批量路径每帧融合 ' + num(fused) + ' 对世界矩阵（中位数）。';
+            }
+          }
+        }
+        const diag = profile?.[scene]?.[phase]?.motmot;
+        $('probe').hidden = !diag;
+        if (diag) {
+          $('probeNote').textContent =
+            phases[phase] +
+            ' · 另开页面采集 ' +
+            diag.input.n +
+            ' 个样本 · ' +
+            (stat === 'median' ? 'P50' : 'P95') +
+            '，不计入上方对照结果。';
+          if (!mount && diag.logical) {
+            $('probeNote').textContent +=
+              '逐帧合计输入与组件执行，' + (stat === 'median' ? 'P50' : 'P95') +
+              ' 为 ' + fmt(diag.logical[stat]) + ' ms。';
+          }
+          const labels = {
+            input: mount ? '场景准备' : '输入与状态写入',
+            commit: '组件更新与调度',
+            batch: '合批与场景检查',
+            draw: 'Three.js 绘制',
+            after: mount ? '挂载收尾' : '提交后收尾',
+          };
+          $('stages').innerHTML = Object.entries(labels)
+            .map(([k, title]) => '<div>' + title + '<strong>' + fmt(diag[k][stat]) + ' ms</strong></div>')
+            .join('');
+        }
+        const rows = keys.map((key) => {
+          const stats = summary[key][metric],
+            value = stats[stat],
+            times = perRound(scene, phase, key, stat);
+          const updates = d.audit[scene][key].filter((s) => s.phase === phase).map((s) => s.uploads);
+          return { key, stats, value, times, uploads: quant(updates, 'median') };
+        });
+        const max = Math.max(0.001, ...rows.map((r) => r.value));
+        $('chart').innerHTML = rows
+          .map(
+            (r) =>
+              '<div class="bar ' +
+              (r.key === 'motmot' ? 'ours' : '') +
+              '"><span>' +
+              names[r.key] +
+              '</span><div class="track"><div class="fill" style="width:' +
+              (100 * r.value) / max +
+              '%;background:' +
+              colors[r.key] +
+              '"></div></div><b>' +
+              fmt(r.value) +
+              '</b></div>'
+          )
+          .join('');
+        $('caption').textContent =
+          '单位 ms。' +
+          notes[metric] +
+          (mount ? ' 首次挂载含 WebGL 初始化和第一帧，排除脚本下载与执行。' : '');
+        $('rows').innerHTML = rows
+          .map(
+            ({ key, stats, uploads }) =>
+              '<tr class="' +
+              (key === 'motmot' ? 'ours' : '') +
+              '"><td><span style="color:' +
+              colors[key] +
+              '">●</span> ' +
+              names[key] +
+              '</td><td>' +
+              fmt(stats.median) +
+              '</td><td>' +
+              fmt(stats.p95) +
+              '</td><td>' +
+              num(summary[key].calls.median) +
+              '</td><td>' +
+              num(summary[key].triangles.median) +
+              '</td><td>' +
+              (mount ? '—' : num(uploads) + ' B') +
+              '</td></tr>'
+          )
+          .join('');
+        overview();
+        plot(rows, Math.max(0.001, ...rows.flatMap((r) => r.times)) * 1.1);
+      }
+      if (d.instances) {
+        const headers = document.querySelectorAll('#overview th');
+        headers[2].textContent = names.before;
+        headers[3].textContent = names.motmot;
+        headers[7].textContent = '实例化 P50 胜率';
+        document.querySelector('#overview h2').textContent = '千车各项操作';
+      }
+      if (d.sameModel) document.querySelector('h1').textContent = '同一份手写模型，三种宿主';
+      if (d.base) document.querySelector('h1').textContent = sameApi
+        ? (d.instances ? '显式实例化 · ' : fourWay ? 'CPU 组件实例化 · ' : d.program ? 'Kinyo 编译更新 · ' : 'Kinyo 3D Direct · ') +
+          (d.matched ? '同帧复测' : d.instances ? '四方对照' : '内核对照')
+        : '从类组件到 component() 与 signal';
+      $('intro').textContent =
+        d.cpu + '　/　Chromium ' + d.browser.split('.')[0] + '　/　' + d.rounds +
+        (d.matched ? ' 轮同帧轮换' : ' 轮独立页面') + '　/　DPR 1' + (fourWay ? '　/　Kinyo ' + d.core : '');
+      $('methods').innerHTML = [
+        ...(d.instances
+          ? ['普通组件和显式实例化共用业务逻辑、编译器和内核。每辆车与车轮均有独立信号和生命周期。普通组件也开启默认优化。原生 Three.js 仅用于校验画面、绘制次数、三角形数和上传量。']
+          : fourWay ? ['原生 Three.js 只用于校验。优化前后共用相同的应用代码、输入和组件生命周期。'] : []),
+        ...(d.sameModel
+          ? [
+              '手写组复用同一份模型、资源、实例槽位和更新函数。原生 Three.js 直接调用，Fiber 通过一个 useFrame 订阅调用，Kinyo 手写组每帧给一个 ThreeStage 写一次状态并同步提交。',
+              d.instances
+                ? '手写单组件和手写 Fiber 直接更新实例缓冲，无需维护车轮级的组件生命周期。虚拟叶网格数记录仍未物化的网格，CPU 实例化数量记录本帧走共享组件模板的更新数。'
+                : 'Kinyo 自动组保留独立组件、状态和生命周期。手写组没有每个对象独立的组件实例，用于测量更换宿主和更换更新策略各自带来的差异。',
+              '手写千车模型固定实例槽位并缓存车身矩阵。独立转速仍逐个计算 4,000 次车轮变换。同速更新只计算四种局部姿态，另处理有转向偏移的轮子。手写模型预先知道相机范围，因此关闭逐个裁剪。',
+            ]
+          : d.base
+          ? [
+              sameApi
+                ? '优化前后使用相同的 component() 组件、独立 signal、场景和输入，均追踪依赖并执行生命周期。手写 Fiber 用一个 useFrame 管理实例缓冲、可见性和更新范围。原生 Three.js 只作像素校验。'
+                : baseline +
+                ' 使用原有类组件与 setState，当前工作区使用 component() 与 signal。两组共用场景模型、姿态函数和输入，保留组件状态和生命周期。差值包含 API 与内核的共同影响。Fiber 使用 useFrame 手工管理实例缓冲、可见性与更新范围。',
+              '测量提交后，同步读回一个像素，等待 GPU 完成。读回耗时不能直接说明画面何时显示。' +
+                (d.pacing ? '连续帧测试省去读回，允许 CPU 提交和 GPU 绘制重叠。连续帧间隔还受屏幕刷新率影响。' : ''),
+              '配对统计固定用 P50。先分别算出同一轮内每个版本的中位数，再对各轮的差值取中位数。胜率以所有配对轮次为分母，平局不计胜出。单轮内的帧共享页面，样本数量不能代替独立轮次。',
+              '列表替换时手写方案直接复用槽位，Kinyo 卸载旧组件并创建新组件。透明物体保留排序，不做 GPU 实例合批。',
+            ]
+          : [
+              '独立组件树中，React 和 React Three Fiber（R3F）都按车和车轮建组件，保留独立引用。动画直接写入变换，静止的车身无需反复计算。Kinyo 逐组件维护状态并自动合批，另列关闭合批的结果。',
+              '手写优化组共用同一个 Three.js 模型，按场景手动管理实例缓冲、裁剪和脏区。R3F 通过 useFrame 更新。React 单次提交每帧做一次状态更新，React 直接更新通过 ref 驱动场景。Kinyo 仍然保留完整组件树。同一场景下，应用承担的工作不同。',
+            ]),
+        (d.matched
+          ? '每轮共用一个新页面，各组的独立 WebGL 上下文在同一次动画帧回调中轮换次序。每组都等前一组同步读回后开始。同页共享浏览器缓存，首次挂载请以独立页面为准。各组脚本摘要与独立校验一致。每项预热 '
+          : '每轮交替排列各实现，使用新页面和新 WebGL 上下文。每项预热 ') +
+          d.warmup +
+          ' 帧后采集 ' +
+          d.frames +
+          ' 帧。首次挂载不预热。上图汇总所有样本，折线图分轮计算。样本少时 P95 接近最大值。',
+        '校验页面按帧比对完整 RGBA、真实 WebGL 绘制次数和三角形数。同一绘制方式要求像素完全一致。千车的实例化与普通网格另行对照，以普通网格的 3×3 邻域判断边缘。千车分辨率为 1280 × 900，其余场景为 960 × 640。',
+      ]
+        .map((s) => '<p>' + s + '</p>')
+        .join('');
+      $('environment').textContent =
+        d.backend +
+        ' · React ' +
+        d.packages.react +
+        ' · R3F ' +
+        d.packages['@react-three/fiber'] +
+        ' · Three.js ' +
+        d.packages.three +
+        ' · Kinyo ' +
+        d.core;
+      $('save').onclick = () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })
+        );
+        link.download = 'three-comparison.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+      };
+      display();
+    </script>
+  </body>
+</html>

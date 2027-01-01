@@ -1,6 +1,9 @@
+import { legacySwarm } from './legacy-scenes.js';
+
 // A spiral of 4,096 faceted particles. Mount draws the initial pose, then
 // step(0), step(1), ... advance each particle at its own angular velocity.
-export function motion({ THREE, Mot, ThreeComponent, ThreeStage }) {
+export function motion(api) {
+  const { THREE, Mot, mot } = api;
   const count = 4096;
   const width = 960;
   const height = 640;
@@ -43,16 +46,11 @@ export function motion({ THREE, Mot, ThreeComponent, ThreeStage }) {
     camera.position.z = 54;
   }
 
-  function direct(canvas, paths) {
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setSize(width, height, false);
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+  function create(scene, camera, paths = Array.from({ length: count }, orbit)) {
     configure(scene, camera);
     const batch = new THREE.InstancedMesh(crystal(), material(), count);
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     batch.frustumCulled = false;
-    scene.add(batch);
     const scratch = new THREE.Object3D();
     function step(t) {
       for (let i = 0; i < count; i++) {
@@ -62,51 +60,81 @@ export function motion({ THREE, Mot, ThreeComponent, ThreeStage }) {
         batch.setMatrixAt(i, scratch.matrix);
       }
       batch.instanceMatrix.needsUpdate = true;
-      renderer.render(scene, camera);
     }
     step(-1);
     return {
+      objects: [batch],
       step,
+      destroy() {
+        batch.dispose();
+        batch.geometry.dispose();
+        batch.material.dispose();
+      },
+    };
+  }
+
+  function direct(canvas, paths) {
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setSize(width, height, false);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+    const model = create(scene, camera, paths);
+    scene.add(...model.objects);
+    renderer.render(scene, camera);
+    return {
+      step(t) {
+        model.step(t);
+        renderer.render(scene, camera);
+      },
       get stats() {
         const { calls, triangles } = renderer.info.render;
         return { calls, triangles };
       },
       destroy() {
-        batch.dispose();
-        batch.geometry.dispose();
-        batch.material.dispose();
+        model.destroy();
         renderer.dispose();
       },
     };
   }
 
-  function components(canvas, paths) {
-    class Particle extends ThreeComponent {
-      state = { angle: 0 };
-      render({ group, shared }) {
-        const mesh = new THREE.Mesh(shared(crystal), shared(material));
-        mesh.frustumCulled = false;
-        group.add(mesh);
-        return () => pose(group, this.props.path, this.state.angle);
-      }
-    }
+  function addCrystal(group, shared) {
+    const mesh = new THREE.Mesh(shared(crystal), shared(material));
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+
+  function swarm(config, paths) {
     const particles = [];
-    class Swarm extends ThreeStage {
-      render({ scene, camera }) {
-        configure(scene, camera);
-        return () => {
-          for (let i = 0; i < count; i++) {
-            particles[i] = this.child(Particle, String(i), { path: paths[i] });
-          }
-        };
-      }
-    }
-    const stage = new Swarm({ canvas, width, height, pixelRatio: 1 });
+    const Particle = mot('three', ({ group, shared, signal, expose }) => {
+      const angle = signal(0);
+      expose({ angle });
+      addCrystal(group, shared);
+      return ({ path }) => pose(group, path, angle.value);
+    });
+    const Swarm = mot('scene', ({ scene, camera, child }) => {
+      configure(scene, camera);
+      return () => {
+        for (let i = 0; i < count; i++) particles[i] = child(Particle, String(i), { path: paths[i] });
+      };
+    });
+    return {
+      stage: Swarm(config),
+      update(t) {
+        for (let i = 0; i < count; i++) particles[i].api.angle.value = (t + 1) * paths[i].speed;
+      },
+    };
+  }
+
+  function components(canvas, paths) {
+    const config = { canvas, width, height, pixelRatio: 1 };
+    const { stage, update } = mot
+      ? swarm(config, paths)
+      : legacySwarm(api, config, paths, configure, addCrystal, pose);
     const app = new Mot([stage]);
     app.render();
     return {
       step(t) {
-        for (let i = 0; i < count; i++) particles[i].setState({ angle: (t + 1) * paths[i].speed });
+        update(t);
         app.flush();
       },
       get stats() {
@@ -122,6 +150,7 @@ export function motion({ THREE, Mot, ThreeComponent, ThreeStage }) {
     name: 'motion',
     width,
     height,
+    create,
     mount(canvas, mode) {
       if (active) throw Error('Destroy the previous motion scene before mounting');
       if (mode !== 'hand' && mode !== 'motmot') throw Error('Unknown motion mode ' + mode);
