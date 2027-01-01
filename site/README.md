@@ -22,6 +22,24 @@ This public view covers the viewport. Some custom graphics and popups are outsid
 
 Run `npm run build --prefix site && node --test site/verify-semantics.mjs` to check Chromium accessibility, source copying, touch navigation, editor privacy, virtual scrolling and DOM updates during animation.
 
+## Browser MCP tools
+
+Start the website locally and configure `browser-mcp.mjs` as a stdio MCP server, passing its URL as the only argument. This example launches the server from the repository root. Use your local site's port.
+
+```toml
+[mcp_servers.kinyo_browser]
+command = "node"
+args = ["site/browser-mcp.mjs", "http://127.0.0.1:41764/index.html?lang=en"]
+```
+
+The server enables the site's `?ai=api` mode and reuses an isolated Chromium tab during the connection. Call `inspect` to read the viewport. Call `act` to press, fill, focus or scroll by name or ID. Use `group` when names repeat. Check the returned page state to confirm the result. Non-interactive clients need permission to call `act` under their own tool approval settings.
+
+```json
+{"target":"Find a component…","action":"fill","text":"Transfer"}
+```
+
+Run `npm run build --prefix site && node --test site/verify-browser-mcp.mjs` to verify the workflow with an MCP client.
+
 ## A component-based WebGL framework
 
 [Kinyo 2D](https://yamiyang.github.io/kinyo/?lang=en#/2d) builds Canvas UI with the same component model that powers the [1,000-car scene](https://yamiyang.github.io/kinyo/three/fleet/). The [scene source](../packages/motmot-three/example/fleet.js) shows how `Fleet`, `Car` and `Wheel` nest inside one another.

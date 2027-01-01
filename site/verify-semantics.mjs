@@ -13,7 +13,7 @@ before(async () => {
 });
 after(() => browser?.close());
 
-async function open(t, path = '', { mobile = false, motion = false } = {}) {
+async function open(t, path = '', { mobile = false, motion = false, api = false } = {}) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 375, height: 824 } : { width: 1360, height: 900 },
     hasTouch: mobile,
@@ -47,9 +47,10 @@ async function open(t, path = '', { mobile = false, motion = false } = {}) {
   }, motion);
   const url = new URL(base);
   url.searchParams.set('lang', mobile ? 'en' : 'zh');
+  if (api) url.searchParams.set('ai', 'api');
   url.hash = path;
   await page.goto(url.href);
-  await page.locator('[data-motmot-mirror]').waitFor();
+  await page.locator(api ? '#kinyo-api-guide' : '[data-motmot-mirror]').waitFor();
   return page;
 }
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -304,4 +305,86 @@ test('the homepage shortcut and old bookmark reveal the same inline benchmark se
   ));
   assert.ok(headings.every(Boolean));
   assert.ok(headings.every((box, i) => box.y === headings[0].y && (i === 0 || box.x > headings[i - 1].x)));
+});
+
+test('API-only homepage supports replacement search and reversible transfers without a DOM mirror', async (t) => {
+  const page = await open(t, '', { api: true });
+  const read = () => page.evaluate(() => window.kinyoUI.snapshot());
+  const act = (req) => page.evaluate((req) => window.kinyoUI.perform(req), req);
+  const named = (name) =>
+    page.waitForFunction((name) => window.kinyoUI.snapshot().items.some((n) => n.name === name), name);
+  const send = async (name, action, text) => {
+    await named(name);
+    const { version, items } = await read();
+    const target = items.find((n) => n.name === name && n.actions.includes(action));
+    assert.ok(target, name);
+    const request = { version, id: target.id, action, text };
+    assert.deepEqual(await act(request), { ok: true });
+    return request;
+  };
+
+  assert.match(await page.getByRole('note').textContent(), /kinyoUI\.snapshot.*kinyoUI\.perform/);
+  assert.equal(await page.getByRole('button', { name: '组件库', exact: true }).count(), 0);
+  await send('组件库', 'press');
+  const search = '搜索组件名称…';
+  const oldSearch = await send(search, 'fill', 'Switch');
+  await named('开关');
+  assert.deepEqual(await act(oldSearch), { ok: false, reason: 'stale' });
+  assert.equal((await read()).items.find((n) => n.name === search).filled, true);
+  assert.equal(await page.locator('textarea').count(), 0);
+  assert.equal((await read()).items.find((n) => n.role === 'switch').checked, true);
+  await send('开关', 'press');
+  await page.waitForFunction(() =>
+    window.kinyoUI.snapshot().items.some((n) => n.role === 'switch' && n.checked === false)
+  );
+
+  await send(search, 'fill', '穿梭框');
+  await named('相机');
+  const panes = async () => {
+    const { items } = await read();
+    return ['待选', '已选'].map((name) => {
+      const group = items.find((n) => n.name === name && n.role === 'group');
+      return items.filter((n) => n.parent === group.id).map((n) => n.name);
+    });
+  };
+  const initial = [
+    ['相机', '灯光', '材质', '纹理'],
+    ['画布', '图层'],
+  ];
+  assert.deepEqual(await panes(), initial);
+  const before = await read();
+  assert.deepEqual(
+    await act({
+      version: before.version,
+      id: before.items.find((n) => n.name === '移至右栏').id,
+      action: 'press',
+    }),
+    { ok: false, reason: 'disabled' }
+  );
+  await send('相机', 'press');
+  assert.equal((await read()).items.find((n) => n.name === '相机').checked, true);
+  await send('移至右栏', 'press');
+  const waitPane = (pane) =>
+    page.waitForFunction((pane) => {
+      const { items } = window.kinyoUI.snapshot();
+      const group = items.find((n) => n.name === pane && n.role === 'group');
+      return group && items.some((n) => n.name === '相机' && n.parent === group.id);
+    }, pane);
+  await waitPane('已选');
+  assert.deepEqual(await panes(), [
+    ['灯光', '材质', '纹理'],
+    ['画布', '图层', '相机'],
+  ]);
+  await send('相机', 'press');
+  await send('移至左栏', 'press');
+  await waitPane('待选');
+  assert.deepEqual(await panes(), initial);
+
+  await send(search, 'fill', '');
+  await page.waitForFunction(
+    (name) => window.kinyoUI.snapshot().items.some((n) => n.name === name && n.filled === false),
+    search
+  );
+  assert.equal(await page.locator('#kinyo-api-guide').count(), 1);
+  assert.equal(await page.locator('[data-motmot-mirror], [data-motmot-id]').count(), 0);
 });

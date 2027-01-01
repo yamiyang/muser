@@ -22,6 +22,24 @@ await button('复制代码').click()
 
 运行 `npm run build --prefix site && node --test site/verify-semantics.mjs` 检查 Chromium 无障碍树、复制源码、移动导航、输入隐私、虚拟滚动和动效期间的 DOM 更新。
 
+## 浏览器 MCP 工具
+
+启动本地官网后，将 `browser-mcp.mjs` 配置为 stdio MCP 服务，把官网 URL 作为唯一参数传入。以下配置从仓库根目录启动，示例端口须与本地服务一致。
+
+```toml
+[mcp_servers.kinyo_browser]
+command = "node"
+args = ["site/browser-mcp.mjs", "http://127.0.0.1:41764/index.html?lang=zh"]
+```
+
+服务自动开启官网的 `?ai=api` 模式，并在一次连接内复用独立的 Chromium 标签页。客户端调用 `inspect` 读取视口，调用 `act` 按名称或 ID 点击、填写或滚动。重名时可传 `group`。响应带回操作后的界面，客户端可据此核对目标是否达成。非交互式客户端需按自己的权限设置授权调用 `act`。
+
+```json
+{"target":"搜索组件名称…","action":"fill","text":"穿梭框"}
+```
+
+运行 `npm run build --prefix site && node --test site/verify-browser-mcp.mjs` 通过真实 MCP 客户端验证。
+
 ## 现代组件式 WebGL 框架
 
 [Kinyo 2D](https://yamiyang.github.io/kinyo/?lang=zh#/2d) 用组件构建 Canvas 界面，[千车试验场](https://yamiyang.github.io/kinyo/three/fleet/)用同一套组件模型搭建 3D 场景。打开[场景源码](../packages/motmot-three/example/fleet.js)，可以看到车队、汽车和车轮三层组件如何嵌套。

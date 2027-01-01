@@ -8074,6 +8074,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "1c90a01d2f779d807c403672a1c0c67dafc38629",
+      "date": "2027-01-01",
+      "subject": "Drive the mobile docs swipe with explicit touch events"
+    },
+    {
+      "id": "deaf0c827f",
+      "tree": "deaf0c827f591a1d54be740de927db00ff34d87f",
+      "version": "2.0.0-dev.12",
+      "recordedAt": "2027-01-01T07:50:05.000Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 31.3138,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "6f6b3787725211f573398dcc49f48c75df1c271c699c32860ae2cd5dafb6f724",
+          "gzipBytes": 37917
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.015,
+            "fcpMs": 96.875,
+            "fcpP95Ms": 99.17
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 18.8475,
+            "fcpMs": 71.3125,
+            "fcpP95Ms": 83.26,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.5925,
+            "p95Ms": 8.3,
+            "cpuMs": 8.1983,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.8925,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.3775,
+            "p95Ms": 3.035,
+            "cpuMs": 2.7938,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.6775,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

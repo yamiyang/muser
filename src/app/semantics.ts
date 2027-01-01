@@ -29,7 +29,7 @@ export interface Semantics {
   /** An explicit semantic equivalent for a custom interactive graphic. */
   onPress?: () => void;
 }
-export type SemanticAction = 'focus' | 'press' | 'scroll';
+export type SemanticAction = 'focus' | 'press' | 'scroll' | 'fill';
 export interface SemanticItem {
   id: string;
   role: SemanticRole;
@@ -38,7 +38,11 @@ export interface SemanticItem {
   parent?: string;
   disabled?: boolean;
   checked?: boolean;
+  filled?: boolean;
+  description?: string;
   shortcut?: string;
+  /** Replace the entire field value when the host explicitly enables it. */
+  fill?: (text: string) => boolean;
   press?: () => void;
   focus?: () => void;
   scroll?: (deltaY: number) => void;
@@ -49,6 +53,7 @@ export interface SemanticRequest {
   name?: string;
   action: SemanticAction;
   deltaY?: number;
+  text?: string;
 }
 export type SemanticResult =
   | { ok: true }
@@ -79,6 +84,8 @@ export interface SemanticAccess {
 export interface SemanticOptions {
   name?: string;
   fixed?: boolean;
+  /** Set false to keep the snapshot and action API without attaching a DOM mirror. */
+  mirror?: boolean;
   /** The host owns the visual pointer surface and forwards real clicks itself. */
   pointer?: 'host' | 'native';
 }
@@ -127,6 +134,7 @@ function normalized(row: SemanticItem): SemanticNode {
   if (!disabled) {
     if (typeof row.press === 'function') actions.push('press');
     if (typeof row.focus === 'function') actions.push('focus');
+    if (typeof row.fill === 'function') actions.push('fill');
     if (typeof row.scroll === 'function') actions.push('scroll');
   }
   const box =
@@ -147,6 +155,8 @@ function normalized(row: SemanticItem): SemanticNode {
     ...(typeof parent === 'string' ? { parent } : {}),
     ...(disabled ? { disabled: true } : {}),
     ...(typeof checked === 'boolean' ? { checked } : {}),
+    ...(typeof row.filled === 'boolean' ? { filled: row.filled } : {}),
+    ...(typeof row.description === 'string' ? { description: row.description.slice(0, maxName) } : {}),
     ...(typeof shortcut === 'string' ? { shortcut } : {}),
   });
 }
@@ -158,6 +168,8 @@ function same(a: SemanticNode, b: SemanticNode) {
     a.parent === b.parent &&
     a.disabled === b.disabled &&
     a.checked === b.checked &&
+    a.filled === b.filled &&
+    a.description === b.description &&
     a.shortcut === b.shortcut &&
     a.bounds?.x === b.bounds?.x &&
     a.bounds?.y === b.bounds?.y &&
@@ -186,7 +198,7 @@ function setAttr(el: HTMLElement, name: string, value: string | undefined) {
 let instances = 0;
 /** Public low-level adapter for canvas hosts with their own display list. */
 export function createSemantics(canvas: HTMLCanvasElement, options: SemanticOptions = {}): SemanticHost {
-  return semanticHost(canvas, options, true);
+  return semanticHost(canvas, options, options.mirror !== false);
 }
 /** @internal */
 export function semanticHost(
@@ -252,6 +264,10 @@ export function semanticHost(
       if (typeof deltaY !== 'number' || !Number.isFinite(deltaY) || !deltaY)
         return { ok: false, reason: 'invalid' };
       handler.scroll!(deltaY);
+    } else if (action === 'fill') {
+      if (typeof request.text !== 'string' || request.text.length > maxName)
+        return { ok: false, reason: 'invalid' };
+      if (!handler.fill!(request.text)) return { ok: false, reason: 'unavailable' };
     } else if (action === 'focus') handler.focus!();
     else handler.press!();
     return { ok: true };
@@ -509,6 +525,7 @@ export function semanticHost(
         listeners.set(row.id, {
           ...node,
           press: row.press,
+          fill: row.fill,
           focus: row.focus,
           scroll: row.scroll,
         });

@@ -129,7 +129,7 @@ function finishOpening() {
   request();
 }
 const strip = new ScrollWindow(canvas);
-const semantics = new PageSemantics(canvas);
+const semantics = new PageSemantics(canvas, new URLSearchParams(location.search).get('ai') === 'api');
 const touchScreen = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
 let pageLength = 0;
 let jumpToBenchmark = false;
