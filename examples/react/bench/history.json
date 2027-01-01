@@ -9146,6 +9146,129 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "74550720315f1e63fa2865dba0f418d489adc64d",
+      "date": "2027-01-01",
+      "subject": "Allow a one-level alpha rounding difference on translucent edges"
+    },
+    {
+      "id": "a2adf5c3fa",
+      "tree": "a2adf5c3fac452b8d2047ac94b57e0e9348a9ca2",
+      "version": "2.0.0-dev.13",
+      "recordedAt": "2027-01-01T08:38:12.887Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 31.3157,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "1fed8b894a95f94351b27b1dede2e783a855ee502d4ac8df40367112eaecddcc",
+          "gzipBytes": 49582
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.48,
+            "fcpMs": 95.1225,
+            "fcpP95Ms": 101.78
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 18.8675,
+            "fcpMs": 71.4025,
+            "fcpP95Ms": 72.395,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.7038,
+            "p95Ms": 8.2225,
+            "cpuMs": 8.2919,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.235,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.4125,
+            "p95Ms": 2.925,
+            "cpuMs": 2.8289,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.8075,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

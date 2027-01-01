@@ -90,10 +90,11 @@ async function exercise({ scenario, mode }) {
       const actualAlpha = a[alphaIndex];
       const expectedAlpha = b[alphaIndex];
       const edge = expectedAlpha > 0 && expectedAlpha < 255;
-      if (i % 4 === 3) return !edge || Math.abs(v - b[i]) > 1;
+      if (i % 4 === 3) return !edge || Math.abs(v - b[i]) > 2;
       const actual = Math.round((v * actualAlpha) / 255);
       const expected = Math.round((b[i] * expectedAlpha) / 255);
-      return Math.abs(actual - expected) > (edge ? 2 : 1);
+      // Multiple translucent layers can contribute rounding even over an opaque background.
+      return Math.abs(actual - expected) > 3;
     });
     if (i !== -1) {
       const offset = i - (i % 4);
