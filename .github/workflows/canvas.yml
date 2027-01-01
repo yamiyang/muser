@@ -1,9 +1,9 @@
 name: Canvas CI
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '19 * * * *'
@@ -22,7 +22,9 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             for repo in kinyo kinyo-ui kinyo-table kinyo-text kinyo-layout kinyo-react vite-plugin-kinyo; do
-              sha=$(git ls-remote --exit-code "https://github.com/yamiyang/$repo.git" refs/heads/master | cut -f1)
+              ref=refs/heads/master
+              if [[ "$repo" == kinyo || "$repo" == vite-plugin-kinyo ]]; then ref=refs/heads/main; fi
+              sha=$(git ls-remote --exit-code "https://github.com/yamiyang/$repo.git" "$ref" | cut -f1)
               echo "$repo $sha"
             done > latest.txt
             if curl -fsS --max-time 20 https://yamiyang.github.io/kinyo/revisions.txt -o live.txt && cmp -s latest.txt live.txt; then
@@ -37,11 +39,11 @@ jobs:
     if: needs.changes.outputs.test == 'true'
     uses: ./.github/workflows/suite.yml
     with:
-      publish: ${{ github.repository == 'yamiyang/kinyo' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
+      publish: ${{ github.repository == 'yamiyang/kinyo' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
 
   deploy:
     needs: tests
-    if: github.repository == 'yamiyang/kinyo' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    if: github.repository == 'yamiyang/kinyo' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -58,7 +60,7 @@ jobs:
       - id: head
         name: Skip superseded commits
         run: |
-          latest=$(git ls-remote --exit-code https://github.com/yamiyang/kinyo.git refs/heads/master | cut -f1)
+          latest=$(git ls-remote --exit-code https://github.com/yamiyang/kinyo.git refs/heads/main | cut -f1)
           if [[ "$latest" == "$GITHUB_SHA" ]]; then echo 'current=true' >> "$GITHUB_OUTPUT"; fi
       - id: pages
         if: steps.head.outputs.current == 'true'

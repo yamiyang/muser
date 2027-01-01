@@ -17,7 +17,7 @@
 [submodule "packages/vite-plugin-motmot"]
 	path = packages/vite-plugin-motmot
 	url = https://github.com/yamiyang/vite-plugin-kinyo.git
-	branch = master
+	branch = main
 [submodule "packages/motmot-react"]
 	path = packages/motmot-react
 	url = https://github.com/yamiyang/kinyo-react.git

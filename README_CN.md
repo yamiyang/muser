@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@kinyo/ui?activeTab=versions"><img src="https://img.shields.io/npm/v/%40kinyo%2Fui/next?label=npm%20preview&amp;logo=npm" alt="npm preview version"></a>
-  <a href="https://github.com/yamiyang/kinyo/actions/workflows/canvas.yml"><img src="https://github.com/yamiyang/kinyo/actions/workflows/canvas.yml/badge.svg?branch=master&amp;event=push" alt="Canvas CI"></a>
+  <a href="https://github.com/yamiyang/kinyo/actions/workflows/canvas.yml"><img src="https://github.com/yamiyang/kinyo/actions/workflows/canvas.yml/badge.svg?branch=main&amp;event=push" alt="Canvas CI"></a>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 ## 快速开始
 
 ```sh
-npm install @kinyo/ui@next
+npm install https://yamiyang.github.io/kinyo/downloads/kinyo-ui-2.0.0-dev.13.tgz
 ```
 
 在 `tsconfig.json` 中将 `jsx` 设为 `react-jsx`，`jsxImportSource` 设为 `@kinyo/ui`。在 HTML 中加载下面的 TSX 入口即可。`createApp()` 会自动创建并挂载全屏画布，跟随视口和设备像素比。需要嵌入现有布局时，可用 `createApp(canvas)` 传入自己的画布。
@@ -69,20 +69,20 @@ app.render(<Counter />)
 
 ## 性能对比
 
-2,400 格全量更新的提交耗时中位数为 **Kinyo 2.17 ms · React DOM 7.72 ms**。React 使用生产构建和 memo。[查看实测与方法](https://yamiyang.github.io/kinyo/react/trends/?lang=zh)。
-
-下表使用管理端和千车场景。— 表示尚未记录实测结果。
+2,400 格全量更新的提交耗时中位数为 **Kinyo 2.18 ms · React DOM 7.75 ms**。React 使用生产构建和 memo。[查看实测与方法](https://yamiyang.github.io/kinyo/react/trends/?lang=zh)。
 
 ### 2D 界面
 
-同一套平面管理端界面。React Three Fiber + UIKit 使用正交相机呈现同一布局。
+同一套 2,400 格平面界面。R3F + UIKit 用正交相机呈现相同布局。
 
 | 指标 | Kinyo 2D | React DOM | R3F + UIKit |
 | --- | ---: | ---: | ---: |
-| 首帧可见 (ms) | — | — | — |
-| 状态更新 p95 (ms) | — | — | — |
-| 滚动帧间隔 p95 (ms) | — | — | — |
-| 输入到画面更新 p95 (ms) | — | — | — |
+| 首个完整画面 P50 (ms) | 24.92 | 42.47 | 467 |
+| 全量更新提交 P95 (ms) | 17.42 | 3.07 | 23.45 |
+| 连续更新帧间隔 P95 (ms) | 17.29 | 17.3 | 33.4 |
+| 输入到可见 P95 (ms) | 18.75 | 22.56 | 28.56 |
+
+[实测报告](https://github.com/yamiyang/kinyo/tree/main/benchmarks#renderer-benchmark-data)
 
 ### 3D 场景
 
@@ -90,10 +90,12 @@ app.render(<Counter />)
 
 | 指标 | Kinyo 3D | Three.js | React Three Fiber |
 | --- | ---: | ---: | ---: |
-| 首帧可见 (ms) | — | — | — |
-| 4,000 车轮更新 p95 (ms) | — | — | — |
-| 相机移动帧间隔 p95 (ms) | — | — | — |
-| 每帧绘制调用数 | — | — | — |
+| 首个完整画面 P50 (ms) | 72.59 | 36.44 | 63.79 |
+| 4,000 轮提交 P95 (ms) | 3.68 | 1.45 | 1.2 |
+| 相机帧间隔 P95 (ms) | 17.43 | 17.33 | 17.48 |
+| 每帧绘制调用数 P50 | 7 | 7 | 7 |
+
+[实测报告](https://github.com/yamiyang/kinyo/tree/main/benchmarks#renderer-benchmark-data)
 
 [查看官网对比](https://yamiyang.github.io/kinyo/?lang=zh#/home/performance) · [测试口径与数据填写](benchmarks/README.md)
 

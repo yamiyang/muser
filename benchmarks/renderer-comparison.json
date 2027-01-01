@@ -1,34 +1,128 @@
 [
   {
     "id": "2d",
-    "title": { "zh": "2D 界面", "en": "2D interface" },
-    "workload": {
-      "zh": "同一套平面管理端界面。React Three Fiber + UIKit 使用正交相机呈现同一布局。",
-      "en": "One matching admin interface. React Three Fiber + UIKit presents the same flat layout through an orthographic camera."
+    "title": {
+      "zh": "2D 界面",
+      "en": "2D interface"
     },
-    "renderers": ["Kinyo 2D", "React DOM", "R3F + UIKit"],
-    "report": null,
+    "workload": {
+      "zh": "同一套 2,400 格平面界面。R3F + UIKit 用正交相机呈现相同布局。",
+      "en": "The same flat 2,400-cell interface. R3F + UIKit uses an orthographic camera."
+    },
+    "renderers": [
+      "Kinyo 2D",
+      "React DOM",
+      "R3F + UIKit"
+    ],
+    "report": "https://github.com/yamiyang/kinyo/tree/main/benchmarks#renderer-benchmark-data",
     "metrics": [
-      { "id": "first-frame", "zh": "首帧可见", "en": "First visible frame", "unit": "ms", "values": [null, null, null] },
-      { "id": "update-p95", "zh": "状态更新 p95", "en": "State update p95", "unit": "ms", "values": [null, null, null] },
-      { "id": "scroll-p95", "zh": "滚动帧间隔 p95", "en": "Scroll frame interval p95", "unit": "ms", "values": [null, null, null] },
-      { "id": "input-p95", "zh": "输入到画面更新 p95", "en": "Input to visible update p95", "unit": "ms", "values": [null, null, null] }
+      {
+        "id": "first-frame",
+        "zh": "首个完整画面 P50",
+        "en": "First visible frame P50",
+        "unit": "ms",
+        "values": [
+          24.92,
+          42.47,
+          467.0
+        ]
+      },
+      {
+        "id": "update-p95",
+        "zh": "全量更新提交 P95",
+        "en": "Update commit P95",
+        "unit": "ms",
+        "values": [
+          17.42,
+          3.07,
+          23.45
+        ]
+      },
+      {
+        "id": "update-interval-p95",
+        "zh": "连续更新帧间隔 P95",
+        "en": "Update frame interval P95",
+        "unit": "ms",
+        "values": [
+          17.29,
+          17.3,
+          33.4
+        ]
+      },
+      {
+        "id": "input-p95",
+        "zh": "输入到可见 P95",
+        "en": "Input to visible P95",
+        "unit": "ms",
+        "values": [
+          18.75,
+          22.56,
+          28.56
+        ]
+      }
     ]
   },
   {
     "id": "3d",
-    "title": { "zh": "3D 场景", "en": "3D scene" },
+    "title": {
+      "zh": "3D 场景",
+      "en": "3D scene"
+    },
     "workload": {
       "zh": "同一个千车场景，使用相同模型、相机轨迹和车轮动画。",
       "en": "One 1,000-car scene with matching models, camera path and wheel animation."
     },
-    "renderers": ["Kinyo 3D", "Three.js", "React Three Fiber"],
-    "report": null,
+    "renderers": [
+      "Kinyo 3D",
+      "Three.js",
+      "React Three Fiber"
+    ],
+    "report": "https://github.com/yamiyang/kinyo/tree/main/benchmarks#renderer-benchmark-data",
     "metrics": [
-      { "id": "first-frame", "zh": "首帧可见", "en": "First visible frame", "unit": "ms", "values": [null, null, null] },
-      { "id": "wheel-update-p95", "zh": "4,000 车轮更新 p95", "en": "4,000 wheel updates p95", "unit": "ms", "values": [null, null, null] },
-      { "id": "camera-p95", "zh": "相机移动帧间隔 p95", "en": "Camera motion frame interval p95", "unit": "ms", "values": [null, null, null] },
-      { "id": "draw-calls", "zh": "每帧绘制调用数", "en": "Draw calls per frame", "unit": "", "values": [null, null, null] }
+      {
+        "id": "first-frame",
+        "zh": "首个完整画面 P50",
+        "en": "First visible frame P50",
+        "unit": "ms",
+        "values": [
+          72.59,
+          36.44,
+          63.79
+        ]
+      },
+      {
+        "id": "wheel-update-p95",
+        "zh": "4,000 轮提交 P95",
+        "en": "4,000 wheels commit P95",
+        "unit": "ms",
+        "values": [
+          3.68,
+          1.45,
+          1.2
+        ]
+      },
+      {
+        "id": "camera-p95",
+        "zh": "相机帧间隔 P95",
+        "en": "Camera frame interval P95",
+        "unit": "ms",
+        "values": [
+          17.43,
+          17.33,
+          17.48
+        ]
+      },
+      {
+        "id": "draw-calls",
+        "zh": "每帧绘制调用数 P50",
+        "en": "Draw calls per frame P50",
+        "unit": "",
+        "values": [
+          7,
+          7,
+          7
+        ]
+      }
     ]
   }
 ]

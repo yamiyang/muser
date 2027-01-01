@@ -91,6 +91,8 @@ test('published documentation and starter compile against the exact packed npm r
     const content = await readFile(join(root, doc), 'utf8');
     for (const [, version] of content.matchAll(/npm install @kinyo\/ui@([0-9][\w.-]*)/g))
       assert.equal(version, release.version, doc);
+    for (const [, version] of content.matchAll(/npm install https:\/\/yamiyang\.github\.io\/kinyo\/downloads\/kinyo-ui-([0-9][\w.-]*)\.tgz/g))
+      assert.equal(version, release.version, doc);
   }
   for (const entry of ['@kinyo/ui', '@kinyo/ui/runtime', '@kinyo/ui/controls']) {
     assert.equal('mot' in installed(entry), false, entry);

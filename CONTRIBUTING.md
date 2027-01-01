@@ -27,8 +27,8 @@ Use Node.js 22.12+ with npm 10. Run commands in the core repository. Setup initi
 
 ## What gets deployed
 
-Layout, React and the Vite plugin have dedicated package checks. Core, Text, UI and Table call the [same read-only suite](.github/workflows/suite.yml) for pushes to master and pull requests targeting it. Core pushes and pull requests test pinned submodules. Package runs use the calling commit and master for the other repositories. On visual failure, look for the `canvas-diffs` artifact.
+Layout, React and the Vite plugin have dedicated package checks. Core, Text, UI and Table call the [same read-only suite](.github/workflows/suite.yml) for pushes and pull requests targeting their default branches. Core pushes and pull requests test pinned submodules. Package runs use the calling commit and the configured branches for the other repositories. On visual failure, look for the `canvas-diffs` artifact.
 
-The [Pages workflow](.github/workflows/canvas.yml) publishes the tested site after core master passes. It checks the latest package branches at minute 19 of each hour and skips unchanged builds. Use **Actions → Canvas CI → Run workflow** on core master for a manual refresh. Only the deployment job requests Pages write and OIDC permissions. Pull requests cannot publish. [revisions.txt](https://yamiyang.github.io/kinyo/revisions.txt) records all seven deployed commits.
+The [Pages workflow](.github/workflows/canvas.yml) publishes the tested site after core main passes. It checks the latest package branches at minute 19 of each hour and skips unchanged builds. Use **Actions → Canvas CI → Run workflow** on core main for a manual refresh. Only the deployment job requests Pages write and OIDC permissions. Pull requests cannot publish. [revisions.txt](https://yamiyang.github.io/kinyo/revisions.txt) records all seven deployed commits.
 
 Website development lives in [site](site). The original canvas-site and gh-pages branches are historical snapshots. To recover a release, revert the offending change in its source repository and let the checks run again.

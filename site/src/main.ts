@@ -1347,7 +1347,7 @@ const chapters = [
       '从 npm 安装原生框架、控件、排版、布局和表格。要直接运行示例，可以下载互动教程的入门项目。',
       'The npm package includes the native framework, controls, typography, layout and the virtual grid. Download the tutorial starter to run an example.'
     ),
-    `npm install @kinyo/ui@${MOTMOT_VERSION}`,
+    `npm install https://yamiyang.github.io/kinyo/downloads/kinyo-ui-${MOTMOT_VERSION}.tgz`,
     'Shell',
   ],
   [
@@ -1747,7 +1747,7 @@ export default defineConfig({
     if (section[1] === 'setup') {
       end = code(
         g, x, end + 24, w,
-        `npm create vite@latest kinyo-app -- --template vanilla-ts\ncd kinyo-app\nnpm install @kinyo/ui@${MOTMOT_VERSION}\nnpm run dev`,
+        `npm create vite@latest kinyo-app -- --template vanilla-ts\ncd kinyo-app\nnpm install https://yamiyang.github.io/kinyo/downloads/kinyo-ui-${MOTMOT_VERSION}.tgz\nnpm run dev`,
         'Terminal'
       );
       end = code(g, x, end + 24, w, JSON.stringify({
@@ -1907,7 +1907,7 @@ new Mot([new Tile({
         x,
         end + 28,
         w,
-        `npm install @kinyo/ui@${MOTMOT_VERSION}`,
+        `npm install https://yamiyang.github.io/kinyo/downloads/kinyo-ui-${MOTMOT_VERSION}.tgz`,
         'Shell'
       );
       note(

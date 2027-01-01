@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: yamiyang/kinyo
-          ref: ${{ github.repository == 'yamiyang/kinyo' && github.sha || 'master' }}
+          ref: ${{ github.repository == 'yamiyang/kinyo' && github.sha || 'main' }}
           path: motmot
           submodules: true
           persist-credentials: false
@@ -30,6 +30,7 @@ jobs:
         run: |
           for name in motmot-ui motmot-table motmot-text motmot-layout motmot-react vite-plugin-motmot; do
             ref=master
+            if [[ "$name" == vite-plugin-motmot ]]; then ref=main; fi
             remote="${name//motmot/kinyo}"
             if [[ "$CALLER" == "yamiyang/$remote" ]]; then ref="$REVISION"; fi
             git -C "packages/$name" fetch --depth 1 origin "$ref"

@@ -40,7 +40,7 @@ npm run example:app
 mkdir my-app
 cd my-app
 npm init -y
-npm install @kinyo/ui@2.0.0-dev.12
+npm install https://yamiyang.github.io/kinyo/downloads/kinyo-ui-2.0.0-dev.13.tgz
 npm install -D esbuild@0.28.2 typescript@5.9.3
 ```
 

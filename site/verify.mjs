@@ -673,7 +673,7 @@ test('The tutorial exports an editable main.ts from the reader’s choices', asy
     source.replace('28, 28, 6]', '28, 28, 14]').replace('state = { x: 0,', 'state = { x: 80,')
   );
   await chapter('5  接入项目');
-  await painted(p, `npm install @kinyo/ui@${releaseVersion}`);
+  await painted(p, `npm install https://yamiyang.github.io/kinyo/downloads/kinyo-ui-${releaseVersion}.tgz`);
   await painted(p, 'npx esbuild main.ts --bundle --outfile=app.js');
 });
 
@@ -747,7 +747,7 @@ test('Canvas docs paint syntax colors together while keeping complete source lin
 
 test('The ecosystem guide connects submodule setup, controls and the sortable grid', async (t) => {
   const p = await open(t, 'docs/ecosystem');
-  await painted(p, `npm install @kinyo/ui@${releaseVersion}`);
+  await painted(p, `npm install https://yamiyang.github.io/kinyo/downloads/kinyo-ui-${releaseVersion}.tgz`);
   await readGuide(p, '接入已有项目');
   await readGuide(p, '配置原生 JSX');
   await route(p, 'docs/form');

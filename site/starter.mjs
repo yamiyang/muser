@@ -48,6 +48,9 @@ export async function buildStarter() {
     const vendor = join(folder, 'vendor');
     await mkdir(vendor, { recursive: true });
     const packed = await packRelease(vendor);
+    const downloads = join(site, 'dist', 'downloads');
+    await mkdir(downloads, { recursive: true });
+    await copyFile(join(vendor, packed.filename), join(downloads, packed.filename));
     const project = JSON.parse(await readFile(join(site, 'starter/package.json'), 'utf8'));
     const dependency = 'vendor/' + packed.filename;
     project.dependencies = { [packed.name]: 'file:./' + dependency };
@@ -85,7 +88,7 @@ export async function buildStarter() {
         join(target, 'references', file),
         source.replaceAll(
           '](../test/',
-          '](https://github.com/yamiyang/kinyo/blob/master/packages/native/test/'
+          '](https://github.com/yamiyang/kinyo/blob/main/packages/native/test/'
         )
       );
       skillFiles.push('references/' + file);

@@ -1,8 +1,16 @@
 # Renderer benchmark data
 
-Edit [renderer-comparison.json](renderer-comparison.json) with measured numbers in the order of each group's `renderers`. Leave unmeasured cells as `null`. Set `report` to the published run report for each group once available. Run `node scripts/update-benchmark-tables.mjs` to refresh both main READMEs. The website reads the same JSON when it builds. The homepage and the README performance sections also show results from the latest recorded React DOM grid run.
+[renderer-comparison.json](renderer-comparison.json) feeds the homepage. Run `node scripts/update-benchmark-tables.mjs` to refresh both READMEs from it.
 
-- **2D:** Match the interface, data, interactions, visible content and output resolution. Render [React Three Fiber + UIKit](https://github.com/pmndrs/uikit) front-on with an orthographic camera. Use production builds and equivalent optimizations for each renderer.
-- **3D:** Use the same 1,000 cars, geometry, materials, camera path, lighting and 4,000 independently animated wheels. Allow equivalent culling and instancing wherever supported.
-- **Timing:** Measure the first visible frame from a cold load. Measure p95 state updates from a change to the resulting renderer commit. Scroll and camera metrics use frame-to-frame intervals. Measure input to visible update separately. Record whether the reported draw call count is a typical frame or a median.
-- **Evidence:** Include hardware, browser/version, viewport, DPR, renderer and dependency versions, sample count and source revision with the raw data. Keep the existing measured React DOM grid report separate from these scenarios.
+The [raw results](runs/) cover Kinyo 2.0.0-dev.13 at source commit `982078b`, measured on Apple M4 Pro with Chromium 148 and hardware WebGL via ANGLE Metal at DPR 1. Each renderer ran six rounds. Cold first-frame and isolated input results use six samples per workload and renderer, so the input p95 is the slowest of the six observations.
+
+- **2D** uses the same 2,400 coloured tiles and progress bars at 1,200 × 720. First visible frame is the median from script injection to the first validated Chromium compositor image. Input to visible uses an isolated full-grid change. Update commit and frame interval use 96 samples during continuous full-grid changes. The interval measures animation frame callbacks during updates.
+- **3D** uses the same 1,000 cars, camera path and 4,000 independent wheel angles at 1,280 × 900. Kinyo uses ordinary components with automatic batching. The Three.js and React Three Fiber lanes use hand-written instance updates. Cold first-frame timing starts at script injection and ends at the first compositor image that matches the reference image. Wheel update p95 records 120 synchronous submissions. Camera p95 records 120 frame intervals with pixel readback disabled. Draw calls are the median during wheel updates.
+
+The raw JSON records include bundle hashes, exact browser and dependency versions, warmup, all samples and pixel verification. Decompress the files with `gzip -dc`. From `packages/motmot-three` run the following commands to reproduce the measurements.
+
+```sh
+node bench/ui/run.mjs --hardware --rounds=6 --frames=16 --warmup=4 --out=dist/ui-results.json
+node bench/compare/run.mjs --hardware --sameModel --scenes=fleet --rounds=6 --frames=20 --auditFrames=26 --pacing --out=dist/fleet-results.json
+node bench/compare/first-frame.mjs dist/fleet-results.json dist/fleet-visible.json
+```

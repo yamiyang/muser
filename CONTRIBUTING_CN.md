@@ -27,8 +27,8 @@
 
 ## 发布规则
 
-布局、React 和 Vite 插件各自运行独立的包检查。核心、文字、组件和表格四个仓库在 master 推送和目标为 master 的拉取请求中调用[同一套只读检查](.github/workflows/suite.yml)。核心仓库的推送和拉取请求检出锁定的子模块提交。排版、组件库和表格的检查使用调用方提交和其余仓库的 master。像素检查失败后可查看 `canvas-diffs` 产物。
+布局、React 和 Vite 插件各自运行独立的包检查。核心、文字、组件和表格四个仓库在默认分支推送和目标为默认分支的拉取请求中调用[同一套只读检查](.github/workflows/suite.yml)。核心仓库的推送和拉取请求检出锁定的子模块提交。排版、组件库和表格的检查使用调用方提交和其余仓库配置的分支。像素检查失败后可查看 `canvas-diffs` 产物。
 
-核心 master 通过检查后，[Pages 流程](.github/workflows/canvas.yml)发布经过测试的静态页面。每小时第 19 分钟计划检查六个子模块的 master 版本，无变化时跳过构建。需要立即更新时，在核心仓库选择 **Actions → Canvas CI → Run workflow** 并指定 master。仅部署任务申请 Pages 写入和 OIDC 权限，拉取请求不能发布。线上七个提交见[版本清单](https://yamiyang.github.io/kinyo/revisions.txt)。
+核心 main 通过检查后，[Pages 流程](.github/workflows/canvas.yml)发布经过测试的静态页面。每小时第 19 分钟计划检查六个子模块配置分支的最新版本，无变化时跳过构建。需要立即更新时，在核心仓库选择 **Actions → Canvas CI → Run workflow** 并指定 main。仅部署任务申请 Pages 写入和 OIDC 权限，拉取请求不能发布。线上七个提交见[版本清单](https://yamiyang.github.io/kinyo/revisions.txt)。
 
 官网源码在 [site](site/README_CN.md)。原 canvas-site 与 gh-pages 分支保留为历史快照。需要回退时，在出问题的源码仓库撤销对应提交，让流程重新验证并发布。

@@ -26,7 +26,7 @@ const home = new URL(
 home.searchParams.set('lang', t('zh', 'en'));
 const alternate = new URL(location.href);
 alternate.searchParams.set('lang', t('en', 'zh'));
-const source = 'https://github.com/yamiyang/kinyo/blob/master/packages/motmot-three/';
+const source = 'https://github.com/yamiyang/kinyo/blob/main/packages/motmot-three/';
 const entries = [
   ['gain', t('旋钮', 'Knob'), 'Knob3D', 'controls'],
   ['power', t('开关', 'Switch'), 'Switch3D', 'controls'],

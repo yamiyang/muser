@@ -94,7 +94,10 @@ function drawChart(g: Pen, x: number, y: number, w: number, chart: Chart) {
 
 export function benchmarkCharts(g: Pen, x: number, y: number, w: number) {
   g.heading(t('性能对比', 'Benchmarks'), x, y + 29, w, w >= 760 ? 36 : 28);
-  const note = t('每组独立缩放 · 数字为实测值 · — 待测', 'Each metric uses its own scale · — Pending');
+  const hasMissing = charts.some(chart => chart.metrics.some(metric => metric.values.includes(null)));
+  const note = hasMissing
+    ? t('每项独立缩放 · — 待测', 'Each metric uses its own scale · — Pending')
+    : t('每项独立缩放 · Apple M4 Pro 实测', 'Each metric uses its own scale · Apple M4 Pro');
   g.text(note, x, y + 58, 13, g.p.body, 500, 'left', sans, w);
   const top = y + 82;
   const gap = 12;
