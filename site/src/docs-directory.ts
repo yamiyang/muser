@@ -11,6 +11,7 @@ export const docsDirectory = [
     { path: 'events', label: t("事件与焦点", "Events and focus") },
     { path: 'painter', label: t('自定义画笔', 'Painters') },
     { path: 'layers', label: t("独立图层", "Custom layers") },
+    { path: 'frames', label: t('首屏缓存', 'First-frame cache') },
     { path: 'lifecycle', label: t('状态与生命周期', 'State & lifecycle') },
     { path: 'ecosystem', label: t('安装生态包', 'Install packages') },
     { path: 'skill', label: t("与 AI 协作", "Work with AI") },

@@ -4,7 +4,7 @@
 
 Each native Kinyo instance runs setup once and returns one render function. Use `component(setup)` to compose nodes and `component('canvas', setup)` to draw with Canvas 2D after layout. They share state ownership, layout and lifecycle rules. Mix TypeScript and native JSX freely without installing React.
 
-[Automatic batching](docs/batching.md) · [Native UI and events](docs/native-ui.md) · [Utility classes](docs/utilities.md) · [Text selection](docs/selection.md) · [Accessible DOM and AI actions](docs/semantics.md)
+[Automatic batching](docs/batching.md) · [Native UI and events](docs/native-ui.md) · [Utility classes](docs/utilities.md) · [Text selection](docs/selection.md) · [Accessible DOM and AI actions](docs/semantics.md) · [First-frame cache](docs/frame-cache.md)
 
 Import `component`, `signal` and `createApp` directly from `@kinyo/ui`, or use the `Kinyo` namespace (`Kinyo.component`, `Kinyo.signal`). For an inline drawing use `component({ height: 80, render({ ctx }) { /* draw here */ } })`. The low-level renderer lives in `@kinyo/ui/core`.
 

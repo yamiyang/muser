@@ -141,6 +141,7 @@ export function applicationSemantics(
   let host: ReturnType<typeof semanticHost> | undefined;
   let last: Branch | undefined;
   let disposed = false;
+  let suspended = false;
   const doc = canvas.ownerDocument;
   const editors = new Map<string, Editor>();
   let focusListeners: AbortController | undefined;
@@ -159,6 +160,7 @@ export function applicationSemantics(
   function mount() {
     const instance = (host ??= semanticHost(canvas, { pointer: 'native' }, enabled && !disposed, ready));
     if (disposed) instance.destroy();
+    if (suspended) instance.root.inert = true;
     return instance;
   }
   function update() {
@@ -191,6 +193,10 @@ export function applicationSemantics(
   };
   return {
     api,
+    suspend(paused: boolean) {
+      suspended = paused;
+      if (host) host.root.inert = paused;
+    },
     commit(root: Branch) {
       if (disposed) return;
       last = root;
