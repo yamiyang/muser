@@ -1,13 +1,13 @@
 import { createElement, type ReactNode, type FC, type Ref } from 'react';
 import { createHostRoot, discreteEvent } from 'motmot-react/host';
-import { createApp, type Options } from './app';
+import { createApp } from './default-app';
+import type { Options } from './app';
+import { button, input, textarea, type EditorProps, type ActionProps } from 'motmot-ui/native';
 import {
   types,
   type Base,
-  type ActionProps,
   type ScrollProps,
   type Handle,
-  type EditorProps,
   type ControlProps,
   type TextProps,
   type Node,
@@ -16,7 +16,7 @@ import {
 type Props<P> = Omit<P, 'key' | 'ref'> & { ref?: Ref<Handle> };
 type Content = { children?: ReactNode };
 type Label = { children?: string | number | (string | number)[] };
-const host = <P extends Base>(name: Node['type']) => name as unknown as FC<Props<P>>;
+const host = <P extends Base>(name: string) => name as unknown as FC<Props<P>>;
 
 export const View = host<Base & Content>('view');
 export const Row = host<Base & Content>('row');
@@ -52,7 +52,7 @@ export function createRoot(canvas: HTMLCanvasElement, options: Options = {}) {
   }
   const react = createHostRoot<Node>(
     {
-      types,
+      types: [...types, 'button', 'input', 'textarea'],
       create(type, id, props, children) {
         const p: Record<string, any> & { key: number } = { ...props, key: id };
         if (type === 'input' || type === 'textarea' || type === 'button') {
@@ -72,8 +72,11 @@ export function createRoot(canvas: HTMLCanvasElement, options: Options = {}) {
         if (type === 'text' || type === 'button') {
           if (children.some((node) => node.type !== 'text')) throw Error('Labels only accept text children');
           const text = children.map((n) => (n.props as { text?: string }).text).join('');
+          if (type === 'button') return button(text, p as unknown as ActionProps);
           return { type, props: Object.assign(p, { text }), children: [] };
         }
+        if (type === 'input' || type === 'textarea')
+          return (type === 'input' ? input : textarea)(p as unknown as EditorProps);
         return { type: type === 'raw' ? 'text' : (type as Node['type']), props: p, children };
       },
       handle: app.byKey,

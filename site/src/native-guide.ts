@@ -254,8 +254,8 @@ export class NativeGuide {
       const hint = guideText(
         g,
         t(
-          'phase 保存当前相位。组件把它交给 Wave，只有画笔读取 phase.value。点击时，Motmot 就只重画波形。',
-          'The component passes phase to Wave. Only its painter reads phase.value, so clicking repaints the wave alone.'
+          '首次挂载时，Demo 和 Button 各执行一次。只有画笔读取 phase.value，点击按钮时只重画波形。',
+          'Demo and Button each render once on mount. Only the painter reads phase.value, so clicking repaints the wave alone.'
         ),
         x,
         top + 358,

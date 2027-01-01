@@ -1,18 +1,13 @@
 import {
-  button,
   column,
   control,
-  input,
   row,
   scrollView,
   text,
-  textarea,
   view,
-  type ActionProps,
   type Base,
   type Child,
   type ControlProps,
-  type EditorProps,
   type Node,
   type ScrollProps,
   type Style,
@@ -24,7 +19,7 @@ export type Props = Base & Style;
 export type Children = Child | true | string | number | readonly Children[];
 type Container = Props & import('./nodes').ContainerProps & { children?: Children };
 type Label = string | number | boolean | null | undefined | readonly Label[];
-type Caption = { children?: Label; text?: string | number };
+export type Caption = { children?: Label; text?: string | number };
 
 // Keep shorthand props and style={} in sync as the supported layout API grows.
 const styleFields = {
@@ -150,11 +145,11 @@ export function collect(value: Children, output: Node[] = []): Node[] {
   return output;
 }
 
-function caption(value: Label): string {
+export function caption(value: Label): string {
   if (value == null || typeof value === 'boolean') return '';
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   if (Array.isArray(value)) return value.map(caption).join('');
-  throw new TypeError('Text and Button only accept text children');
+  throw new TypeError('Labels only accept text children');
 }
 
 export function Fragment({ children, key }: Pick<Container, 'children' | 'key'> = {}): Node {
@@ -176,15 +171,6 @@ export function ScrollView({ children, ...props }: Container & ScrollProps = {})
 }
 export function Text({ children, text: value, ...props }: Props & TextProps & Caption = {}): Node {
   return text(caption(children ?? value), normalize(props));
-}
-export function Button({ children, text: value, ...props }: Props & ActionProps & Caption): Node {
-  return button(caption(children ?? value), normalize(props));
-}
-export function Input(props: Props & EditorProps): Node {
-  return input(normalize(props));
-}
-export function Textarea(props: Props & EditorProps): Node {
-  return textarea(normalize(props));
 }
 export function Control<P extends object>({ component, props, ...options }: Props & ControlProps<P>): Node {
   return control(component, props, normalize(options));

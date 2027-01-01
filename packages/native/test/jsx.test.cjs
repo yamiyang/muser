@@ -78,6 +78,15 @@ const source = `
   import { mot, Paint, Column, Row, View, ScrollView, Text, Button, Input,
     Textarea, Control, text, row, type Node } from 'motmot';
   import { Element } from 'motmot/core';
+  import { Slider, Select, Switch, Typography } from 'motmot-ui/native';
+  const settings = <Column>
+    <Slider value={1} onChange={value => value.toFixed()}/>
+    <Select options={['A','B']} value="A" onChange={value => value.toUpperCase()}/>
+    <Switch value={false} onChange={value => !value}/>
+    <Typography text="Hello" maxLines={1}/>
+  </Column>;
+  // @ts-expect-error Controlled sliders require a number.
+  const invalidSlider = <Slider value="1" onChange={() => {}}/>;
   class Tile extends Element<{ name: string }> { render() { return () => {}; } }
   const Dot = mot<{ tint: string }>('canvas', () => ({ctx, props, width, height}) => {
     ctx.fillStyle = props.tint;

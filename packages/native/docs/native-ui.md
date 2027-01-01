@@ -2,6 +2,36 @@
 
 Use the public exports from `motmot` with `jsxImportSource: "motmot"`. These examples use the native JSX runtime. See [中文速查](#中文速查) for a migration checklist. A single canvas owns painting, scrolling, focus and hit testing.
 
+## Choose an entry point
+
+- Use `createApp` from `motmot` with `motmot-ui/native` for JSX and TypeScript. The app installs the library's focus, selection, popup and accessibility services on its canvas. Existing imports of Button, Input, Textarea, Pressable and the other convenience controls from `motmot` use the same factories.
+- Use `motmot/runtime` to build a library or a canvas without the standard controls. When mounting the UI library through this entry, pass `{controls: uiHost}` to `createApp` and import `uiHost` from `motmot-ui/native`. Each app has its own adapter.
+- Use `motmot-ui` for existing class constructors with `Control` or `useElement`. Keep setup and subscriptions inside `mot()`. For a custom leaf, `Control.measureContent` supplies the natural content size and `Control.resolveStyle` projects resolved style into drawing props. Both must be pure. The layout engine adds explicit padding once.
+
+```tsx
+/** @jsxImportSource motmot */
+import { createApp, mot, Row } from 'motmot'
+import { Button, Slider } from 'motmot-ui/native'
+
+const Volume = mot(({ signal }) => {
+  const level = signal(40)
+  return () => (
+    <Row height={44} gap={12} alignItems="center">
+      <Slider flex={1} value={level.value} min={0} max={100}
+        semantics={{ name: 'Volume' }} onChange={v => level.value = v} />
+      <Button className="px-4 py-2" onClick={() => level.value = 0}>
+        Mute
+      </Button>
+    </Row>
+  )
+})
+
+const app = createApp(document.querySelector('canvas')!, { width: 320, height: 44 })
+app.render(<Volume />)
+```
+
+`p-4` sets all four insets to 16 logical pixels. It replaces the default padding on each side. `pl-8` and `pr-8` shift the button label in opposite directions. The whole outer box stays clickable. Input and Textarea use their resolved padding for wrapping, caret placement and pointer selection. Themed controls still have their own visual props. Use Pressable with child nodes for custom content.
+
 ## Show actions on hover or tap
 
 The outer row owns hover. Walking from text to a button keeps the pointer inside the row. Touch toggles a separate flag. The fixed action slot keeps line breaks stable. Give each message a stable key when mapping a history.
@@ -102,6 +132,10 @@ Layout and pointer coordinates use logical pixels. Container bitmaps share round
 After a build, run `node --test packages/native/test/friday.test.cjs` for browser behavior and `node packages/native/test/long-list.cjs` for the 100, 1000 and 4000 row benchmark. Timings include signal writes through `app.flush()`, excluding display refresh.
 
 ## 中文速查
+
+- 用 `motmot` 的 `createApp` 挂载应用，从 `motmot-ui/native` 导入 JSX 和纯 TS 控件。旧的 `motmot` 按钮和输入框导入可继续使用。`motmot-ui` 保留给 `Control` 和 `useElement` 所需的类构造器。
+- 只需要布局、状态和绘图时可导入 `motmot/runtime`。从该入口挂载标准控件时，给 `createApp` 传入 `{controls: uiHost}`，从 `motmot-ui/native` 导入 `uiHost`。
+- Button 的 `p-4` 将四边内边距设置为 16 个逻辑像素。`pl-8` 与 `pr-8` 让文字朝相反方向移动，点击区域仍覆盖整颗按钮。输入框的文字换行、光标和选区共享内边距。
 
 - 消息操作栏用上面的 Message 示例。整行监听悬停，触屏只在点气泡时切换。按钮放在同一行，预留宽度避免消息重新换行。键盘用户需要一个始终可聚焦的展开入口。
 - 样式用 `className="flex-1 rounded-xl px-3 py-2 bg-slate-100"`，每档 4 个逻辑像素。可混用 style 和直接属性，同名属性以直接属性优先。参见[工具类速查](utilities.md)。容器文字样式可传给 Text 和 RichText。

@@ -493,15 +493,16 @@ test('Native tutorial runs the copied TS and JSX modules, updates one painter an
   ]) {
     await click(p, ...(await label(mode)));
     await painted(p, file);
-    assert.deepEqual(await counts(), [1, 1, 1]);
+    // Demo and Button each render once. Only Wave draws again on click.
+    assert.deepEqual(await counts(), [2, 1, 1]);
     const before = await tile();
     await click(p, cx, cy - 74);
     await p.waitForFunction(() => window.painted.filter((s) => /^\d+$/.test(s)).slice(-2)[0] === '2');
-    assert.deepEqual(await counts(), [1, 2, 1]);
+    assert.deepEqual(await counts(), [2, 2, 1]);
     assert.ok(!before.equals(await tile()));
     await click(p, cx, cy - 224);
     await p.waitForFunction(() => window.painted.filter((s) => /^\d+$/.test(s)).slice(-2)[0] === '3');
-    assert.deepEqual(await counts(), [1, 3, 1]);
+    assert.deepEqual(await counts(), [2, 3, 1]);
     const [, codeY] = await label(file);
     await click(p, 1220, codeY);
     assert.equal(await p.evaluate(() => window.copied), readFileSync('src/lesson/' + file, 'utf8').trim());
@@ -519,7 +520,7 @@ test('Native tutorial runs the copied TS and JSX modules, updates one painter an
   await painted(p, 'main.ts');
   await route(p, 'docs/start');
   await painted(p, 'demo.tsx');
-  assert.deepEqual(await counts(), [1, 1, 1]);
+  assert.deepEqual(await counts(), [2, 1, 1]);
 });
 
 test('Touch docs navigate to keyed native counters and the painter guide in both languages', async (t) => {

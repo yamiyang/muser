@@ -1,31 +1,8 @@
-import { Button, Checkbox, Input, Interactive, Link, Select, Slider, Switch } from 'motmot-ui';
+import type { ControlHost } from './control-host';
+type Editor = { readonly editing: boolean };
 import type { Handle, Rect } from './nodes';
 import { insets, hit, rect, windowOf, type Branch, type Live } from './tree';
-import { semanticHost, type SemanticAccess, type SemanticItem, type SemanticRole } from './semantics';
-
-function roleOf(node: Branch): SemanticRole | undefined {
-  switch (node.spec.type) {
-    case 'text':
-      return 'text';
-    case 'button':
-      return 'button';
-    case 'input':
-    case 'textarea':
-      return 'textbox';
-    case 'scroll':
-      return 'scroll';
-    case 'control': {
-      const el = node.live.element;
-      if (el instanceof Button) return 'button';
-      if (el instanceof Input) return 'textbox';
-      if (el instanceof Switch) return 'switch';
-      if (el instanceof Checkbox) return 'checkbox';
-      if (el instanceof Select) return 'combobox';
-      if (el instanceof Slider) return 'slider';
-      if (el instanceof Link) return 'link';
-    }
-  }
-}
+import { semanticHost, type SemanticAccess, type SemanticItem } from './semantics';
 
 // A scroll command is valid if a pointer can reach the container or any
 // descendant. Only the uncommon covered-center case needs rectangle subtraction.
@@ -63,7 +40,13 @@ function canScroll(root: Branch, node: Branch, box: Rect) {
   return true;
 }
 
-function itemsFor(root: Branch, handle: (live: Live) => Handle, zh: boolean, editors: Map<string, Input>) {
+function itemsFor(
+  root: Branch,
+  handle: (live: Live) => Handle,
+  zh: boolean,
+  editors: Map<string, Editor>,
+  controls: ControlHost
+) {
   const items: SemanticItem[] = [];
   function visit(node: Branch, left: number, top: number, clip: Rect, parent?: string) {
     if (!node.semanticTree || items.length >= 2048) return;
@@ -79,80 +62,33 @@ function itemsFor(root: Branch, handle: (live: Live) => Handle, zh: boolean, edi
     if (w <= 0 || h <= 0) return;
     const bounds = { x: bx, y: by, width: w, height: h };
     const kind = node.spec.type,
-      known = roleOf(node),
+      info = kind === 'control' ? controls.describe?.(node.live.element, p.props!, zh) : undefined,
+      known = kind === 'text' || kind === 'scroll' ? kind : info?.role,
       role = custom?.role ?? known ?? (custom?.name ? (custom.onPress ? 'button' : 'group') : undefined);
     if (role) {
-      const el = node.live.element;
-      const direct = kind === 'button' || kind === 'input' || kind === 'textarea';
-      const data =
-        kind === 'control'
-          ? (p.props as {
-              password?: boolean;
-              label?: string;
-              placeholder?: string;
-              disabled?: boolean;
-              text?: string;
-              value?: unknown;
-            })
-          : p;
-      if ((known === 'textbox' || kind === 'control') && data?.password) return;
-      let name = custom?.name;
-      if (name === undefined) {
-        switch (known) {
-          case 'button':
-          case 'text':
-          case 'link':
-            name = data?.text;
-            break;
-          case 'textbox':
-            name = data?.label ?? data?.placeholder ?? (zh ? '输入框' : 'Input');
-            break;
-          case 'switch':
-            name = zh ? '开关' : 'Switch';
-            break;
-          case 'checkbox':
-            name = zh ? '复选框' : 'Checkbox';
-            break;
-          case 'slider':
-            name = zh ? '滑块' : 'Slider';
-            break;
-          case 'combobox':
-            name = data?.placeholder ?? (zh ? '选择' : 'Select');
-            break;
-          case 'scroll':
-            name = zh ? '滚动区域' : 'Scroll area';
-            break;
-        }
-      }
+      if (info?.private) return;
+      const name =
+        custom?.name ??
+        info?.name ??
+        (kind === 'text' ? p.text : kind === 'scroll' ? (zh ? '滚动区域' : 'Scroll area') : undefined);
       if (typeof name === 'string' && name) {
         const id = 'n' + node.live.id;
         const item: SemanticItem = { id, name, role, bounds, parent, shortcut: custom?.shortcut };
-        if (custom?.checked !== undefined) item.checked = custom.checked;
-        if (data?.disabled) item.disabled = true;
-        if ((known === 'switch' || known === 'checkbox') && typeof data?.value === 'boolean')
-          item.checked = data.value;
-        const widget = (direct || kind === 'control') && el instanceof Interactive ? el : undefined;
-        if (widget && !widget.interactive) item.disabled = true;
+        const checked = info?.checked ?? custom?.checked;
+        if (checked !== undefined) item.checked = checked;
+        if (info?.disabled) item.disabled = true;
         if (!item.disabled) {
           const scroller = node.live.scroll;
           if (scroller) {
             if (canScroll(root, node, bounds))
               item.scroll = (delta) => handle(node.live).scrollTo(scroller.offset + delta);
-          } else if ((widget || custom?.onPress) && hit(root, bx + w / 2, by + h / 2) === node) {
-            if (widget instanceof Input) editors.set(id, widget);
-            if (widget) item.focus = () => handle(node.live).focus();
+          } else if ((info?.focusable || custom?.onPress) && hit(root, bx + w / 2, by + h / 2) === node) {
+            if (info?.editor) editors.set(id, info.editor);
+            if (info?.focusable) item.focus = () => handle(node.live).focus();
             if (custom?.onPress) item.press = custom.onPress;
-            else if (
-              widget &&
-              (known === 'button' ||
-                known === 'link' ||
-                known === 'checkbox' ||
-                known === 'switch' ||
-                known === 'combobox')
-            )
+            else if (info?.activate)
               item.press = () => {
-                if (widget.disposed || !widget.interactive || !handle(node.live).focus()) return;
-                widget.activate(widget.config.width / 2, widget.config.height / 2);
+                if (handle(node.live).focus()) info.activate!();
               };
           }
         }
@@ -195,6 +131,7 @@ function itemsFor(root: Branch, handle: (live: Live) => Handle, zh: boolean, edi
 export function applicationSemantics(
   canvas: HTMLCanvasElement,
   enabled: boolean,
+  controls: ControlHost,
   handle: (live: Live) => Handle,
   ready: () => boolean
 ) {
@@ -202,7 +139,7 @@ export function applicationSemantics(
   let last: Branch | undefined;
   let disposed = false;
   const doc = canvas.ownerDocument;
-  const editors = new Map<string, Input>();
+  const editors = new Map<string, Editor>();
   let focusListeners: AbortController | undefined;
   // While a field is active its IME textarea supplies the accessible name,
   // caret and editing semantics. Suppress only that duplicate label.
@@ -226,7 +163,7 @@ export function applicationSemantics(
     if (!last) return;
     editors.clear();
     const zh = doc.documentElement.lang.toLowerCase().startsWith('zh');
-    bridge.commit(itemsFor(last, handle, zh, editors), last.box);
+    bridge.commit(itemsFor(last, handle, zh, editors, controls), last.box);
     if (!enabled) return;
     if (editors.size && !focusListeners) {
       const { signal } = (focusListeners = new AbortController());

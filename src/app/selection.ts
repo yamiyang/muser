@@ -1,4 +1,3 @@
-import { blurUI } from 'motmot-ui';
 import { hit, insets, invalidate, rect, windowOf, type Branch, type Live, type Plan } from './tree';
 import { touchSlop } from './scroll';
 import { caret, extend, point, viewport, wordAt, type Point } from './selection-navigation';
@@ -28,7 +27,12 @@ export class Selection {
     return this.touchId !== undefined;
   }
 
-  constructor(private plan: () => Plan | undefined, private paint: () => void, private scrolled = paint) {}
+  constructor(
+    private plan: () => Plan | undefined,
+    private paint: () => void,
+    private scrolled = paint,
+    private blur?: (canvas: HTMLCanvasElement) => void
+  ) {}
 
   private ordered() {
     const a = this.from!,
@@ -438,7 +442,7 @@ export class Selection {
             current.at !== from.at
           )
             return;
-          blurUI(canvas);
+          this.blur?.(canvas);
           if (!focus(current)) return;
           const [a, b] = wordAt(current, observed.x);
           this.from = this.to = a;

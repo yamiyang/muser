@@ -1010,7 +1010,7 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
     ].includes(key)
   )
     config.push("  theme: { appearance: 'web' },");
-  if (key === 'Container')
+  if (key === 'Container' && mode === 'element')
     config.push(
       "  background: '#ebefff',",
       '  renderContent: ({x, y, width, height}) => {',
@@ -1070,9 +1070,15 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
       : ['import { ' + key + " } from 'motmot-ui';"];
   if (mode !== 'element') {
     const jsx = mode === 'tsx';
-    const native = ['Input', 'Textarea', 'Button', 'Message'].includes(key);
-    const tag = key === 'Message' ? 'Button' : key;
-    const name = native ? tag : jsx ? 'Control' : 'control';
+    const names: Partial<Record<Example['key'], string>> = {
+      Checkbox: 'CheckboxMark',
+      RadioGroup: 'RadioButtons',
+      Collapse: 'Disclosure',
+      Grid: 'ItemGrid',
+      Dialog: 'ConfirmDialog',
+      Message: 'Button',
+    };
+    const name = names[key] ?? key;
     const lines =
       key === 'Message'
         ? [
@@ -1081,34 +1087,36 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
           ]
         : config;
     const size = 'width: ' + w + ', height: ' + h;
-    const render = jsx
+    let render = jsx
       ? [
-          '    <' +
-            name +
-            (native ? '' : ' component={' + key + '}') +
-            ' width={' +
-            w +
-            '} height={' +
-            h +
-            '}',
-          ...(native
-            ? lines.map((line) => {
-                // Native Button and editor props are single-line expressions.
-                const colon = line.indexOf(': ');
-                return '    ' + line.slice(0, colon) + '={' + line.slice(colon + 2, -1) + '}';
-              })
-            : ['      props={{', ...lines.map((line) => '      ' + line), '      }}']),
+          '    <' + name + ' width={' + w + '} height={' + h + '}',
+          ...lines.map((line) => {
+            const colon = line.indexOf(': ');
+            return '      ' + line.slice(0, colon) + '={' + line.slice(colon + 2, -1) + '}';
+          }),
           '    />',
         ]
-      : [
-          '    ' + name + '(' + (native ? '' : key + ', ') + '{',
-          ...(native ? ['      ' + size + ','] : []),
-          ...lines.map((line) => '    ' + line),
-          native ? '    })' : '    }, { style: { ' + size + ' } })',
-        ];
+      : ['    ' + name + '({', '      ' + size + ',', ...lines.map((line) => '    ' + line), '    })'];
+    if (key === 'Container') {
+      const caption = JSON.stringify(t('居中按钮', 'Centered button'));
+      render = jsx
+        ? [
+            '    <Container width={' + w + '} height={' + h + '} padding={16}',
+            '      contentWidth={168} backgroundColor="#ebefff">',
+            '      <Button flex={1} onClick={() => console.log("ok")}>{' + caption + '}</Button>',
+            '    </Container>',
+          ]
+        : [
+            '    Container({ ' + size + ', padding: 16,',
+            '      contentWidth: 168, backgroundColor: "#ebefff",',
+            '      children: Button({ flex: 1, text: ' + caption + ', onClick: () => console.log("ok") })',
+            '    })',
+          ];
+    }
+    const extra = key === 'Message' ? ', Message' : key === 'Container' ? ', Button' : '';
     return [
-      'import { mot, createApp, ' + name + " } from 'motmot';",
-      ...(native && key !== 'Message' ? [] : imports),
+      "import { mot, createApp } from 'motmot';",
+      'import { ' + name + extra + " } from 'motmot-ui/native';",
       '',
       'const App = mot(' + (controlled ? '({ signal })' : '()') + ' => {',
       ...(controlled

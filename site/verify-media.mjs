@@ -372,7 +372,7 @@ async function gallery(t, url, pages = false) {
   await page.waitForURL(/#\/components\/Video$/);
   await page.waitForFunction(() => videos[0].paused && labels.has('复制'));
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await page.waitForFunction(() => [...labels.keys()].some((s) => s.includes('playbackRate: 2')));
+  await page.waitForFunction(() => [...labels.keys()].some((s) => s.includes('playbackRate={2}')));
   assert.equal(await page.evaluate(() => videos.length), 1);
 }
 

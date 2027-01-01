@@ -44,7 +44,9 @@ export interface Drawing<P extends object> {
   props: Readonly<P & PaintOptions>;
 }
 type Factory<P extends object> = {} extends P ? (props?: P) => Node : (props: P) => Node;
-type ComponentProps<P extends object> = P & Pick<Base, 'key'> & { children?: Children };
+type ComponentProps<P extends object> = P &
+  Pick<Base, 'key'> &
+  ('children' extends keyof P ? {} : { children?: Children });
 // Both kinds of component set up once and return one render function.
 // The target decides what render receives and where its output goes.
 type Render<Input, Output> = (input: Input) => Output;

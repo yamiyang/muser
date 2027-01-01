@@ -3,30 +3,15 @@ import type { RenderNode, Brush } from 'motmot/core';
 import { layout, type LayoutBox, type LayoutNode } from 'motmot-layout';
 import { compile, resolveClasses } from './utilities';
 import { Label } from './label';
-import { brushMeasure } from 'motmot-text';
-import { Typography, defaultTheme, type TypographyProps } from 'motmot-ui';
+import type { ControlHost } from './control-host';
 import { ScrollState } from './scroll';
-import type {
-  Base,
-  Handle,
-  Rect,
-  ScrollProps,
-  TextProps,
-  EditorProps,
-  ControlProps,
-  Node,
-  Style,
-} from './nodes';
+import type { Base, Handle, Rect, ScrollProps, TextProps, ControlProps, Node, Style } from './nodes';
 
 export type Props = Base &
   TextProps &
   Omit<ScrollProps, 'onClick'> &
-  Partial<EditorProps> &
-  Partial<ControlProps<object>> & {
-    pressableDisabled?: boolean;
-    coverPadding?: boolean;
+  Partial<ControlProps<any>> & {
     gridRow?: boolean;
-    modal?: () => void;
     text?: string;
     onClick?: () => void;
   };
@@ -124,8 +109,8 @@ function attachVariants(
   const text = node.spec.type === 'text';
   if (classes?.group) node.groupTargets = [];
   const dynamic = classes?.interactive || classes?.grouped;
-  if (dynamic && !['view', 'row', 'column', 'scroll', 'text'].includes(node.spec.type))
-    throw new TypeError('Use a native container, Text or Pressable for interaction utilities');
+  if (dynamic && !['view', 'row', 'column', 'scroll', 'text', 'control'].includes(node.spec.type))
+    throw new TypeError('Interaction utilities require a styled node');
   const dynamicInk =
     dynamic &&
     classes?.variants.some(
@@ -155,8 +140,8 @@ function attachVariants(
     group?.groupTargets?.push(node);
   }
   node.restyle = () => {
-    const disabled = node.props.pressableDisabled;
-    const groupDisabled = group?.props.pressableDisabled;
+    const disabled = node.props.disabled;
+    const groupDisabled = group?.props.disabled;
     const next = classes
       ? resolveClasses(
           classes,
@@ -309,7 +294,8 @@ export function plan(
   stats: Statistics,
   force: boolean,
   transaction: Update,
-  prefersDark: () => boolean
+  prefersDark: () => boolean,
+  host: ControlHost
 ) {
   const live = previous ? new Set<Live>() : undefined;
   let fixed = true;
@@ -386,19 +372,10 @@ export function plan(
       if (modal) throw Error('Only one Dialog can be open at a time');
       modal = node;
     }
-    if (
-      props.semantics ||
-      kind === 'scroll' ||
-      kind === 'text' ||
-      kind === 'input' ||
-      kind === 'textarea' ||
-      kind === 'button' ||
-      kind === 'control'
-    )
+    if (props.semantics || kind === 'scroll' || kind === 'text' || kind === 'control')
       node.semanticTree = true;
     if (kind === 'scroll') scrollers.push(node);
-    if (kind === 'input' || kind === 'textarea' || kind === 'button' || kind === 'control')
-      widgets.push(node);
+    if (kind === 'control') widgets.push(node);
     if (kind === 'text') {
       if (props.runs && props.runs.map((r) => r.text).join('') !== props.text)
         throw TypeError('RichText runs must match text');
@@ -433,27 +410,11 @@ export function plan(
           style.textAlign
         ));
       };
-    } else if (kind === 'button') {
-      node.measure = () => ({
-        width:
-          Math.ceil(brushMeasure(brush, ratio, props.theme?.font ?? defaultTheme.font)(props.text ?? '')) +
-          32,
-        height: 40,
-      });
-    } else if (kind === 'input' || kind === 'textarea') {
-      node.measure = () => ({ width: 180, height: kind === 'input' ? 40 : 82 });
     } else if (kind === 'control') {
-      node.measure = props.measure;
-      if (!node.measure && props.component === Typography) {
-        const t = props.props as TypographyProps;
-        if (t.maxLines === 1) {
-          const measure = brushMeasure(brush, ratio, t.font ?? t.theme?.font ?? defaultTheme.font);
-          node.measure = () => ({
-            width: Math.ceil(measure(t.text) * ratio) / ratio,
-            height: t.lineHeight ?? 22,
-          });
-        }
-      }
+      node.measure =
+        props.measure ??
+        props.measureContent?.(props.props, { style, brush, pixelRatio: ratio }) ??
+        host.measure?.(props as ControlProps<any>, style, brush, ratio);
     }
     if (fixed) fixed = placeFixed(node, width, height, cursor);
     if (spec.children.length) {
@@ -627,13 +588,14 @@ function reflowRow(node: Branch, value: string, runs: TextProps['runs']) {
         return next;
       };
     } else if (n.live.scroll) supported = false;
-    else if (
-      n.spec.type === 'control' ||
-      n.spec.type === 'button' ||
-      n.spec.type === 'input' ||
-      n.spec.type === 'textarea'
-    ) {
-      if (n.style.width === undefined || n.style.height === undefined || n.props.measure) supported = false;
+    else if (n.spec.type === 'control') {
+      if (
+        n.style.width === undefined ||
+        n.style.height === undefined ||
+        n.props.measure ||
+        n.props.measureContent
+      )
+        supported = false;
     }
     return item;
   }
@@ -696,7 +658,7 @@ function stageEdits(root: Branch, nextRoot: Node, edits: Edit[]) {
     if (
       a.key !== b.key ||
       a.modal !== b.modal ||
-      a.pressableDisabled !== b.pressableDisabled ||
+      a.disabled !== b.disabled ||
       a.gridRow !== b.gridRow ||
       a.coverPadding !== b.coverPadding ||
       a.testId !== b.testId ||
@@ -746,9 +708,6 @@ function stageEdits(root: Branch, nextRoot: Node, edits: Edit[]) {
         return true;
       case 'control':
         return false;
-      case 'button':
-        if (a.text !== b.text || a.theme?.font !== b.theme?.font) return false;
-        break;
       case 'scroll':
         if (
           a.maintainVisibleContentPosition !== b.maintainVisibleContentPosition ||
@@ -761,13 +720,7 @@ function stageEdits(root: Branch, nextRoot: Node, edits: Edit[]) {
     const before = edits.length;
     for (let i = 0; i < next.children.length; i++)
       if (!visit(node.children[i], next.children[i])) return false;
-    if (
-      edits.length !== before ||
-      next.type === 'button' ||
-      next.type === 'input' ||
-      next.type === 'textarea'
-    )
-      edits.push({ node, spec: next });
+    if (edits.length !== before) edits.push({ node, spec: next });
     return true;
   }
   return visit(root, nextRoot);
@@ -801,7 +754,6 @@ export function updateControls(root: Branch, roots: readonly Node[], transaction
   for (const { node, spec, ancestor, label, resize } of edits) {
     resize?.();
     if (ancestor) invalidate(ancestor);
-    if (spec.type === 'button' || spec.type === 'input' || spec.type === 'textarea') widgets.push(node);
     node.spec = spec;
     node.props = spec.props;
     if (spec.type === 'painter') {

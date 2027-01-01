@@ -1,6 +1,5 @@
-import type { RenderNode, ElementConfig } from 'motmot/core';
+import type { RenderNode, ElementConfig, Brush } from 'motmot/core';
 import type { LayoutStyle, LayoutNode } from 'motmot-layout';
-import type { ButtonProps, InputProps } from 'motmot-ui';
 
 export interface Rect {
   x: number;
@@ -60,6 +59,10 @@ export interface Base {
   onMount?: (target: Handle) => void | (() => void);
 }
 export interface ContainerProps extends Base {
+  /** Suppress interaction variants without changing the box or hit area. */
+  disabled?: boolean;
+  /** Trap focus and restore the opener when this last root overlay is removed. */
+  modal?: () => void;
   onHoverChange?: (hovered: boolean) => void;
   onPointerEnter?: (e: import('./native').LocalPointer) => void;
   onPointerLeave?: (e: import('./native').LocalPointer) => void;
@@ -79,27 +82,25 @@ export interface TextProps extends Base {
   runs?: readonly import('./rich').Inline[];
   selectable?: boolean;
 }
-export interface ActionProps extends Base, Omit<ButtonProps, 'text' | 'action'> {
-  onClick: () => void;
-}
-export interface EditorProps extends Base, InputProps {}
 export type Component<P extends object> = new (config: ElementConfig) => RenderNode<P>;
+export interface ControlMetrics {
+  readonly style: Readonly<Style>;
+  readonly brush: Brush;
+  readonly pixelRatio: number;
+}
 export interface ControlProps<P extends object> extends Base {
   component: Component<P>;
   props: P;
   measure?: LayoutNode['measure'];
+  /** Compute natural content dimensions with the same style and DPR as paint. */
+  measureContent?: (props: P, metrics: ControlMetrics) => LayoutNode['measure'];
+  /** Project resolved, responsive properties into a leaf without mutating its declaration. */
+  resolveStyle?: (props: P, style: Readonly<Style>) => P;
+  /** Stretch an absolute overlay over the complete border box of its parent. */
+  coverPadding?: boolean;
+  disabled?: boolean;
 }
-export const types = [
-  'view',
-  'column',
-  'row',
-  'scroll',
-  'text',
-  'button',
-  'input',
-  'textarea',
-  'control',
-] as const;
+export const types = ['view', 'column', 'row', 'scroll', 'text', 'control'] as const;
 export type Kind = (typeof types)[number];
 export interface Node {
   readonly type: Kind | 'component' | 'painter';
@@ -119,13 +120,6 @@ export const text = (text: string, props: TextProps = {}): Node => ({
   props: Object.assign({ text }, props),
   children: [],
 });
-export const button = (text: string, props: ActionProps): Node => ({
-  type: 'button',
-  props: Object.assign({ text }, props),
-  children: [],
-});
-export const input = (props: EditorProps): Node => ({ type: 'input', props, children: [] });
-export const textarea = (props: EditorProps): Node => ({ type: 'textarea', props, children: [] });
 /** An existing Motmot Element is a leaf of the same tree, with normal keys and cleanup. */
 export const control = <P extends object>(
   component: Component<P>,

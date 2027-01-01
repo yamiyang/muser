@@ -1,5 +1,4 @@
 import { RenderNode, useRenderNode, type Brush } from 'motmot/core';
-import { Button, Input, Textarea } from 'motmot-ui';
 import { drawRich } from './rich';
 import { decorated, frame } from './styles';
 import { canShare, compose, paintRun } from './batch';
@@ -90,17 +89,9 @@ interface Frame {
   stats: Statistics;
 }
 function leaf(node: Branch) {
-  const { key, style, testId, ref, onMount, onClick, semantics, ...props } = node.props;
-  switch (node.spec.type) {
-    case 'control':
-      return { ctor: node.props.component!, values: node.props.props! };
-    case 'button':
-      return { ctor: Button, values: { ...props, action: onClick } };
-    case 'textarea':
-      return { ctor: Textarea, values: props };
-    case 'input':
-      return { ctor: Input, values: props };
-  }
+  if (node.spec.type !== 'control') return;
+  const { component, props, resolveStyle } = node.props;
+  return { ctor: component!, values: resolveStyle ? resolveStyle(props, node.style) : props! };
 }
 
 export function retainWidgets(widgets: Branch[]) {

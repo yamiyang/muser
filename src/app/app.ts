@@ -2,15 +2,9 @@ import { brushMeasure } from 'motmot-text';
 import { bindShortcuts } from './shortcuts';
 import { bindPointers, redraw } from './painting';
 import { Update, type Scope } from './native';
-import {
-  bindFocusTraversal,
-  blurDetachedUI,
-  Input,
-  Interactive,
-  focusedUI,
-  dismissPopup,
-  blurUI,
-} from 'motmot-ui';
+import type { RenderNode } from 'motmot/core';
+import type { ControlHost } from './control-host';
+import type { ControlProps } from './nodes';
 import { type Handle, type Node, type Child } from './nodes';
 import { Surface, retainWidgets } from './surface';
 import { Selection } from './selection';
@@ -33,6 +27,7 @@ import {
 } from './tree';
 
 export interface Options {
+  controls?: ControlHost;
   /** Diagnostic opt-out for pixel comparisons. Automatic painter batching is on by default. */
   painterBatching?: boolean;
   /** Set false to keep only the application's on-demand snapshot API. */
@@ -51,6 +46,7 @@ const owners = new WeakSet<HTMLCanvasElement>();
 
 /** One application owns one canvas. A logical node can remain mounted without a visible surface. */
 export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
+  const host = options.controls ?? {};
   if (owners.has(canvas)) throw Error('Canvas already has a Motmot application');
   const previousTabIndex = canvas.getAttribute('tabindex');
   const stage = new Surface({
@@ -88,7 +84,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     closing = false;
   let pending: readonly Node[] | undefined;
   const cleanups = new Set<() => void>();
-  const selection = new Selection(() => doc, paint, scrollChanged);
+  const selection = new Selection(() => doc, paint, scrollChanged, host.blur);
   const errors: unknown[] = [];
   function attempt(fn: () => void) {
     try {
@@ -122,6 +118,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
   const semantics = applicationSemantics(
     canvas,
     options.semantics !== false,
+    host,
     handle,
     () => !busy && !closing && !pending && !dirty.size
   );
@@ -191,7 +188,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     }
     // A focused editor may have just left the viewport. Drop its DOM session
     // immediately, keeping the keyed control itself until structural removal.
-    blurDetachedUI(canvas);
+    host.blurDetached?.(canvas);
     semantics.commit(doc.modal ?? root);
     selection.refresh();
     pointers.refresh();
@@ -230,17 +227,13 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
         if (!live.current || (doc?.modal && !within(live.current, doc.modal))) return false;
         reveal(live.current);
         const el = live.element;
-        if (!live.current || !(el instanceof Interactive) || el.disposed || !el.interactive) return false;
-        el.focus();
-        return !!el.host?.isCurrent(el);
+        return !!(live.current && el && !el.disposed && host.focus?.(el));
       },
       select(start, end) {
         if (!live.current || (doc?.modal && !within(live.current, doc.modal))) return false;
         reveal(live.current);
         const el = live.element;
-        if (!live.current || !(el instanceof Input) || !el.interactive || el.disposed) return false;
-        el.select(start, end);
-        return el.editing;
+        return !!(live.current && el && !el.disposed && host.select?.(el, start, end));
       },
     };
     return (live.target = target);
@@ -325,7 +318,8 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
         stats,
         force,
         transaction,
-        prefersDark
+        prefersDark,
+        host
       );
     } catch (error) {
       transaction.rollback();
@@ -336,10 +330,10 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     const opening = next.modal && !doc?.modal,
       leaving = doc?.modal && !next.modal;
     if (opening) {
-      const active = focusedUI(canvas);
+      const active = host.active?.(canvas);
       opener = active ? doc?.widgets.find((n) => n.live.element === active)?.live : undefined;
-      dismissPopup(canvas);
-      blurUI(canvas);
+      host.dismiss?.(canvas);
+      host.blur?.(canvas);
     }
     selection.beforeCommit();
     for (const node of next.retired) dispose(node);
@@ -486,7 +480,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     }
     link = live;
     if (!live?.current) return;
-    blurUI(canvas);
+    host.blur?.(canvas);
     canvas.focus({ preventScroll: true });
     reveal(live.current);
     live.linkFocus = index;
@@ -510,7 +504,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     canvas.removeEventListener('blur', clearLink);
     canvas.removeEventListener('pointerdown', clearLink);
   });
-  function traverse(reverse: boolean, active?: ReturnType<typeof focusedUI>) {
+  function traverse(reverse: boolean, active?: RenderNode) {
     if (!doc || closing) return false;
     const modal = doc.modal;
     const widgets = modal ? doc.widgets.filter((n) => within(n, modal)) : doc.widgets;
@@ -545,17 +539,15 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
       else if (i < 0 || i >= widgets.length) break;
       const { live, props } = widgets[i];
       if (nextLink(live)) return true;
-      if (props.disabled || (props.component && !(props.component.prototype instanceof Interactive)))
-        continue;
+      if (props.component && !host.tabStop?.(props as ControlProps<any>)) continue;
       if (handle(live).focus()) {
-        const widget = live.element;
-        if (widget instanceof Interactive) widget.props.onFocusVisible?.();
+        if (live.element) host.focusVisible?.(live.element);
         return true;
       }
     }
     return !!modal;
   }
-  cleanups.add(bindFocusTraversal(canvas, traverse));
+  if (host.bindTraversal) cleanups.add(host.bindTraversal(canvas, traverse));
   const escape = (event: KeyboardEvent) => {
     const close = doc?.modal?.props.modal;
     if (
@@ -567,10 +559,10 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
       event.repeat
     )
       return;
-    if (event.target !== canvas && !focusedUI(canvas)?.editing) return;
+    if (event.target !== canvas && !host.editing?.(canvas)) return;
     event.preventDefault();
     event.stopPropagation();
-    if (!dismissPopup(canvas)) close();
+    if (!host.dismiss?.(canvas)) close();
   };
   canvas.ownerDocument.addEventListener('keydown', escape, true);
   cleanups.add(() => canvas.ownerDocument.removeEventListener('keydown', escape, true));

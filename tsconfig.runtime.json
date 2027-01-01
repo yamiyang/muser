@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.app.json",
+  "include": ["src/app/runtime.ts"],
+  "compilerOptions": { "emitDeclarationOnly": true }
+}

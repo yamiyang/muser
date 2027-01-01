@@ -406,7 +406,10 @@ test('a streamed mixed-font bubble in a flex row matches full layout and pixels'
 });
 test('documented Message and Settings work with real Chromium touch input', async (t) => {
   const source = require('node:fs').readFileSync(require.resolve('../docs/native-ui.md'), 'utf8');
-  const [message, settings] = [...source.matchAll(/```tsx\n([\s\S]*?)```/g)].map((m) => m[1]);
+  const examples = [...source.matchAll(/```tsx\n([\s\S]*?)```/g)].map((m) => m[1]);
+  const message = examples.find((example) => example.includes('export const Message ='));
+  const settings = examples.find((example) => example.includes('export function mountSettings('));
+  assert.ok(message && settings);
   const touch = { newPage: (options) => browser.newPage({ ...options, hasTouch: true }) };
   const f = await fixture(
     touch,
