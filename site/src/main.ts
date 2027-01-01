@@ -1243,7 +1243,7 @@ const chapters = [
     "styles",
     t("用布局组件组织界面", "Compose layouts"),
     t("用 Row、Column 和 Grid 确定排列方向，再用 width、height、gap、flex 设置尺寸和间距。", "Choose Row, Column or Grid. Size and space children with width, height, gap and flex."),
-    t("className 支持 Kinyo 的工具类，例如 p-4 表示 16 个逻辑像素的内边距。style() 返回样式对象。用 hover: 调整支持的视觉样式，用 md: 按应用宽度生效。", "Kinyo supports className utilities. For example, p-4 adds 16 logical pixels of padding. Use style() for a style object, hover: for supported visual changes and md: for rules based on app width."),
+    t("className 使用 Kinyo 的类 Tailwind 工具类，无需 CSS 或 Tailwind 构建步骤。例如 p-4 表示 16 个逻辑像素的内边距，hover: 调整支持的视觉样式，md: 按应用宽度生效。style() 可将工具类解析成独立的样式对象。", "Kinyo resolves Tailwind-style className utilities without CSS or a Tailwind build step. For example, p-4 adds 16 logical pixels of padding. Use hover: for supported visual changes, md: for app-width breakpoints and style() to resolve a standalone style object."),
     LESSON_SOURCE["settings.tsx"],
     "settings.tsx",
   ],

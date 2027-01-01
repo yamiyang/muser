@@ -25,21 +25,46 @@ npm install @kinyo/ui@next
 
 在 `tsconfig.json` 中将 `jsx` 设为 `react-jsx`，`jsxImportSource` 设为 `@kinyo/ui`。在页面中添加 `<canvas></canvas>`，再将下面的代码作为 TSX 入口。
 
+<table>
+<tr>
+<th width="65%">TSX 示例</th>
+<th width="35%">Canvas 渲染效果</th>
+</tr>
+<tr>
+<td valign="top">
+
 ```tsx
-import { Button, component, createApp } from '@kinyo/ui'
+import { Button, Column, Text, component, createApp } from '@kinyo/ui'
 
 const Counter = component(({ signal }) => {
   const count = signal(0)
+
   return () => (
-    <Button onClick={() => count.update(n => n + 1)}>
-      已点击 {count.value} 次
-    </Button>
+    <Column className="items-start gap-3 rounded-xl bg-slate-100 p-5">
+      <Text className="font-semibold text-slate-900">画布计数器</Text>
+      <Button
+        className="rounded-lg bg-blue-600 px-4 py-2 text-white"
+        onClick={() => count.update(n => n + 1)}
+      >
+        已点击 {count.value} 次
+      </Button>
+    </Column>
   )
 })
 
-const app = createApp(document.querySelector('canvas')!, { width: 320, height: 56 })
+const canvas = document.querySelector('canvas')!
+const app = createApp(canvas, { width: 280, height: 116 })
 app.render(<Counter />)
 ```
+
+</td>
+<td align="center" valign="middle">
+<img src="doc/kinyo-counter-zh.png" width="280" alt="画布计数器显示已点击 3 次">
+</td>
+</tr>
+</table>
+
+示例用 Kinyo 的类 Tailwind `className` 工具类设置间距、颜色和圆角。[查看支持的工具类](packages/native/docs/utilities.md)。
 
 ## 可以用 Kinyo 做什么
 

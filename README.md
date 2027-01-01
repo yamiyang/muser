@@ -25,21 +25,46 @@ npm install @kinyo/ui@next
 
 Set `jsx` to `react-jsx` and `jsxImportSource` to `@kinyo/ui` in `tsconfig.json`. Add a `<canvas></canvas>` to your page and use this TSX entry.
 
+<table>
+<tr>
+<th width="65%">TSX example</th>
+<th width="35%">Canvas output</th>
+</tr>
+<tr>
+<td valign="top">
+
 ```tsx
-import { Button, component, createApp } from '@kinyo/ui'
+import { Button, Column, Text, component, createApp } from '@kinyo/ui'
 
 const Counter = component(({ signal }) => {
   const count = signal(0)
+
   return () => (
-    <Button onClick={() => count.update(n => n + 1)}>
-      Count {count.value}
-    </Button>
+    <Column className="items-start gap-3 rounded-xl bg-slate-100 p-5">
+      <Text className="font-semibold text-slate-900">Canvas counter</Text>
+      <Button
+        className="rounded-lg bg-blue-600 px-4 py-2 text-white"
+        onClick={() => count.update(n => n + 1)}
+      >
+        Count {count.value}
+      </Button>
+    </Column>
   )
 })
 
-const app = createApp(document.querySelector('canvas')!, { width: 320, height: 56 })
+const canvas = document.querySelector('canvas')!
+const app = createApp(canvas, { width: 280, height: 116 })
 app.render(<Counter />)
 ```
+
+</td>
+<td align="center" valign="middle">
+<img src="doc/kinyo-counter-en.png" width="280" alt="Canvas counter showing Count 3">
+</td>
+</tr>
+</table>
+
+The demo uses Kinyo’s Tailwind-style `className` utilities for spacing, color and rounded corners. [See the supported classes](packages/native/docs/utilities.md).
 
 ## What you can build
 
