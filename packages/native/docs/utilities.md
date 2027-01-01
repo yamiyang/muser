@@ -1,8 +1,8 @@
-# Utility classes on the native Canvas tree
+# Tailwind-style utilities for Canvas
 
 Import `style`, `View`, `Row`, `Column`, `Text`, `RichText`, `Grid` and `Pressable` from `@kinyo/ui`. The utility parser lives in the native runtime. The underlying `motmot-ui` package exports themed controls such as Typography and Select. Their control-specific props and themes still govern how they paint.
 
-Use `className` on a node when its appearance should follow the canvas width, color scheme or pointer. Use `style(classes, state?)` for a plain style snapshot. It works without a stylesheet, DOM or build plugin. Each call returns a separate object.
+Kinyo uses familiar Tailwind syntax for the subset of utilities listed below. The Canvas runtime resolves these classes directly, with no CSS file or Tailwind build step. Use `className` when appearance should follow the app width, color scheme or pointer. Use `style(classes, state?)` to resolve a style object once for the supplied state. Each call returns a separate object.
 
 ```tsx
 /** @jsxImportSource @kinyo/ui */
@@ -51,7 +51,7 @@ The 22 palettes are slate, gray, zinc, neutral, stone, red, orange, amber, yello
 
 ## 中文速查
 
-从 `motmot` 导入 `style`。原生节点用 `className` 自动响应状态，纯函数 `style()` 返回独立样式快照。常用组件的主题仍由 `motmot-ui` 管理。工具类覆盖上表中的原生布局和绘制能力，不会加载 CSS 文件。
+从 `@kinyo/ui` 导入 `style`。Kinyo 采用类 Tailwind 写法并在 Canvas 运行时解析，无需 CSS 或 Tailwind 构建步骤。原生节点用 `className` 自动响应状态，`style()` 按传入状态生成独立的样式快照。支持的工具类以表格为准，专用控件的外观仍可通过自身属性和主题配置。
 
 - 消息行写 `group hover:bg-slate-100`，行内文字写 `group-hover:text-blue-600`。切换显示内容仍用 signal。
 - 断点看画布逻辑宽度，深色模式跟随系统。要切换横纵布局，用 `<View className="flex-col md:flex-row">`。
