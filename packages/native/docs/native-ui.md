@@ -4,14 +4,13 @@ Use the public exports from `motmot` with `jsxImportSource: "motmot"`. These exa
 
 ## Choose an entry point
 
-- Use `createApp` from `motmot` with `motmot-ui/native` for JSX and TypeScript. The app installs the library's focus, selection, popup and accessibility services on its canvas. Existing imports of Button, Input, Textarea, Pressable and the other convenience controls from `motmot` use the same factories.
+- Import `createApp`, `mot`, layout primitives and all UI components directly from `motmot` in JSX and TypeScript. The app installs focus, selection, popup and accessibility services on its canvas. Existing imports from `motmot-ui/native` resolve to the same components.
 - Use `motmot/runtime` to build a library or a canvas without the standard controls. When mounting the UI library through this entry, pass `{controls: uiHost}` to `createApp` and import `uiHost` from `motmot-ui/native`. Each app has its own adapter.
 - Use `motmot-ui` for existing class constructors with `Control` or `useElement`. Keep setup and subscriptions inside `mot()`. For a custom leaf, `Control.measureContent` supplies the natural content size and `Control.resolveStyle` projects resolved style into drawing props. Both must be pure. The layout engine adds explicit padding once.
 
 ```tsx
 /** @jsxImportSource motmot */
-import { createApp, mot, Row } from 'motmot'
-import { Button, Slider } from 'motmot-ui/native'
+import { createApp, mot, Row, Button, Slider } from 'motmot'
 
 const Volume = mot(({ signal }) => {
   const level = signal(40)
@@ -133,7 +132,7 @@ After a build, run `node --test packages/native/test/friday.test.cjs` for browse
 
 ## 中文速查
 
-- 用 `motmot` 的 `createApp` 挂载应用，从 `motmot-ui/native` 导入 JSX 和纯 TS 控件。旧的 `motmot` 按钮和输入框导入可继续使用。`motmot-ui` 保留给 `Control` 和 `useElement` 所需的类构造器。
+- JSX 和纯 TS 都从 `motmot` 导入 `createApp`、`mot`、布局和所有控件。已有的 `motmot-ui/native` 导入仍然可用。`motmot-ui` 保留给 `Control` 和 `useElement` 所需的类构造器。
 - 只需要布局、状态和绘图时可导入 `motmot/runtime`。从该入口挂载标准控件时，给 `createApp` 传入 `{controls: uiHost}`，从 `motmot-ui/native` 导入 `uiHost`。
 - Button 的 `p-4` 将四边内边距设置为 16 个逻辑像素。`pl-8` 与 `pr-8` 让文字朝相反方向移动，点击区域仍覆盖整颗按钮。输入框的文字换行、光标和选区共享内边距。
 

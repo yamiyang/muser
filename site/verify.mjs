@@ -290,7 +290,12 @@ test('all published TypeScript snippets typecheck against the actual package dec
     for (const d of demos) {
       for (const mode of ['tsx', 'ts', 'element']) {
         const file = lang + '-' + d.key + '-' + mode + (mode === 'tsx' ? '.tsx' : '.ts');
-        files.set(path.join(dir, file), snippet(d, mode));
+        const source = snippet(d, mode);
+        if (mode !== 'element') {
+          assert.match(source, /^import \{ mot, createApp, .+ \} from 'motmot';/);
+          assert.doesNotMatch(source, /from 'motmot-ui/);
+        }
+        files.set(path.join(dir, file), source);
       }
     }
   }

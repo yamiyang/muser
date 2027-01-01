@@ -1115,8 +1115,7 @@ export function snippet(d: Example, mode: SnippetMode = 'tsx') {
     }
     const extra = key === 'Message' ? ', Message' : key === 'Container' ? ', Button' : '';
     return [
-      "import { mot, createApp } from 'motmot';",
-      'import { ' + name + extra + " } from 'motmot-ui/native';",
+      'import { mot, createApp, ' + name + extra + " } from 'motmot';",
       '',
       'const App = mot(' + (controlled ? '({ signal })' : '()') + ' => {',
       ...(controlled

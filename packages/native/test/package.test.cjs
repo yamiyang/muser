@@ -66,7 +66,7 @@ test('a native canvas app omits unused UI modules and their eager formatters', a
 });
 
 test('a single native slider leaves unrelated controls out of the browser bundle', async () => {
-  const { metafile } = await bundle("export { Slider } from 'motmot-ui/native'");
+  const { metafile } = await bundle("export { Slider } from 'motmot'");
   const files = Object.keys(Object.values(metafile.outputs)[0].inputs).map((file) =>
     file.replaceAll('\\', '/')
   );
@@ -81,19 +81,13 @@ test('the runtime and JSX build without any UI library code; app exports reuse t
     app = require('motmot'),
     ui = require('motmot-ui/native');
   assert.equal(runtime.mot, app.mot);
-  for (const name of [
-    'Button',
-    'Input',
-    'Textarea',
-    'Pressable',
-    'Checkbox',
-    'RadioGroup',
-    'Dialog',
-    'Collapse',
-  ]) {
-    assert.equal(runtime[name], undefined, name);
-    assert.equal(app[name], ui[name], name);
+  for (const [name, component] of Object.entries(ui)) {
+    assert.equal(app[name], component, name);
+    assert.equal(app.Mot[name], component, name);
+    if (name !== 'Grid') assert.equal(runtime[name], undefined, name);
   }
+  assert.equal(app.Grid, runtime.Grid);
+  assert.notEqual(app.Button, require('motmot-ui').Button);
   const { RenderNode } = require('motmot/core');
   const controls = Object.entries(require('motmot-ui')).filter(
     ([name, C]) => C?.prototype instanceof RenderNode && !['Interactive', 'RangeControl'].includes(name)

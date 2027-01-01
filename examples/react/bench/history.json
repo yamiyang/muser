@@ -6475,6 +6475,113 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "b14fd9522753334b3d7cf7129c380223237f3cec",
+      "date": "2027-01-01",
+      "subject": "Decouple the native runtime from UI controls and use the component library in the gallery"
+    },
+    {
+      "id": "667cd2a768",
+      "tree": "667cd2a7688db137a49aa15ca03208d5f92e2f97",
+      "version": "2.0.0-dev.8",
+      "recordedAt": "2027-01-01T03:57:38.304Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 29.6744,
+      "scripts": {
+        "dom": {
+          "sha256": "6e610ebca1156042a2e8fc55a9b4cd11832bf476d3c48ceb4c291950863ef602",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "b99cc5eb12d61786dca32110a46c682bff4aaedc873632bee6526cede6d8a958",
+          "gzipBytes": 36959
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.425,
+            "fcpMs": 93.4875,
+            "fcpP95Ms": 106.095
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 18.8025,
+            "fcpMs": 74.0925,
+            "fcpP95Ms": 87.82,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.4475,
+            "p95Ms": 8.21,
+            "cpuMs": 8.1888,
+            "frameMs": 16.665,
+            "frameP95Ms": 17.245,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.21,
+            "p95Ms": 3.37,
+            "cpuMs": 2.7347,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.935,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

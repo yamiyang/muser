@@ -76,9 +76,8 @@ test('fragments preserve sibling order and keys; unforwarded keys leave shared n
 
 const source = `
   import { mot, Paint, Column, Row, View, ScrollView, Text, Button, Input,
-    Textarea, Control, text, row, type Node } from 'motmot';
+    Textarea, Control, text, row, Slider, Select, Switch, Typography, type Node } from 'motmot';
   import { Element } from 'motmot/core';
-  import { Slider, Select, Switch, Typography } from 'motmot-ui/native';
   const settings = <Column>
     <Slider value={1} onChange={value => value.toFixed()}/>
     <Select options={['A','B']} value="A" onChange={value => value.toUpperCase()}/>
