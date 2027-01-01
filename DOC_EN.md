@@ -65,11 +65,16 @@ The checks also cover worker errors in Chromium. After the visual test setup, in
 | Option | Use |
 | --- | --- |
 | `width`, `height` | Logical units. Use `resize(width, height)` when the host changes size. |
+| `autoResize` | For a DOM canvas with both dimensions set by CSS (e.g. `width: 100%; height: 100%` in a sized container), follow its physical content box and device pixel ratio until detached or destroyed. Leaves CSS untouched. Defaults to `false`. |
 | `pixelRatio` | Defaults to the device pixel ratio at creation. Call `root.resize(width, height, devicePixelRatio)` on screen changes. Descendants inheriting their scale via `useElement` update together. Explicit child ratios stay fixed. A `14pr` font scales with this ratio. Native context coordinates use physical pixels. |
 | `passiveWheel: true` | Allow the browser to scroll without waiting for wheel handlers. Keep the default if a Kinyo wheel handler calls `preventDefault()`. |
 | `alpha` | Allow a child surface to retain transparency. |
 | `cache: false` | Repaint every time the child is placed. |
 | `direct: true` | Enabled by default. Kinyo checks occlusion, transparency, coordinates and paint order along the ancestor chain, falling back to parent composition when needed. Set to `false` to disable direct rendering. |
+
+With `autoResize`, use `config.width` and `config.height` for layout: they can be fractional. The root uses the browser's device-pixel content box where available and rounds fractional CSS dimensions otherwise. Keep borders, padding and transforms on a wrapper. Use `clientPoint(root, event)` for custom DOM handlers on the same grid as Motmot picking.
+
+For stationary text controls, `paste({ x, y, snapToPixel: true })` aligns the copy and hit bounds to the parent's pixel grid when both scales match. Use it on an untransformed context. Rotations, post-paste effects and explicit scale differences preserve normal placement. Leave snapping off for smooth subpixel motion.
 
 Private canvases are allocated on demand. Simple repeated labels on transparent leaves can share a bounded bitmap cache from the first frame. Reading a child's `canvas` materializes private pixels and can rule out later fast paths. Avoid reading it just to measure a child.
 

@@ -1,5 +1,6 @@
 import type { RenderNode } from './render/node';
 import { isDOM } from './types';
+import { contentBounds } from './viewport';
 import { localPoint, Placement } from './render/renderTree';
 
 export interface ElementEvent {
@@ -45,19 +46,31 @@ function visit(node: RenderNode, children: readonly Placement[], point: Point, e
   node.events.emit({ ...point, event, name: event.type, type: bubble ? 'bubble' : 'trigger' });
 }
 
+/** Client bounds of the area painted by this root. */
+export function clientBounds(root: RenderNode) {
+  const canvas = root.domCanvas;
+  if (!canvas) throw new Error('Client coordinates require a mounted DOM canvas');
+  return root.config.autoResize ? contentBounds(canvas) : canvas.getBoundingClientRect();
+}
+
+/** Convert a DOM pointer using the same logical viewport as picking. */
+export function clientPoint(root: RenderNode, { clientX, clientY }: Pick<MouseEvent, 'clientX' | 'clientY'>) {
+  const rect = clientBounds(root);
+  return {
+    x: (clientX - rect.left) * (rect.width ? root.config.width / rect.width : 1),
+    y: (clientY - rect.top) * (rect.height ? root.config.height / rect.height : 1),
+  };
+}
+
 export function connect(root: RenderNode) {
   // Checking the surface type internally does not expose it to a painter.
-  const canvas = root.view.canvas;
+  const canvas = root.domCanvas ?? root.view.canvas;
   if (!isDOM(canvas)) return () => {};
   let overRoot = false;
   let previous: Hits = new Map();
   const handle = (event: MouseEvent) => {
-    const rect = canvas.getBoundingClientRect();
     const hits: Hits = new Map();
-    const point = {
-      x: (event.clientX - rect.left) * (rect.width ? root.config.width / rect.width : 1),
-      y: (event.clientY - rect.top) * (rect.height ? root.config.height / rect.height : 1),
-    };
+    const point = clientPoint(root, event);
     if (event.type !== 'mouseleave') visit(root, root.view.placements, point, event, hits);
     if (event.type === 'mouseleave') root.events.emit({ ...point, event, name: 'mouseleave', type: 'trigger' });
     for (const [node, pos] of previous)

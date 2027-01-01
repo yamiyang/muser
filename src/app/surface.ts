@@ -106,6 +106,11 @@ export function retainWidgets(widgets: Branch[]) {
   }
 }
 export class Surface extends RenderNode<Frame> {
+  onLayoutSize?: (width: number, height: number, ratio: number) => void;
+  protected override onCanvasResize(width: number, height: number, ratio: number) {
+    if (this.onLayoutSize) this.onLayoutSize(width, height, ratio);
+    else super.onCanvasResize(width, height, ratio);
+  }
   private visibleTiles?: Set<Surface>;
   private releaseTiles() {
     if (this.disposed) return;

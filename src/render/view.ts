@@ -752,7 +752,7 @@ export class View {
     this.revision++;
     const { width, height } = this.host.config;
     if (!this.mounted && this.owned) checkSize(width, height, this.host.PR);
-    else resize(this.surface(), width, height, this.host.PR);
+    else resize(this.surface(), width, height, this.host.PR, this.owned || !this.host.config.autoResize);
     if (this.gpu) {
       this.complete = this.journal = undefined;
       resize(this.gpu.ctx.canvas, width, height, this.host.PR);

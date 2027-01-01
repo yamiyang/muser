@@ -26,8 +26,12 @@ export class Child<P extends object> {
     if (this.radians || this.effects) throw Error('surface() does not support 2D placement effects');
     return this.parent.view.project(this.element, this.props, this.slots);
   }
-  /** Declarative hosts can supply a complete prop snapshot. Partial updates remain the default. */
-  paste({ x = 0, y = 0, replaceProps = false }: Offset & { replaceProps?: boolean } = {}) {
+  /** Declarative hosts can supply a complete prop snapshot. Use snapToPixel
+   * for stationary controls on a shared grid, not for smooth translations. */
+  paste({ x = 0, y = 0, replaceProps = false, snapToPixel = false }: Offset & {
+    replaceProps?: boolean;
+    snapToPixel?: boolean;
+  } = {}) {
     this.parent.view.checkPlacement();
     const { parent, element, radians } = this;
     const effects = this.effects;
@@ -43,7 +47,14 @@ export class Child<P extends object> {
         y + element.config.height > parent.config.height);
     element.view.render(this.props, this.slots, hidden, replaceProps);
     const scale = parent.PR;
-    const { width, height } = element.config;
+    let { width, height } = element.config;
+    if (snapToPixel && !radians && !effects && scale === element.PR) {
+      // Store the actual blit bounds so picking and deferred copies agree.
+      x = Math.round(x * scale) / scale;
+      y = Math.round(y * scale) / scale;
+      width = Math.round(width * scale) / scale;
+      height = Math.round(height * scale) / scale;
+    }
     const placement = {
       child: element,
       revision: element.view.revision,

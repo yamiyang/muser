@@ -14,6 +14,9 @@ export interface ElementConfig {
   /** Auto-detect exposed state updates. Set false to disable for this subtree. */
   direct?: boolean;
   pixelRatio?: number;
+  /** Follow a DOM canvas's CSS size and device pixel ratio. Size both axes
+   * in CSS independently of the canvas's intrinsic width and height. */
+  autoResize?: boolean;
   /** Allow native scrolling without waiting for wheel handlers on this root. */
   passiveWheel?: boolean;
 }

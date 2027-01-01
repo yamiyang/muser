@@ -2,7 +2,7 @@ import { brushMeasure } from 'motmot-text';
 import { bindShortcuts } from './shortcuts';
 import { bindPointers, redraw } from './painting';
 import { Update, type Scope } from './native';
-import type { RenderNode } from 'motmot/core';
+import { clientPoint, type RenderNode } from 'motmot/core';
 import { trackLayerFrames } from './layer';
 import type { ControlHost } from './control-host';
 import type { ControlProps } from './nodes';
@@ -36,6 +36,8 @@ export interface Options {
   width?: number;
   height?: number;
   pixelRatio?: number;
+  /** Follow the CSS content box and device pixel ratio. Set both CSS dimensions. */
+  autoResize?: boolean;
   onError?: (error: unknown) => void;
 }
 
@@ -57,6 +59,7 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     width: options.width ?? (canvas.clientWidth || canvas.width),
     height: options.height ?? (canvas.clientHeight || canvas.height),
     pixelRatio: options.pixelRatio,
+    autoResize: options.autoResize,
   });
   owners.add(canvas);
   if (previousTabIndex === null) canvas.tabIndex = 0;
@@ -440,13 +443,12 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
   function resize(width: number, height: number, pixelRatio = stage.PR) {
     run(doc?.root.spec.children ?? [], width, height, pixelRatio, true);
   }
+  stage.onLayoutSize = (width, height, ratio) => {
+    if (stage.config.width !== width || stage.config.height !== height || stage.PR !== ratio)
+      resize(width, height, ratio);
+  };
   function point(clientX: number, clientY: number) {
-    // A detached canvas has no CSS box. Its host forwards logical coordinates.
-    const bounds = canvas.getBoundingClientRect();
-    return {
-      x: (clientX - bounds.left) * (bounds.width ? stage.config.width / bounds.width : 1),
-      y: (clientY - bounds.top) * (bounds.height ? stage.config.height / bounds.height : 1),
-    };
+    return clientPoint(stage, { clientX, clientY });
   }
   let pendingInk = false;
   function ink() {

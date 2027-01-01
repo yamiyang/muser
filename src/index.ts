@@ -10,6 +10,6 @@ export type { Plugin } from './mot';
 export { WorkerBridge } from './worker/bridge';
 export { regions, type Region, type RegionPainter } from './render/regions';
 export { ComponentRenderer, RootRenderer } from './render/root';
-export { pickAt } from './events';
+export { clientBounds, clientPoint, pickAt } from './events';
 export { configure2DBatching, get2DBatchStats, type BatchMode, type BatchStats } from './render/webgl';
 export { lowerPicture, type Picture, type PictureGroup } from './render/picture';

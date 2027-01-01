@@ -5,6 +5,7 @@ import { createBrush, Brush } from '../brush';
 import { Factory, factory } from '../children';
 import { connect, Events, Listener } from '../events';
 import { checkSize } from '../surface';
+import { observeCanvasSize } from '../viewport';
 import { View } from './view';
 import { Motion } from './frames';
 import { Canvas, Dispose, ElementConfig, Painter, Values } from '../types';
@@ -99,7 +100,7 @@ export abstract class RenderNode<P extends object = object> {
     if (!surface) return;
     if (typeof canvas !== 'string') {
       this.view.attach(provided);
-      if (provided || typeof OffscreenCanvas !== 'function') this.disconnect = connect(this);
+      if (provided || typeof OffscreenCanvas !== 'function') this.disconnect = this.connectCanvas();
     }
   }
 
@@ -150,10 +151,25 @@ export abstract class RenderNode<P extends object = object> {
   get PR() {
     return this.config.pixelRatio;
   }
+  private connectCanvas() {
+    const disconnect = connect(this);
+    const canvas = this.domCanvas;
+    if (!canvas || !this.config.autoResize) return disconnect;
+    const stop = observeCanvasSize(canvas, (width, height, ratio) => {
+      if (!this.disposed) this.onCanvasResize(width, height, ratio);
+    });
+    return () => {
+      stop();
+      disconnect();
+    };
+  }
+  protected onCanvasResize(width: number, height: number, ratio: number) {
+    this.resize(width, height, ratio);
+  }
   attach(canvas: Canvas) {
     this.disconnect?.();
     this.view.attach(canvas);
-    this.disconnect = connect(this);
+    this.disconnect = this.connectCanvas();
   }
   init(props: P) {
     if (this.disposed) throw new Error('Cannot render a destroyed element');
