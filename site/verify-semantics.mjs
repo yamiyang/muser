@@ -261,6 +261,19 @@ test('Moving Canvas artwork produces zero semantic DOM mutations and Canvas Lab 
   await button(page, '互动教程').waitFor();
 });
 
+test('the paired grid metrics appear just after the homepage hero on desktop and mobile', async (t) => {
+  for (const mobile of [false, true]) {
+    const page = await open(t, '', { mobile });
+    const comparison = page.getByRole('heading', { name: 'Kinyo vs React DOM' });
+    const height = page.viewportSize().height;
+    assert.equal(await comparison.count(), 0);
+    await page.evaluate((scroll) => window.scrollTo(0, scroll), height * 0.7);
+    await comparison.waitFor();
+    const bounds = await comparison.boundingBox();
+    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= height);
+  }
+});
+
 test('the homepage shortcut reaches the paired grid metrics and names both renderers', async (t) => {
   const page = await open(t);
   await button(page, '性能对比').click();

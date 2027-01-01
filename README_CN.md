@@ -65,17 +65,13 @@ app.render(<Counter />)
 
 示例用 Kinyo 的类 Tailwind `className` 工具类设置间距、颜色和圆角。[查看支持的工具类](packages/native/docs/utilities.md)。
 
-## 可以用 Kinyo 做什么
-
-- **Canvas 界面。** 用组件搭建文本、表单和滚动布局，也可以直接绘制自定义控件。状态变化时，Kinyo 更新读取了这些数据的图层。[试用组件](https://yamiyang.github.io/kinyo/?lang=zh#/components)
-- **组件化 3D。** 用可嵌套、有独立状态的组件构建 Three.js 场景。官网的三维电脑里运行着一个可操作的 Kinyo Canvas 应用。[体验 Kinyo 3D](https://yamiyang.github.io/kinyo/?lang=zh#/3d)
-- **语义交互。** 开启语义 DOM 后，读屏软件和 AI 可以按名称找到并操作画布里的控件。[查看语义指南](https://yamiyang.github.io/kinyo/?lang=zh#/docs/semantics)
-
 <!-- renderer-benchmarks:start -->
 
 ## 性能对比
 
-— 表示尚未记录实测结果。已有的 [React DOM 网格实测](https://yamiyang.github.io/kinyo/react/trends/?lang=zh) 单独保留。
+2,400 格全量更新的提交耗时中位数为 **Kinyo 2.17 ms · React DOM 7.72 ms**。React 使用生产构建和 memo。[查看实测与方法](https://yamiyang.github.io/kinyo/react/trends/?lang=zh)。
+
+下表使用管理端和千车场景。— 表示尚未记录实测结果。
 
 ### 2D 界面
 
@@ -102,5 +98,11 @@ app.render(<Counter />)
 [查看官网对比](https://yamiyang.github.io/kinyo/?lang=zh#/experiments/benchmarks) · [测试口径与数据填写](benchmarks/README.md)
 
 <!-- renderer-benchmarks:end -->
+
+## 可以用 Kinyo 做什么
+
+- **Canvas 界面。** 用组件搭建文本、表单和滚动布局，也可以直接绘制自定义控件。状态变化时，Kinyo 更新读取了这些数据的图层。[试用组件](https://yamiyang.github.io/kinyo/?lang=zh#/components)
+- **组件化 3D。** 用可嵌套、有独立状态的组件构建 Three.js 场景。官网的三维电脑里运行着一个可操作的 Kinyo Canvas 应用。[体验 Kinyo 3D](https://yamiyang.github.io/kinyo/?lang=zh#/3d)
+- **语义交互。** 开启语义 DOM 后，读屏软件和 AI 可以按名称找到并操作画布里的控件。[查看语义指南](https://yamiyang.github.io/kinyo/?lang=zh#/docs/semantics)
 
 [下载起步项目](https://yamiyang.github.io/kinyo/kinyo-starter.zip) · [下载 Kinyo Skill](https://yamiyang.github.io/kinyo/kinyo-skill.zip) · [参与贡献](CONTRIBUTING_CN.md)

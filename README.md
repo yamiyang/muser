@@ -65,17 +65,13 @@ app.render(<Counter />)
 
 The demo uses Kinyo’s Tailwind-style `className` utilities for spacing, color and rounded corners. [See the supported classes](packages/native/docs/utilities.md).
 
-## What you can build
-
-- **Canvas UI.** Compose text, forms and scrolling layouts, or draw your own controls. Signals tell Kinyo which layers need to repaint. [Try the controls](https://yamiyang.github.io/kinyo/?lang=en#/components)
-- **Component-based 3D.** Build a scene from nested Three.js components with their own state and reuse. The site’s 3D computer runs an interactive Kinyo Canvas app on its screen. [Explore Kinyo 3D](https://yamiyang.github.io/kinyo/?lang=en#/3d)
-- **Accessible interaction.** Enable the semantic DOM so screen readers and AI agents can find and operate Canvas controls by name. [Read the semantics guide](https://yamiyang.github.io/kinyo/?lang=en#/docs/semantics)
-
 <!-- renderer-benchmarks:start -->
 
 ## Performance comparisons
 
-— marks an unmeasured cell. The existing [React DOM grid measurements](https://yamiyang.github.io/kinyo/react/trends/?lang=en) use a separate workload.
+The median commit time for updating all 2,400 cells was **Kinyo 2.17 ms · React DOM 7.72 ms**. React uses a production build and memo. [Measurements and methodology](https://yamiyang.github.io/kinyo/react/trends/?lang=en).
+
+The tables below cover the admin UI and fleet workloads. — marks an unmeasured cell.
 
 ### 2D interface
 
@@ -102,5 +98,11 @@ One 1,000-car scene with matching models, camera path and wheel animation.
 [Website comparison](https://yamiyang.github.io/kinyo/?lang=en#/experiments/benchmarks) · [Method and data](benchmarks/README.md)
 
 <!-- renderer-benchmarks:end -->
+
+## What you can build
+
+- **Canvas UI.** Compose text, forms and scrolling layouts, or draw your own controls. Signals tell Kinyo which layers need to repaint. [Try the controls](https://yamiyang.github.io/kinyo/?lang=en#/components)
+- **Component-based 3D.** Build a scene from nested Three.js components with their own state and reuse. The site’s 3D computer runs an interactive Kinyo Canvas app on its screen. [Explore Kinyo 3D](https://yamiyang.github.io/kinyo/?lang=en#/3d)
+- **Accessible interaction.** Enable the semantic DOM so screen readers and AI agents can find and operate Canvas controls by name. [Read the semantics guide](https://yamiyang.github.io/kinyo/?lang=en#/docs/semantics)
 
 [Download the starter](https://yamiyang.github.io/kinyo/kinyo-starter.zip) · [Download the Kinyo Skill](https://yamiyang.github.io/kinyo/kinyo-skill.zip) · [Contribute](CONTRIBUTING.md)

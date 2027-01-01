@@ -819,8 +819,13 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     g.line(x, y, x + w, y);
   } else y = intro(g, x, y, w, mobile, () => scrollTo(0, tableTop));
 
+  const tableY = y + (mobile ? 24 : 36);
+  const tableTop = tableY + strip.top - (mobile ? 65 : 78);
+  const gridEnd = gridComparison(g, x, tableY, w, () => stageLink('react/trends/'));
+  g.button(x, gridEnd, 215, t('2D / 3D 性能对比', '2D / 3D benchmarks'), openBenchmarks, false);
+
   const { p } = g;
-  const ty = y + (mobile ? 46 : 56);
+  const ty = gridEnd + (mobile ? 104 : 120);
   const motionLabel = t('组件交互', mobile && w < 305 ? 'Controls' : 'Try the controls');
   const motionHot = g.action(x, ty - 20, mobile ? 145 : 260, 42, motionLabel, () => go('components'));
   const labelWidth = g.text(
@@ -848,11 +853,7 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
     item(g, d, x + (i % cols) * (width + gap), top + Math.floor(i / cols) * 195, width)
   );
   const afterControls = top + 195 * Math.ceil(homeDemos.length / cols) + 30;
-  const tableTop = afterControls + strip.top - (mobile ? 65 : 78);
-  const gridEnd = gridComparison(g, x, afterControls, w, () => stageLink('react/trends/'));
-  g.button(x, gridEnd, 215, t('2D / 3D 性能对比', '2D / 3D benchmarks'), openBenchmarks, false);
-  const afterTable = gridEnd + 68;
-  const start = canvasOnly ? afterTable : nativeGuide.home(g, x, studioFeature(g, x, afterTable, w, mobile), w);
+  const start = canvasOnly ? afterControls : nativeGuide.home(g, x, studioFeature(g, x, afterControls, w, mobile), w);
   g.line(x, start, x + w, start);
   g.heading(t('真实场景', 'In practice'), x, start + 53, w, mobile ? 23 : 30);
   const examples = [

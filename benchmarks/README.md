@@ -1,6 +1,6 @@
 # Renderer benchmark data
 
-Edit [renderer-comparison.json](renderer-comparison.json) with measured numbers in the order of each group's `renderers`. Leave unmeasured cells as `null`. Set `report` to the published run report for each group once available. Run `node scripts/update-benchmark-tables.mjs` to refresh both main READMEs. The website reads the same JSON when it builds.
+Edit [renderer-comparison.json](renderer-comparison.json) with measured numbers in the order of each group's `renderers`. Leave unmeasured cells as `null`. Set `report` to the published run report for each group once available. Run `node scripts/update-benchmark-tables.mjs` to refresh both main READMEs. The website reads the same JSON when it builds. The homepage and the README performance sections also show results from the latest recorded React DOM grid run.
 
 - **2D:** Match the interface, data, interactions, visible content and output resolution. Render [React Three Fiber + UIKit](https://github.com/pmndrs/uikit) front-on with an orthographic camera. Use production builds and equivalent optimizations for each renderer.
 - **3D:** Use the same 1,000 cars, geometry, materials, camera path, lighting and 4,000 independently animated wheels. Allow equivalent culling and instancing wherever supported.
