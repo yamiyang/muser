@@ -1,4 +1,4 @@
-export { createApp, createStore, type Options, type Store } from './app';
+export { createApp, createStore, type Options, type FullscreenOptions, type Store } from './app';
 export { column, row, view, text, control, scrollView } from './nodes';
 export type {
   Base,

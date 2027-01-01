@@ -1,12 +1,14 @@
-import { createApp } from '@kinyo/ui'
+import { Column, createApp } from '@kinyo/ui'
 import { Bookmark } from './bookmark'
 
-const canvas = document.querySelector('canvas')!
-const app = createApp(canvas, { width: 280, height: 56 })
+const app = createApp()
 const zh = navigator.language.startsWith('zh')
 
-app.render(<Bookmark save={zh ? '收藏' : 'Save'}
-  saved={zh ? '已收藏' : 'Saved'} />)
+app.render(
+  <Column className="h-full items-center justify-center bg-white p-4 dark:bg-slate-950">
+    <Bookmark save={zh ? '收藏' : 'Save'} saved={zh ? '已收藏' : 'Saved'} />
+  </Column>
+)
 
 window.addEventListener('pagehide', event => {
   if (!event.persisted) app.unmount()

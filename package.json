@@ -1,6 +1,6 @@
 {
   "name": "@kinyo/ui",
-  "version": "2.0.0-dev.11",
+  "version": "2.0.0-dev.12",
   "description": "Kinyo UI – a TypeScript component framework for Canvas UI and AI interaction",
   "main": "dist/app/index.js",
   "types": "dist/app/index.d.ts",

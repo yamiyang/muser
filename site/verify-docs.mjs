@@ -85,7 +85,9 @@ test('published documentation and starter compile against the exact packed npm r
   const release = installed('@kinyo/ui/package.json');
   assert.equal(release.version, require(join(root, 'package.json')).version);
   assert.equal(installed('@kinyo/ui/core').VERSION, release.version);
-  for (const doc of documents) {
+  // Companion repositories can keep version pins for their own release guides.
+  // Their code examples are still compiled against this release below.
+  for (const doc of documents.filter(path => !path.startsWith('packages/motmot-ui/'))) {
     const content = await readFile(join(root, doc), 'utf8');
     for (const [, version] of content.matchAll(/npm install @kinyo\/ui@([0-9][\w.-]*)/g))
       assert.equal(version, release.version, doc);
@@ -153,10 +155,16 @@ test('published documentation and starter compile against the exact packed npm r
     });
     const page = await browser.newPage({ locale: 'zh-CN' });
     try {
-      await page.setContent('<canvas></canvas>');
+      const fullscreen = name === 'greeting' || name === 'first';
+      await page.setContent(fullscreen ? '<body></body>' : '<canvas></canvas>');
       await page.addScriptTag({ content: bundle.outputFiles[0].text });
       const canvas = page.locator('canvas').first();
       const first = await canvas.evaluate(element => element.toDataURL());
+      if (fullscreen) {
+        assert.equal(await page.locator('canvas').count(), 1);
+        const bounds = await canvas.boundingBox();
+        assert.deepEqual(bounds, { x: 0, y: 0, ...page.viewportSize() });
+      }
       assert.equal(await canvas.evaluate(element => element.width) > 0, true);
       const hasPixels = await canvas.evaluate(element => element.getContext('2d')
         .getImageData(0, 0, element.width, element.height).data.some(value => value));
@@ -166,8 +174,7 @@ test('published documentation and starter compile against the exact packed npm r
       }
       if (name === 'settings' || name === 'first') {
         if (name === 'first') {
-          const box = await canvas.boundingBox();
-          await page.mouse.click(box.x + 24, box.y + 24);
+          await page.getByRole('button', { name: '收藏', exact: true }).click();
         } else {
           await page.evaluate(() => Lesson.app.find('increment-A').focus());
         }

@@ -23,7 +23,7 @@
 npm install @kinyo/ui@next
 ```
 
-Set `jsx` to `react-jsx` and `jsxImportSource` to `@kinyo/ui` in `tsconfig.json`. Add a `<canvas></canvas>` to your page and use this TSX entry.
+Set `jsx` to `react-jsx` and `jsxImportSource` to `@kinyo/ui` in `tsconfig.json`. Load this TSX entry from your HTML. `createApp()` creates and mounts a fullscreen canvas that follows the viewport and device pixel ratio. To embed Kinyo in an existing layout, pass your own canvas to `createApp(canvas)`.
 
 <table>
 <tr>
@@ -52,8 +52,7 @@ const Counter = component(({ signal }) => {
   )
 })
 
-const canvas = document.querySelector('canvas')!
-const app = createApp(canvas, { width: 280, height: 116 })
+const app = createApp()
 app.render(<Counter />)
 ```
 

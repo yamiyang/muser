@@ -42,16 +42,52 @@ export interface Options {
   onError?: (error: unknown) => void;
 }
 
+/** Options for a canvas managed by the app. Its size and DPR follow the viewport. */
+export type FullscreenOptions = Omit<Options, 'width' | 'height' | 'pixelRatio' | 'autoResize'>;
+
 function walk(node: Branch, visit: (node: Branch) => void) {
   visit(node);
   for (const child of node.children) walk(child, visit);
 }
 const owners = new WeakSet<HTMLCanvasElement>();
 
+/** Create and mount a canvas that follows the browser viewport. */
+export function createApp(options?: FullscreenOptions): ReturnType<typeof mountApp>;
+/** Mount onto a canvas managed by the caller. */
+export function createApp(canvas: HTMLCanvasElement, options?: Options): ReturnType<typeof mountApp>;
+export function createApp(target?: HTMLCanvasElement | FullscreenOptions, options: Options = {}) {
+  if (target && 'getContext' in target) return mountApp(target, options);
+  if (typeof document === 'undefined' || !document.body) {
+    throw new Error('A fullscreen Kinyo app needs a browser document with a body');
+  }
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas.style, {
+    position: 'fixed',
+    inset: '0',
+    display: 'block',
+    width: '100%',
+    height: '100%',
+    margin: '0',
+    border: '0',
+    padding: '0',
+    touchAction: 'pinch-zoom',
+  });
+  // Follow the visible viewport when mobile browser controls change its height.
+  const css = document.defaultView?.CSS;
+  if (css?.supports('height', '100dvh')) canvas.style.height = '100dvh';
+  document.body.appendChild(canvas);
+  try {
+    return mountApp(canvas, { ...target, autoResize: true }, true);
+  } catch (error) {
+    canvas.remove();
+    throw error;
+  }
+}
+
 /** One application owns one canvas. A logical node can remain mounted without a visible surface. */
-export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
+function mountApp(canvas: HTMLCanvasElement, options: Options, ownsCanvas = false) {
   const host = options.controls ?? {};
-  if (owners.has(canvas)) throw Error('Canvas already has a Motmot application');
+  if (owners.has(canvas)) throw Error('Canvas already has a Kinyo application');
   const previousTabIndex = canvas.getAttribute('tabindex');
   const stage = new Surface({
     canvas,
@@ -609,9 +645,11 @@ export function createApp(canvas: HTMLCanvasElement, options: Options = {}) {
     attempt(() => stage.destroy());
     if (previousTabIndex === null) canvas.removeAttribute('tabindex');
     owners.delete(canvas);
+    if (ownsCanvas) canvas.remove();
     report();
   }
   const app = {
+    canvas,
     render,
     resize,
     unmount,

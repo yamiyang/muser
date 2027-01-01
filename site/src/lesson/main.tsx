@@ -1,18 +1,17 @@
-import { createApp } from '@kinyo/ui'
+import { Column, createApp, ScrollView, View } from '@kinyo/ui'
 import { Demo } from './demo'
 
-const canvas = document.querySelector('canvas')!
-const width = () => Math.min(640, innerWidth - 32)
-const app = createApp(canvas, { width: width(), height: 258 })
+const app = createApp()
 const label = navigator.language.startsWith('zh') ? '切换波形' : 'Change wave'
-app.render(<Demo label={label} />)
 
-function resize() {
-  app.resize(width(), 258, devicePixelRatio)
-}
-window.addEventListener('resize', resize)
+app.render(
+  <ScrollView className="h-full bg-white dark:bg-slate-950">
+    <Column className="items-center p-4">
+      <View className="w-full max-w-2xl"><Demo label={label} /></View>
+    </Column>
+  </ScrollView>
+)
+
 window.addEventListener('pagehide', event => {
-  if (event.persisted) return
-  window.removeEventListener('resize', resize)
-  app.unmount()
+  if (!event.persisted) app.unmount()
 })

@@ -1225,7 +1225,7 @@ const chapters = [
     "setup",
     t("运行第一个组件", "Run your first component"),
     t("在 Vite 的 TypeScript 项目中安装 @kinyo/ui，或使用官网起步包。", "Install @kinyo/ui in a TypeScript Vite project or download the starter."),
-    t("在 tsconfig 设置 jsx 为 react-jsx，jsxImportSource 为 @kinyo/ui。给 index.html 加一个 canvas 和指向入口文件的模块脚本，再把下方代码放进入口。", "Set jsx to react-jsx and jsxImportSource to @kinyo/ui in tsconfig. Add a canvas and a module script pointing to your entry in index.html. Paste this code into the entry."),
+    t("在 tsconfig 设置 jsx 为 react-jsx，jsxImportSource 为 @kinyo/ui。HTML 只需加载入口脚本，createApp() 会创建并挂载全屏画布，自动同步视口和像素比。嵌入现有页面时，可以传入自己的 canvas。", "Set jsx to react-jsx and jsxImportSource to @kinyo/ui in tsconfig. Load your entry script from HTML. createApp() mounts a fullscreen canvas and tracks viewport size and pixel density. Pass an existing canvas to embed Kinyo in a page."),
     LESSON_SOURCE["greeting.tsx"],
     "greeting.tsx",
   ],
@@ -1862,8 +1862,8 @@ new Mot([new Tile({
       note(
         t('配置原生 JSX', 'Configure native JSX'),
         t(
-          '在 tsconfig.json 合并下面的选项。只在个别 TSX 文件中启用时，可在文件顶部指定 /** @jsxImportSource @kinyo/ui */。纯 TS 不需要 JSX 配置。把互动教程的入口挂在一个 <canvas></canvas> 上。',
-          'Merge these options into tsconfig.json. For a single TSX file, set /** @jsxImportSource @kinyo/ui */ at the top. Plain TypeScript needs no JSX configuration. Mount the tutorial entry on one <canvas></canvas>.'
+          '在 tsconfig.json 合并下面的选项。只在个别 TSX 文件中启用时，可在文件顶部指定 /** @jsxImportSource @kinyo/ui */。纯 TS 不需要 JSX 配置。加载互动教程的入口脚本即可，createApp() 会创建画布。',
+          'Merge these options into tsconfig.json. For a single TSX file, set /** @jsxImportSource @kinyo/ui */ at the top. Plain TypeScript needs no JSX configuration. Load the tutorial entry script and let createApp() mount the canvas.'
         )
       );
       end = code(

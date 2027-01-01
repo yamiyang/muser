@@ -1,4 +1,4 @@
-export const VERSION = '2.0.0-dev.11';
+export const VERSION = '2.0.0-dev.12';
 export { Element, type RenderContexts } from './element';
 export { RenderNode } from './render/node';
 export { useRenderNode, useElement, Child } from './children';

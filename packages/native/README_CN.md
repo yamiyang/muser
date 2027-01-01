@@ -8,6 +8,8 @@
 
 ## 用起步项目快速体验
 
+独立应用直接调用 `createApp()`。Kinyo 会创建并挂载一个覆盖视口的 Canvas，自动跟踪窗口尺寸和设备像素比。用 `app.canvas` 可以访问画布，`app.unmount()` 会移除它。嵌入页面时传入自己的画布。希望画布跟随 CSS 容器时，设置 CSS 宽高并使用 `createApp(canvas, { autoResize: true })`。
+
 从 `@kinyo/ui` 直接导入 `component`、`signal` 和 `createApp`，也可以通过命名空间 `Kinyo.component` 和 `Kinyo.signal` 访问。内联绘图可用 `component({ height: 80, render({ ctx }) { /* 在这里画图 */ } })`。底层渲染器位于 `@kinyo/ui/core`。
 
 [下载起步项目](https://yamiyang.github.io/kinyo/kinyo-starter.zip)，解压后进入 `kinyo-starter`。用 Node.js 22 和 npm 10 执行 `npm install`、`npm run dev`，然后打开[本地页面](http://127.0.0.1:8000/)。按 Ctrl+C 停止服务，执行 `npm run dev:ts` 切到纯 TS。两种写法共用 `curve.ts`。项目自带 `@kinyo/ui` 预览包，首次安装会下载构建工具。
@@ -38,7 +40,7 @@ npm run example:app
 mkdir my-app
 cd my-app
 npm init -y
-npm install @kinyo/ui@2.0.0-dev.11
+npm install @kinyo/ui@2.0.0-dev.12
 npm install -D esbuild@0.28.2 typescript@5.9.3
 ```
 

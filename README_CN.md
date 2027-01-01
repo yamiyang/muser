@@ -23,7 +23,7 @@
 npm install @kinyo/ui@next
 ```
 
-在 `tsconfig.json` 中将 `jsx` 设为 `react-jsx`，`jsxImportSource` 设为 `@kinyo/ui`。在页面中添加 `<canvas></canvas>`，再将下面的代码作为 TSX 入口。
+在 `tsconfig.json` 中将 `jsx` 设为 `react-jsx`，`jsxImportSource` 设为 `@kinyo/ui`。在 HTML 中加载下面的 TSX 入口即可。`createApp()` 会自动创建并挂载全屏画布，跟随视口和设备像素比。需要嵌入现有布局时，可用 `createApp(canvas)` 传入自己的画布。
 
 <table>
 <tr>
@@ -52,8 +52,7 @@ const Counter = component(({ signal }) => {
   )
 })
 
-const canvas = document.querySelector('canvas')!
-const app = createApp(canvas, { width: 280, height: 116 })
+const app = createApp()
 app.render(<Counter />)
 ```
 

@@ -298,8 +298,8 @@ export class NativeGuide {
       heading(t('02   把组件挂到画布', '02   Mount the component'));
       paragraph(
         t(
-          'index.html 提供一个 <canvas></canvas>。createApp 绑定画布并设置逻辑尺寸，render 挂载 Demo。窗口变化时用 resize 同步尺寸和像素比。页面销毁时调用 unmount，释放订阅和事件。',
-          'The page provides one <canvas></canvas>. createApp owns the canvas and sets its logical size. render mounts Demo. Call resize when the viewport changes and unmount when leaving the page to release subscriptions and listeners.'
+          'HTML 只需加载入口脚本。createApp() 创建全屏画布并自动跟踪窗口尺寸和像素比，render 挂载 Demo。unmount() 会移除自动创建的画布，并释放订阅与事件。',
+          'The HTML loads your entry script. createApp() creates a fullscreen canvas and tracks viewport size and pixel density. render mounts Demo. unmount() removes the managed canvas and releases subscriptions and listeners.'
         )
       );
       file(this.plain ? 'main.ts' : 'main.tsx');
@@ -383,8 +383,8 @@ export class NativeGuide {
       heading(t('03   挂到画布上', '03   Mount the button'));
       paragraph(
         t(
-          'index.html 提供一个 canvas。createApp 设置逻辑尺寸，render 挂载组件，unmount 释放资源。起步项目已配置 jsxImportSource 为 @kinyo/ui，无需安装 React。',
-          'The HTML provides a canvas. createApp sets its logical size, render mounts the component and unmount releases resources. The starter uses @kinyo/ui as jsxImportSource. No React dependency is needed.'
+          'createApp() 自动创建全屏画布。render 挂载组件，unmount() 移除画布并释放资源。起步项目已配置 jsxImportSource 为 @kinyo/ui，无需安装 React。',
+          'createApp() mounts a fullscreen canvas. render mounts the component and unmount() removes the canvas and releases resources. The starter uses @kinyo/ui as jsxImportSource. No React dependency is needed.'
         )
       );
       file('first.tsx');
