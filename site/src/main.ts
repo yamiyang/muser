@@ -1,4 +1,5 @@
 import { gridComparison } from './comparison';
+import { benchmarkMatrix } from './benchmark-matrix';
 import { canvasIntro } from './canvas-intro';
 import { poster } from './gallery';
 import { Panorama, StudioFloor } from './panorama';
@@ -788,15 +789,25 @@ class Cover extends Node<{ idx: number }> {
   }
 }
 function spatialIntro(g: Pen, x: number, y: number, w: number) {
-  return studio.paint(g, x, y, w, site.PR, stageLink, external);
+  const end = studio.paint(g, x, y, w, site.PR, stageLink, external);
+  g.button(x, end + 12, 215, t('2D / 3D 性能对比', '2D / 3D benchmarks'), openBenchmarks, false);
+  return end + 74;
+}
+
+function openBenchmarks() {
+  go('experiments/benchmarks');
 }
 
 function experimentIndex(g: Pen, x: number, y: number, w: number) {
+  if (detail === 'benchmarks') {
+    return benchmarkMatrix(g, x, y, w, () => external(repo + '/blob/master/benchmarks/README.md'), external);
+  }
   return experiments(g, x, y, w, () => lab.open(), [
     () => stageLink('three/fleet/'),
     () => stageLink('react/trends/'),
     compareAdmin,
     compareReact,
+    openBenchmarks,
   ]);
 }
 
@@ -837,7 +848,9 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   );
   const afterControls = top + 195 * Math.ceil(homeDemos.length / cols) + 30;
   const tableTop = afterControls + strip.top - (mobile ? 65 : 78);
-  const afterTable = gridComparison(g, x, afterControls, w, () => stageLink('react/trends/'));
+  const gridEnd = gridComparison(g, x, afterControls, w, () => stageLink('react/trends/'));
+  g.button(x, gridEnd, 215, t('2D / 3D 性能对比', '2D / 3D benchmarks'), openBenchmarks, false);
+  const afterTable = gridEnd + 68;
   const start = canvasOnly ? afterTable : nativeGuide.home(g, x, studioFeature(g, x, afterTable, w, mobile), w);
   g.line(x, start, x + w, start);
   g.heading(t('真实场景', 'In practice'), x, start + 53, w, mobile ? 23 : 30);
@@ -1725,6 +1738,26 @@ export default defineConfig({
       g.heading(heading, x, end + 45, w, 19);
       end = guideText(g, text, x, end + 82, w);
     };
+    if (section[1] === 'setup') {
+      note(
+        t('挂载到指定画布', 'Mount into a specific canvas'),
+        t(
+          '在 HTML 中添加一个有 ID 的 canvas，再把元素传入 createApp(canvas, options)。width 和 height 是布局用的逻辑像素。pixelRatio 可以指定绘制密度，省略时使用设备的 DPR。例如 640 × 360 在 DPR 2 下会使用 1,280 × 720 的绘图缓冲区。',
+          'Add a canvas with an ID, then pass that element to createApp(canvas, options). Width and height are logical layout pixels. Set pixelRatio to override the device DPR. A 640 × 360 canvas uses a 1,280 × 720 backing buffer at DPR 2.'
+        )
+      );
+      end = code(g, x, end + 24, w, '<canvas id="preview"></canvas>', 'HTML');
+      end = code(g, x, end + 24, w, LESSON_SOURCE['embedded-canvas.tsx'], 'main.tsx');
+      note(
+        t('让画布跟随容器', 'Follow the container'),
+        t(
+          '在 CSS 中给 canvas 设置宽和高，再开启 autoResize。Kinyo 会跟踪实际尺寸和 DPR，容器变化后重新布局。固定尺寸模式中，可用 app.resize(800, 450) 手动改尺寸。app.unmount() 会释放应用，但保留你提供的 canvas。',
+          'Set both canvas dimensions in CSS and enable autoResize. Kinyo follows the laid-out size and DPR. With fixed sizing, call app.resize(800, 450) to resize by hand. app.unmount() disposes the app and leaves your canvas in place.'
+        )
+      );
+      end = code(g, x, end + 24, w, '<canvas id="preview" style="display:block;width:100%;height:320px"></canvas>', 'HTML');
+      end = code(g, x, end + 24, w, LESSON_SOURCE['responsive-canvas.tsx'], 'main.tsx');
+    }
     if (section[1] === 'worker') {
       note(
         t('在 Worker 里挂载组件', 'Mount a component in the worker'),

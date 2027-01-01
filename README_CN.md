@@ -71,4 +71,36 @@ app.render(<Counter />)
 - **组件化 3D。** 用可嵌套、有独立状态的组件构建 Three.js 场景。官网的三维电脑里运行着一个可操作的 Kinyo Canvas 应用。[体验 Kinyo 3D](https://yamiyang.github.io/kinyo/?lang=zh#/3d)
 - **语义交互。** 开启语义 DOM 后，读屏软件和 AI 可以按名称找到并操作画布里的控件。[查看语义指南](https://yamiyang.github.io/kinyo/?lang=zh#/docs/semantics)
 
+<!-- renderer-benchmarks:start -->
+
+## 性能对比
+
+— 表示尚未记录实测结果。已有的 [React DOM 网格实测](https://yamiyang.github.io/kinyo/react/trends/?lang=zh) 单独保留。
+
+### 2D 界面
+
+同一套平面管理端界面。React Three Fiber + UIKit 使用正交相机呈现同一布局。
+
+| 指标 | Kinyo 2D | React DOM | R3F + UIKit |
+| --- | ---: | ---: | ---: |
+| 首帧可见 (ms) | — | — | — |
+| 状态更新 p95 (ms) | — | — | — |
+| 滚动帧间隔 p95 (ms) | — | — | — |
+| 输入到画面更新 p95 (ms) | — | — | — |
+
+### 3D 场景
+
+同一个千车场景，使用相同模型、相机轨迹和车轮动画。
+
+| 指标 | Kinyo 3D | Three.js | React Three Fiber |
+| --- | ---: | ---: | ---: |
+| 首帧可见 (ms) | — | — | — |
+| 4,000 车轮更新 p95 (ms) | — | — | — |
+| 相机移动帧间隔 p95 (ms) | — | — | — |
+| 每帧绘制调用数 | — | — | — |
+
+[查看官网对比](https://yamiyang.github.io/kinyo/?lang=zh#/experiments/benchmarks) · [测试口径与数据填写](benchmarks/README.md)
+
+<!-- renderer-benchmarks:end -->
+
 [下载起步项目](https://yamiyang.github.io/kinyo/kinyo-starter.zip) · [下载 Kinyo Skill](https://yamiyang.github.io/kinyo/kinyo-skill.zip) · [参与贡献](CONTRIBUTING_CN.md)

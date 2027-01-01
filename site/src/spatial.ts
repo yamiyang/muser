@@ -403,6 +403,10 @@ export function experiments(g: Pen, x: number, y: number, w: number, openLab: ()
       t('网格竞技场', 'Grid benchmark'),
       t('比较网格首屏与连续更新的速度。', 'Measure the first frame and sustained updates.'),
     ],
+    [
+      t('2D / 3D 性能对比', '2D / 3D benchmarks'),
+      t('查看 Kinyo、React DOM、UIKit 和 Three.js 的对比指标。', 'See comparison metrics for Kinyo, React DOM, UIKit and Three.js.'),
+    ],
   ];
   let sy = top + height + (small ? 24 : 40);
   items.forEach(([name, summary], i) => {

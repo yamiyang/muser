@@ -71,4 +71,36 @@ The demo uses Kinyo’s Tailwind-style `className` utilities for spacing, color 
 - **Component-based 3D.** Build a scene from nested Three.js components with their own state and reuse. The site’s 3D computer runs an interactive Kinyo Canvas app on its screen. [Explore Kinyo 3D](https://yamiyang.github.io/kinyo/?lang=en#/3d)
 - **Accessible interaction.** Enable the semantic DOM so screen readers and AI agents can find and operate Canvas controls by name. [Read the semantics guide](https://yamiyang.github.io/kinyo/?lang=en#/docs/semantics)
 
+<!-- renderer-benchmarks:start -->
+
+## Performance comparisons
+
+— marks an unmeasured cell. The existing [React DOM grid measurements](https://yamiyang.github.io/kinyo/react/trends/?lang=en) use a separate workload.
+
+### 2D interface
+
+One matching admin interface. React Three Fiber + UIKit presents the same flat layout through an orthographic camera.
+
+| Metric | Kinyo 2D | React DOM | R3F + UIKit |
+| --- | ---: | ---: | ---: |
+| First visible frame (ms) | — | — | — |
+| State update p95 (ms) | — | — | — |
+| Scroll frame interval p95 (ms) | — | — | — |
+| Input to visible update p95 (ms) | — | — | — |
+
+### 3D scene
+
+One 1,000-car scene with matching models, camera path and wheel animation.
+
+| Metric | Kinyo 3D | Three.js | React Three Fiber |
+| --- | ---: | ---: | ---: |
+| First visible frame (ms) | — | — | — |
+| 4,000 wheel updates p95 (ms) | — | — | — |
+| Camera motion frame interval p95 (ms) | — | — | — |
+| Draw calls per frame | — | — | — |
+
+[Website comparison](https://yamiyang.github.io/kinyo/?lang=en#/experiments/benchmarks) · [Method and data](benchmarks/README.md)
+
+<!-- renderer-benchmarks:end -->
+
 [Download the starter](https://yamiyang.github.io/kinyo/kinyo-starter.zip) · [Download the Kinyo Skill](https://yamiyang.github.io/kinyo/kinyo-skill.zip) · [Contribute](CONTRIBUTING.md)

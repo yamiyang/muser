@@ -8,7 +8,7 @@
 
 ## 用起步项目快速体验
 
-独立应用直接调用 `createApp()`。Kinyo 会创建并挂载一个覆盖视口的 Canvas，自动跟踪窗口尺寸和设备像素比。用 `app.canvas` 可以访问画布，`app.unmount()` 会移除它。嵌入页面时传入自己的画布。希望画布跟随 CSS 容器时，设置 CSS 宽高并使用 `createApp(canvas, { autoResize: true })`。
+独立应用直接调用 `createApp()`。Kinyo 会创建并挂载一个覆盖视口的 Canvas，自动跟踪窗口尺寸和设备像素比。用 `app.canvas` 可以访问画布，`app.unmount()` 会移除它。嵌入页面时，先用 `document.querySelector<HTMLCanvasElement>('#preview')` 选中指定元素，再调用 `createApp(canvas, { width: 640, height: 360 })`。宽高是逻辑像素，绘图缓冲区默认按设备 DPR 缩放，可用 `pixelRatio` 覆盖。需要跟随容器时，用 CSS 设置宽高并开启 `autoResize: true`。固定尺寸也可用 `app.resize(800, 450)` 手动调整。卸载会保留你传入的 canvas。
 
 从 `@kinyo/ui` 直接导入 `component`、`signal` 和 `createApp`，也可以通过命名空间 `Kinyo.component` 和 `Kinyo.signal` 访问。内联绘图可用 `component({ height: 80, render({ ctx }) { /* 在这里画图 */ } })`。底层渲染器位于 `@kinyo/ui/core`。
 

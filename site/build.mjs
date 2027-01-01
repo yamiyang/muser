@@ -70,7 +70,7 @@ const devices = await build({
 const license = await readFile('../packages/motmot-three/node_modules/three/LICENSE', 'utf8');
 // The preview, copied source and starter use the same checked lesson files.
 const lesson = {};
-for (const name of [...starterLessons, 'counters.tsx', 'pair-entry.tsx', 'timer.ts', 'editor.tsx', 'compose.tsx', 'motion.tsx'])
+for (const name of [...starterLessons, 'counters.tsx', 'pair-entry.tsx', 'timer.ts', 'editor.tsx', 'compose.tsx', 'motion.tsx', 'embedded-canvas.tsx', 'responsive-canvas.tsx'])
   lesson[name] = publicExample(await readFile('src/lesson/' + name, 'utf8')).trim();
 const app = await build({
   jsx: 'automatic',
@@ -78,6 +78,7 @@ const app = await build({
   alias: { '@kinyo/ui': 'motmot' },
   define: {
     GRID_COMPARISON: JSON.stringify(benchmark),
+    RENDERER_COMPARISON: JSON.stringify(JSON.parse(await readFile('../benchmarks/renderer-comparison.json', 'utf8'))),
     MOTMOT_VERSION: JSON.stringify(JSON.parse(await readFile('../package.json', 'utf8')).version),
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
     LESSON_SOURCE: JSON.stringify(lesson),

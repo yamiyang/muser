@@ -143,7 +143,7 @@ test('published documentation and starter compile against the exact packed npm r
 
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  for (const name of ['greeting', 'first', 'settings', 'swatch']) {
+  for (const name of ['greeting', 'first', 'settings', 'swatch', 'embedded-canvas', 'responsive-canvas']) {
     const bundle = await build({
       absWorkingDir: project,
       stdin: {
@@ -156,9 +156,27 @@ test('published documentation and starter compile against the exact packed npm r
     const page = await browser.newPage({ locale: 'zh-CN' });
     try {
       const fullscreen = name === 'greeting' || name === 'first';
-      await page.setContent(fullscreen ? '<body></body>' : '<canvas></canvas>');
+      const embedded = name.endsWith('-canvas');
+      await page.setContent(fullscreen
+        ? '<body></body>'
+        : embedded
+          ? '<canvas id="untouched"></canvas><canvas id="preview" style="width:300px;height:180px"></canvas>'
+          : '<canvas></canvas>');
       await page.addScriptTag({ content: bundle.outputFiles[0].text });
-      const canvas = page.locator('canvas').first();
+      const canvas = embedded ? page.locator('#preview') : page.locator('canvas').first();
+      if (embedded) {
+        const fixed = name === 'embedded-canvas';
+        const size = () => canvas.evaluate(node => [node.clientWidth, node.clientHeight]);
+        assert.deepEqual(await size(), fixed ? [640, 360] : [300, 180]);
+        if (fixed) {
+          await page.evaluate(() => Lesson.app.resize(480, 270));
+        } else {
+          await canvas.evaluate(node => Object.assign(node.style, { width: '420px', height: '230px' }));
+          await page.waitForFunction(() => document.querySelector('#preview').width === 420);
+        }
+        assert.deepEqual(await size(), fixed ? [480, 270] : [420, 230]);
+        assert.equal(await page.locator('#untouched').evaluate(node => node.width), 300);
+      }
       const first = await canvas.evaluate(element => element.toDataURL());
       if (fullscreen) {
         assert.equal(await page.locator('canvas').count(), 1);
@@ -194,6 +212,7 @@ test('published documentation and starter compile against the exact packed npm r
         await page.waitForFunction(previous => document.querySelector('canvas').toDataURL() !== previous, first);
       }
       await page.evaluate(() => Lesson.app.unmount());
+      if (embedded) assert.equal(await canvas.count(), 1);
     } finally {
       await page.close();
     }

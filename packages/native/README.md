@@ -10,7 +10,7 @@ Import `component`, `signal` and `createApp` directly from `@kinyo/ui`, or use t
 
 ## Start with a working project
 
-Call `createApp()` for a standalone app. Kinyo mounts a canvas that covers the viewport and tracks its size and pixel density. Access it through `app.canvas`. Calling `app.unmount()` removes it. To embed an app, pass your own canvas. Set its width and height in CSS and use `createApp(canvas, { autoResize: true })` if it should follow the layout.
+Call `createApp()` for a standalone app. Kinyo mounts a canvas that covers the viewport and tracks its size and pixel density. Access it through `app.canvas`. Calling `app.unmount()` removes it. To embed an app, select the element you want, for example `document.querySelector<HTMLCanvasElement>('#preview')`, and pass it to `createApp(canvas, { width: 640, height: 360 })`. These are logical pixels. The device DPR determines the backing buffer unless you override `pixelRatio`. To follow a container, set both dimensions in CSS and use `createApp(canvas, { autoResize: true })`. You can also resize a fixed canvas with `app.resize(800, 450)`. Unmounting preserves a canvas supplied by the caller.
 
 [Download the starter](https://yamiyang.github.io/kinyo/kinyo-starter.zip), extract it and open the `kinyo-starter` directory. With Node.js 22 and npm 10, run `npm install` and `npm run dev`, then open the [local page](http://127.0.0.1:8000/). Stop the server with Ctrl+C and use `npm run dev:ts` to try plain TypeScript. Both versions share `curve.ts`. The archive includes the `@kinyo/ui` preview. The first install downloads the build tools.
 
