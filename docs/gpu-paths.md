@@ -2,12 +2,12 @@
 
 [简体中文](#canvas-路径的-gpu-合批)
 
-Motmot can combine ordinary `b.poly`, `b.line` and `b.lines` calls with solid
+Kinyo can combine ordinary `b.poly`, `b.line` and `b.lines` calls with solid
 rectangles in a WebGL2 draw. Keep the same painter, state and lifecycle hooks.
 The renderer chooses a backend for each eligible batch.
 
 ```ts
-import { Element, type Brush } from 'motmot/core'
+import { Element, type Brush } from '@kinyo/ui/core'
 
 class StepChart extends Element {
   render() {
@@ -83,7 +83,7 @@ MOTMOT_ANGLE=metal node --test test/visual/gpu-paths.mjs
 
 ## Canvas 路径的 GPU 合批
 
-业务组件继续调用 `b.poly`、`b.line`、`b.lines` 即可。满足条件时，Motmot 会将路径与实色矩形按原顺序一起交给 WebGL2。组件的状态、更新方式和生命周期保持不变。上面的 `StepChart` 示例同时使用了填充和描边。
+业务组件继续调用 `b.poly`、`b.line`、`b.lines` 即可。满足条件时，Kinyo 会将路径与实色矩形按原顺序一起交给 WebGL2。组件的状态、更新方式和生命周期保持不变。上面的 `StepChart` 示例同时使用了填充和描边。
 
 | 操作 | 可合批的几何形状 |
 | --- | --- |
@@ -91,7 +91,7 @@ MOTMOT_ANGLE=metal node --test test/visual/gpu-paths.mjs
 | `poly` 描边 | 使用斜接连接的直角轮廓，描边边界落在整数像素。折返、退化拐角交给 Canvas 处理。 |
 | `line`、`lines` | 水平或垂直的独立线段，端点样式为 `butt` 或 `square`，描边边界落在整数像素。 |
 
-颜色需要明确指定为不透明的 `#rgb` 或 `#rrggbb`。Motmot 将坐标乘以组件的像素比再判断边界，`lineWidth` 本身就是画布像素。像素比为 1 时，宽度为 2 的横线画在 y = 8，覆盖第 7、8 行。宽度为 1 的横线画在 y = 8.5，只覆盖第 8 行。宽度为 1 的横线画在 y = 8，需要抗锯齿。
+颜色需要明确指定为不透明的 `#rgb` 或 `#rrggbb`。Kinyo 将坐标乘以组件的像素比再判断边界，`lineWidth` 本身就是画布像素。像素比为 1 时，宽度为 2 的横线画在 y = 8，覆盖第 7、8 行。宽度为 1 的横线画在 y = 8.5，只覆盖第 8 行。宽度为 1 的横线画在 y = 8，需要抗锯齿。
 
 渲染器沿顶点所在的行切分轮廓，再从左到右扫描竖边。每次穿过竖边，根据方向加一或减一，累计值非零的区间会生成实色矩形。先填充再描边，GPU 直接绘制这些矩形实例。单条路径最多接受 256 组输入坐标，最多拆出 1,024 个矩形。斜边、半透明色、渐变、圆角连接以及超过限制的路径走 Canvas 2D。设备能力和批次大小也会影响实际选择。
 

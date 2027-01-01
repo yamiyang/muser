@@ -1,2 +1,2 @@
 export * from './api';
-export * as Mot from './api';
+export * as Kinyo from './api';

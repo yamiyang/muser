@@ -1,4 +1,4 @@
-# Motmot 官网
+# Kinyo 官网
 
 [English](README.md) · [中文官网](https://yamiyang.github.io/motmot/?lang=zh) · [English site](https://yamiyang.github.io/motmot/?lang=en)
 
@@ -24,9 +24,9 @@ await button('复制代码').click()
 
 ## 现代组件式 WebGL 框架
 
-[Motmot 2D](https://yamiyang.github.io/motmot/?lang=zh#/2d) 用组件构建 Canvas 界面，[千车试验场](https://yamiyang.github.io/motmot/three/fleet/)用同一套组件模型搭建 3D 场景。打开[场景源码](../packages/motmot-three/example/fleet.js)，可以看到车队、汽车和车轮三层组件如何嵌套。
+[Kinyo 2D](https://yamiyang.github.io/motmot/?lang=zh#/2d) 用组件构建 Canvas 界面，[千车试验场](https://yamiyang.github.io/motmot/three/fleet/)用同一套组件模型搭建 3D 场景。打开[场景源码](../packages/motmot-three/example/fleet.js)，可以看到车队、汽车和车轮三层组件如何嵌套。
 
-[首页](https://yamiyang.github.io/motmot/?lang=zh)的复古一体机 **Motmot Classic** 运行着 Pixel Studio。开屏后，小电脑会自动挥手。点击画面或播放键可暂停和继续。开启系统的「减少动态效果」时，首次进入需要手动播放。用左右键切换到漓江风帆或银河漫游，拖动滑块调速，点仪表恢复原速。拖动机身可以转动视角。点「展开屏幕」放大操作，再点「装回屏幕」，播放进度和速度都会保留。
+[首页](https://yamiyang.github.io/motmot/?lang=zh)的复古一体机 **Kinyo Classic** 运行着 Pixel Studio。开屏后，小电脑会自动挥手。点击画面或播放键可暂停和继续。开启系统的「减少动态效果」时，首次进入需要手动播放。用左右键切换到漓江风帆或银河漫游，拖动滑块调速，点仪表恢复原速。拖动机身可以转动视角。点「展开屏幕」放大操作，再点「装回屏幕」，播放进度和速度都会保留。
 
 [一体机](../packages/motmot-three/example/classic.js)用 `ThreeStage.panel` 把 [Canvas 应用](../packages/motmot-three/example/classic-app.js)画到[弧形玻璃](../packages/motmot-three/example/classic-model.js)上。[交互层](src/showcase.ts)用 `pickPanel` 把屏幕上的点击映射回控件。背壳会挡住点击。转动机身时可以复用屏幕纹理，播放动画时可以复用窗口和控件图层。
 
@@ -34,23 +34,23 @@ await button('复制代码').click()
 
 [手机天气演示](https://yamiyang.github.io/motmot/?lang=zh&demo=phone)仍可独立打开。选中黄山的 22 时，手机内外的风景一起入夜。点「分离屏幕」后，仍能操作天气应用。天气采用演示数据。
 
-## [Motmot 2D](https://yamiyang.github.io/motmot/?lang=zh#/2d)
+## [Kinyo 2D](https://yamiyang.github.io/motmot/?lang=zh#/2d)
 
 拖动橙色叠片让它旋转，点暂停定格，再用左右箭头切换「螺旋」「波浪」和「轨道」。[介绍页](src/canvas-intro.ts)上的[叠片](src/art.ts)全部由 Canvas 2D 绘制。往下滚动可以试用交互组件，或打开十万行表格。
 
-[![Motmot 2D 橙色螺旋叠片](preview-2d-zh.png)](https://yamiyang.github.io/motmot/?lang=zh#/2d)
+[![Kinyo 2D 橙色螺旋叠片](preview-2d-zh.png)](https://yamiyang.github.io/motmot/?lang=zh#/2d)
 
 ## [互动教程](https://yamiyang.github.io/motmot/?lang=zh#/docs/start)
 
-[用原生组件画波形](https://yamiyang.github.io/motmot/?lang=zh#/docs/start)。点按钮，观察组件、画笔和布局的执行次数。切换 JSX 与纯 TS，对照同一个组件的两种写法。[下载入门项目](https://yamiyang.github.io/motmot/motmot-starter.zip)并解压，在 motmot-starter 目录运行 `npm install` 和 `npm run dev`。访问 [本地示例](http://127.0.0.1:8000/)。停止服务后可用 `npm run dev:ts` 切换到纯 TS。
+[用原生组件画波形](https://yamiyang.github.io/motmot/?lang=zh#/docs/start)。点按钮，观察组件、画笔和布局的执行次数。切换 JSX 与纯 TS，对照同一个组件的两种写法。[下载入门项目](https://yamiyang.github.io/motmot/kinyo-starter.zip)并解压，在 kinyo-starter 目录运行 `npm install` 和 `npm run dev`。访问 [本地示例](http://127.0.0.1:8000/)。停止服务后可用 `npm run dev:ts` 切换到纯 TS。
 
-[组件与布局](https://yamiyang.github.io/motmot/?lang=zh#/docs/component)演示用 key 保持计数器的独立状态。[自定义画笔](https://yamiyang.github.io/motmot/?lang=zh#/docs/painter)讲解用局部坐标控制波形。[状态与生命周期](https://yamiyang.github.io/motmot/?lang=zh#/docs/lifecycle)讲解订阅、挂载、计时器与卸载。完整安装说明见 [Motmot](../packages/native/README_CN.md)。
+[组件与布局](https://yamiyang.github.io/motmot/?lang=zh#/docs/component)演示用 key 保持计数器的独立状态。[自定义画笔](https://yamiyang.github.io/motmot/?lang=zh#/docs/painter)讲解用局部坐标控制波形。[状态与生命周期](https://yamiyang.github.io/motmot/?lang=zh#/docs/lifecycle)讲解订阅、挂载、计时器与卸载。完整安装说明见 [Kinyo](../packages/native/README_CN.md)。
 
 [会话界面](https://yamiyang.github.io/motmot/native/chat.html?lang=zh)用纯 TS 处理编辑和历史消息。[曲线编辑器](https://yamiyang.github.io/motmot/native/curves.html?lang=zh)把 JSX 控件和 TS 画笔放在同一棵树上。预览与下载项目都取自[同一组源文件](src/lesson/)。官网构建会打包预览依赖，开发环境需要 zip 命令。
 
 ## [积木缓存实验](https://yamiyang.github.io/motmot/?lang=zh#/docs/blocks)
 
-点空白格移动积木，点积木换色，再关闭缓存移动一次。棋盘有独立的 Motmot 根组件，计数器记录绘制函数的执行次数，滚动和悬停不会影响实验。下方五步带你从源码安装到接入自己的项目。选好圆角和初始位置，点「复制 main.ts」就能带走改过的示例。
+点空白格移动积木，点积木换色，再关闭缓存移动一次。棋盘有独立的 Kinyo 根组件，计数器记录绘制函数的执行次数，滚动和悬停不会影响实验。下方五步带你从源码安装到接入自己的项目。选好圆角和初始位置，点「复制 main.ts」就能带走改过的示例。
 
 ## [接入 React](https://yamiyang.github.io/motmot/?lang=zh#/docs/react)
 
@@ -82,7 +82,7 @@ await button('复制代码').click()
 
 ## [离屏渲染](https://yamiyang.github.io/motmot/?lang=zh#/docs/worker)
 
-首页、Motmot 2D 和工作室的叠层、开场动画和粒子场通过 [WorkerBridge](src/remote.ts) 把独立画布交给 [Worker](src/render.worker.ts)。每层最多有一帧在途。主线程采样初始画面，接收 ImageBitmap，合成控件与图层，处理键盘、输入法和指针事件。更换图层时关闭旧位图，离开场景时终止线程。
+首页、Kinyo 2D 和工作室的叠层、开场动画和粒子场通过 [WorkerBridge](src/remote.ts) 把独立画布交给 [Worker](src/render.worker.ts)。每层最多有一帧在途。主线程采样初始画面，接收 ImageBitmap，合成控件与图层，处理键盘、输入法和指针事件。更换图层时关闭旧位图，离开场景时终止线程。
 
 暂停文档中的图形，切换主线程与 Worker 查看同一帧。查看主画布的 `data-workers` 可知哪些图层已经返回位图。用 `?worker=0` 强制整站走主线程。浏览器缺少离屏画布、阻止 Worker 或渲染超时时，相应图层自动回退。
 

@@ -1,14 +1,14 @@
-# Motmot Three
+# Kinyo Three
 
 [English](README.md) · **简体中文** · [示例源码](example/main.js) · [API](src/index.ts)
 
-用 Motmot 组件搭建 Three.js 场景。在[千车试验场](https://yamiyang.github.io/motmot/three/fleet/)，`Fleet` 复用 1,000 个 `Car` 实例，每辆车又包含四个 `Wheel` 实例。每个组件都有独立的状态和生命周期，Motmot 会自动合批绘制满足条件的网格。
+用 Kinyo 组件搭建 Three.js 场景。在[千车试验场](https://yamiyang.github.io/motmot/three/fleet/)，`Fleet` 复用 1,000 个 `Car` 实例，每辆车又包含四个 `Wheel` 实例。每个组件都有独立的状态和生命周期，Kinyo 会自动合批绘制满足条件的网格。
 
 场景中也可以加入 Canvas 控件。在 [Signal Deck](https://yamiyang.github.io/motmot/three/) 里拖动视角，3D 帧数会增加，面板重绘和纹理上传次数保持不变。调节频率或关闭电源，再看这两个计数如何变化。
 
 ## 运行示例
 
-浏览器需要支持 **WebGL 2**。`motmot-three` 随仓库开发，尚未单独发布到 npm。从 Motmot 仓库根目录执行以下命令。
+浏览器需要支持 **WebGL 2**。`motmot-three` 随仓库开发，尚未单独发布到 npm。从 Kinyo 仓库根目录执行以下命令。
 
 ```sh
 npm run setup
@@ -19,7 +19,7 @@ npm run example --prefix packages/motmot-three
 
 ## 三维组件
 
-在 [Motmot 3D](https://yamiyang.github.io/motmot/?lang=zh#/3d) 中，按下采样器的任意按键、拖动旋钮或拆开机身。查看[组件树](example/studio-model.js)和 [Canvas 波形屏](example/studio.js)如何协作。采样器只演示图形与交互，不输出声音。
+在 [Kinyo 3D](https://yamiyang.github.io/motmot/?lang=zh#/3d) 中，按下采样器的任意按键、拖动旋钮或拆开机身。查看[组件树](example/studio-model.js)和 [Canvas 波形屏](example/studio.js)如何协作。采样器只演示图形与交互，不输出声音。
 
 打开 [3D 组件库](https://yamiyang.github.io/motmot/three/components/?lang=zh)，拖动蓝色旋钮，点选屏幕上的柱子，或按下黑色按键。旋转机身后也能直接操作。可以查看[仪表源码](example/console.js)，或直接打开离线版 `dist/components/index.html`。
 
@@ -99,13 +99,13 @@ app.render()
 | `ThreeElement` | 3D 视图与普通 Canvas 2D 组件混排 | 同一个 2D 根节点下的组件共享 WebGL 渲染器。每次生成新的 3D 画面，都要拷贝到 2D 图层。 |
 | `ThreeComponent` | 嵌套复用的 3D 对象，也可以继续声明子组件 | 对象加入父级场景，共用一次场景绘制。 |
 
-三种组件都用 Motmot 的 `render(context)` 初始化。使用 TypeScript 时，场景和视图的参数类型为 `SceneContext`，提供 `scene` 和 `camera`。嵌套组件使用 `ObjectContext`，获得自己的 `group`。两种上下文都提供 `own` 和 `shared` 来管理资源。
+三种组件都用 Kinyo 的 `render(context)` 初始化。使用 TypeScript 时，场景和视图的参数类型为 `SceneContext`，提供 `scene` 和 `camera`。嵌套组件使用 `ObjectContext`，获得自己的 `group`。两种上下文都提供 `own` 和 `shared` 来管理资源。
 
 旧版 `createScene` 和 `createObject` 仍可使用。迁移时将方法改成公开的 `render`，保留原参数和返回值。同时定义新旧方法时，优先调用 `render`。
 
 ## 点击旋转立方体
 
-将下面的代码保存为 `packages/motmot-three/example/cube.js`。在 `render` 中创建一次场景，在它返回的同步函数中读取 props 和 state。读取过的值发生变化时，Motmot 会自动调度下一帧。
+将下面的代码保存为 `packages/motmot-three/example/cube.js`。在 `render` 中创建一次场景，在它返回的同步函数中读取 props 和 state。读取过的值发生变化时，Kinyo 会自动调度下一帧。
 
 ```js
 import { Mot } from 'motmot/core'
@@ -235,12 +235,12 @@ npm run bench:scenes -- --hardware --rounds=6 --frames=24 --base=8cd3307 --out=s
 
 ## 资源和纹理
 
-- 用 `own(...)` 标记由当前组件独占的资源，组件销毁时 Motmot 会释放它们。共享资源交给其所有者管理。卸载整个应用时调用 `app.destroy()`。
+- 用 `own(...)` 标记由当前组件独占的资源，组件销毁时 Kinyo 会释放它们。共享资源交给其所有者管理。卸载整个应用时调用 `app.destroy()`。
 - 在 `ThreeStage` 中调用 `this.panel(Component, options, props)` 注册子组件，返回固定分辨率的 `CanvasTexture`。示例面板为 960 × 560 逻辑像素，采用 2 倍像素比。面板更新时会上传整张 1920 × 1120 纹理。
 
 ## 从三维场景点击控件
 
-把舞台的逻辑坐标传给 `pickPanel`。它会找到最近的可见网格，将纹理坐标换算成面板坐标，再通过 Motmot 的组件树找到子控件。控件照常用 `addEventListener` 监听事件。
+把舞台的逻辑坐标传给 `pickPanel`。它会找到最近的可见网格，将纹理坐标换算成面板坐标，再通过 Kinyo 的组件树找到子控件。控件照常用 `addEventListener` 监听事件。
 
 ```js
 stage.addEventListener('click', ({ x, y, event }) => {

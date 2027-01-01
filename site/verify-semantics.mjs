@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
+import { publicExample } from './starter.mjs';
 
 const base = process.env.MOTMOT_SITE_URL ?? new URL('./index.html', import.meta.url).href;
 let browser;
@@ -85,7 +86,7 @@ test('Use Chromium accessibility names to open the tutorial, switch to TS and co
   await page.waitForFunction(() => window.copied !== undefined);
   assert.equal(
     (await page.evaluate(() => window.copied)).trim(),
-    (await readFile(new URL('./src/lesson/plain.ts', import.meta.url), 'utf8')).trim()
+    publicExample(await readFile(new URL('./src/lesson/plain.ts', import.meta.url), 'utf8')).trim()
   );
   const view = await snapshot(page);
   const target = view.items.find((item) => item.name === '原生 JSX' && item.actions.includes('press'));
@@ -99,12 +100,12 @@ test('Use Chromium accessibility names to open the tutorial, switch to TS and co
   });
 
   // Drag the selectable prose, then navigate via a native AT-style .click().
-  const r = await mirror(page).locator('p').filter({ hasText: '用 mot(setup)' }).boundingBox();
+  const r = await mirror(page).locator('p').filter({ hasText: '用 component(setup)' }).boundingBox();
   await page.mouse.move(r.x + 2, r.y + r.height / 2);
   await page.mouse.down();
   await page.mouse.move(r.x + 190, r.y + r.height / 2, { steps: 8 });
   await page.mouse.up();
-  assert.match(await page.evaluate(() => getSelection().toString()), /mot\(setup\)/);
+  assert.match(await page.evaluate(() => getSelection().toString()), /component\(setup\)/);
   await button(page, '语义与操作').evaluate((el) => el.click());
   await page.getByRole('heading', { name: '让 AI 读懂并操作画布' }).waitFor();
 });
@@ -217,8 +218,8 @@ test('Moving Canvas artwork produces zero semantic DOM mutations and Canvas Lab 
 test('the homepage shortcut reaches the paired grid metrics and names both renderers', async (t) => {
   const page = await open(t);
   await button(page, '性能对比').click();
-  await page.getByRole('heading', { name: 'Motmot vs React DOM' }).waitFor();
-  await page.getByRole('listitem', { name: /更新提交中位数 · React DOM .* ms · Motmot .* ms · 变化/ }).waitFor();
+  await page.getByRole('heading', { name: 'Kinyo vs React DOM' }).waitFor();
+  await page.getByRole('listitem', { name: /更新提交中位数 · React DOM .* ms · Kinyo .* ms · 变化/ }).waitFor();
   await button(page, '查看性能趋势').waitFor();
-  assert.equal(await page.getByRole('listitem', { name: /React DOM .* · Motmot/ }).count(), 10);
+  assert.equal(await page.getByRole('listitem', { name: /React DOM .* · Kinyo/ }).count(), 10);
 });

@@ -17,7 +17,7 @@ declare const GRID_COMPARISON: {
     shortEn: string;
     unit: string;
     dom: number | null;
-    mot: number | null;
+    kinyo: number | null;
     baseline: string;
     measured: string;
     relative: string;
@@ -41,19 +41,19 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
   const accent = p.accent;
   const dark = p === palettes[1] || p === canvasPalettes[1];
   const more = dark ? '#ffb889' : '#a3430a';
-  const title = 'Motmot vs React DOM';
+  const title = 'Kinyo vs React DOM';
   g.line(x, y, x + w, y);
   g.heading(title, x, y + (small ? 33 : 47), small ? w : w - 200, small ? 24 : 34);
   const caption = small
     ? t('2,400 格全量更新 · 耗时越低越好', '2,400 cells · Full updates · Lower is better')
     : t(
-        '2,400 格全量更新 · React 生产构建 + memo · Motmot 缓存图层 · 耗时越低越好',
-        '2,400 cells · Production React + memo · Cached Motmot layers · Lower is better'
+        '2,400 格全量更新 · React 生产构建 + memo · Kinyo 缓存图层 · 耗时越低越好',
+        '2,400 cells · Production React + memo · Cached Kinyo layers · Lower is better'
       );
   g.text(caption, x, y + (small ? 68 : 85), small ? 13 : 16, p.body, 450, 'left', sans, w);
   const left = x + pad;
   const react = x + w * (small ? 0.55 : 0.46);
-  const mot = x + w * (small ? 0.76 : 0.69);
+  const kinyo = x + w * (small ? 0.76 : 0.69);
   const diff = x + w * 0.835;
   const last = x + w - pad;
   const right = (label: string, at: number, cy: number, color: string, bold = false) =>
@@ -64,7 +64,7 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
     g.text(label, at, mid, font, color, 620, 'right');
   g.text(t('指标', 'Metric') + ' · ms', left, mid, font, p.body, 600);
   header('React DOM', react);
-  header('Motmot', mot, accent);
+  header('Kinyo', kinyo, accent);
   if (!small) header(t('差值', 'Difference'), diff);
   header(t('变化', 'Change'), last);
   data.rows.forEach((r, i) => {
@@ -89,16 +89,16 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
       sans,
       w * (small ? 0.335 : 0.3) - pad
     );
-    const max = Math.max(r.dom ?? 0, r.mot ?? 0);
+    const max = Math.max(r.dom ?? 0, r.kinyo ?? 0);
     if (w >= 870 && max) {
       const bar = (at: number, value: number | null, color: string) => {
         if (value) g.box(at - w * 0.155, cy - 3, ((w * 0.155 - 80) * value) / max, 6, 3, color);
       };
       bar(react, r.dom, dark ? '#898e99' : '#adb3bf');
-      bar(mot, r.mot, accent);
+      bar(kinyo, r.kinyo, accent);
     }
     right(r.baseline, react, cy, p.body);
-    right(r.measured, mot, cy, accent, true);
+    right(r.measured, kinyo, cy, accent, true);
     if (!small) right(r.difference + (rate && r.difference !== '—' ? ' pp' : ''), diff, cy, p.body);
     const change = rate && small && r.difference !== '—' ? r.difference + ' pp' : r.relative;
     right(change, last, cy, r.direction > 0 ? more : r.direction < 0 ? accent : p.muted, true);
@@ -108,7 +108,7 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
       const name = [
         en ? r.en : r.zh,
         'React DOM ' + r.baseline + unit,
-        'Motmot ' + r.measured + unit,
+        'Kinyo ' + r.measured + unit,
         t('变化 ', 'Change ') + (rate && r.difference !== '—' ? r.difference + ' pp' : change),
       ].join(' · ');
       g.readings.splice(start, g.readings.length - start, {
@@ -129,7 +129,7 @@ export function gridComparison(g: Pen, x: number, y: number, w: number, open: ()
       ]
     : [
         t(
-          '变化以 React DOM 为基准，负值表示 Motmot 更低。pp 表示百分点。',
+          '变化以 React DOM 为基准，负值表示 Kinyo 更低。pp 表示百分点。',
           'Change vs React DOM. Negative means lower. pp = percentage points.'
         ),
         data.cpu +

@@ -5,7 +5,7 @@ Mark the paragraphs readers may select. The same app can mix JSX and TypeScript.
 给允许用户选择的段落加上 `selectable`。JSX 和 TypeScript 可以在同一个应用里混用。
 
 ```tsx
-import { createApp, ScrollView, Text, text } from 'motmot'
+import { createApp, ScrollView, Text, text } from '@kinyo/ui'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#app')!
 const app = createApp(canvas)
@@ -24,7 +24,7 @@ app.render(
 - Use **Ctrl / ⌘ + A** to select all, **Ctrl / ⌘ + C** to copy and **Esc** to clear. Editors keep their native text selection and IME behavior.
 - On touchscreens, hold for 450 ms to select a word. Drag either handle and tap **Copy**. Starting a swipe before the hold completes scrolls the view. If clipboard access fails, the selection stays available for retry.
 
-Read plain text from `app.selectedText()`. Motmot joins selected paragraphs with a newline and draws the highlight on Canvas. Use `app.selectAll()` to select the current scope, or the whole app without an anchor. `app.clearSelection()` clears both the selection and its scope. Keep stable keys when updating a list. Replacing either endpoint or changing its text clears the selection.
+Read plain text from `app.selectedText()`. Kinyo joins selected paragraphs with a newline and draws the highlight on Canvas. Use `app.selectAll()` to select the current scope, or the whole app without an anchor. `app.clearSelection()` clears both the selection and its scope. Keep stable keys when updating a list. Replacing either endpoint or changing its text clears the selection.
 
 ## 简体中文
 

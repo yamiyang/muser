@@ -42,7 +42,7 @@ const controls = [
 ];
 let paints = 0,
   uploads = 0;
-// The textured panel contains ordinary Motmot controls. Their events use normal hit testing.
+// The textured panel contains ordinary Kinyo controls. Their events use normal hit testing.
 class Control extends Element {
   created() {
     this.addEventListener('click', () => act(this.props.action));
@@ -100,7 +100,7 @@ class Deck extends Element {
         c.lineTo(x + 10, 73);
         c.fill();
       }
-      label(c, 'Motmot', 107, 58, 36, paper, sans, 630);
+      label(c, 'Kinyo', 107, 58, 36, paper, sans, 630);
       line(c, 251, 40, 251, 74, '#4c4d47', 2);
       label(c, 'Signal Deck', 279, 59, 27, '#bfbbb1');
       const status = on ? 'ONLINE' : 'STANDBY';
@@ -184,7 +184,7 @@ function act(action) {
 
 const initialYaw = () => (stage.clientWidth < 600 ? 0.29 : 0.52);
 // The stage writes directly to the visible WebGL canvas. Its one state update
-// drives both the perspective camera and the offscreen Motmot controls.
+// drives both the perspective camera and the offscreen Kinyo controls.
 class Device extends ThreeStage {
   state = { yaw: initialYaw(), pitch: 0.235, hz: 72, on: true };
   render({ scene, camera, own }) {

@@ -1,3 +1,4 @@
+import { publicExample } from './starter.mjs';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compare } from '../test/visual/compare.mjs';
@@ -460,7 +461,7 @@ test('Component details copy the selected native or Element entry point', async 
     await painted(p, label);
     await click(p, ...(await p.evaluate((label) => window.labels.get(label), label)));
     await click(p, ...(await p.evaluate(() => window.labels.get('复制'))));
-    assert.equal(await p.evaluate(() => window.copied), snippet(select, mode));
+    assert.equal(await p.evaluate(() => window.copied), snippet(select, mode, 'npm'));
   }
 });
 
@@ -504,13 +505,13 @@ test('Native tutorial runs the copied TS and JSX modules, updates one painter an
     assert.deepEqual(await counts(), [1, 3, 1]);
     const [, codeY] = await label(file);
     await click(p, 1220, codeY);
-    assert.equal(await p.evaluate(() => window.copied), readFileSync('src/lesson/' + file, 'utf8').trim());
+    assert.equal(await p.evaluate(() => window.copied), publicExample(readFileSync('src/lesson/' + file, 'utf8')).trim());
   }
   const [download] = await Promise.all([
     p.waitForEvent('download'),
     click(p, ...(await label('下载入门项目'))),
   ]);
-  assert.equal(download.suggestedFilename(), 'motmot-starter.zip');
+  assert.equal(download.suggestedFilename(), 'kinyo-starter.zip');
   assert.equal(await download.failure(), null);
   await readGuide(p, 'npm run dev:ts');
   await readGuide(p, 'main.ts');
@@ -567,7 +568,7 @@ test('Touch docs navigate to keyed native counters and the painter guide in both
 
 test('The homepage wave mounts on demand and examples link to the two localized native apps', async (t) => {
   const p = await open(t, 'home');
-  await positionCard(p, 'motmot', 210);
+  await positionCard(p, '@kinyo/ui', 210);
   const [x, y] = await p.evaluate(() => window.labels.get('画笔执行'));
   await click(p, x, y - 200);
   await p.waitForFunction(() => window.labels.get('2')?.[0] === window.labels.get('画笔执行')[0]);
@@ -647,7 +648,7 @@ test('The tutorial exports an editable main.ts from the reader’s choices', asy
     const [x, y] = await p.evaluate((label) => window.labels.get(label), label);
     await click(p, x, y);
   };
-  const source = readFileSync(new URL('../examples/blocks/main.ts', import.meta.url), 'utf8');
+  const source = publicExample(readFileSync(new URL('../examples/blocks/main.ts', import.meta.url), 'utf8'));
   await click(p, 1215, 655);
   assert.equal(await p.evaluate(() => window.copied), source);
   await chapter('2  画积木');
@@ -667,7 +668,7 @@ test('The tutorial exports an editable main.ts from the reader’s choices', asy
     source.replace('28, 28, 6]', '28, 28, 14]').replace('state = { x: 0,', 'state = { x: 80,')
   );
   await chapter('5  接入项目');
-  await painted(p, 'npm install ../motmot');
+  await painted(p, 'npm install @kinyo/ui@next');
   await painted(p, 'npx esbuild main.ts --bundle --outfile=app.js');
 });
 
@@ -755,14 +756,14 @@ test('one visual canvas and its semantics, theme, live sculpture controls and ro
   await painted(p, '返回组件库');
   assert.ok(p.url().endsWith('/components/Input'));
 });
-test('Motmot 2D opens from the homepage with the orange Canvas title and a live layer stack', async (t) => {
+test('Kinyo 2D opens from the homepage with the orange Canvas title and a live layer stack', async (t) => {
   const p = await open(t);
-  await painted(p, 'Motmot 2D');
-  await click(p, ...(await p.evaluate(() => window.labels.get('Motmot 2D'))));
+  await painted(p, 'Kinyo 2D');
+  await click(p, ...(await p.evaluate(() => window.labels.get('Kinyo 2D'))));
   await p.waitForURL(/#\/2d$/);
   await painted(p, 'v' + req('../package.json').version);
   await painted(p, '交互式界面');
-  await painted(p, 'Motmot 是一个基于 TypeScript 的 Canvas 2D 组件框架。');
+  await painted(p, 'Kinyo 是一个基于 TypeScript 的 Canvas 2D 组件框架。');
   await painted(p, '螺旋');
   await settle(p);
   const [x, y] = await p.evaluate(() => window.labels.get('01 / 03'));
@@ -782,10 +783,10 @@ test('Motmot 2D opens from the homepage with the orange Canvas title and a live 
   await painted(p, '搜索组件名称…');
 });
 
-test('Motmot 2D deep links work on touch in English without initializing WebGL', async (t) => {
+test('Kinyo 2D deep links work on touch in English without initializing WebGL', async (t) => {
   const p = await open(t, 'docs', 390, 844, true);
   await p.touchscreen.tap(354, 32);
-  await tapLabel(p, 'Motmot 2D');
+  await tapLabel(p, 'Kinyo 2D');
   await p.waitForURL(/#\/2d$/);
   await painted(p, '交互式界面');
   await p.addInitScript(() => {
@@ -856,7 +857,7 @@ test('Web buttons commit one Space on release and cancel on focus loss', async (
   assert.ok(!(await p.evaluate(() => window.painted.some((s) => s === '已点击 3 次' || s === '粒子场'))));
 });
 
-test('Only the Motmot wordmark uses the italic serif face in both languages', async (t) => {
+test('Only the Kinyo wordmark uses the italic serif face in both languages', async (t) => {
   const p = await open(t);
   await p.addInitScript(() => {
     window.faces = {};
@@ -864,7 +865,7 @@ test('Only the Motmot wordmark uses the italic serif face in both languages', as
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
       if (this.canvas.id === 'site') {
         window.faces[text] = this.font;
-        if (text === 'Motmot') window.markTop ??= this.getTransform().f;
+        if (text === 'Kinyo') window.markTop ??= this.getTransform().f;
         if (text === '互动教程' || text === 'Start building') window.actionCenter ??= args[1];
       }
       return fill.call(this, text, ...args);
@@ -879,7 +880,7 @@ test('Only the Motmot wordmark uses the italic serif face in both languages', as
     home.hash = '/';
     await p.goto(home.href);
     await painted(p, title);
-    assert.equal(await p.title(), 'Motmot · ' + title);
+    assert.equal(await p.title(), 'Kinyo · ' + title);
     await painted(p, summary);
     const description = await p.locator('meta[name="description"]').getAttribute('content');
     assert.match(description, /WebGL/);
@@ -895,13 +896,13 @@ test('Only the Motmot wordmark uses the italic serif face in both languages', as
     const above = markTop;
     const below = p.viewportSize().height - actionCenter - 25.5;
     assert.ok(above > 80 && Math.abs(above - below) < 2, JSON.stringify({ lang, above, below }));
-    assert.match(faces.Motmot, /italic.*Georgia/i);
+    assert.match(faces.Kinyo, /italic.*Georgia/i);
     for (const name of [title, section]) assert.match(faces[name], /sans-serif$/i);
-    assert.deepEqual(Object.keys(faces).filter((s) => /Georgia/i.test(faces[s])), ['Motmot']);
+    assert.deepEqual(Object.keys(faces).filter((s) => /Georgia/i.test(faces[s])), ['Kinyo']);
     await p.evaluate(() => { window.faces = {}; });
     await route(p, 'components');
     const nav = await p.evaluate(() => window.faces);
-    assert.match(nav.Motmot, /italic.*Georgia/i);
+    assert.match(nav.Kinyo, /italic.*Georgia/i);
     assert.match(nav[catalog], /sans-serif$/i);
   }
 });
@@ -1673,7 +1674,7 @@ test('Navigation expands on scroll and reverses from its current shape and selec
   await route(p, '2d');
   await tick(105);
   const moving = await read();
-  const target = await p.evaluate(() => window.labels.get('Motmot 2D')[0]);
+  const target = await p.evaluate(() => window.labels.get('Kinyo 2D')[0]);
   assert.ok(moving.active.cx > start.active.cx && moving.active.cx < target, JSON.stringify(moving));
   await route(p, 'home');
   assert.deepEqual(await read(), moving);
@@ -1694,7 +1695,7 @@ test('Reduced motion snaps the navigation bar and the active link to their desti
   await route(p, '2d');
   const selected = await read();
   assert.deepEqual(selected.bar, full.bar);
-  assert.equal(selected.active.cx, await p.evaluate(() => window.labels.get('Motmot 2D')[0]));
+  assert.equal(selected.active.cx, await p.evaluate(() => window.labels.get('Kinyo 2D')[0]));
 });
 test('NavigationBar demo expands on click, wraps with arrow keys and accepts another click', async (t) => {
   const p = await open(t, 'docs');
@@ -1997,7 +1998,7 @@ test('Typography guide keeps a clicked UTF-16 offset when the column reflows', a
   const p = await open(t, 'docs/text', 375, 840, true);
   await painted(p, '收窄');
   const [x, y, bx, by] = await p.evaluate(() => {
-    const [line, pos] = [...window.labels].find(([s]) => s.startsWith('Motmot Text 把'));
+    const [line, pos] = [...window.labels].find(([s]) => s.startsWith('Kinyo Text 把'));
     return [...pos, ...window.labels.get('收窄')];
   });
   const offset = () =>
@@ -2372,7 +2373,7 @@ test('Phone gestures scroll prepainted pixels and keep the header and content hi
 
 test('all seven destinations are reachable and Labs opens the inspector and four benchmarks', async (t) => {
   const p = await open(t, 'home', 1440, 880);
-  const labels = ['首页', 'Motmot 2D', 'Motmot 3D', '文档', '组件库', '示例', '实验'];
+  const labels = ['首页', 'Kinyo 2D', 'Kinyo 3D', '文档', '组件库', '示例', '实验'];
   const xs = await p.evaluate((names) => names.map((name) => window.labels.get(name)?.[0]), labels);
   assert.ok(xs.every((x, i) => x && (!i || x > xs[i - 1] + 47)));
   const choose = async (name) => click(p, ...(await p.evaluate((k) => window.labels.get(k), name)));
@@ -2417,13 +2418,13 @@ test('Old desktop bookmarks open the Labs directory without mounting a player', 
   await p.goto(old.href);
   await painted(p, 'Open Canvas Lab');
   await painted(p, 'Fleet test');
-  assert.equal(await p.title(), 'Labs · Motmot');
+  assert.equal(await p.title(), 'Labs · Kinyo');
   assert.equal(await p.evaluate(() => window.glRequests), 0);
   const text = await p.evaluate(() => window.painted.join(' '));
   assert.doesNotMatch(text, /Desktop player|Preview homepage|Home preview|Expand/);
 });
 
-test('Motmot 3D uses real screen and key picks, view controls and component deep links', async (t) => {
+test('Kinyo 3D uses real screen and key picks, view controls and component deep links', async (t) => {
   const p = await open(t, 'experiments', 1440, 880);
   await p.evaluate(() => {
     const draw = CanvasRenderingContext2D.prototype.drawImage;
@@ -2439,7 +2440,7 @@ test('Motmot 3D uses real screen and key picks, view controls and component deep
     };
   });
   const choose = async (name) => click(p, ...(await p.evaluate((k) => window.labels.get(k), name)));
-  await choose('Motmot 3D');
+  await choose('Kinyo 3D');
   await p.waitForURL(/#\/3d$/);
   await p.waitForFunction(() => window.box);
   const [x, y, w, h] = await p.evaluate(() => window.box);
@@ -2464,7 +2465,7 @@ test('Motmot 3D uses real screen and key picks, view controls and component deep
   await p.waitForFunction(() => window.instrument.width === 0);
 });
 
-test('touch navigation opens Motmot 3D and Labs, with source access when WebGL is unavailable', async (t) => {
+test('touch navigation opens Kinyo 3D and Labs, with source access when WebGL is unavailable', async (t) => {
   const p = await open(t, '2d', 390, 844, true);
   await p.evaluate(() => {
     const get = HTMLCanvasElement.prototype.getContext;
@@ -2476,7 +2477,7 @@ test('touch navigation opens Motmot 3D and Labs, with source access when WebGL i
     };
   });
   await p.touchscreen.tap(350, 30);
-  await tapLabel(p, 'Motmot 3D');
+  await tapLabel(p, 'Kinyo 3D');
   await painted(p, '预览合成器需要 WebGL 2');
   await tapLabel(p, '查看源码');
   await p.waitForFunction(() => window.opened?.endsWith('/example/studio.js'));

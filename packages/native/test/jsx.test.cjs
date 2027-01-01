@@ -75,15 +75,15 @@ test('fragments preserve sibling order and keys; unforwarded keys leave shared n
 });
 
 const source = `
-  import { mot, Paint, Column, Row, View, ScrollView, Text, Button, Input,
+  import { component, Paint, Column, Row, View, ScrollView, Text, Button, Input,
     Textarea, Control, text, row, type Node } from 'motmot';
   import { Element } from 'motmot/core';
   class Tile extends Element<{ name: string }> { render() { return () => {}; } }
-  const Dot = mot<{ tint: string }>('canvas', () => ({ctx, props, width, height}) => {
+  const Dot = component<{ tint: string }>('canvas', () => ({ctx, props, width, height}) => {
     ctx.fillStyle = props.tint;
     ctx.fillRect(0, 0, width, height);
   });
-  const Badge = mot<{ value: number }>(({signal, computed, ref}) => {
+  const Badge = component<{ value: number }>(({signal, computed, ref}) => {
     const n = signal(0), read = computed(() => n.value + 1), input = ref();
     return p => <Column gap={4} padding={8} style={{width:'100%'}}>
       <Row><Text>{p.value} / {read.value}</Text>
@@ -103,7 +103,7 @@ const source = `
   Paint({width: 12});
   // @ts-expect-error Never accept competing render callbacks.
   Paint({render:()=>{}, draw:()=>{}});
-  const Panel = mot(() => ({children}) => <Column>{children}</Column>);
+  const Panel = component(() => ({children}) => <Column>{children}</Column>);
   const mixed = <Panel>{Panel({children: [<Text>one</Text>, text('two')]})}</Panel>;
   const opts = { value: 2 };
   export const tree: Node = <ScrollView flex={1} followEnd>

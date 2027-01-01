@@ -29,7 +29,7 @@ export class PageSemantics {
   controls: OrderedItem[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
-    this.bridge = createSemantics(canvas, { name: 'Motmot', fixed: true, pointer: 'host' });
+    this.bridge = createSemantics(canvas, { name: 'Kinyo', fixed: true, pointer: 'host' });
     const { root } = this.bridge;
     root.id = 'motmot-page';
     root.style.opacity = '1';

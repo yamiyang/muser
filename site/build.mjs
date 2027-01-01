@@ -11,7 +11,7 @@ const benchmark = {
   firstRounds: latest.firstRounds, rounds: latest.rounds, steps: latest.steps,
 };
 import { execFileSync } from 'node:child_process';
-import { buildStarter } from './starter.mjs';
+import { buildStarter, publicExample } from './starter.mjs';
 import { fileURLToPath } from 'node:url';
 import motmot from '../packages/vite-plugin-motmot/src/index.mjs';
 import { build } from 'esbuild';
@@ -81,7 +81,7 @@ for (const name of [
   'timer.ts',
   'editor.tsx',
 ])
-  lesson[name] = (await readFile('src/lesson/' + name, 'utf8')).trim();
+  lesson[name] = publicExample(await readFile('src/lesson/' + name, 'utf8')).trim();
 const app = await build({
   jsx: 'automatic',
   jsxImportSource: 'motmot',
@@ -90,10 +90,10 @@ const app = await build({
     MOTMOT_VERSION: JSON.stringify(JSON.parse(await readFile('../package.json', 'utf8')).version),
     RENDER_WORKER: JSON.stringify(worker.outputFiles[0].text),
     LESSON_SOURCE: JSON.stringify(lesson),
-    BLOCK_SOURCE: JSON.stringify(await readFile('../examples/blocks/main.ts', 'utf8')),
-    TEXT_SOURCE: JSON.stringify(await readFile('../examples/text/main.ts', 'utf8')),
+    BLOCK_SOURCE: JSON.stringify(publicExample(await readFile('../examples/blocks/main.ts', 'utf8'))),
+    TEXT_SOURCE: JSON.stringify(publicExample(await readFile('../examples/text/main.ts', 'utf8'))),
     REACT_SOURCE: JSON.stringify(await readFile('../examples/react/Counter.tsx', 'utf8')),
-    TABLE_SOURCE: JSON.stringify(await readFile('../examples/table/main.ts', 'utf8')),
+    TABLE_SOURCE: JSON.stringify(publicExample(await readFile('../examples/table/main.ts', 'utf8'))),
   },
   entryPoints: ['src/main.ts'],
   bundle: true,

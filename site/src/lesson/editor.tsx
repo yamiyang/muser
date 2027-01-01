@@ -1,6 +1,6 @@
-import { mot, createApp, Column, Input, Text } from 'motmot'
+import { component, createApp, Column, Input, Text } from 'motmot'
 
-const Editor = mot(({ signal, ref, onMount }) => {
+const Editor = component(({ signal, ref, onMount }) => {
   const draft = signal('')
   const field = ref()
   onMount(() => { field.current?.focus() })

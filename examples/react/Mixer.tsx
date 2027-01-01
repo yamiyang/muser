@@ -24,7 +24,7 @@ export default function Mixer() {
     <>
       <header>
         <a href={'https://yamiyang.github.io/motmot/?lang=' + (en ? 'en' : 'zh') + '#/docs/react'}>
-          <i /> Motmot
+          <i /> Kinyo
         </a>
         <a className="compare" href={'?compare=1&lang=' + (en ? 'en' : 'zh')}>
           {t('三方同屏对比', 'Compare renderers')} →

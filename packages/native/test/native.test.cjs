@@ -13,7 +13,7 @@ async function open(t, code, dpr = 1) {
   const f = await fixture(
     browser,
     `
-   const {mot,Column,Row,Text,Button,Paint,ScrollView}=M;
+   const {component,Column,Row,Text,Button,Paint,ScrollView}=M;
    const app=M.createApp(canvas,{onError:e=>window.errors.push(e.message)});
    const pixel=(x,y)=>Array.from(canvas.getContext('2d').getImageData(x*devicePixelRatio,y*devicePixelRatio,1,1).data);
    Object.assign(window,{app,pixel,errors:[],events:[]});
@@ -29,7 +29,7 @@ test('mixed TS and JSX: 100 signal writes repaint one painter, with zero compone
   const page = await open(
     t,
     `
-   const Meter=mot('canvas', ({signal,onMount,computed})=>{
+   const Meter=component('canvas', ({signal,onMount,computed})=>{
      const pos=signal(0);
      const x=computed(()=>pos.value*2);
      onMount(()=>{window.pos=pos;events.push('mounted');return ()=>events.push('unmounted');});
@@ -40,12 +40,12 @@ test('mixed TS and JSX: 100 signal writes repaint one painter, with zero compone
        ctx.translate(500,0);
      };
    });
-   const Group=mot(()=>()=>M.column({style:{flex:1}},
+   const Group=component(()=>()=>M.column({style:{flex:1}},
      <Meter id={1} color="red" height={40}/>,
      Meter({id:2,height:40,color:'blue'}),
      <Paint height={20} render={({ctx})=>{ctx.fillStyle='lime';ctx.fillRect(0,0,30,20)}}/>,
-     mot({height:20,render:({ctx})=>{ctx.fillStyle='blue';ctx.fillRect(0,0,30,20);}})));
-   const App=mot(()=>()=> <Column flex={1}>{Group()}</Column>);
+     component({height:20,render:({ctx})=>{ctx.fillStyle='blue';ctx.fillRect(0,0,30,20);}})));
+   const App=component(()=>()=> <Column flex={1}>{Group()}</Column>);
    app.render(App());
  `,
     2
@@ -85,7 +85,7 @@ test('keyed setup, state and dynamic subscriptions follow a reorder and clean up
     t,
     `
    const models=new Map();
-   const Item=mot(({signal,computed,onMount,onCleanup})=>{
+   const Item=component(({signal,computed,onMount,onCleanup})=>{
      const n=signal(0),other=signal(5),alt=signal(false);
      const value=computed(()=>alt.value?other.value:n.value);
      onCleanup(()=>events.push('clean'));
@@ -143,7 +143,7 @@ test('keyed painter state stays live offscreen, new props reach the next draw, a
   const page = await open(
     t,
     `
-  const Meter=mot('canvas', ({signal,onMount})=>{
+  const Meter=component('canvas', ({signal,onMount})=>{
     const x=signal(0);
     onMount(()=>{events.push('start');window.x=x;return ()=>events.push('stop')});
     return ({ctx,props})=>{events.push('draw '+x.value);ctx.fillStyle=props.ink;ctx.fillRect(x.value,0,12,20);};
@@ -176,12 +176,12 @@ test('failed declaration rolls back setup and reads; cleanup exceptions do not s
   const page = await open(
     t,
     `
-   const Crash=mot(({onMount,onCleanup})=>{
+   const Crash=component(({onMount,onCleanup})=>{
      onMount(()=>events.push('bad mount'));
      onCleanup(()=>events.push('rollback'));
      return ()=> <Column><Text key="a">dup</Text><Text key="a">dup</Text></Column>;
    });
-   const Model=mot(({signal,onMount,onCleanup})=>{
+   const Model=component(({signal,onMount,onCleanup})=>{
      const fail=signal(false),value=signal('ok');
      onMount(()=>{Object.assign(window,{fail,value});return ()=>{throw Error('bad cleanup')}})
      onCleanup(()=>events.push('final'));
@@ -237,12 +237,12 @@ test('an invalid component draft cannot swallow another painter update from the 
     `
   const color=M.signal('red'),bad=M.signal(false);
   Object.assign(window,{color,bad});
-  const Tile=mot('canvas', ()=>({ctx})=>{
+  const Tile=component('canvas', ()=>({ctx})=>{
     ctx.fillStyle=color.value;
     ctx.fillRect(0,0,20,20);
     events.push(color.value);
   });
-  const Label=mot(()=>()=>{
+  const Label=component(()=>()=>{
     if(bad.value)throw Error('invalid label');
     return <Text testId="old">label</Text>;
   });
@@ -279,7 +279,7 @@ test('a component handle tracks changes of root kind; changing factory with the 
      });
      return ({children})=>big.value?<Column height={52} ref={child}>{children}</Column>:<Text height={20} ref={child}>ok</Text>;
    };
-   const A=mot(wrap), B=mot(wrap);
+   const A=component(wrap), B=component(wrap);
    app.render(<A key={0}>Text</A>);
    window.replace=()=>app.render(B({key:0,children:'Text'}));
  `
@@ -314,8 +314,8 @@ test('fixed text edits skip layout; an intrinsic edit measures once and moves th
     `
   const fixed=M.signal('a'),intrinsic=M.signal('b');
   Object.assign(window,{fixed,intrinsic});
-  const Fixed=mot(()=>()=>M.text(fixed.value,{style:{height:20}}));
-  const Auto=mot(()=>()=> <Text lineHeight={20}>{intrinsic.value}</Text>);
+  const Fixed=component(()=>()=>M.text(fixed.value,{style:{height:20}}));
+  const Auto=component(()=>()=> <Text lineHeight={20}>{intrinsic.value}</Text>);
   app.render(<Column width={120}><Fixed/>{Auto()}<Text testId="last">last</Text></Column>);
  `
   );
@@ -343,7 +343,7 @@ test('two app roots share external signals but own independent state and subscri
     t,
     `
    const shared=M.signal(0), other=M.createApp(document.createElement('canvas'));
-   const Widget=mot(({signal,onCleanup})=>{
+   const Widget=component(({signal,onCleanup})=>{
      const n=signal(0);
      onCleanup(()=>events.push('release'));
      return ({id})=>{
@@ -379,8 +379,8 @@ test('the first successful commit after a failed batch catches up every affected
     `
    const key=M.signal('first'),bad=M.signal(false);
    Object.assign(window,{key,bad});
-   const Read=mot(()=>()=> <Text testId={key.value} height={20}>read</Text>);
-   const Flaky=mot(()=>()=>{
+   const Read=component(()=>()=> <Text testId={key.value} height={20}>read</Text>);
+   const Flaky=component(()=>()=>{
      if(bad.value)throw Error('aborted');
      return <Text height={20}>stable</Text>;
    });
@@ -404,12 +404,12 @@ test('plain props passed from a component to a painter patch without layout, inc
     `
   const a=M.signal('red'),b=M.signal('green');
   Object.assign(window,{a,b});
-  const Tile=mot('canvas', ({onMount})=>{
+  const Tile=component('canvas', ({onMount})=>{
     onMount(()=>events.push('mount'));
     return ({ctx,props})=>{ctx.fillStyle=props.ink;ctx.fillRect(0,0,20,20);};
   });
-  const Top=mot(()=>()=>Tile({ink:a.value,height:20}));
-  const Bottom=mot(()=>()=> <Column><Tile height={20} ink={b.value}/></Column>);
+  const Top=component(()=>()=>Tile({ink:a.value,height:20}));
+  const Bottom=component(()=>()=> <Column><Tile height={20} ink={b.value}/></Column>);
   window.draw=()=>app.render(<Column><Top/><Bottom/></Column>);
   draw();
  `
@@ -469,11 +469,11 @@ test('independent dirty siblings share one submission; dirty parents supply new 
     `
   const value=M.signal(1),labelId=M.signal('old');
   Object.assign(window,{value,labelId});
-  const Child=mot(()=>({id})=>{
+  const Child=component(()=>({id})=>{
     events.push(id+' '+value.value);
     return <Text height={20}>{id} {value.value}</Text>;
   });
-  const Owner=mot(()=>()=> <Column><Child id={labelId.value}/></Column>);
+  const Owner=component(()=>()=> <Column><Child id={labelId.value}/></Column>);
   app.render(<Column><Owner/><Child id="other"/></Column>);
  `
   );
@@ -499,7 +499,7 @@ test('a drawing failure cancels future work and permits a new owner for the canv
     `
   const source=M.signal(1);
   window.source=source;
-  const Bad=mot('canvas', ({onCleanup})=>{
+  const Bad=component('canvas', ({onCleanup})=>{
     onCleanup(()=>events.push('released'));
     return ()=>{if(source.value===2)source.value=3;events.push('draw')};
   });
@@ -531,7 +531,7 @@ test('2,400 dirty items share a frame; 50 rounds of insertion, deletion, reversa
     `
  const models=new Map();
  const meter={start:0,end:0};
- const Item=M.mot(({onMount,signal,onCleanup})=>{
+ const Item=M.component(({onMount,signal,onCleanup})=>{
    const n=signal(0);
    onMount(()=>{meter.start++;return ()=>{meter.end++;}});
    return ({id})=>{
@@ -605,17 +605,17 @@ test('detached preview forwards pointer coordinates in logical pixels at DPR 2',
   assert.deepEqual(await page.evaluate(() => events), [[35, 68]]);
 });
 
-test('Mot and named imports expose the same native API', async (t) => {
+test('Kinyo and named imports expose the same native API', async (t) => {
   const page = await open(t, `
-    const Active = M.Mot.mot(({signal}) => {
+    const Active = M.Kinyo.component(({signal}) => {
       const label = signal('Ready');
-      return () => M.Mot.Text({ children: label.value });
+      return () => M.Kinyo.Text({ children: label.value });
     });
     app.render(Active());
   `);
   assert.deepEqual(await page.evaluate(() => ({
-    shared: ['mot', 'createApp', 'signal'].every(name => M.Mot[name] === M[name]),
-    removed: ['component', 'painter', 'Component', 'state'].filter(name => name in M),
+    shared: ['component', 'createApp', 'signal'].every(name => M.Kinyo[name] === M[name]),
+    removed: ['mot', 'Mot', 'painter', 'Component', 'state'].filter(name => name in M),
     mounted: app.stats().renders,
   })), { shared: true, removed: [], mounted: 1 });
 });

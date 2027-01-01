@@ -41,7 +41,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#site')!;
 document.documentElement.lang = locale;
 canvas.setAttribute(
   'aria-label',
-  t('Motmot 官网，按 Tab 切换控件，回车确认', 'Motmot. Press Tab to move between controls and Enter to select.')
+  t('Kinyo 官网，按 Tab 切换控件，回车确认', 'Kinyo. Press Tab to move between controls and Enter to select.')
 );
 const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')!;
 const homeHeadline = t('现代组件式 WebGL 框架', 'A component-based WebGL framework');
@@ -50,12 +50,12 @@ const homeSummary = t(
   'One component model for Canvas UI and 3D scenes.'
 );
 const siteDescription = en
-  ? 'Motmot is a component-based WebGL framework. Build high-performance Canvas UI and 3D scenes in TypeScript. A semantic DOM lets screen readers and AI agents read text and operate controls.'
+  ? 'Kinyo is a component-based WebGL framework. Build high-performance Canvas UI and 3D scenes in TypeScript. A semantic DOM lets screen readers and AI agents read text and operate controls.'
   : description.content;
 const repo = 'https://github.com/yamiyang/motmot';
 const samples = ['profile', 'table', 'studio'];
 const routes = ['home', '2d', '3d', 'docs', 'components', 'examples', 'experiments'];
-const labels = [t('首页', 'Home'), 'Motmot 2D', 'Motmot 3D', t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples'), t('实验', 'Labs')];
+const labels = [t('首页', 'Home'), 'Kinyo 2D', 'Kinyo 3D', t('文档', 'Docs'), t('组件库', 'Components'), t('示例', 'Examples'), t('实验', 'Labs')];
 const W = () => document.documentElement.clientWidth;
 let route = 'home',
   detail = '',
@@ -229,19 +229,19 @@ function readRoute() {
   focus = -1;
   scrollTo(0, 0);
   description.content = route === '3d'
-    ? t('用 Motmot 组件构建交互式三维场景。拆开合成器，试试旋钮、按键和 Canvas 波形屏。','Build interactive 3D scenes with Motmot components. Explore a sampler with working knobs, keys and a Canvas display.')
+    ? t('用 Kinyo 组件构建交互式三维场景。拆开合成器，试试旋钮、按键和 Canvas 波形屏。','Build interactive 3D scenes with Kinyo components. Explore a sampler with working knobs, keys and a Canvas display.')
     : route === '2d'
-    ? t('用 TypeScript 和 Motmot 的 Canvas 2D 组件搭建表单、数据表格和可视化应用。',
+    ? t('用 TypeScript 和 Kinyo 的 Canvas 2D 组件搭建表单、数据表格和可视化应用。',
         'Build forms, virtual tables and visualizations with reusable Canvas 2D components in TypeScript.')
     : siteDescription;
   document.title =
     route === 'home'
-      ? 'Motmot · ' + homeHeadline
+      ? 'Kinyo · ' + homeHeadline
       : route === '2d'
-      ? t('Motmot 2D · 用 Canvas 构建交互式界面', 'Motmot 2D · Build Canvas UIs in TypeScript')
+      ? t('Kinyo 2D · 用 Canvas 构建交互式界面', 'Kinyo 2D · Build Canvas UIs in TypeScript')
       : route === '3d'
-      ? t('Motmot 3D · 用组件构建三维场景', 'Motmot 3D · Compose interactive scenes')
-      : labels[routes.indexOf(route)] + ' · Motmot';
+      ? t('Kinyo 3D · 用组件构建三维场景', 'Kinyo 3D · Compose interactive scenes')
+      : labels[routes.indexOf(route)] + ' · Kinyo';
   request();
 }
 function toast(text: string) {
@@ -371,7 +371,7 @@ function navigate(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       c.fill();
     }
   }
-  g.action(x, y - 22, symbol ? 48 : 123, 44, 'Motmot', () => go('home'));
+  g.action(x, y - 22, symbol ? 48 : 123, 44, 'Kinyo', () => go('home'));
   const labHot = g.action(labX, y - 17, labW, 34, 'Canvas Lab', () => lab.open());
 
   g.box(
@@ -534,15 +534,15 @@ function intro(g: Pen, x: number, y: number, w: number, mobile: boolean, compare
     c.font = 'italic 200px ' + wordmark;
     const tracked = c as CanvasRenderingContext2D & { letterSpacing: string };
     tracked.letterSpacing = '-3px';
-    const measure = c.measureText('Motmot');
+    const measure = c.measureText('Kinyo');
     const ink = measure.actualBoundingBoxRight + measure.actualBoundingBoxLeft;
     const cap = measure.actualBoundingBoxAscent;
     c.translate(x, top);
     c.scale(markWidth / ink, height / cap);
     c.fillStyle = p.ink;
-    c.fillText('Motmot', measure.actualBoundingBoxLeft, cap);
+    c.fillText('Kinyo', measure.actualBoundingBoxLeft, cap);
     c.restore();
-    g.record?.({ x, y: top, w: markWidth, h: height, label: 'Motmot' });
+    g.record?.({ x, y: top, w: markWidth, h: height, label: 'Kinyo' });
     g.heading(homeHeadline, x, top + headline, span, fs);
     copy.lines.forEach((line) =>
       g.text(line.text, x, top + paragraph + line.y, body, p.body, 400)
@@ -844,19 +844,19 @@ function home(g: Pen, x: number, y: number, w: number, mobile: boolean) {
   const examples = [
     [
       t('用组件搭建千车场景', '1,000 cars from components'),
-      t('4,000 个车轮独立转向，Motmot 自动合批绘制。', '4,000 wheels steer independently. Motmot batches the draws.'),
+      t('4,000 个车轮独立转向，Kinyo 自动合批绘制。', '4,000 wheels steer independently. Kinyo batches the draws.'),
       t('进入车场', 'Explore 3D'),
       () => stageLink('three/fleet/'),
     ],
     [
       t('同一个管理端，两种渲染', 'One store, two renderers'),
-      t('对比首屏和交互，React DOM 和纯 Motmot 均已优化。', 'Compare optimized React DOM and Motmot apps.'),
+      t('对比首屏和交互，React DOM 和纯 Kinyo 均已优化。', 'Compare optimized React DOM and Kinyo apps.'),
       t('管理端对比', 'Compare apps'),
       compareAdmin,
     ],
     [
       t('同一张网格，三种渲染', 'One grid, three renderers'),
-      t('React DOM、React + Motmot、纯 Motmot。', 'React DOM, React + Motmot and pure Motmot.'),
+      t('React DOM、React + Kinyo、纯 Kinyo。', 'React DOM, React + Kinyo and pure Kinyo.'),
       t('同屏对比', 'Compare live'),
       compareReact,
     ],
@@ -957,7 +957,7 @@ function controlSource(g: Pen, x: number, y: number, w: number, example: Example
     true
   );
   const file = mode === 'element' ? 'Element · main.ts' : 'main.' + mode;
-  return code(g, x, top - 6, w, snippet(example, mode), file) + 32;
+  return code(g, x, top - 6, w, snippet(example, mode, 'npm'), file) + 32;
 }
 
 function components(g: Pen, x: number, y: number, w: number, mobile: boolean) {
@@ -1230,9 +1230,9 @@ const chapters = [
     ),
     t(
       '在 render 中创建子组件，使用稳定的 key 标识实例。绘制函数内读取的 props 和 state 会被追踪。相同子组件可以在多个位置绘制。',
-      'Give each child a stable key. Read state and props inside the returned painter so Motmot knows which layers to redraw. Call paste twice to draw the same child at two positions.'
+      'Give each child a stable key. Read state and props inside the returned painter so Kinyo knows which layers to redraw. Call paste twice to draw the same child at two positions.'
     ),
-    `import { Element, useElement, type Brush } from 'motmot/core';
+    `import { Element, useElement, type Brush } from '@kinyo/ui/core';
 
 class Dot extends Element {
   render() {
@@ -1273,16 +1273,13 @@ node.destroy();`,
   [
     t('安装生态包', 'Install packages'),
     'ecosystem',
-    t('安装 Motmot 生态包', 'Set up the ecosystem'),
-    t('一次克隆，使用同一份 Motmot 运行时。', 'One checkout, one shared Motmot runtime.'),
+    t('安装 @kinyo/ui', 'Install @kinyo/ui'),
+    t('从 npm 安装框架，使用 TypeScript 或原生 JSX。', 'Install the framework from npm and use TypeScript or native JSX.'),
     t(
-      '使用 Git、Node.js 22 和 npm 10。当前版本是源码预览版。克隆仓库并运行 setup，构建主包与子模块。已有仓库可从 npm run setup 开始。只想体验原生组件，可以直接下载互动教程中的入门项目。',
-      'Use Git, Node.js 22 and npm 10 for this source preview. Run setup in the checkout to build the core, submodules and motmot. To try native components without building the workspace, download the tutorial starter.'
+      '从 npm 安装原生框架、控件、排版、布局和表格。要直接运行示例，可以下载互动教程的入门项目。',
+      'The npm package includes the native framework, controls, typography, layout and the virtual grid. Download the tutorial starter to run an example.'
     ),
-    `git clone --recurse-submodules https://github.com/yamiyang/motmot.git
-cd motmot
-npm run setup
-npm run example:app`,
+    'npm install @kinyo/ui@next',
     'Shell',
   ],
   [
@@ -1303,8 +1300,8 @@ npm run example:app`,
     t('画布上的文字', 'Canvas typography'),
     t('换行后，光标还跟得上吗？', 'Can the caret follow a line break?'),
     t(
-      '点击文字，再切换栏宽。Motmot Text 用同一份排版结果绘制文字、查找点击的字符和定位光标。运行示例前，在页面里添加一个 canvas 元素。',
-      'Click a character and change the line width. Motmot Text uses the same lines for drawing, hit testing and caret placement. Add a canvas element to try the code below.'
+      '点击文字，再切换栏宽。Kinyo Text 用同一份排版结果绘制文字、查找点击的字符和定位光标。运行示例前，在页面里添加一个 canvas 元素。',
+      'Click a character and change the line width. Kinyo Text uses the same lines for drawing, hit testing and caret placement. Add a canvas element to try the code below.'
     ),
     TEXT_SOURCE.trim(),
   ],
@@ -1314,8 +1311,8 @@ npm run example:app`,
     t('受控输入框', 'Controlled input'),
     t('用 onChange 将编辑结果写回 value。', 'Write edits back to value in onChange.'),
     t(
-      '把这段代码放进入门项目的 main.tsx，用 npm run dev 启动。输入后，第二行同步显示可选择的文字。ref 负责聚焦，透明输入通道负责输入法和粘贴，Motmot 在画布上绘制文字和光标。',
-      'Replace main.tsx in the starter and run npm run dev. A second line echoes selectable text. The ref focuses the input. A transparent textarea handles composition and paste while Motmot draws the text and caret.'
+      '把这段代码放进入门项目的 main.tsx，用 npm run dev 启动。输入后，第二行同步显示可选择的文字。ref 负责聚焦，透明输入通道负责输入法和粘贴，Kinyo 在画布上绘制文字和光标。',
+      'Replace main.tsx in the starter and run npm run dev. A second line echoes selectable text. The ref focuses the input. A transparent textarea handles composition and paste while Kinyo draws the text and caret.'
     ),
     LESSON_SOURCE['editor.tsx'],
     'main.tsx',
@@ -1367,7 +1364,7 @@ if (target) {
       '首页叠层、开场动画和粒子场都用 WorkerBridge 绘制离屏图层。主线程负责输入与合成。暂停旋转后切换线程，比较同一角度的画面。',
       'The homepage stack, entrance and particle field use WorkerBridge for offscreen layers. The main thread handles input and composition. Pause the stack to compare the same frame.'
     ),
-    `import { WorkerBridge } from 'motmot/core';
+    `import { WorkerBridge } from '@kinyo/ui/core';
 
 const canvas = document.querySelector('canvas')!;
 const bridge = new WorkerBridge('./paint.js', { tile: canvas });
@@ -1398,8 +1395,8 @@ npm run test:visual -- layer-order`,
     VERSION,
     t('当前为开发预览版，尚未发布至 npm。', 'Development preview. Build from the GitHub source.'),
     t(
-      '从 motmot 导入 mot 和 signal。用 mot(setup) 组合界面，用 mot("canvas", setup) 绘图。原生 JSX 和纯 TypeScript 可在同一棵树里混用。原有 Element 与 useElement 仍可用，已有 Element 可用 Control 接入。',
-      'Import mot and signal from motmot. Compose nodes with mot(setup) and draw with mot("canvas", setup). Native JSX and plain TypeScript share one tree. Element and useElement remain available. Wrap existing Elements with Control.'
+      '从 @kinyo/ui 导入 component 和 signal。用 component(setup) 组合界面，用 component("canvas", setup) 绘图。原生 JSX 和纯 TypeScript 可在同一棵树里混用。原有 Element 与 useElement 仍可用，已有 Element 可用 Control 接入。',
+      'Import component and signal from @kinyo/ui. Compose nodes with component(setup) and draw with component("canvas", setup). Native JSX and plain TypeScript share one tree. Element and useElement remain available. Wrap existing Elements with Control.'
     ),
     LESSON_SOURCE['main.ts'],
     'main.ts',
@@ -1590,8 +1587,8 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
       end = guideText(
         g,
         t(
-          '先暂停，选 2,400 格，每步只改 1 格。关闭纯 Motmot 的直绘，单步一次，需要贴回所在行的 60 个格子，再合成 40 行。打开直绘再试一次。Motmot 确认这个格子在各级父层都没被挡住，就直接贴到根画布。中间缓存等下一次读取或合成时再刷新。',
-          'Pause, choose 2,400 tiles and step one tile at a time. With Direct off, Pure Motmot copies 60 tiles into a row and 40 rows onto the stage. Turn Direct on and step again. Motmot checks for occlusion at every level and copies the exposed tile straight to the root. Intermediate caches refresh on the next read or composition.'
+          '先暂停，选 2,400 格，每步只改 1 格。关闭纯 Kinyo 的直绘，单步一次，需要贴回所在行的 60 个格子，再合成 40 行。打开直绘再试一次。Kinyo 确认这个格子在各级父层都没被挡住，就直接贴到根画布。中间缓存等下一次读取或合成时再刷新。',
+          'Pause, choose 2,400 tiles and step one tile at a time. With Direct off, Pure Kinyo copies 60 tiles into a row and 40 rows onto the stage. Turn Direct on and step again. Kinyo checks for occlusion at every level and copies the exposed tile straight to the root. Intermediate caches refresh on the next read or composition.'
         ),
         x,
         end + 22,
@@ -1607,12 +1604,12 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         end + 22,
         w
       );
-      g.heading(t('1   在现有应用中安装', '1   Install in an existing app'), x, end + 44, w, 20);
+      g.heading(t('1   运行源码示例', '1   Run the source example'), x, end + 44, w, 20);
       end = guideText(
         g,
         t(
-          '先按「安装生态包」构建源码预览版。以下命令在与 motmot 同级的 Vite + React 19.3 应用中运行。使用 Node.js 22.12 或更高的 22.x 版本。',
-          'Build the source preview from Install packages. Run these commands in a Vite app next to the motmot checkout. Use React 19.3 and Node 22.12 or later in the 22.x series.'
+          '这个 Vite 插件示例使用仓库中的 React 19.3 和本地生态包。用 Node.js 22.12 或更高的 22.x 版本，在递归克隆的仓库中运行以下命令。',
+          'This Vite plugin example uses the checkout’s React 19.3 and local ecosystem packages. Use Node 22.12 or later in the 22.x series and run these commands in a recursive checkout.'
         ),
         x,
         end + 79,
@@ -1623,7 +1620,7 @@ function docs(g: Pen, x: number, y: number, w: number, mobile: boolean) {
         x,
         end + 26,
         w,
-        'npm install ../motmot ../motmot/packages/motmot-text ../motmot/packages/motmot-layout\nnpm install ../motmot/packages/motmot-ui ../motmot/packages/motmot-table ../motmot/packages/motmot-react\nnpm install -D ../motmot/packages/vite-plugin-motmot',
+        'npm run setup\nnpm run dev --prefix examples/react',
         'Shell'
       );
       g.heading(t('2   启用转换插件', '2   Enable JSX conversion'), x, end + 44, w, 20);
@@ -1684,7 +1681,7 @@ export default defineConfig({
         x,
         end + 28,
         w,
-        `import { Element, Mot, type Brush } from 'motmot/core';
+        `import { Element, Mot, type Brush } from '@kinyo/ui/core';
 
 class Tile extends Element<{ color: string }> {
   render() {
@@ -1780,10 +1777,10 @@ new Mot([new Tile({
       );
     } else if (section[1] === 'ecosystem') {
       note(
-        t('接入已有项目', 'Add Motmot to your app'),
+        t('接入已有项目', 'Add Kinyo to your app'),
         t(
-          '先打开 packages/native/example/dist/curves.html 验证构建。再到与 motmot 仓库同级的应用目录执行下面的命令。表格可按需另装。',
-          'Open packages/native/example/dist/curves.html to check the build. In your own app next to the motmot checkout, install these four local packages. Add the table separately if needed.'
+          '在应用目录中执行下面的命令。预览包已包含虚拟表格。',
+          'Run the command below from your application directory. The preview includes the virtual grid.'
         )
       );
       end = code(
@@ -1791,25 +1788,25 @@ new Mot([new Tile({
         x,
         end + 28,
         w,
-        'npm install ../motmot ../motmot/packages/motmot-text ../motmot/packages/motmot-layout ../motmot/packages/motmot-ui',
+        'npm install @kinyo/ui@next',
         'Shell'
       );
       note(
         t('从一个入口使用控件、布局和排版', 'Controls, layout and typography in one import'),
         t(
-          'motmot-ui 直接导出 motmot-layout 和 motmot-text 的函数与类型。只做布局或文字测量时也可以单独导入对应的包。两种方式共用同一份实现和文字测量缓存。',
-          'motmot-ui exports the functions and types from motmot-layout and motmot-text. You can also use either package on its own. Both paths share the same implementation and text measurement cache.'
+          '@kinyo/ui/controls 同时导出画布控件、布局和排版。也可以从 @kinyo/ui/layout 或 @kinyo/ui/text 分别导入。',
+          '@kinyo/ui/controls exports Canvas controls, layout and typography. Use @kinyo/ui/layout or @kinyo/ui/text for individual entry points.'
         )
       );
       end = code(g, x, end + 28, w,
-        "import { Button, layout, layoutText, type LayoutNode, type TextLine } from 'motmot-ui'",
+        "import { Button, layout, layoutText, type LayoutNode, type TextLine } from '@kinyo/ui/controls'",
         'TypeScript'
       );
       note(
         t('配置原生 JSX', 'Configure native JSX'),
         t(
-          '在 tsconfig.json 合并下面的选项。只在个别 TSX 文件中启用时，可在文件顶部指定 /** @jsxImportSource motmot */。纯 TS 不需要 JSX 配置。把互动教程的入口挂在一个 <canvas></canvas> 上。',
-          'Merge these options into tsconfig.json. For a single TSX file, set /** @jsxImportSource motmot */ at the top. Plain TypeScript needs no JSX configuration. Mount the tutorial entry on one <canvas></canvas>.'
+          '在 tsconfig.json 合并下面的选项。只在个别 TSX 文件中启用时，可在文件顶部指定 /** @jsxImportSource @kinyo/ui */。纯 TS 不需要 JSX 配置。把互动教程的入口挂在一个 <canvas></canvas> 上。',
+          'Merge these options into tsconfig.json. For a single TSX file, set /** @jsxImportSource @kinyo/ui */ at the top. Plain TypeScript needs no JSX configuration. Mount the tutorial entry on one <canvas></canvas>.'
         )
       );
       end = code(
@@ -1824,7 +1821,7 @@ new Mot([new Tile({
               module: 'ESNext',
               moduleResolution: 'bundler',
               jsx: 'react-jsx',
-              jsxImportSource: 'motmot',
+              jsxImportSource: '@kinyo/ui',
               strict: true,
             },
           },
@@ -1835,9 +1832,9 @@ new Mot([new Tile({
       );
       note(
         t('添加虚拟表格', 'Add the virtual grid'),
-        t('使用表格示例时，再安装 motmot-table。', 'Install motmot-table to follow the grid example.')
+        t('从同一个 npm 包的 table 入口导入虚拟表格。', 'Import the virtual grid from the same npm package.')
       );
-      end = code(g, x, end + 28, w, 'npm install ../motmot/packages/motmot-table', 'Shell');
+      end = code(g, x, end + 28, w, "import { TableElement } from '@kinyo/ui/table'", 'TypeScript');
       note(
         t('联调与验证', 'Verify changes'),
         t(
@@ -2332,7 +2329,7 @@ class Website extends Node<{ version: number }> {
       if (pageBackground !== p.bg) document.body.style.background = pageBackground = p.bg;
       if (footer && g.visible(end, footer)) {
         g.line(x, end, x + tw, end);
-        g.text(route === '2d' ? 'Motmot  /  Canvas 2D' : route === '3d' ? 'Motmot  /  WebGL' : 'Motmot  /  Canvas + WebGL', x, end + 40, 12, p.muted, 480, 'left', mono);
+        g.text(route === '2d' ? 'Kinyo  /  Canvas 2D' : route === '3d' ? 'Kinyo  /  WebGL' : 'Kinyo  /  Canvas + WebGL', x, end + 40, 12, p.muted, 480, 'left', mono);
         const hot = g.action(x + tw - 104, end + 18, 104, 42, t('回到顶部', 'Back to top'), () =>
           scrollTo(0, 0)
         );

@@ -27,7 +27,7 @@ test(
   }
 );
 
-test('Saved Motmot builds run through the paired scroll harness', { skip: !!remote }, async () => {
+test('Saved Kinyo builds run through the paired scroll harness', { skip: !!remote }, async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [
     'bench/admin.mjs',
     '--baseline=dist',
@@ -168,7 +168,7 @@ for (const mode of ['dom', 'motmot'])
     assert.ok(!csv.includes(sku));
   });
 
-test('Scrolling one line retains visible DOM labels and repaints only the incoming Motmot row', async (t) => {
+test('Scrolling one line retains visible DOM labels and repaints only the incoming Kinyo row', async (t) => {
   const server = remote ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
   const browser = await chromium.launch();
   t.after(async () => {
@@ -314,7 +314,7 @@ test('Live admin lab mirrors both directions, compares visually and reruns real 
   assert.equal(await p.locator('.metric').count(), 4);
   await p.click('#run');
   await p.waitForSelector('#local:visible', { timeout: 45000 });
-  assert.match(await p.textContent('#local'), /React DOM [\d.]+ ms.*Motmot [\d.]+ ms/);
+  assert.match(await p.textContent('#local'), /React DOM [\d.]+ ms.*Kinyo [\d.]+ ms/);
   await p.setViewportSize({ width: 375, height: 860 });
   await p.click('#language');
   await p.waitForSelector('#run:enabled');

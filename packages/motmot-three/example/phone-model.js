@@ -372,7 +372,7 @@ function brand(surface) {
 /** Build a portrait handset around a panel texture owned by the calling stage. */
 export function buildPhone(texture, own) {
   const group = new T.Group();
-  group.name = 'Motmot Phone';
+  group.name = 'Kinyo Phone';
   const metal = new Surface();
   const dark = new Surface();
   const glass = new Surface();

@@ -18,12 +18,12 @@ const { values } = parseArgs({
 const rounds = Number(values.rounds);
 assert(Number.isInteger(rounds) && rounds >= 1 && rounds <= 60);
 const grid = `
-import {createApp,mot,column,row} from 'motmot'
+import {createApp,component,column,row} from 'motmot'
 import {raceTile} from '../../../examples/react/RaceTile'
 export function createNativeGrid(canvas,{rows,cols}){
   const app=createApp(canvas,{width:cols*30,height:rows*26,pixelRatio:1})
   let previous,versions
-  const Cell=mot('canvas', ()=>({ctx:c,props:{i}})=>{
+  const Cell=component('canvas', ()=>({ctx:c,props:{i}})=>{
     const cell=raceTile(i,versions[i].value,cols,rows)
     c.fillStyle=cell.backgroundColor
     c.beginPath()
@@ -40,7 +40,7 @@ export function createNativeGrid(canvas,{rows,cols}){
     c.textBaseline='middle'
     c.fillText(cell.value,14,12)
   })
-  const Grid=mot(({signal})=>{
+  const Grid=component(({signal})=>{
     versions=previous.map(value=>signal(value))
     return ()=>column({style:{height:rows*26}},...Array.from({length:rows},(_,r)=>
       row({key:r,style:{height:26,gap:2}},...Array.from({length:cols},(_,col)=>

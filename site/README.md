@@ -1,4 +1,4 @@
-# Motmot website
+# Kinyo website
 
 [简体中文](README_CN.md) · [English site](https://yamiyang.github.io/motmot/?lang=en) · [中文官网](https://yamiyang.github.io/motmot/?lang=zh)
 
@@ -24,9 +24,9 @@ Run `npm run build --prefix site && node --test site/verify-semantics.mjs` to ch
 
 ## A component-based WebGL framework
 
-[Motmot 2D](https://yamiyang.github.io/motmot/?lang=en#/2d) builds Canvas UI with the same component model that powers the [1,000-car scene](https://yamiyang.github.io/motmot/three/fleet/). The [scene source](../packages/motmot-three/example/fleet.js) shows how `Fleet`, `Car` and `Wheel` nest inside one another.
+[Kinyo 2D](https://yamiyang.github.io/motmot/?lang=en#/2d) builds Canvas UI with the same component model that powers the [1,000-car scene](https://yamiyang.github.io/motmot/three/fleet/). The [scene source](../packages/motmot-three/example/fleet.js) shows how `Fleet`, `Car` and `Wheel` nest inside one another.
 
-The [homepage](https://yamiyang.github.io/motmot/?lang=en) runs **Pixel Studio** on a 3D computer called Motmot Classic. The little computer starts waving after the opening animation. Tap the picture or playback button to pause or resume. With reduced motion enabled, press play to start. Switch to a sailboat on the Li River or a rocket in orbit. Drag the slider to change speed, or tap the gauge to reset it. Drag the case to rotate it. Choose **Expand** for a larger display and **Reattach** to put it back without interrupting playback.
+The [homepage](https://yamiyang.github.io/motmot/?lang=en) runs **Pixel Studio** on a 3D computer called Kinyo Classic. The little computer starts waving after the opening animation. Tap the picture or playback button to pause or resume. With reduced motion enabled, press play to start. Switch to a sailboat on the Li River or a rocket in orbit. Drag the slider to change speed, or tap the gauge to reset it. Drag the case to rotate it. Choose **Expand** for a larger display and **Reattach** to put it back without interrupting playback.
 
 The [computer](../packages/motmot-three/example/classic.js) uses `ThreeStage.panel` to bind a [Canvas app](../packages/motmot-three/example/classic-app.js) to the [curved glass](../packages/motmot-three/example/classic-model.js). The [input layer](src/showcase.ts) uses `pickPanel` to map hits on that surface back to the controls. The rear case blocks clicks. Turning the computer reuses the display texture. Playing an animation reuses the window and control layer.
 
@@ -34,23 +34,23 @@ Without WebGL 2, the same player runs inside a 2D case. [Browser tests](verify-c
 
 The [weather phone demo](https://yamiyang.github.io/motmot/?lang=en&demo=phone) remains available separately. Choose Huangshan at 22:00 to watch night fall inside and outside the phone. Detach the display and the app keeps working. The forecast uses sample data.
 
-## [Motmot 2D](https://yamiyang.github.io/motmot/?lang=en#/2d)
+## [Kinyo 2D](https://yamiyang.github.io/motmot/?lang=en#/2d)
 
 Drag the orange stack to rotate it. Pause the animation and switch between Twist, Wave and Orbit. The [intro](src/canvas-intro.ts) draws the [stack](src/art.ts) entirely in Canvas 2D. Below it, try the controls or open the 100,000-row table.
 
-[![Motmot 2D with the orange Twist animation](preview-2d.png)](https://yamiyang.github.io/motmot/?lang=en#/2d)
+[![Kinyo 2D with the orange Twist animation](preview-2d.png)](https://yamiyang.github.io/motmot/?lang=en#/2d)
 
 ## [Interactive tutorial](https://yamiyang.github.io/motmot/?lang=en#/docs/start)
 
-[Build an interactive wave](https://yamiyang.github.io/motmot/?lang=en#/docs/start). Click to inspect the render, paint and layout counters. Compare JSX with plain TypeScript. [Download the starter](https://yamiyang.github.io/motmot/motmot-starter.zip), extract it and run `npm install` and `npm run dev` inside motmot-starter. Open the [local app](http://127.0.0.1:8000/). Stop the server before running `npm run dev:ts` for plain TS.
+[Build an interactive wave](https://yamiyang.github.io/motmot/?lang=en#/docs/start). Click to inspect the render, paint and layout counters. Compare JSX with plain TypeScript. [Download the starter](https://yamiyang.github.io/motmot/kinyo-starter.zip), extract it and run `npm install` and `npm run dev` inside kinyo-starter. Open the [local app](http://127.0.0.1:8000/). Stop the server before running `npm run dev:ts` for plain TS.
 
-[Components](https://yamiyang.github.io/motmot/?lang=en#/docs/component) shows how a key keeps a counter’s state when it moves. [Painters](https://yamiyang.github.io/motmot/?lang=en#/docs/painter) maps pointer coordinates to a waveform. [State and lifecycle](https://yamiyang.github.io/motmot/?lang=en#/docs/lifecycle) covers subscriptions, timers and cleanup. See [Motmot](../packages/native/README.md) for setup in an existing project.
+[Components](https://yamiyang.github.io/motmot/?lang=en#/docs/component) shows how a key keeps a counter’s state when it moves. [Painters](https://yamiyang.github.io/motmot/?lang=en#/docs/painter) maps pointer coordinates to a waveform. [State and lifecycle](https://yamiyang.github.io/motmot/?lang=en#/docs/lifecycle) covers subscriptions, timers and cleanup. See [Kinyo](../packages/native/README.md) for setup in an existing project.
 
 Try the [plain TS chat](https://yamiyang.github.io/motmot/native/chat.html?lang=en) and the [JSX curve editor](https://yamiyang.github.io/motmot/native/curves.html?lang=en). The wave preview and downloadable starter use [the same files](src/lesson/). Building the site requires the zip command to package the preview dependencies.
 
 ## [Block caching](https://yamiyang.github.io/motmot/?lang=en#/docs/blocks)
 
-Move a block, change its color, then turn caching off and move again. The board runs in a separate Motmot root so the counters only track painter calls for the experiment. Below it, five steps take you from setup to your own app. Pick a corner radius and starting cell, then use Copy main.ts to keep your changes.
+Move a block, change its color, then turn caching off and move again. The board runs in a separate Kinyo root so the counters only track painter calls for the experiment. Below it, five steps take you from setup to your own app. Pick a corner radius and starting cell, then use Copy main.ts to keep your changes.
 
 ## [React on Canvas](https://yamiyang.github.io/motmot/?lang=en#/docs/react)
 

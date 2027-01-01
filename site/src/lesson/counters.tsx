@@ -1,6 +1,6 @@
-import { mot, Button, Column, Row } from 'motmot'
+import { component, Button, Column, Row } from 'motmot'
 
-const Counter = mot<{ name: string }>(({ signal }) => {
+const Counter = component<{ name: string }>(({ signal }) => {
   const clicks = signal(0)
   const add = () => clicks.update(n => n + 1)
 
@@ -11,7 +11,7 @@ const Counter = mot<{ name: string }>(({ signal }) => {
   )
 })
 
-export const Pair = mot<{ swap: string }>(({ signal }) => {
+export const Pair = component<{ swap: string }>(({ signal }) => {
   const reverse = signal(false)
   const flip = () => reverse.update(value => !value)
 

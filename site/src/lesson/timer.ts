@@ -1,6 +1,6 @@
-import { mot, createApp, Text } from 'motmot'
+import { component, createApp, Text } from 'motmot'
 
-const Timer = mot(({ signal, computed, onMount }) => {
+const Timer = component(({ signal, computed, onMount }) => {
   const seconds = signal(0)
   const label = computed(() => seconds.value + ' s')
 

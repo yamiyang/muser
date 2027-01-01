@@ -111,7 +111,7 @@ function face(c, d) {
     rect(c, 0, 0, 0.108, 0.282, 0, '#153dff');
     c.restore();
   }
-  print(c, 'MOTMOT', -4.235, 2.76, 0.355, '#15191f', 'left');
+  print(c, 'KINYO', -4.235, 2.76, 0.355, '#15191f', 'left');
   print(c, 'MS–16', -2.74, 2.765, 0.252, '#153dff', 'left');
   print(c, 'WAVE SAMPLER', 0.45, 2.76, 0.176, '#33363a', 'right');
   for (let i = 0; i < 33; i++) {

@@ -347,7 +347,7 @@ export class Pen {
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.fillStyle = this.p.ink;
-    drawText(c, 'Motmot', x + 43, y + 1);
+    drawText(c, 'Kinyo', x + 43, y + 1);
     c.restore();
   }
   button(x: number, y: number, w: number, label: string, run: () => void, primary = true, icon = 'arrow') {

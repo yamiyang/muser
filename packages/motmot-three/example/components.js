@@ -18,7 +18,7 @@ const params = new URL(location.href).searchParams;
 const en = (params.get('lang') ?? navigator.language).startsWith('en');
 const t = (zh, english) => (en ? english : zh);
 document.documentElement.lang = t('zh', 'en');
-document.title = t('3D 组件库', '3D Kit') + ' · Motmot';
+document.title = t('3D 组件库', '3D Kit') + ' · Kinyo';
 const home = new URL(
   location.protocol === 'file:' ? 'https://yamiyang.github.io/motmot/' : '../../',
   location.href
@@ -257,8 +257,8 @@ class Guide extends Element {
       c.font = 'italic bold 27px Georgia, serif';
       c.textBaseline = 'middle';
       c.fillStyle = ink;
-      c.fillText('Motmot', m + 44, cy + 1);
-      target('home', 'Motmot', home.href, m - 2, cy - 22, 125, 44);
+      c.fillText('Kinyo', m + 44, cy + 1);
+      target('home', 'Kinyo', home.href, m - 2, cy - 22, 125, 44);
       if (!small) {
         text('/', m + 144, cy, 21, '#adb2be', 400);
         text('Three.js', m + 166, cy, 17, ink, 610);

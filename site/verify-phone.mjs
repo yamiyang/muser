@@ -367,7 +367,7 @@ function samplePanel() {
 async function animate(t, flat) {
   const { page, tap, read, settle } = await open(t, { flat });
   // Skip only the entrance. Drive elapsed time, leaving the browser's RAF,
-  // pointer dispatch and Motmot's actual frame scheduling intact.
+  // pointer dispatch and Kinyo's actual frame scheduling intact.
   await page.evaluate(() => {
     const phone = window.phoneTest;
     phone.now = performance.now();

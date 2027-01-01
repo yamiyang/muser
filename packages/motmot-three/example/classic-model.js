@@ -333,18 +333,18 @@ function lettering(group, own) {
     c.fillStyle = '#143bec';
     for (let i = 0; i < 3; i++) c.fillRect(1 + i * 31, 0, 23, 69);
   };
-  decal('Motmot / stamp', -1.938, -1.83, 1.774, 0.45, 0.4, (c) => {
+  decal('Kinyo / stamp', -1.938, -1.83, 1.774, 0.45, 0.4, (c) => {
     c.setTransform(1.04, 0, -0.32, 1.04, 38, 28);
     mark(c);
   });
-  decal('Motmot / model', -0.955, -1.839, 1.743, 1.218, 0.3, (c) => {
+  decal('Kinyo / model', -0.955, -1.839, 1.743, 1.218, 0.3, (c) => {
     c.fillStyle = '#39372e';
     c.font = 'bold italic 56px Georgia, serif';
-    c.fillText('Motmot', 0, 65, 167);
+    c.fillText('Kinyo', 0, 65, 167);
     c.font = '48px Arial, sans-serif';
     c.fillText('Classic', 177, 65);
   });
-  decal('Motmot / identification', 0, 0.3, -1.621, 2.68, 1.245, (c) => {
+  decal('Kinyo / identification', 0, 0.3, -1.621, 2.68, 1.245, (c) => {
     c.fillStyle = '#f1efe4';
     c.fillRect(0, 0, 860, 400);
     c.save();
@@ -353,7 +353,7 @@ function lettering(group, own) {
     c.restore();
     c.fillStyle = '#39372e';
     c.font = 'bold 55px Arial, sans-serif';
-    c.fillText('Motmot Classic', 169, 94);
+    c.fillText('Kinyo Classic', 169, 94);
     c.font = '29px monospace';
     c.fillText('MODEL MC-01    CANVAS 2D + WEBGL', 39, 171);
     c.fillText('100–240V ~     50/60 Hz     0.8A', 39, 218);
@@ -430,7 +430,7 @@ function display(texture, own) {
 
 export function buildClassic(texture, own) {
   const group = new T.Group();
-  group.name = 'Motmot Classic';
+  group.name = 'Kinyo Classic';
   const s = new Shell();
   housing(s);
   cooling(s, left);

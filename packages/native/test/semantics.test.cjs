@@ -13,7 +13,7 @@ async function open(t, code, opts = '{}') {
     browser,
     `
     import {Switch} from 'motmot-ui';
-    const {mot, Paint, Column, ScrollView, Text, Input, Button, Control}=M;
+    const {component, Paint, Column, ScrollView, Text, Input, Button, Control}=M;
     const app=M.createApp(canvas,${opts});
     Object.assign(window,{app,events:[]});
     ${code}
@@ -29,7 +29,7 @@ test('Motmot projects a readable sibling tree and routes mouse, keyboard and nam
   const page = await open(
     t,
     `
-    const Demo=mot(({signal})=>{
+    const Demo=component(({signal})=>{
       const n=signal(0);
       return ()=><Column flex={1}>
         <Text semantics={{role:"heading"}} height={32}>今日天气</Text>
@@ -373,7 +373,7 @@ test('an agent can discover, edit and submit a message by name with one real key
   const page = await open(
     t,
     `
-    const Chat=mot(({signal})=>{
+    const Chat=component(({signal})=>{
       const draft=signal(''), sent=signal('');
       return ()=><Column flex={1}>
         <Text height={32}>{sent.value || "开始对话"}</Text>

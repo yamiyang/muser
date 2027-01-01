@@ -1,4 +1,4 @@
-export const VERSION = '2.0.0-dev.8';
+export const VERSION = '2.0.0-dev.10';
 export { Element, type RenderContexts } from './element';
 export { useElement, Child } from './children';
 export type { Brush, Style } from './brush';

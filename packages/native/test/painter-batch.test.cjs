@@ -17,7 +17,7 @@ for (const dpr of [1, 1.5, 2])
     const page = await open(
       t,
       `
-    const {Row,Column,mot,signal}=M;
+    const {Row,Column,component,signal}=M;
     const copy=document.createElement('canvas');
     document.body.append(copy);
     const create=(c,enabled)=>{
@@ -25,7 +25,7 @@ for (const dpr of [1, 1.5, 2])
       const values=Array.from({length:10},()=>signal(0));
       const counts=values.map(()=>0);
       const bad=[];
-      const Tile=mot('canvas', ()=>({ctx:c,props:{id},pixelRatio:r,width,height})=>{
+      const Tile=component('canvas', ()=>({ctx:c,props:{id},pixelRatio:r,width,height})=>{
         counts[id]++;
         const v=values[id].value;
         c.fillStyle=v%2?'#30c':'#ffcc88';
@@ -127,9 +127,9 @@ test('a shared surface preserves keyed state, hit coordinates, rollback, pending
   const p = await open(
     t,
     `
-    const {mot,Row}=M, starts=[],stops=[],values=new Map(),draws=[],hits=[];
+    const {component,Row}=M, starts=[],stops=[],values=new Map(),draws=[],hits=[];
     const app=M.createApp(canvas);
-    const tile=mot('canvas', ({signal,onCleanup,onMount})=>{
+    const tile=component('canvas', ({signal,onCleanup,onMount})=>{
       const n=signal(0);
       let key;
       onMount(()=>{starts.push(key);values.set(key,n)});
@@ -141,7 +141,7 @@ test('a shared surface preserves keyed state, hit coordinates, rollback, pending
         ctx.fillRect(0,0,40,40);
       };
     });
-    const Item=mot(()=>({id})=>tile({id,width:40,height:40,onClick:e=>hits.push([id,e.x,e.y])}));
+    const Item=component(()=>({id})=>tile({id,width:40,height:40,onClick:e=>hits.push([id,e.x,e.y])}));
     const render=ids=>app.render(Row({height:40,children:ids.map(id=>Item({key:id,id}))}));
     render(['a','b','c']);
     Object.assign(window,{app,values,starts,stops,draws,hits,render});
@@ -203,7 +203,7 @@ test('a throwing batch releases all scopes and permits a new canvas owner', asyn
     `
     const x=M.signal(0),cleanup=[],errors=[];
     const app=M.createApp(canvas,{onError:e=>errors.push(e.message)});
-    const Tile=M.mot('canvas', ({onCleanup})=>{
+    const Tile=M.component('canvas', ({onCleanup})=>{
       onCleanup(()=>cleanup.push('released'));
       return ({ctx,props})=>{
         ctx.fillRect(0,0,20,20);
@@ -238,7 +238,7 @@ test('batched scrolled rows paint the latest hidden state without remounting, in
     const values=Array.from({length:8},()=>M.signal(0));
     const list=M.createApp(canvas,{width:100,height:100});
     const starts=[],ends=[],draws=[];
-    const Tile=M.mot('canvas', ({onCleanup,onMount})=>{
+    const Tile=M.component('canvas', ({onCleanup,onMount})=>{
       let i;
       onMount(()=>starts.push(i));
       onCleanup(()=>ends.push(i));
@@ -307,7 +307,7 @@ test('overlapping siblings and document styles retain native compositing and tex
         c.style.color = 'gold';
         c.dir = 'rtl';
         const app = M.createApp(c, { width: 100, height: 100, painterBatching });
-        const Tile = M.mot('canvas', () => ({ ctx }) => {
+        const Tile = M.component('canvas', () => ({ ctx }) => {
           ctx.fillStyle = 'currentColor';
           ctx.fillRect(0, 16, 10, 4);
           ctx.fillStyle = 'red';

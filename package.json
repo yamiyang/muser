@@ -1,7 +1,7 @@
 {
-  "name": "motmot",
-  "version": "2.0.0-dev.8",
-  "description": "Motmot – a component framework for Canvas UI and AI interaction",
+  "name": "@kinyo/ui",
+  "version": "2.0.0-dev.10",
+  "description": "Kinyo UI – a TypeScript component framework for Canvas UI and AI interaction",
   "main": "dist/app/index.js",
   "types": "dist/app/index.d.ts",
   "files": [
@@ -32,7 +32,8 @@
     "setup": "node scripts/setup.mjs",
     "verify": "npm run check && npm test --prefix packages/motmot-text && npm test --prefix packages/motmot-layout && npm test --prefix packages/motmot-ui && npm test --prefix packages/motmot-react && npm test --prefix packages/native && npm test --prefix packages/vite-plugin-motmot && npm test --prefix examples/react && npm test --prefix packages/motmot-three && npm test --prefix site && npm test --prefix lab",
     "build:core": "tsc -p tsconfig.build.json && tsc -p tsconfig.esm.json",
-    "build:app": "node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json"
+    "build:app": "node packages/native/node_modules/typescript/bin/tsc -p tsconfig.app.json",
+    "pack:release": "node scripts/pack-release.mjs"
   },
   "devDependencies": {
     "@babel/core": "7.29.21",

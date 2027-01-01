@@ -1,9 +1,9 @@
-import { Button, Column, mot } from 'motmot'
+import { Button, Column, component } from 'motmot'
 import { Wave } from './curve'
 
 type Props = { label: string }
 
-export const Demo = mot<Props>(({ signal }) => {
+export const Demo = component<Props>(({ signal }) => {
   const phase = signal(0)
   const next = () => phase.update(v => v + 1)
 
