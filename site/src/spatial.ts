@@ -407,6 +407,10 @@ export function experiments(g: Pen, x: number, y: number, w: number, openLab: ()
       t('2D / 3D 性能对比', '2D / 3D benchmarks'),
       t('查看 Kinyo、React DOM、UIKit 和 Three.js 的对比指标。', 'See comparison metrics for Kinyo, React DOM, UIKit and Three.js.'),
     ],
+    [
+      t('新版 Kinyo 文档预览', 'Native docs preview'),
+      t('体验用新版组件实现的文档目录与互动教程。', 'Try the documentation directory and tutorial rebuilt with native components.'),
+    ],
   ];
   let sy = top + height + (small ? 24 : 40);
   items.forEach(([name, summary], i) => {

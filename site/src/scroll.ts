@@ -1,3 +1,9 @@
+// Keep extra rows ready for a compositor scroll without making the bitmap as tall as the page.
+export function stripCapacity(width: number, ratio: number, viewport: number) {
+  const maxHeight = Math.floor(Math.min(5120 / ratio, 6000000 / (width * ratio * ratio)));
+  return Math.max(viewport, Math.min(Math.floor(viewport * 1.85), maxHeight));
+}
+
 // Let the browser scroll a bounded canvas in document coordinates. Only the
 // navigation stays fixed. The main canvas remains the target for all input.
 export class ScrollWindow {
@@ -18,13 +24,6 @@ export class ScrollWindow {
     return this.strip?.header;
   }
 
-  // Reuse the same backing store across swipes. Growing it in the first
-  // scroll frame would stall the main thread on high-density displays.
-  private capacity(width: number, ratio: number) {
-    const maxHeight = Math.floor(Math.min(5120 / ratio, 6000000 / (width * ratio * ratio)));
-    return Math.max(innerHeight, Math.min(Math.floor(innerHeight * 1.85), maxHeight));
-  }
-
   reset() {
     if (!this.strip) return false;
     this.strip.header.remove();
@@ -39,7 +38,7 @@ export class ScrollWindow {
   // for the next compositor scroll. Allow height-only browser toolbar changes.
   follow(width: number, ratio: number, length: number) {
     const viewport = innerHeight;
-    const height = Math.min(length, this.capacity(width, ratio));
+    const height = Math.min(length, stripCapacity(width, ratio, viewport));
     if (height < viewport + 96) {
       this.reset();
       return false;

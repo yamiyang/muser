@@ -61,6 +61,7 @@ jobs:
         run: |
           ./test/visual/node_modules/.bin/playwright install --with-deps firefox webkit
           npm run test:cross -- firefox webkit
+          KINYO_DOCS_BROWSER=webkit node --test --test-name-pattern='mobile canvas window' site/verify-docs-preview.mjs
       - name: Collect pixel differences
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

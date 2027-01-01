@@ -1,0 +1,369 @@
+{
+  "revision": "04072b8",
+  "platform": "darwin/arm64",
+  "cpu": "Apple M4 Pro",
+  "chromium": "148.0.7778.96",
+  "pairs": 8,
+  "distance": 780,
+  "generated": "2027-01-01T07:10:52.337Z",
+  "htmlBytes": {
+    "current": 2129924,
+    "preview": 336558
+  },
+  "devices": [
+    {
+      "device": "desktop",
+      "width": 1360,
+      "height": 900,
+      "ratio": 1,
+      "touch": false,
+      "median": {
+        "current": {
+          "fcp": 112,
+          "title": 102.3,
+          "p95": 17.1,
+          "over20": 0,
+          "task": 169.68,
+          "offset": 780,
+          "frames": 61
+        },
+        "preview": {
+          "fcp": 118,
+          "title": 112.45,
+          "p95": 17.25,
+          "over20": 1.67,
+          "task": 50,
+          "offset": 780,
+          "frames": 60
+        }
+      },
+      "samples": {
+        "current": [
+          {
+            "fcp": 124,
+            "title": 114.7,
+            "p95": 17,
+            "over20": 0,
+            "task": 187.13,
+            "offset": 780,
+            "frames": 61
+          },
+          {
+            "fcp": 108,
+            "title": 99.6,
+            "p95": 17,
+            "over20": 0,
+            "task": 171.56,
+            "offset": 780,
+            "frames": 61
+          },
+          {
+            "fcp": 112,
+            "title": 102.3,
+            "p95": 17,
+            "over20": 0,
+            "task": 174.73,
+            "offset": 780,
+            "frames": 61
+          },
+          {
+            "fcp": 116,
+            "title": 104.5,
+            "p95": 17.6,
+            "over20": 0,
+            "task": 165.87,
+            "offset": 780,
+            "frames": 61
+          },
+          {
+            "fcp": 108,
+            "title": 98.6,
+            "p95": 17.4,
+            "over20": 0,
+            "task": 168.37,
+            "offset": 780,
+            "frames": 61
+          },
+          {
+            "fcp": 112,
+            "title": 104,
+            "p95": 17.1,
+            "over20": 0,
+            "task": 169.11,
+            "offset": 780,
+            "frames": 61
+          },
+          {
+            "fcp": 112,
+            "title": 100.5,
+            "p95": 17.2,
+            "over20": 0,
+            "task": 166.83,
+            "offset": 780,
+            "frames": 61
+          },
+          {
+            "fcp": 112,
+            "title": 102.3,
+            "p95": 17.1,
+            "over20": 0,
+            "task": 170.25,
+            "offset": 780,
+            "frames": 61
+          }
+        ],
+        "preview": [
+          {
+            "fcp": 116,
+            "title": 109.1,
+            "p95": 17.3,
+            "over20": 1.67,
+            "task": 98.66,
+            "offset": 780,
+            "frames": 60
+          },
+          {
+            "fcp": 124,
+            "title": 117.2,
+            "p95": 17,
+            "over20": 1.67,
+            "task": 61.02,
+            "offset": 780,
+            "frames": 60
+          },
+          {
+            "fcp": 116,
+            "title": 110.9,
+            "p95": 17,
+            "over20": 1.67,
+            "task": 48.24,
+            "offset": 780,
+            "frames": 60
+          },
+          {
+            "fcp": 120,
+            "title": 114.6,
+            "p95": 17.6,
+            "over20": 1.67,
+            "task": 54.76,
+            "offset": 780,
+            "frames": 60
+          },
+          {
+            "fcp": 116,
+            "title": 110.5,
+            "p95": 17.4,
+            "over20": 1.67,
+            "task": 49.3,
+            "offset": 780,
+            "frames": 60
+          },
+          {
+            "fcp": 116,
+            "title": 111.8,
+            "p95": 17.4,
+            "over20": 1.67,
+            "task": 48.54,
+            "offset": 780,
+            "frames": 60
+          },
+          {
+            "fcp": 120,
+            "title": 114.4,
+            "p95": 17.1,
+            "over20": 1.67,
+            "task": 50.33,
+            "offset": 780,
+            "frames": 60
+          },
+          {
+            "fcp": 120,
+            "title": 113.1,
+            "p95": 17.2,
+            "over20": 1.67,
+            "task": 49.66,
+            "offset": 780,
+            "frames": 60
+          }
+        ]
+      }
+    },
+    {
+      "device": "mobile",
+      "width": 390,
+      "height": 844,
+      "ratio": 3,
+      "touch": true,
+      "median": {
+        "current": {
+          "fcp": 138,
+          "title": 113.65,
+          "p95": 17.3,
+          "over20": 0,
+          "task": 90.69,
+          "offset": 782,
+          "frames": 66
+        },
+        "preview": {
+          "fcp": 114,
+          "title": 105.8,
+          "p95": 17.3,
+          "over20": 1.54,
+          "task": 74.97,
+          "offset": 782,
+          "frames": 65
+        }
+      },
+      "samples": {
+        "current": [
+          {
+            "fcp": 144,
+            "title": 120.6,
+            "p95": 17.2,
+            "over20": 0,
+            "task": 89.52,
+            "offset": 782,
+            "frames": 66
+          },
+          {
+            "fcp": 136,
+            "title": 111.3,
+            "p95": 17.2,
+            "over20": 0,
+            "task": 87.68,
+            "offset": 782,
+            "frames": 66
+          },
+          {
+            "fcp": 136,
+            "title": 112,
+            "p95": 17.2,
+            "over20": 0,
+            "task": 88.27,
+            "offset": 782,
+            "frames": 66
+          },
+          {
+            "fcp": 132,
+            "title": 109.9,
+            "p95": 17.3,
+            "over20": 0,
+            "task": 87.8,
+            "offset": 782,
+            "frames": 66
+          },
+          {
+            "fcp": 136,
+            "title": 112.9,
+            "p95": 17.3,
+            "over20": 0,
+            "task": 92.44,
+            "offset": 782,
+            "frames": 66
+          },
+          {
+            "fcp": 148,
+            "title": 120.2,
+            "p95": 17.5,
+            "over20": 0,
+            "task": 93.29,
+            "offset": 782,
+            "frames": 66
+          },
+          {
+            "fcp": 152,
+            "title": 124.7,
+            "p95": 17.6,
+            "over20": 0,
+            "task": 97.55,
+            "offset": 782,
+            "frames": 66
+          },
+          {
+            "fcp": 140,
+            "title": 114.4,
+            "p95": 17.3,
+            "over20": 0,
+            "task": 91.85,
+            "offset": 782,
+            "frames": 66
+          }
+        ],
+        "preview": [
+          {
+            "fcp": 108,
+            "title": 101.9,
+            "p95": 17.2,
+            "over20": 1.54,
+            "task": 75.22,
+            "offset": 782,
+            "frames": 65
+          },
+          {
+            "fcp": 112,
+            "title": 104.4,
+            "p95": 17.1,
+            "over20": 1.54,
+            "task": 71.57,
+            "offset": 782,
+            "frames": 65
+          },
+          {
+            "fcp": 112,
+            "title": 105.2,
+            "p95": 17.6,
+            "over20": 1.54,
+            "task": 74.73,
+            "offset": 782,
+            "frames": 65
+          },
+          {
+            "fcp": 112,
+            "title": 103.4,
+            "p95": 17.2,
+            "over20": 1.54,
+            "task": 68.77,
+            "offset": 782,
+            "frames": 65
+          },
+          {
+            "fcp": 116,
+            "title": 109.3,
+            "p95": 17.4,
+            "over20": 1.54,
+            "task": 73.23,
+            "offset": 782,
+            "frames": 65
+          },
+          {
+            "fcp": 120,
+            "title": 112.5,
+            "p95": 17.3,
+            "over20": 1.54,
+            "task": 77.58,
+            "offset": 782,
+            "frames": 65
+          },
+          {
+            "fcp": 116,
+            "title": 108.7,
+            "p95": 17.3,
+            "over20": 1.54,
+            "task": 75.57,
+            "offset": 782,
+            "frames": 65
+          },
+          {
+            "fcp": 116,
+            "title": 106.4,
+            "p95": 17.4,
+            "over20": 1.54,
+            "task": 76.99,
+            "offset": 782,
+            "frames": 65
+          }
+        ]
+      }
+    }
+  ]
+}

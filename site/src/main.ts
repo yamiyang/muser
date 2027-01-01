@@ -1,3 +1,4 @@
+import { docsDirectory } from './docs-directory';
 import { codeFill, codeSpans } from './code-syntax';
 import { gridComparison } from './comparison';
 import { benchmarkMatrix } from './benchmark-matrix';
@@ -811,6 +812,11 @@ function experimentIndex(g: Pen, x: number, y: number, w: number) {
     compareAdmin,
     compareReact,
     openBenchmarks,
+    () => {
+      const path = location.protocol === 'file:' && !location.pathname.endsWith('/dist/index.html')
+        ? 'dist/docs-preview/' : 'docs-preview/';
+      location.assign(new URL(path + 'index.html?lang=' + (en ? 'en' : 'zh'), location.href));
+    },
   ]);
 }
 
@@ -1456,14 +1462,7 @@ npm run test:visual -- layer-order`,
     'main.ts',
   ],
 ];
-const guideGroups = [
-  [t('原生开发', 'Native development'), ['start', 'setup', 'quickstart', 'component', 'state', 'styles', 'events', 'painter', 'layers', 'lifecycle', 'ecosystem', 'skill', 'migration']],
-  [t('应用实践', 'Working with UI'), ['form', 'text', 'table', 'semantics']],
-  [
-    t('内核与扩展', 'Core & integrations'),
-    ['blocks', 'compose', 'motion', 'worker', 'react', 'tests', 'changes'],
-  ],
-] as const;
+const guideGroups = docsDirectory.map(({ title, entries }) => [title, entries.map(({ path }) => path)] as const);
 const guides = guideGroups.flatMap(([, paths]) =>
   paths.map((path) => chapters.find((row) => row[1] === path)!)
 );

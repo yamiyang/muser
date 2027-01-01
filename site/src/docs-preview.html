@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kinyo · Docs preview</title>
+<style>
+  html, body { margin: 0; width: 100%; background: #f5f5f2; overflow-anchor: none; overscroll-behavior: none }
+  canvas { display: block; left: 0; top: 0; outline: none; -webkit-tap-highlight-color: transparent }
+  #docs-window { position: absolute; left: 0; top: 0 }
+  #docs-preview { touch-action: pan-y pinch-zoom }
+  #docs-navigation { position: fixed; z-index: 1; touch-action: pan-y pinch-zoom }
+</style>
+<canvas id="docs-navigation"></canvas>
+<div id="docs-window"><canvas id="docs-preview"></canvas></div>
+<div id="docs-height" aria-hidden="true"></div>
+<script>/*bundle*/</script>
+</html>

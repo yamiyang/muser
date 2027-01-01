@@ -316,12 +316,14 @@ export function semanticHost(
           copy = new PointerEvent(e.type, e);
         else if (e instanceof MouseEvent) copy = new MouseEvent(e.type, e);
         else if (typeof TouchEvent !== 'undefined' && e instanceof TouchEvent) {
+          // WebKit expects native TouchLists here. They are also accepted as
+          // sequences in Chromium and Firefox, despite the DOM library type.
           copy = new TouchEvent(e.type, {
             ...init,
-            touches: Array.from(e.touches),
-            targetTouches: Array.from(e.targetTouches),
-            changedTouches: Array.from(e.changedTouches),
-          });
+            touches: e.touches,
+            targetTouches: e.targetTouches,
+            changedTouches: e.changedTouches,
+          } as unknown as TouchEventInit);
         } else return;
         if (!canvas.dispatchEvent(copy)) e.preventDefault();
         if (copy.bubbles) e.stopPropagation();

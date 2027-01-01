@@ -126,6 +126,24 @@ for (const name of ['peaks.webp', 'river.webm', 'river-poster.webp']) {
 }
 await writeFile('dist/index.html', page({}));
 await writeFile('index.html', page(inline));
+// A separate preview entry leaves the formal site and its code path intact.
+const docsPreview = await build({
+  entryPoints: ['src/docs-preview.tsx'],
+  jsx: 'automatic',
+  jsxImportSource: '@kinyo/ui',
+  alias: { '@kinyo/ui': 'motmot' },
+  define: { LESSON_SOURCE: JSON.stringify({ 'bookmark.tsx': lesson['bookmark.tsx'], 'first.tsx': lesson['first.tsx'] }) },
+  target: 'es2020',
+  bundle: true,
+  minify: true,
+  write: false,
+});
+await mkdir('dist/docs-preview', { recursive: true });
+const previewHtml = await readFile('src/docs-preview.html', 'utf8');
+await writeFile('dist/docs-preview/index.html', previewHtml.replace(
+  '/*bundle*/', () => docsPreview.outputFiles[0].text.replaceAll('</script', '<\\/script')
+));
+
 
 // The standalone examples work on file:// as well as under the Pages subpath.
 execFileSync(process.execPath, ['../packages/native/example/build.cjs'], { stdio: 'inherit' });
