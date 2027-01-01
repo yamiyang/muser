@@ -1,14 +1,12 @@
 # Utility classes on the native Canvas tree
 
-Import `motStyle`, `View`, `Row`, `Column`, `Text`, `RichText`, `Grid` and `Pressable` from **motmot**. The utility parser lives in the native runtime. The underlying `motmot-ui` package exports themed controls such as Typography and Select. Their control-specific props and themes still govern how they paint.
+Import `style`, `View`, `Row`, `Column`, `Text`, `RichText`, `Grid` and `Pressable` from **motmot**. The utility parser lives in the native runtime. The underlying `motmot-ui` package exports themed controls such as Typography and Select. Their control-specific props and themes still govern how they paint.
 
-Use `className` on a node when its appearance should follow the canvas width, color scheme or pointer. Use `motStyle(classes, state?)` for a plain style snapshot. It works without a stylesheet, DOM or build plugin. Each call returns a separate object.
+Use `className` on a node when its appearance should follow the canvas width, color scheme or pointer. Use `style(classes, state?)` for a plain style snapshot. It works without a stylesheet, DOM or build plugin. Each call returns a separate object.
 
 ```tsx
 /** @jsxImportSource motmot */
-import { Pressable, Text, motStyle } from 'motmot'
-
-const compact = motStyle('px-2 py-1')
+import { Pressable, Text, style } from 'motmot'
 
 export function Reply({ send, busy }: { send: () => void, busy: boolean }) {
   return (
@@ -22,7 +20,7 @@ export function Reply({ send, busy }: { send: () => void, busy: boolean }) {
   )
 }
 
-export const compactReply = <Text style={compact}>Reply</Text>
+export const compactReply = <Text style={style('px-2 py-1')}>Reply</Text>
 ```
 
 ## Resolution and state
@@ -32,7 +30,7 @@ export const compactReply = <Text style={compact}>Reply</Text>
 - `hover:`, `active:` and `disabled:` change background, foreground, border color or text decoration. Active takes precedence over hover and disabled takes precedence over both. These states only repaint, so hovering cannot move the target. Active follows a pointer press. Touch taps do not latch hover. Pressable retains its keyboard focus and activation behavior.
 - Mark the containing node with `group`. Use `group-hover:`, `group-active:` and `group-disabled:` on descendants. The nearest group owns the state. Use `disabled` on Pressable. For interactive graphics, place a Paint inside a styled container. For changes to the component tree, such as revealing actions, use `onHoverChange` and a signal.
 - Styled containers pass text color, font, line height, alignment and decoration through the tree to Text and RichText. Label-level props override these defaults. Inline runs keep their own colors and links. Layout, selection and link hit testing share the same line offsets.
-- For a one-time resolution use `motStyle('p-2 md:p-4 dark:bg-black', { width: 900, dark: true })`. Other optional state fields are `hover`, `active`, `disabled`, `groupHover`, `groupActive`, `groupDisabled`. The default is a zero-width viewport with all flags off.
+- For a one-time resolution use `style('p-2 md:p-4 dark:bg-black', { width: 900, dark: true })`. Other optional state fields are `hover`, `active`, `disabled`, `groupHover`, `groupActive`, `groupDisabled`. The default is a zero-width viewport with all flags off.
 
 ## Supported vocabulary
 
@@ -53,7 +51,7 @@ The 22 palettes are slate, gray, zinc, neutral, stone, red, orange, amber, yello
 
 ## 中文速查
 
-从 `motmot` 导入 `motStyle`。原生节点用 `className` 自动响应状态，纯函数 `motStyle()` 返回独立样式快照。常用组件的主题仍由 `motmot-ui` 管理。工具类覆盖上表中的原生布局和绘制能力，不会加载 CSS 文件。
+从 `motmot` 导入 `style`。原生节点用 `className` 自动响应状态，纯函数 `style()` 返回独立样式快照。常用组件的主题仍由 `motmot-ui` 管理。工具类覆盖上表中的原生布局和绘制能力，不会加载 CSS 文件。
 
 - 消息行写 `group hover:bg-slate-100`，行内文字写 `group-hover:text-blue-600`。切换显示内容仍用 signal。
 - 断点看画布逻辑宽度，深色模式跟随系统。要切换横纵布局，用 `<View className="flex-col md:flex-row">`。

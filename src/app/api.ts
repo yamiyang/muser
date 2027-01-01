@@ -49,5 +49,5 @@ export type {
 } from './semantics';
 export { Pressable, type PressableProps } from './pressable';
 export { RichText, type Inline } from './rich';
-export { motStyle, type UtilityState } from './utilities';
+export { style, type UtilityState } from './utilities';
 export { Grid, Dialog, Collapse, Checkbox, RadioGroup } from './components';

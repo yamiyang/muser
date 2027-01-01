@@ -1,6 +1,6 @@
 const { before, after, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { motStyle, Mot } = require('motmot');
+const { style, Mot } = require('motmot');
 const { chromium, fixture } = require('./browser.cjs');
 let browser;
 before(async () => {
@@ -22,13 +22,29 @@ async function open(t, script) {
   f.page.setDefaultTimeout(3000);
   return f.page;
 }
-test('the main package and Mot namespace expose the same motStyle helper', () => {
-  assert.equal(Mot.motStyle, motStyle);
-  assert.deepEqual(motStyle('px-2'), { paddingLeft: 8, paddingRight: 8 });
+test('the main package and Mot namespace expose the same style helper', () => {
+  assert.equal(Mot.style, style);
+  assert.deepEqual(style('px-2'), { paddingLeft: 8, paddingRight: 8 });
+});
+
+test('the style helper composes with JSX style, className and direct props', async (t) => {
+  const page = await open(
+    t,
+    `
+    import { style } from 'motmot';
+    app.render(<View testId="card" className="bg-red-500 size-8"
+      style={style('bg-blue-600 size-10')} width={60} />);
+  `
+  );
+  const result = await page.evaluate(() => {
+    const { width, height } = app.find('card').measure();
+    return [width, height, pixel(50, 35)];
+  });
+  assert.deepEqual(result, [60, 40, [37, 99, 235, 255]]);
 });
 
 test('supports fractions, negative offsets, flex, edge and type shorthands with deterministic overrides', () => {
-  assert.deepEqual(motStyle('size-8 w-1/2 basis-1/4 -mx-1.5 py-px absolute inset-0 -right-[2px] top-1/2'), {
+  assert.deepEqual(style('size-8 w-1/2 basis-1/4 -mx-1.5 py-px absolute inset-0 -right-[2px] top-1/2'), {
     width: '50%',
     height: 32,
     flexBasis: '25%',
@@ -43,7 +59,7 @@ test('supports fractions, negative offsets, flex, edge and type shorthands with 
     bottom: 0,
   });
   assert.deepEqual(
-    motStyle(
+    style(
       'rounded-t-lg rounded-br-[14px] border-y-2 border-b-0 text-xl/7 font-black italic line-through text-right'
     ),
     {
@@ -60,7 +76,7 @@ test('supports fractions, negative offsets, flex, edge and type shorthands with 
       textAlign: 'right',
     }
   );
-  assert.deepEqual(motStyle('px-8 p-0 rounded-l-xl rounded-none border-y-4 border flex-1 flex-none'), {
+  assert.deepEqual(style('px-8 p-0 rounded-l-xl rounded-none border-y-4 border flex-1 flex-none'), {
     padding: 0,
     borderRadius: 0,
     borderWidth: 1,
@@ -68,18 +84,15 @@ test('supports fractions, negative offsets, flex, edge and type shorthands with 
     flexShrink: 0,
     flexBasis: 'auto',
   });
-  assert.deepEqual(
-    motStyle('self-center justify-evenly shrink grow-0 gap-[1.25rem] min-w-full max-h-[50%]'),
-    {
-      alignSelf: 'center',
-      justifyContent: 'space-evenly',
-      flexShrink: 1,
-      flexGrow: 0,
-      gap: 20,
-      minWidth: '100%',
-      maxHeight: '50%',
-    }
-  );
+  assert.deepEqual(style('self-center justify-evenly shrink grow-0 gap-[1.25rem] min-w-full max-h-[50%]'), {
+    alignSelf: 'center',
+    justifyContent: 'space-evenly',
+    flexShrink: 1,
+    flexGrow: 0,
+    gap: 20,
+    minWidth: '100%',
+    maxHeight: '50%',
+  });
 });
 test('resolves all 242 swatches, alpha and theme combinations without leaking cache mutations', () => {
   const names =
@@ -88,16 +101,16 @@ test('resolves all 242 swatches, alpha and theme combinations without leaking ca
     );
   for (const name of names)
     for (const stop of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950])
-      assert.match(motStyle('text-' + name + '-' + stop).color, /^#[0-9a-f]{6}$/);
+      assert.match(style('text-' + name + '-' + stop).color, /^#[0-9a-f]{6}$/);
   const value =
     'bg-black/50 border-indigo-500/25 text-[#3c8]/75 dark:text-white md:dark:hover:bg-emerald-500 active:bg-rose-600';
-  const base = motStyle(value);
+  const base = style(value);
   assert.deepEqual(base, { backgroundColor: '#00000080', borderColor: '#6366f140', color: '#33cc88bf' });
   base.color = 'red';
-  assert.equal(motStyle(value).color, '#33cc88bf');
-  assert.equal(motStyle(value, { width: 768, dark: true, hover: true }).backgroundColor, '#10b981');
+  assert.equal(style(value).color, '#33cc88bf');
+  assert.equal(style(value, { width: 768, dark: true, hover: true }).backgroundColor, '#10b981');
   assert.equal(
-    motStyle(value, { width: 768, dark: true, hover: true, active: true }).backgroundColor,
+    style(value, { width: 768, dark: true, hover: true, active: true }).backgroundColor,
     '#e11d48'
   );
   for (const token of [
@@ -114,7 +127,7 @@ test('resolves all 242 swatches, alpha and theme combinations without leaking ca
     '-p-1',
   ])
     assert.throws(
-      () => motStyle(token),
+      () => style(token),
       (err) => err instanceof TypeError && err.message.includes(token)
     );
 });

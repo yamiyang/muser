@@ -91,7 +91,7 @@ The panel scrolls internally. Tab stays inside. Escape closes an open menu befor
 
 ## Utilities
 
-Import `motStyle` from `motmot`. Use `className="rounded-xl px-3 py-2 bg-white dark:bg-slate-900 hover:bg-blue-500"` on native nodes, or `motStyle('w-1/2 gap-2')` for a style snapshot. See the [utility reference](utilities.md) for supported classes, inherited text styles, breakpoints and group interactions.
+Import `style` from `motmot`. Use `className="rounded-xl px-3 py-2 bg-white dark:bg-slate-900 hover:bg-blue-500"` on native nodes, or `style('w-1/2 gap-2')` for a style snapshot. See the [utility reference](utilities.md) for supported classes, inherited text styles, breakpoints and group interactions.
 
 ## Long histories
 
