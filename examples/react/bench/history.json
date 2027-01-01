@@ -8654,6 +8654,129 @@
             "calls": 1
           }
         ]
+      },
+      "commit": "db25b5cc7dd5bd7c2c6d71f7d309c64bf3c6f87b",
+      "date": "2027-01-01",
+      "subject": "Publish Kinyo dev.13 benchmark results and migrate Pages to main"
+    },
+    {
+      "id": "e595be9781",
+      "tree": "e595be978155957e9b713af9acb35a2498d81033",
+      "version": "2.0.0-dev.13",
+      "recordedAt": "2027-01-01T08:26:15.927Z",
+      "cpu": "Apple M4 Pro",
+      "browser": "148.0.7778.96",
+      "react": "19.3.1",
+      "graphics": {
+        "flags": [
+          "--enable-gpu",
+          "--use-angle=metal"
+        ],
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+        "canvas": "enabled",
+        "compositing": "enabled",
+        "webgl": "enabled"
+      },
+      "rounds": 4,
+      "firstRounds": 4,
+      "warmup": 16,
+      "steps": 40,
+      "northStar": 31.3914,
+      "scripts": {
+        "dom": {
+          "sha256": "40df5ca8675b1fcb042c46f7309bba6b5578f28289c9f43c2da40f4d10b89487",
+          "gzipBytes": 71857
+        },
+        "auto": {
+          "sha256": "1fed8b894a95f94351b27b1dede2e783a855ee502d4ac8df40367112eaecddcc",
+          "gzipBytes": 49582
+        }
+      },
+      "summary": {
+        "first": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "mountMs": 16.555,
+            "fcpMs": 97.12,
+            "fcpP95Ms": 100.2
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "mountMs": 19.74,
+            "fcpMs": 86.965,
+            "fcpP95Ms": 87.385,
+            "glyphs": 0,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 0,
+            "commandDraws": 0,
+            "batches": 0,
+            "instances": 0,
+            "uploads": 0,
+            "draws": 0,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 0
+          }
+        ],
+        "updates": [
+          {
+            "mode": "dom",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 7.7687,
+            "p95Ms": 8.2475,
+            "cpuMs": 8.3853,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.95,
+            "over25": 0
+          },
+          {
+            "mode": "auto",
+            "size": 2400,
+            "tiles": 2400,
+            "medianMs": 2.4387,
+            "p95Ms": 3,
+            "cpuMs": 2.8137,
+            "frameMs": 16.665,
+            "frameP95Ms": 16.945,
+            "over25": 0,
+            "glyphs": 4800,
+            "glyphEntries": 0,
+            "paths": 0,
+            "directDraws": 0,
+            "presentUploads": 0,
+            "layerDraws": 0,
+            "layerCommands": 0,
+            "layerReuses": 0,
+            "layerUploads": 0,
+            "layerUploadBytes": 0,
+            "layerBytes": 0,
+            "layerPeakBytes": 0,
+            "layerFallbacks": 0,
+            "commands": 4800,
+            "commandDraws": 1,
+            "batches": 1,
+            "instances": 2400,
+            "uploads": 0,
+            "draws": 1,
+            "fallbacks": 0,
+            "backoffs": 0,
+            "calls": 1
+          }
+        ]
       }
     }
   ]

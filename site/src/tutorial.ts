@@ -472,7 +472,7 @@ export class Tutorial {
           'After setup, run these commands from motmot to create a sibling app. In an existing app, run the npm install command in your application directory.'
         );
         sample(
-          `cd ..\nmkdir my-app\ncd my-app\nnpm init -y\nnpm install @kinyo/ui@${MOTMOT_VERSION}\nnpm install --save-dev esbuild@0.28.2`,
+          `cd ..\nmkdir my-app\ncd my-app\nnpm init -y\nnpm install https://yamiyang.github.io/kinyo/downloads/kinyo-ui-${MOTMOT_VERSION}.tgz\nnpm install --save-dev esbuild@0.28.2`,
           'Shell'
         );
         prose('新建 index.html，放入画布和两个计数器。', 'Create index.html with a canvas and two counters.');
